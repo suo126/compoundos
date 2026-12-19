@@ -274,7 +274,7 @@ export function ReadingTab({
               type="button"
               onClick={() => onStartFocus('reading', 25)}
               title="可选：开启 25 分钟深度阅读计时器"
-              className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
+              className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
             >
               <Timer className="h-3.5 w-3.5 text-[#9aa3b5]" />
               <span>专注计时</span>
@@ -289,7 +289,7 @@ export function ReadingTab({
               onClick={() => void handleManualRefresh()}
               aria-label="刷新阅读与思维数据"
               title="刷新数据"
-              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition disabled:opacity-50"
+              className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg text-[#9aa3b5] transition disabled:opacity-50 sm:h-8 sm:w-8"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -299,35 +299,37 @@ export function ReadingTab({
         </div>
 
         {/* Hero Action Buttons + Inline Asset Summary */}
-        <div className="mt-5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:mt-5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <button
             type="button"
             onClick={handleJumpToQuickInbox}
-            className="btn-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98]"
+            className="btn-primary inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] sm:h-9 sm:w-auto"
           >
             <Zap className="h-3.5 w-3.5 fill-white" />
             <span>+ 10 秒闪记</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setBookModalState({ open: true, editingBook: null })
-            }
-            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
-          >
-            <BookPlus className="h-3.5 w-3.5 text-[#9aa3b5]" />
-            <span>+ 添加在读书</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                setBookModalState({ open: true, editingBook: null })
+              }
+              className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
+            >
+              <BookPlus className="h-3.5 w-3.5 shrink-0 text-[#9aa3b5]" />
+              <span className="truncate">+ 添加在读书</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenCheckout('reading')}
-            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
-          >
-            <ReceiptText className="h-3.5 w-3.5 text-[#9aa3b5]" />
-            <span>阅读 / 推文结账</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('reading')}
+              className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
+            >
+              <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#9aa3b5]" />
+              <span className="truncate">阅读 / 推文结账</span>
+            </button>
+          </div>
 
           {/* Subtle Inline Asset Summary */}
           <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5 text-xs text-[#646e82] sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">

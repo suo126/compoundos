@@ -427,7 +427,7 @@ export function RestTimerCard({
             onClick={onToggleAutoRest}
             aria-pressed={autoRestAfterLog}
             title="记完一组后自动启动组间倒计时"
-            className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition active:scale-95 ${
+            className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95 sm:h-8 sm:px-2.5 sm:text-[11px] ${
               autoRestAfterLog
                 ? 'border border-[#6e85ff]/35 bg-[#5e72eb]/16 text-[#c7d2fe]'
                 : 'btn-secondary text-[#8e97aa]'
@@ -442,7 +442,7 @@ export function RestTimerCard({
             onClick={handleToggleMute}
             aria-label={state.muted ? '开启提示音' : '静音提示音'}
             title={state.muted ? '提示音已静音（点击开启）' : '提示音已开启（点击静音）'}
-            className="btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition active:scale-95"
+            className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8"
           >
             {state.muted ? (
               <VolumeX className="h-3.5 w-3.5 text-[#525b6e]" />
@@ -513,7 +513,7 @@ export function RestTimerCard({
               key={sec}
               type="button"
               onClick={() => startCountdown(sec, true)}
-              className={`flex h-9 items-center justify-center rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 ${
+              className={`flex h-10 items-center justify-center rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9 ${
                 isSelectedPreset
                   ? 'border border-[#6e85ff]/45 bg-[#5e72eb]/16 text-[#f7f8fb]'
                   : 'btn-secondary'
@@ -532,7 +532,7 @@ export function RestTimerCard({
           onClick={() => handleAdjustSeconds(-15)}
           disabled={state.status === 'idle' || state.status === 'done'}
           aria-label="减少 15 秒"
-          className="btn-secondary inline-flex h-9 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 disabled:opacity-35"
+          className="btn-secondary inline-flex h-10 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 disabled:opacity-35 sm:h-9"
         >
           <Minus className="h-3 w-3" />
           <span>15s</span>
@@ -542,7 +542,7 @@ export function RestTimerCard({
           type="button"
           onClick={() => handleAdjustSeconds(15)}
           aria-label="增加 15 秒"
-          className="btn-secondary inline-flex h-9 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95"
+          className="btn-secondary inline-flex h-10 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9"
         >
           <Plus className="h-3 w-3" />
           <span>15s</span>
@@ -551,7 +551,7 @@ export function RestTimerCard({
         <button
           type="button"
           onClick={handlePauseOrResume}
-          className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition active:scale-95 ${
+          className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition active:scale-95 sm:h-9 ${
             isRunning
               ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/18 text-[#c7d2fe] hover:bg-[#5e72eb]/26'
               : 'btn-secondary text-[#f7f8fb]'
@@ -574,7 +574,7 @@ export function RestTimerCard({
           type="button"
           onClick={handleReset}
           aria-label="重置倒计时"
-          className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-white/[0.025] text-xs font-medium text-[#8e97aa] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] active:scale-95"
+          className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-white/[0.025] text-xs font-medium text-[#8e97aa] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] active:scale-95 sm:h-9"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>归零</span>

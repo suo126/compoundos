@@ -375,7 +375,7 @@ export function LiftPRLogger({
                 key={name}
                 type="button"
                 onClick={() => handleSelectQuickExercise(name)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] ${
+                className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
                   isSelected
                     ? 'border border-[#6e85ff]/45 bg-[#5e72eb]/16 text-[#f7f8fb]'
                     : 'btn-secondary text-[#8e97aa]'
@@ -408,7 +408,7 @@ export function LiftPRLogger({
               }}
               placeholder="选择上方动作或输入自定义动作…"
               maxLength={80}
-              className="input-obsidian h-10 w-full rounded-lg pl-3.5 pr-9 text-sm font-medium placeholder:text-[#525b6e]"
+              className="input-obsidian h-10 w-full rounded-lg pl-3.5 pr-11 text-sm font-medium placeholder:text-[#525b6e] sm:pr-9"
             />
             {exerciseName && (
               <button
@@ -417,7 +417,7 @@ export function LiftPRLogger({
                   setExerciseOverride({ split: selectedSplit, name: '' })
                 }
                 aria-label="清空动作名称"
-                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb]"
+                className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] sm:right-1.5 sm:h-7 sm:w-7"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -580,7 +580,7 @@ export function LiftPRLogger({
                   key={count}
                   type="button"
                   onClick={() => setSets(count)}
-                  className={`h-8 min-w-[42px] rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 ${
+                  className={`h-10 min-w-[44px] rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-8 sm:min-w-[42px] ${
                     sets === count
                       ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 font-semibold text-[#f7f8fb]'
                       : 'btn-secondary text-[#8e97aa]'
@@ -594,7 +594,7 @@ export function LiftPRLogger({
             <button
               type="button"
               onClick={() => setShowNotesField((v) => !v)}
-              className="btn-secondary h-8 rounded-lg px-2.5 text-xs text-[#8e97aa] transition"
+              className="btn-secondary h-10 rounded-lg px-3 text-xs text-[#8e97aa] transition sm:h-8 sm:px-2.5"
             >
               {showNotesField ? '收起备注' : '+ 备注'}
             </button>
@@ -738,7 +738,7 @@ export function LiftPRLogger({
                           type="button"
                           disabled={isDeleting}
                           onClick={() => void handleConfirmDelete(log.id)}
-                          className="inline-flex h-7 items-center rounded-md bg-[#ef4444] px-2 text-[11px] font-semibold text-white transition hover:bg-[#f87171] disabled:opacity-50"
+                          className="inline-flex h-10 items-center rounded-lg bg-[#ef4444] px-3 text-xs font-semibold text-white transition hover:bg-[#f87171] disabled:opacity-50 sm:h-7 sm:rounded-md sm:px-2 sm:text-[11px]"
                         >
                           {isDeleting ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -750,7 +750,7 @@ export function LiftPRLogger({
                           type="button"
                           disabled={isDeleting}
                           onClick={() => setConfirmDeleteId(null)}
-                          className="btn-secondary inline-flex h-7 items-center rounded-md px-2 text-[11px]"
+                          className="btn-secondary inline-flex h-10 items-center rounded-lg px-3 text-xs sm:h-7 sm:rounded-md sm:px-2 sm:text-[11px]"
                         >
                           取消
                         </button>
@@ -761,7 +761,7 @@ export function LiftPRLogger({
                         onClick={() => setConfirmDeleteId(log.id)}
                         aria-label={`删除 ${log.exercise_name} 记录`}
                         title="删除误记"
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-[#525b6e] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5]"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-[#525b6e] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5] sm:h-7 sm:w-7 sm:rounded-md"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

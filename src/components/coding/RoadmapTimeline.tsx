@@ -252,7 +252,7 @@ export function RoadmapTimeline({
           type="button"
           onClick={() => setBackfillMode((prev) => !prev)}
           aria-pressed={backfillMode}
-          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition ${
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 sm:text-[11px] ${
             backfillMode
               ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
               : 'btn-secondary text-[#8e97aa]'
@@ -290,7 +290,7 @@ export function RoadmapTimeline({
         <button
           type="button"
           onClick={onOpenHistoryImport}
-          className="btn-secondary inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition"
+          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5"
         >
           <Upload className="h-3 w-3 text-[#8ba0ff]" />
           <span>一键导入旧聊天</span>
@@ -326,15 +326,15 @@ export function RoadmapTimeline({
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition"
+              className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#f7f8fb] transition sm:h-9"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 text-[#8ba0ff]" />
               <span>新增里程碑</span>
             </button>
             <button
               type="button"
               onClick={onOpenHistoryImport}
-              className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition"
+              className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition sm:h-9"
             >
               <Upload className="h-3.5 w-3.5 text-[#8ba0ff]" />
               <span>批量补录历史课程</span>

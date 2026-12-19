@@ -483,7 +483,7 @@ export function FitnessTab({
               <button
                 type="button"
                 onClick={() => setSplitScheme('bro4')}
-                className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
+                className={`h-10 rounded-md px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
                   splitScheme === 'bro4'
                     ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#7b859a] hover:text-[#e2e6f0]'
@@ -494,7 +494,7 @@ export function FitnessTab({
               <button
                 type="button"
                 onClick={() => setSplitScheme('ppl')}
-                className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
+                className={`h-10 rounded-md px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
                   splitScheme === 'ppl'
                     ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#7b859a] hover:text-[#e2e6f0]'
@@ -509,7 +509,7 @@ export function FitnessTab({
               onClick={() => onOpenCheckout('fitness')}
               title="10 秒健身快记"
               aria-label="10 秒健身快记"
-              className="btn-secondary flex h-9 w-9 items-center justify-center rounded-lg transition active:scale-95"
+              className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg transition active:scale-95 sm:h-9 sm:w-9"
             >
               <ReceiptText className="h-4 w-4" />
             </button>
@@ -523,7 +523,7 @@ export function FitnessTab({
               disabled={refreshing}
               title="刷新健身数据"
               aria-label="刷新健身数据"
-              className="btn-secondary flex h-9 w-9 items-center justify-center rounded-lg transition active:scale-95 disabled:opacity-50"
+              className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg transition active:scale-95 disabled:opacity-50 sm:h-9 sm:w-9"
             >
               <RefreshCw
                 className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}
@@ -667,19 +667,8 @@ export function FitnessTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start">
-          <div
-            ref={restSectionRef}
-            className="lg:col-span-5 lg:col-start-1 lg:row-start-1"
-          >
-            <RestTimerCard
-              externalTrigger={restTrigger}
-              autoRestAfterLog={autoRestAfterLog}
-              onToggleAutoRest={handleToggleAutoRest}
-              onRestFinished={() => onToast('组间休息结束，准备下一组')}
-            />
-          </div>
-
-          <div className="lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
+          {/* Mobile-first: LiftPRLogger renders FIRST above the fold; Desktop keeps balanced right column */}
+          <div className="order-1 lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
             <LiftPRLogger
               selectedSplit={selectedSplit}
               todayLogs={todayLogs}
@@ -692,7 +681,19 @@ export function FitnessTab({
             />
           </div>
 
-          <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2">
+          <div
+            ref={restSectionRef}
+            className="order-2 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-1"
+          >
+            <RestTimerCard
+              externalTrigger={restTrigger}
+              autoRestAfterLog={autoRestAfterLog}
+              onToggleAutoRest={handleToggleAutoRest}
+              onRestFinished={() => onToast('组间休息结束，准备下一组')}
+            />
+          </div>
+
+          <div className="order-3 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2">
             <BodyAndSuppsCard
               daily={overview?.daily ?? null}
               bodyweightTrend30d={overview?.bodyweight_trend_30d ?? []}

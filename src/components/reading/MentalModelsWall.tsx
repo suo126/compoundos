@@ -437,7 +437,7 @@ export function MentalModelsWall({
           <button
             type="button"
             onClick={() => onOpenCheckout('thinking')}
-            className="btn-secondary mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-medium text-[#f7f8fb] transition"
+            className="btn-secondary mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-medium text-[#f7f8fb] transition sm:h-9"
           >
             <ReceiptText className="h-3.5 w-3.5 text-[#9aa3b5]" />
             <span>结账沉淀第一枚思维模型</span>

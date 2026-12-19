@@ -540,7 +540,7 @@ function BookRowCard({
             onClick={() => onEdit(book)}
             aria-label={`编辑《${book.title}》`}
             title="编辑书籍信息"
-            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+            className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg text-[#9aa3b5] transition sm:h-8 sm:w-8"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -805,9 +805,9 @@ export function BookshelfSection({
           <button
             type="button"
             onClick={onAddBook}
-            className="btn-primary mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-medium transition"
+            className="btn-secondary mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-[#f7f8fb] transition sm:h-9"
           >
-            <BookPlus className="h-3.5 w-3.5" />
+            <BookPlus className="h-3.5 w-3.5 text-[#8ba0ff]" />
             <span>添加第一本在读书</span>
           </button>
         </div>

@@ -257,7 +257,7 @@ export function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="btn-secondary rounded-md px-2.5 py-1 text-[11px] font-medium transition"
+              className="btn-secondary inline-flex h-10 items-center rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5 sm:text-[11px]"
             >
               配置指引
             </button>
@@ -267,7 +267,7 @@ export function ReviewBlindBox({
             onClick={() => void handleRefresh()}
             title="刷新盲盒"
             aria-label="刷新旧知盲盒"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb]"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] sm:h-7 sm:w-7 sm:rounded-md"
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>

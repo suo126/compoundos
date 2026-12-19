@@ -580,7 +580,7 @@ export function CodingTab({
               }}
               aria-label="刷新编程工作台"
               title="刷新数据"
-              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg transition"
+              className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg transition sm:h-8 sm:w-8"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -630,7 +630,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => onStartFocus('coding', 45)}
-            className="btn-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition active:scale-[0.98]"
+            className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition active:scale-[0.98] sm:h-9"
           >
             <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
             <span className="truncate">开始 45m 编码专注</span>
@@ -639,7 +639,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => void handleCopyStrictMentorPrompt()}
-            className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] ${
+            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9 ${
               copiedMentorPrompt
                 ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
                 : 'btn-secondary'
@@ -658,7 +658,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
+            className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
           >
             <History className="h-3.5 w-3.5 shrink-0 text-[#8e97aa]" />
             <span className="truncate">批量补录历史课程</span>
@@ -667,7 +667,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
+            className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
           >
             <Plus className="h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
             <span className="truncate">新增里程碑</span>
@@ -676,7 +676,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => onOpenCheckout('coding')}
-            className="btn-secondary col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition sm:col-span-1"
+            className="btn-secondary col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition sm:col-span-1 sm:h-9"
           >
             <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
             <span>单课结账入库</span>
@@ -701,20 +701,27 @@ export function CodingTab({
         </div>
       )}
 
-      {/* Compact Section View Filter Pills */}
-      <div className="min-w-0 overflow-x-auto pb-0.5">
-        <div className="inline-flex w-max items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] p-1">
+      {/* Compact Section View Filter Pills — Equal 3-Col Fit on 375px Mobile */}
+      <div className="min-w-0">
+        <div className="grid w-full grid-cols-3 items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] p-1 sm:inline-flex sm:w-auto">
           {(
             [
-              { key: 'all', label: '全景视图', icon: Layers },
+              {
+                key: 'all',
+                mobileLabel: '全景',
+                desktopLabel: '全景视图',
+                icon: Layers,
+              },
               {
                 key: 'roadmap',
-                label: `通关路线图 · ${summary.done}/${summary.total}`,
+                mobileLabel: `路线图 ${summary.done}/${summary.total}`,
+                desktopLabel: `通关路线图 · ${summary.done}/${summary.total}`,
                 icon: Code2,
               },
               {
                 key: 'museum',
-                label: `踩坑博物馆 · ${totalCardsCount}`,
+                mobileLabel: `踩坑 ${totalCardsCount}`,
+                desktopLabel: `踩坑博物馆 · ${totalCardsCount}`,
                 icon: TerminalSquare,
               },
             ] as const
@@ -726,18 +733,19 @@ export function CodingTab({
                 key={item.key}
                 type="button"
                 onClick={() => setSectionView(item.key)}
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium tabular-nums transition ${
+                className={`inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium tabular-nums transition sm:h-8 sm:px-3 ${
                   active
                     ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#8e97aa] hover:text-[#e2e6f0]'
                 }`}
               >
                 <Icon
-                  className={`h-3.5 w-3.5 ${
+                  className={`h-3.5 w-3.5 shrink-0 ${
                     active ? 'text-[#8ba0ff]' : 'text-[#646e82]'
                   }`}
                 />
-                <span>{item.label}</span>
+                <span className="truncate sm:hidden">{item.mobileLabel}</span>
+                <span className="hidden sm:inline">{item.desktopLabel}</span>
               </button>
             );
           })}

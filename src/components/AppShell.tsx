@@ -863,7 +863,7 @@ export function AppShell() {
           {/* MOBILE MINIMAL STICKY TOP BAR (< lg)                           */}
           {/* ============================================================== */}
           <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07080b]/85 pt-safe backdrop-blur-xl lg:hidden">
-            <div className="flex h-12 items-center justify-between gap-2 px-4">
+            <div className="flex h-14 items-center justify-between gap-2 px-4">
               {/* Left: Brand / Tab Title + Progress */}
               <div className="flex min-w-0 items-center gap-2">
                 {activeTab === 'today' && (
@@ -902,7 +902,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition active:scale-95"
+                  className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#8ba0ff]" />
                   <span>结账</span>
@@ -914,12 +914,12 @@ export function AppShell() {
                     setSettingsState({ open: true, focusEnglishUrl: false })
                   }
                   aria-label="打开设置"
-                  className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.04] text-[#8e97aa] transition hover:bg-white/[0.08] hover:text-[#f7f8fb] active:scale-95"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-white/[0.04] text-[#8e97aa] transition hover:bg-white/[0.08] hover:text-[#f7f8fb] active:scale-95"
                 >
                   <Settings className="h-4 w-4" />
                   {(syncHasError || syncHasOk) && (
                     <span
-                      className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
+                      className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
                         syncHasError ? 'bg-[#f87171]' : 'bg-[#34d399]'
                       }`}
                     />
@@ -1114,9 +1114,9 @@ export function AppShell() {
                                       }}
                                       title={`开始${meta.shortLabel}专注`}
                                       aria-label={`开始${meta.shortLabel}专注`}
-                                      className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] text-[#8e97aa] transition hover:bg-[#5e72eb] hover:text-white"
+                                      className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/[0.05] text-[#8e97aa] transition hover:bg-[#5e72eb] hover:text-white sm:h-6 sm:w-6 sm:rounded-md"
                                     >
-                                      <Play className="h-2.5 w-2.5 fill-current" />
+                                      <Play className="h-3.5 w-3.5 fill-current sm:h-2.5 sm:w-2.5" />
                                     </button>
                                   )}
                                   <ArrowUpRight className="h-3.5 w-3.5 text-[#525b6e] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#a5b4fc]" />

@@ -203,7 +203,7 @@ export function MultiDeckPromptBuilder({
                 key={num}
                 type="button"
                 onClick={() => setTargetCount(num)}
-                className={`h-8 min-w-[40px] rounded-md px-2 font-mono text-xs font-medium tabular-nums transition ${
+                className={`h-10 min-w-[42px] rounded-md px-2 font-mono text-xs font-medium tabular-nums transition sm:h-8 sm:min-w-[40px] ${
                   targetCount === num
                     ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#646e82] hover:text-[#e2e6f0]'
@@ -217,7 +217,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => setDueOnly((v) => !v)}
-            className={`h-9 rounded-lg px-3 text-xs font-medium transition ${
+            className={`h-10 rounded-lg px-3 text-xs font-medium transition sm:h-9 ${
               dueOnly
                 ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
                 : 'btn-secondary text-[#9aa3b5]'
@@ -282,7 +282,7 @@ export function MultiDeckPromptBuilder({
             type="button"
             disabled={cards.length === 0}
             onClick={() => setShuffleSeed((s) => s + 1)}
-            className="btn-secondary inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition active:scale-95 disabled:opacity-35"
+            className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-95 disabled:opacity-35 sm:h-7 sm:rounded-md sm:px-2.5 sm:text-[11px]"
           >
             <Shuffle className="h-3 w-3 text-[#8ba0ff]" />
             <span>换一批</span>
@@ -324,8 +324,9 @@ export function MultiDeckPromptBuilder({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
             type="button"
+            disabled={drawnWords.length === 0}
             onClick={() => void handleCopyPrompt()}
-            className="btn-secondary inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] sm:w-auto"
+            className="btn-secondary inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto"
           >
             {copied ? (
               <>
@@ -343,7 +344,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => onOpenCheckout('english')}
-            className="btn-secondary inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition active:scale-[0.98] sm:w-auto"
+            className="btn-secondary inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition active:scale-[0.98] sm:h-9 sm:w-auto"
           >
             <ReceiptText className="h-3.5 w-3.5" />
             <span>练完结账</span>
@@ -353,7 +354,7 @@ export function MultiDeckPromptBuilder({
         <button
           type="button"
           onClick={() => setPreviewOpen((v) => !v)}
-          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[#8e97aa] transition hover:bg-white/[0.05] hover:text-[#f7f8fb] sm:justify-end"
+          className="inline-flex h-10 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[#8e97aa] transition hover:bg-white/[0.05] hover:text-[#f7f8fb] sm:h-8 sm:justify-end sm:text-[11px]"
         >
           <span>{previewOpen ? '收起预览' : '预览提示词'}</span>
           {previewOpen ? (

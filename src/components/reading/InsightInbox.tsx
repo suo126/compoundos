@@ -285,7 +285,7 @@ export function InsightInbox({
           <button
             type="button"
             onClick={toggleSelectAll}
-            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
+            className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
           >
             {allSelected ? (
               <CheckSquare className="h-3.5 w-3.5 text-[#8ba0ff]" />
@@ -313,7 +313,7 @@ export function InsightInbox({
                   key={opt.id}
                   type="button"
                   onClick={() => setSourceType(opt.id)}
-                  className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition ${
+                  className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:px-2.5 ${
                     active
                       ? INBOX_SOURCE_META[opt.id].pillActiveClass
                       : 'text-[#646e82] hover:text-[#e2e6f0]'
@@ -333,7 +333,7 @@ export function InsightInbox({
               onChange={(e) => setSourceTitle(e.target.value)}
               placeholder={currentSourceMeta.placeholderTitle}
               aria-label="书名或主题（选填）"
-              className="input-obsidian h-9 w-full rounded-xl px-3 pr-7 text-xs placeholder:text-[#646e82]"
+              className="input-obsidian h-10 w-full rounded-xl px-3 pr-7 text-xs placeholder:text-[#646e82] sm:h-9"
             />
             {sourceTitle && (
               <button
@@ -396,7 +396,7 @@ export function InsightInbox({
             <button
               type="button"
               onClick={() => void handleQuickPaste()}
-              className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition"
+              className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
             >
               <ClipboardPaste className="h-3.5 w-3.5 text-[#9aa3b5]" />
               <span>一键粘贴</span>
@@ -409,7 +409,7 @@ export function InsightInbox({
           <button
             type="submit"
             disabled={submitting || !content.trim()}
-            className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:h-9"
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

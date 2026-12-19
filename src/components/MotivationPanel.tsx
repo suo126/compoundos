@@ -200,7 +200,7 @@ export function MotivationPanel({
         <button
           type="button"
           onClick={onOpenQuickLoot}
-          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition active:scale-95"
+          className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95 sm:h-7 sm:rounded-md sm:px-2.5"
         >
           <Plus className="h-3.5 w-3.5 text-[#8ba0ff]" />
           <span>快记</span>

@@ -253,57 +253,55 @@ export function PitfallMuseum({
           </div>
         </div>
 
-        {/* Horizontal Scrollable Tag Filter Bar */}
+        {/* Wrap-Friendly Tag Filter Bar — Zero Clipping on 375px */}
         <div
           role="tablist"
           aria-label="高频标签筛选"
-          className="min-w-0 overflow-x-auto pb-1"
+          className="flex flex-wrap items-center gap-1.5"
         >
-          <div className="flex w-max items-center gap-1.5">
-            {tagPills.presets.map((tag) => {
-              const active =
-                (tag === '全部' && (!selectedTag || selectedTag === '全部')) ||
-                selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectTag(tag === '全部' ? '' : tag)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition ${
-                    active
-                      ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#f7f8fb]'
-                      : 'border border-white/[0.06] bg-white/[0.025] text-[#8e97aa] hover:bg-white/[0.05] hover:text-[#f7f8fb]'
-                  }`}
-                >
-                  {tag !== '全部' && <Tag className="h-3 w-3 opacity-70" />}
-                  <span>{tag}</span>
-                </button>
-              );
-            })}
+          {tagPills.presets.map((tag) => {
+            const active =
+              (tag === '全部' && (!selectedTag || selectedTag === '全部')) ||
+              selectedTag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectTag(tag === '全部' ? '' : tag)}
+                className={`inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5 ${
+                  active
+                    ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#f7f8fb]'
+                    : 'border border-white/[0.06] bg-white/[0.025] text-[#8e97aa] hover:bg-white/[0.05] hover:text-[#f7f8fb]'
+                }`}
+              >
+                {tag !== '全部' && <Tag className="h-3 w-3 opacity-70" />}
+                <span>{tag}</span>
+              </button>
+            );
+          })}
 
-            {tagPills.extras.map(({ tag, count }) => {
-              const active = selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectTag(active ? '' : tag)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition ${
-                    active
-                      ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
-                      : 'border border-white/[0.06] bg-white/[0.025] text-[#8e97aa] hover:bg-white/[0.05] hover:text-[#f7f8fb]'
-                  }`}
-                >
-                  <span>#{tag}</span>
-                  <span className="font-mono text-[10px] tabular-nums opacity-65">{count}</span>
-                </button>
-              );
-            })}
-          </div>
+          {tagPills.extras.map(({ tag, count }) => {
+            const active = selectedTag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectTag(active ? '' : tag)}
+                className={`inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5 ${
+                  active
+                    ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
+                    : 'border border-white/[0.06] bg-white/[0.025] text-[#8e97aa] hover:bg-white/[0.05] hover:text-[#f7f8fb]'
+                }`}
+              >
+                <span>#{tag}</span>
+                <span className="font-mono text-[10px] tabular-nums opacity-65">{count}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -333,7 +331,7 @@ export function PitfallMuseum({
                   onSearchQueryChange('');
                   onSelectTag('');
                 }}
-                className="btn-secondary mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition"
+                className="btn-secondary mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition sm:h-8 sm:px-3"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>重置筛选</span>
@@ -354,15 +352,15 @@ export function PitfallMuseum({
                 <button
                   type="button"
                   onClick={onOpenHistoryImport}
-                  className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition"
+                  className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#f7f8fb] transition sm:h-9"
                 >
-                  <Upload className="h-3.5 w-3.5" />
+                  <Upload className="h-3.5 w-3.5 text-[#8ba0ff]" />
                   <span>批量导入旧聊天</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenCheckout}
-                  className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition"
+                  className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition sm:h-9"
                 >
                   <ReceiptText className="h-3.5 w-3.5 text-[#8e97aa]" />
                   <span>编程结账入库</span>

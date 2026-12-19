@@ -395,7 +395,7 @@ export function getPillarMetricDisplay(
     }
     return {
       primaryValue: '0',
-      primaryUnit: `/${target}${meta.targetSuffix}`,
+      primaryUnit: ' 组',
       secondaryText: '待开练',
       barPercent: 0,
       completed: false,
