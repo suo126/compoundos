@@ -428,7 +428,7 @@ export function FitnessTab({
         }
 
         onToast('已删除该条训练记录');
-        await fetchOverview(true);
+        await Promise.all([fetchOverview(true), Promise.resolve(onRefresh())]);
       } catch {
         onToast('网络异常，删除失败');
       }

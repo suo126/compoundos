@@ -7,6 +7,7 @@ import {
   type TodayLootReceipt,
 } from '@/types/compound';
 import { parseCheckoutText } from '@/lib/parser';
+import { compareAttemptForPR } from '@/components/fitness/fitness-meta';
 
 // ============================================================================
 // Display Timezone (Unified Asia/Singapore — UTC+8)
@@ -478,11 +479,50 @@ function extractNonRedundantSubtitle(
   return cleanSummary;
 }
 
+interface LiftAttemptScore {
+  weightKg: number;
+  reps: number;
+}
+
+function parseLiftDisplayScore(liftDisplay: string | null): LiftAttemptScore | null {
+  if (!liftDisplay) return null;
+  const match = liftDisplay.match(/^(?:自重|([\d.]+)\s*kg)\s*[×x]\s*(\d+)$/i);
+  if (!match) return null;
+  const weightKg = match[1] ? Number(match[1]) : 0;
+  const reps = Number(match[2]);
+  if (!Number.isFinite(weightKg) || !Number.isFinite(reps) || reps <= 0) return null;
+  return { weightKg, reps };
+}
+
+/**
+ * 判断候选组是否优于当前最佳组：按 Epley 估算 1RM 最高，平局取更重重量，再比次数。
+ */
+function isBetterLiftAttempt(
+  candidate: LiftAttemptScore | null,
+  incumbent: LiftAttemptScore | null,
+): boolean {
+  if (!candidate) return false;
+  if (!incumbent) return true;
+  return (
+    compareAttemptForPR(
+      { weight_kg: candidate.weightKg, reps: candidate.reps },
+      { weight_kg: incumbent.weightKg, reps: incumbent.reps },
+    ) > 0
+  );
+}
+
 /**
  * 将今日战利品流水去重并按相同动作/条目适度折叠，消灭标题副标题重复与刷屏噪音。
  */
 export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootRow[] {
-  const groups = new Map<string, GroupedLootRow & { fitnessSets: number; bestLift: string | null }>();
+  const groups = new Map<
+    string,
+    GroupedLootRow & {
+      fitnessSets: number;
+      bestLift: string | null;
+      bestLiftScore: LiftAttemptScore | null;
+    }
+  >();
   const order: string[] = [];
 
   for (const item of items) {
@@ -495,6 +535,7 @@ export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootR
         const setDescriptor = [parsed.liftDisplay, parsed.est1Rm ? `1RM ${parsed.est1Rm}` : null]
           .filter(Boolean)
           .join(' · ');
+        const liftScore = parseLiftDisplayScore(parsed.liftDisplay);
 
         if (!existing) {
           order.push(key);
@@ -511,6 +552,7 @@ export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootR
             items: [item],
             fitnessSets: parsed.setsCount,
             bestLift: parsed.liftDisplay,
+            bestLiftScore: liftScore,
           });
         } else {
           existing.items.push(item);
@@ -518,8 +560,13 @@ export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootR
           existing.fitnessSets += parsed.setsCount;
           existing.isPr = existing.isPr || parsed.isPr;
           existing.countLabel = `${existing.fitnessSets} 组`;
-          if (!existing.bestLift && parsed.liftDisplay) {
+          if (isBetterLiftAttempt(liftScore, existing.bestLiftScore)) {
             existing.bestLift = parsed.liftDisplay;
+            existing.bestLiftScore = liftScore;
+            existing.subtitle = setDescriptor || parsed.extraNote || existing.subtitle;
+          } else if (!existing.bestLift && parsed.liftDisplay) {
+            existing.bestLift = parsed.liftDisplay;
+            existing.bestLiftScore = liftScore;
             existing.subtitle = setDescriptor || existing.subtitle;
           }
           if (!existing.notionUrl && item.notion_url) {
@@ -550,6 +597,7 @@ export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootR
         items: [item],
         fitnessSets: 0,
         bestLift: null,
+        bestLiftScore: null,
       });
     } else {
       existing.items.push(item);

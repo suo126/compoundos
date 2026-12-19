@@ -288,7 +288,7 @@ export async function POST(request: NextRequest) {
 
 /**
  * DELETE /api/fitness/log?id=<uuid> (同时兼容 JSON body { id })
- * 删除误记的某条训练记录。
+ * 删除误记的某条训练记录，并同步清理由该记录生成的 daily_logs 战利品，回退对应 XP。
  */
 export async function DELETE(request: NextRequest) {
   const authError = requireAuth(request);
@@ -324,6 +324,62 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    // 1) 先读取训练记录，拿到 log_date 与动作名以严格匹配 daily_logs
+    const { data: existingWorkout, error: fetchError } = await supabase
+      .from('workout_logs')
+      .select('id, log_date, exercise_name')
+      .eq('id', parsedId.data)
+      .maybeSingle<{ id: string; log_date: string; exercise_name: string }>();
+
+    if (fetchError) {
+      throw new Error(`查询 workout_logs 失败: ${fetchError.message}`);
+    }
+
+    if (!existingWorkout) {
+      return NextResponse.json<ApiErrorResponse>(
+        { ok: false, error: '未找到该条训练记录或已被删除', code: 'NOT_FOUND' },
+        { status: 404 },
+      );
+    }
+
+    // 2) 查找同一条训练记录生成的 daily_logs（只按 raw_payload.workout_log_id 严格匹配）
+    const { data: linkedLogRows, error: linkedError } = await supabase
+      .from('daily_logs')
+      .select('id, log_date, pillar, xp_earned, raw_payload')
+      .eq('pillar', 'fitness')
+      .eq('log_date', existingWorkout.log_date)
+      .eq('raw_payload->>workout_log_id', parsedId.data);
+
+    if (linkedError) {
+      throw new Error(`查询关联战利品失败: ${linkedError.message}`);
+    }
+
+    const normalizedWorkoutKey = normalizeExerciseKey(existingWorkout.exercise_name);
+    const linkedLogs = (linkedLogRows ?? []).filter(
+      (row) => {
+        const payload = row.raw_payload as Record<string, unknown> | null;
+        if (!payload || payload.source !== 'v2_fitness_log') return false;
+        if (String(payload.workout_log_id ?? '') !== parsedId.data) return false;
+        return normalizeExerciseKey(String(payload.exercise_name ?? '')) === normalizedWorkoutKey;
+      },
+    );
+
+    // 3) 先删除关联 daily_logs，避免遗留孤儿战利品导致首页与健身页组数不一致
+    const linkedIds = linkedLogs.map((row) => String(row.id));
+    let removedXp = 0;
+    if (linkedIds.length > 0) {
+      const { error: linkedDeleteError } = await supabase
+        .from('daily_logs')
+        .delete()
+        .in('id', linkedIds);
+
+      if (linkedDeleteError) {
+        throw new Error(`删除关联战利品失败: ${linkedDeleteError.message}`);
+      }
+      removedXp = linkedLogs.reduce((sum, row) => sum + (Number(row.xp_earned) || 0), 0);
+    }
+
+    // 4) 删除 workout_logs 主记录
     const { data: deleted, error } = await supabase
       .from('workout_logs')
       .delete()
@@ -340,6 +396,31 @@ export async function DELETE(request: NextRequest) {
         { ok: false, error: '未找到该条训练记录或已被删除', code: 'NOT_FOUND' },
         { status: 404 },
       );
+    }
+
+    // 5) 回退被删战利品对应的 user_stats.total_xp（与 daily_logs/focus_sessions 汇总口径保持一致）
+    if (removedXp > 0) {
+      const { data: statsRow, error: statsReadError } = await supabase
+        .from('user_stats')
+        .select('total_xp')
+        .eq('id', 1)
+        .maybeSingle<{ total_xp: number }>();
+
+      if (statsReadError) {
+        throw new Error(`读取 user_stats 失败: ${statsReadError.message}`);
+      }
+
+      if (statsRow) {
+        const nextTotalXp = Math.max(0, (Number(statsRow.total_xp) || 0) - removedXp);
+        const { error: statsUpdateError } = await supabase
+          .from('user_stats')
+          .update({ total_xp: nextTotalXp })
+          .eq('id', 1);
+
+        if (statsUpdateError) {
+          throw new Error(`回退 user_stats XP 失败: ${statsUpdateError.message}`);
+        }
+      }
     }
 
     return NextResponse.json<DeleteWorkoutLogResponse>({
