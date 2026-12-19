@@ -712,7 +712,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 // ============================================================================
-// Web Audio Gentle Chime (Zero external audio files)
+// Web Audio Precision Chime (iOS Safari Safe Single-Context + Silent Unlock)
 // ============================================================================
 
 let sharedAudioCtx: AudioContext | null = null;
@@ -724,83 +724,189 @@ function getAudioContext(): AudioContext | null {
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedAudioCtx) {
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
     sharedAudioCtx = new AudioCtx();
   }
   return sharedAudioCtx;
 }
 
 /**
- * Call inside a user gesture (e.g., Start Pomodoro click) so mobile browsers
- * unlock Web Audio for later completion chimes.
+ * 必须在用户手势（如点击「开始」或「试听」）内**同步**调用：
+ * 1. 创建/复用单例 AudioContext；
+ * 2. 同步调用 resume()；
+ * 3. 播放 1ms 静音 buffer 完成 iOS Safari AudioContext 解锁。
  */
 export function primeAudioContext(): void {
   try {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
+    if (!ctx) return;
+
+    if (ctx.state === 'suspended') {
       void ctx.resume();
     }
+
+    // 1ms silent buffer unlock required by iOS Safari
+    const frameCount = Math.max(1, Math.round(ctx.sampleRate * 0.001));
+    const silentBuffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+    const source = ctx.createBufferSource();
+    source.buffer = silentBuffer;
+    source.connect(ctx.destination);
+    source.start(0);
   } catch {
     // Ignore audio context restriction errors
   }
 }
 
 /**
- * Plays a warm, restrained harmonic bell chord (C5 -> E5 -> G5 -> C6).
+ * 页面从后台切回可见或重新获得焦点时尝试恢复 AudioContext。
  */
-export function playGentleChime(): void {
+export function resumeAudioContextIfNeeded(): void {
   try {
+    if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+      void sharedAudioCtx.resume();
+    }
+  } catch {
+    // Ignore resume errors
+  }
+}
+
+/**
+ * 兼容振动反馈（Android / 支持 Vibration API 的设备）。
+ */
+export function triggerTimerVibration(): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([200, 100, 200]);
+    }
+  } catch {
+    // Ignore unsupported vibration errors
+  }
+}
+
+function scheduleMultiToneChime(ctx: AudioContext): void {
+  const now = ctx.currentTime + 0.02;
+
+  // 3 声清晰上行和弦提示音（D5 -> F#5 -> A5+D6，总时长约 1.65s，gain 0.34~0.44）
+  const pulses = [
+    {
+      freq: 587.33, // D5
+      harmonicFreq: 1174.66, // D6
+      delay: 0.0,
+      duration: 0.46,
+      gain: 0.34,
+    },
+    {
+      freq: 739.99, // F#5
+      harmonicFreq: 1479.98, // F#6
+      delay: 0.38,
+      duration: 0.5,
+      gain: 0.38,
+    },
+    {
+      freq: 880.0, // A5
+      harmonicFreq: 1760.0, // A6
+      delay: 0.78,
+      duration: 0.85,
+      gain: 0.44,
+    },
+    {
+      freq: 1174.66, // D6 shimmer resolving chord
+      harmonicFreq: 2349.32,
+      delay: 0.86,
+      duration: 0.8,
+      gain: 0.22,
+    },
+  ];
+
+  // Master limiter/compressor prevents clipping while keeping chime loud & clear
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.92, now);
+
+  if (typeof ctx.createDynamicsCompressor === 'function') {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-10, now);
+    comp.knee.setValueAtTime(12, now);
+    comp.ratio.setValueAtTime(4, now);
+    comp.attack.setValueAtTime(0.005, now);
+    comp.release.setValueAtTime(0.15, now);
+    masterGain.connect(comp);
+    comp.connect(ctx.destination);
+  } else {
+    masterGain.connect(ctx.destination);
+  }
+
+  for (const pulse of pulses) {
+    const startAt = now + pulse.delay;
+    const endAt = startAt + pulse.duration;
+
+    const osc = ctx.createOscillator();
+    const harmonic = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+    const harmonicGain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(pulse.freq, startAt);
+
+    harmonic.type = 'triangle';
+    harmonic.frequency.setValueAtTime(pulse.harmonicFreq, startAt);
+    harmonicGain.gain.setValueAtTime(0.28, startAt);
+
+    noteGain.gain.setValueAtTime(0.0001, startAt);
+    noteGain.gain.linearRampToValueAtTime(pulse.gain, startAt + 0.018);
+    noteGain.gain.exponentialRampToValueAtTime(pulse.gain * 0.45, startAt + pulse.duration * 0.45);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+    osc.connect(noteGain);
+    harmonic.connect(harmonicGain);
+    harmonicGain.connect(noteGain);
+    noteGain.connect(masterGain);
+
+    osc.start(startAt);
+    harmonic.start(startAt);
+    osc.stop(endAt + 0.04);
+    harmonic.stop(endAt + 0.04);
+  }
+}
+
+/**
+ * 播放清晰悦耳的多音提示铃声（约 1.65s，正弦 + 三角谐波，支持 iOS 异步恢复）。
+ */
+export function playGentleChime(options?: { userGesture?: boolean }): void {
+  try {
+    if (options?.userGesture) {
+      primeAudioContext();
+    }
     const ctx = getAudioContext();
     if (!ctx) return;
+
     if (ctx.state === 'suspended') {
-      void ctx.resume();
+      const resumePromise = ctx.resume();
+      if (options?.userGesture) {
+        scheduleMultiToneChime(ctx);
+      } else {
+        void resumePromise
+          .then(() => {
+            scheduleMultiToneChime(ctx);
+          })
+          .catch(() => {
+            // Audio blocked by browser policy
+          });
+      }
+      return;
     }
 
-    const now = ctx.currentTime;
-    const notes = [
-      { freq: 523.25, delay: 0.0, duration: 1.1, gain: 0.09 },
-      { freq: 659.25, delay: 0.14, duration: 1.15, gain: 0.08 },
-      { freq: 783.99, delay: 0.28, duration: 1.25, gain: 0.075 },
-      { freq: 1046.5, delay: 0.44, duration: 1.6, gain: 0.07 },
-    ];
-
-    for (const note of notes) {
-      const osc = ctx.createOscillator();
-      const harmonic = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note.freq, now + note.delay);
-
-      harmonic.type = 'triangle';
-      harmonic.frequency.setValueAtTime(note.freq * 2, now + note.delay);
-
-      const harmonicGain = ctx.createGain();
-      harmonicGain.gain.setValueAtTime(0.18, now + note.delay);
-
-      gainNode.gain.setValueAtTime(0.0001, now + note.delay);
-      gainNode.gain.exponentialRampToValueAtTime(
-        note.gain,
-        now + note.delay + 0.035,
-      );
-      gainNode.gain.exponentialRampToValueAtTime(
-        0.0001,
-        now + note.delay + note.duration,
-      );
-
-      osc.connect(gainNode);
-      harmonic.connect(harmonicGain);
-      harmonicGain.connect(gainNode);
-      gainNode.connect(ctx.destination);
-
-      osc.start(now + note.delay);
-      harmonic.start(now + note.delay);
-      osc.stop(now + note.delay + note.duration + 0.05);
-      harmonic.stop(now + note.delay + note.duration + 0.05);
-    }
+    scheduleMultiToneChime(ctx);
   } catch {
     // Gracefully skip audio on unsupported environments
   }
+}
+
+/**
+ * 「试听提示音」按钮专用：在用户手势内同步解锁并立即播放完整提示音 + 轻震动。
+ */
+export function testTimerChime(): void {
+  playGentleChime({ userGesture: true });
+  triggerTimerVibration();
 }
 
 // ============================================================================
@@ -810,6 +916,9 @@ export function playGentleChime(): void {
 export interface ParsedCheckoutResult {
   ok: true;
   payload: CheckoutPayload;
+  durationMinutes?: number;
+  chapter?: string;
+  sourceName?: string;
 }
 
 export interface ParsedCheckoutError {
@@ -825,7 +934,13 @@ export function parseGeminiCheckoutJson(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error };
   }
-  return { ok: true, payload: parsed.data };
+  return {
+    ok: true,
+    payload: parsed.data,
+    durationMinutes: parsed.extractedDurationMinutes,
+    chapter: parsed.extractedChapter,
+    sourceName: parsed.extractedSourceName,
+  };
 }
 
 export function isValidHttpUrl(raw: string): boolean {

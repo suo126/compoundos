@@ -1,25 +1,41 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   BookMarked,
   BookOpen,
   BookPlus,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Loader2,
+  NotebookPen,
   Pencil,
   Play,
+  Plus,
   RotateCcw,
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { ApiErrorResponse, BookItem, BookStatus } from '@/types/compound';
+import type {
+  ApiErrorResponse,
+  BookItem,
+  BookStatus,
+  CheckoutResponse,
+  SyncStatus,
+} from '@/types/compound';
+import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
   BOOK_STATUS_META,
   computeBookProgressPercent,
   formatCompactTimestamp,
+  normalizeBookKey,
+  saveLocalBookChapter,
+  suggestNextChapterLabel,
+  type BookChapterSnapshot,
   type PatchBookExtendedResponse,
 } from './types';
 
@@ -28,16 +44,22 @@ type ShelfFilter = 'reading' | 'wishlist' | 'finished' | 'all';
 
 interface BookshelfSectionProps {
   books: BookItem[];
+  bookChapters: Record<string, BookChapterSnapshot>;
   loading: boolean;
   onAddBook: () => void;
   onEditBook: (book: BookItem) => void;
   onBookUpdated: (res: PatchBookExtendedResponse) => void;
+  onChapterLogged: (
+    snapshot: BookChapterSnapshot,
+    res: CheckoutResponse,
+  ) => void;
+  onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
   onToast: (msg: string, xp?: number) => void;
 }
 
 // ============================================================================
-// Touch-Friendly Directional-Lock Progress Slider (Never Fights Mobile Scroll)
+// Touch-Friendly Directional-Lock Progress Slider (Optional Page Track)
 // ============================================================================
 
 interface BookProgressSliderProps {
@@ -82,7 +104,10 @@ function BookProgressSlider({
       const snappedPct = Math.round(ratio * 100);
       if (snappedPct >= 100) return safeTotal;
       if (snappedPct <= 0) return 0;
-      return Math.max(1, Math.min(safeTotal - 1, Math.round((snappedPct / 100) * safeTotal)));
+      return Math.max(
+        1,
+        Math.min(safeTotal - 1, Math.round((snappedPct / 100) * safeTotal)),
+      );
     }
     return Math.round(ratio * safeTotal);
   }
@@ -122,7 +147,6 @@ function BookProgressSlider({
 
     if (g.mode === 'pending') {
       if (dy > 8 && dy > dx * 1.1) {
-        // 判定为竖向页面滚动，让浏览器原生 pan-y 接管，不抢滚动
         g.mode = 'scrolling';
         g.moved = true;
         return;
@@ -147,11 +171,13 @@ function BookProgressSlider({
     }
   }
 
-  function finishPointer(e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) {
+  function finishPointer(
+    e: React.PointerEvent<HTMLDivElement>,
+    cancelled: boolean,
+  ) {
     const g = gestureRef.current;
     if (!g || g.pointerId !== e.pointerId) return;
 
-    // 移动端轻点进度条（未滑动也没有竖滚）：直接跳至点击位置
     if (!cancelled && g.mode === 'pending' && !g.moved && !disabled) {
       onChangePage(pageFromClientX(e.clientX));
     }
@@ -210,12 +236,12 @@ function BookProgressSlider({
         : 'left-1/2 -translate-x-1/2';
 
   return (
-    <div className="relative px-2.5 py-1">
+    <div className="relative px-2 py-0.5">
       <div
         ref={trackRef}
         role="slider"
         tabIndex={disabled ? -1 : 0}
-        aria-label="拖拽更新阅读进度"
+        aria-label="拖拽更新选填页码进度"
         aria-valuemin={0}
         aria-valuemax={safeTotal}
         aria-valuenow={draftPage}
@@ -225,11 +251,9 @@ function BookProgressSlider({
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
         onKeyDown={handleKeyDown}
-        className="group relative flex h-10 w-full cursor-pointer touch-pan-y select-none items-center focus:outline-none"
+        className="group relative flex h-9 w-full cursor-pointer touch-pan-y select-none items-center focus:outline-none"
       >
-        {/* Background Rail */}
         <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
-          {/* Base Saved Fill */}
           <div
             className={`progress-fill absolute inset-y-0 left-0 rounded-full transition-[width] ${
               dragging ? 'duration-0' : 'duration-150'
@@ -237,7 +261,6 @@ function BookProgressSlider({
             style={{ width: `${baseFillWidth}%` }}
           />
 
-          {/* Newly Advanced Gain Segment */}
           {gainWidth > 0 && (
             <div
               className={`absolute inset-y-0 rounded-r-full bg-[#f7dca8] transition-[width] ${
@@ -251,14 +274,12 @@ function BookProgressSlider({
           )}
         </div>
 
-        {/* Thumb Handle */}
         <div
           className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-transform ${
             dragging ? 'scale-110 duration-0' : 'duration-150 group-hover:scale-105'
           }`}
           style={{ left: `${draftPct}%` }}
         >
-          {/* Floating Dragging Bubble */}
           {dragging && (
             <div
               className={`surface-elevated absolute -top-9 whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#f2f3f5] ${bubbleAlignClass}`}
@@ -282,29 +303,49 @@ function BookProgressSlider({
 }
 
 // ============================================================================
-// Single Horizontal Book Card
+// Single Horizontal Book Card (Chapter & Key Takeaway First, Pages Optional)
 // ============================================================================
 
 interface BookRowCardProps {
   book: BookItem;
+  chapterInfo: BookChapterSnapshot | null;
   onEdit: (book: BookItem) => void;
   onUpdated: (res: PatchBookExtendedResponse) => void;
+  onChapterLogged: (
+    snapshot: BookChapterSnapshot,
+    res: CheckoutResponse,
+  ) => void;
+  onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
   onToast: (msg: string, xp?: number) => void;
 }
 
 function BookRowCard({
   book,
+  chapterInfo,
   onEdit,
   onUpdated,
+  onChapterLogged,
+  onCopyChapterPrompt,
   onUnauthorized,
   onToast,
 }: BookRowCardProps) {
+  // Primary: Chapter + Takeaway inline logger
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [chapterInput, setChapterInput] = useState('');
+  const [takeawayInput, setTakeawayInput] = useState('');
+  const [optionalMinutesInput, setOptionalMinutesInput] = useState('');
+  const [optionalPageInput, setOptionalPageInput] = useState('');
+  const [submittingChapter, setSubmittingChapter] = useState(false);
+  const [lastSyncStatus, setLastSyncStatus] = useState<SyncStatus | null>(null);
+  const takeawayRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Secondary: Optional Page Progress Controls
+  const [showPageSlider, setShowPageSlider] = useState(false);
   const [draftPage, setDraftPage] = useState<number>(book.current_page);
   const [unitMode, setUnitMode] = useState<InputUnitMode>('page');
-  const [saving, setSaving] = useState(false);
+  const [savingPage, setSavingPage] = useState(false);
 
-  // Sync draft when server value changes externally (e.g., edit modal saved)
   const [trackedSavedPage, setTrackedSavedPage] = useState(book.current_page);
   const [trackedTotalPages, setTrackedTotalPages] = useState(book.total_pages);
   if (
@@ -319,13 +360,163 @@ function BookRowCard({
   const safeTotal = Math.max(1, book.total_pages);
   const draftPct = computeBookProgressPercent(draftPage, safeTotal);
   const deltaPages = draftPage - book.current_page;
-  const hasChanges = draftPage !== book.current_page;
+  const hasPageChanges = draftPage !== book.current_page;
   const willFinish =
     deltaPages > 0 && draftPage >= safeTotal && book.status !== 'finished';
-  const expectedXp =
+  const expectedPageXp =
     deltaPages > 0
       ? BOOK_PROGRESS_XP + (willFinish ? BOOK_FINISHED_BONUS_XP : 0)
       : 0;
+
+  function openChapterComposer(prefillChapter: string) {
+    setChapterInput(prefillChapter);
+    setOptionalPageInput('');
+    setComposerOpen(true);
+    setLastSyncStatus(null);
+    window.setTimeout(() => {
+      takeawayRef.current?.focus();
+    }, 60);
+  }
+
+  function handleQuickNextChapter() {
+    const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
+    openChapterComposer(nextLabel);
+  }
+
+  function handleToggleTakeawayComposer() {
+    if (composerOpen) {
+      setComposerOpen(false);
+      return;
+    }
+    const defaultChapter = chapterInfo?.chapter || '第 1 章';
+    openChapterComposer(defaultChapter);
+  }
+
+  async function handleSaveChapterLog(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (submittingChapter) return;
+
+    const cleanChapter = chapterInput.trim();
+    const cleanTakeaway = takeawayInput.trim();
+
+    if (!cleanChapter && !cleanTakeaway) {
+      onToast('请至少填写当前章节或 1–3 句核心收获');
+      return;
+    }
+
+    const parsedMins = optionalMinutesInput.trim()
+      ? Math.round(Number(optionalMinutesInput.trim()))
+      : undefined;
+    const validMinutes =
+      typeof parsedMins === 'number' &&
+      Number.isFinite(parsedMins) &&
+      parsedMins > 0
+        ? Math.min(600, parsedMins)
+        : undefined;
+
+    const parsedOptPage = optionalPageInput.trim()
+      ? Math.round(Number(optionalPageInput.trim()))
+      : undefined;
+    const validOptPage =
+      typeof parsedOptPage === 'number' &&
+      Number.isFinite(parsedOptPage) &&
+      parsedOptPage >= 0
+        ? Math.min(safeTotal, parsedOptPage)
+        : undefined;
+
+    const resolvedChapter = cleanChapter || chapterInfo?.chapter || '阅读进度';
+    const checkoutTitle = `《${book.title}》${resolvedChapter}`;
+    const lootSummary = cleanTakeaway || `推进至 ${resolvedChapter}`;
+    const tags = [
+      '阅读进度',
+      `book:${book.title}`,
+      `chapter:${resolvedChapter}`,
+      ...(book.category ? [book.category] : []),
+    ];
+    const extraNotes =
+      validOptPage !== undefined
+        ? `可选页码更新：第 ${validOptPage}/${safeTotal} 页`
+        : book.current_page > 0
+          ? `参考页码：第 ${book.current_page}/${safeTotal} 页`
+          : undefined;
+
+    setSubmittingChapter(true);
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'quick_loot',
+          pillar: 'reading',
+          title: checkoutTitle,
+          loot_summary: lootSummary,
+          duration_minutes: validMinutes,
+          tags,
+          notes: extraNotes,
+        }),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | CheckoutResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '保存本章收获失败，请稍后重试',
+        );
+        return;
+      }
+
+      // 若同时填了选填页码，静默更新 books.current_page（skip_activity_log 避免重复记账）
+      if (validOptPage !== undefined && validOptPage !== book.current_page) {
+        const patchRes = await fetch('/api/reading/books', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: book.id,
+            current_page: validOptPage,
+            skip_activity_log: true,
+          }),
+        });
+        if (patchRes.ok) {
+          const patchData = (await patchRes.json().catch(() => null)) as
+            | PatchBookExtendedResponse
+            | null;
+          if (patchData?.ok) {
+            onUpdated(patchData);
+          }
+        }
+      }
+
+      const snapshot: BookChapterSnapshot = {
+        book_title: book.title,
+        chapter: resolvedChapter,
+        summary: lootSummary,
+        updated_at: data.log.created_at || new Date().toISOString(),
+        log_id: data.log.id,
+      };
+      saveLocalBookChapter(snapshot);
+      setLastSyncStatus(data.sync_status);
+      setTakeawayInput('');
+      setOptionalMinutesInput('');
+      setOptionalPageInput('');
+      setComposerOpen(false);
+      onChapterLogged(snapshot, data);
+      onToast(`已记录《${book.title}》${resolvedChapter}`, data.xp_earned);
+    } catch {
+      onToast('网络异常，未能保存本章收获');
+    } finally {
+      setSubmittingChapter(false);
+    }
+  }
 
   function handleDirectValueChange(raw: string) {
     const trimmed = raw.trim();
@@ -344,7 +535,10 @@ function BookRowCard({
         setDraftPage(0);
       } else {
         setDraftPage(
-          Math.max(1, Math.min(safeTotal - 1, Math.round((clampedPct / 100) * safeTotal))),
+          Math.max(
+            1,
+            Math.min(safeTotal - 1, Math.round((clampedPct / 100) * safeTotal)),
+          ),
         );
       }
     } else {
@@ -359,7 +553,10 @@ function BookRowCard({
         setDraftPage(safeTotal);
       } else {
         setDraftPage(
-          Math.max(0, Math.min(safeTotal - 1, Math.round((nextPct / 100) * safeTotal))),
+          Math.max(
+            0,
+            Math.min(safeTotal - 1, Math.round((nextPct / 100) * safeTotal)),
+          ),
         );
       }
     } else {
@@ -368,8 +565,8 @@ function BookRowCard({
   }
 
   async function handleSaveProgress() {
-    if (!hasChanges || saving) return;
-    setSaving(true);
+    if (!hasPageChanges || savingPage) return;
+    setSavingPage(true);
 
     try {
       const res = await fetch('/api/reading/books', {
@@ -420,13 +617,13 @@ function BookRowCard({
     } catch {
       onToast('网络异常，未能保存阅读进度');
     } finally {
-      setSaving(false);
+      setSavingPage(false);
     }
   }
 
   async function handleStartReadingWishlist() {
-    if (saving) return;
-    setSaving(true);
+    if (savingPage) return;
+    setSavingPage(true);
     try {
       const res = await fetch('/api/reading/books', {
         method: 'PATCH',
@@ -445,9 +642,7 @@ function BookRowCard({
         | ApiErrorResponse
         | null;
       if (!res.ok || !data || !data.ok) {
-        onToast(
-          data && !data.ok && data.error ? data.error : '切换状态失败',
-        );
+        onToast(data && !data.ok && data.error ? data.error : '切换状态失败');
         return;
       }
       onUpdated(data);
@@ -455,20 +650,22 @@ function BookRowCard({
     } catch {
       onToast('网络异常，操作未完成');
     } finally {
-      setSaving(false);
+      setSavingPage(false);
     }
   }
 
   const statusMeta = BOOK_STATUS_META[book.status];
-  const isFinishedVisual = draftPct >= 100 || book.status === 'finished';
+  const hasRealPageProgress = book.current_page > 0 || book.total_pages !== 100;
 
   return (
     <article
       className={`surface-glass rounded-2xl p-4 transition sm:p-5 ${
-        hasChanges ? 'border-[#d99b43]/55 ring-1 ring-[#d99b43]/30' : ''
+        hasPageChanges || composerOpen
+          ? 'border-[#d99b43]/50 ring-1 ring-[#d99b43]/25'
+          : ''
       }`}
     >
-      {/* Top Row: Book Info + Large Percentage Readout */}
+      {/* Top Row: Book Identity + Chapter First Status + Edit */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -476,7 +673,7 @@ function BookRowCard({
               《{book.title}》
             </h3>
             {book.category && (
-              <span className="inline-flex shrink-0 items-center rounded-md border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#bcc2ce]">
+              <span className="inline-flex shrink-0 items-center rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#bcc2ce]">
                 {book.category}
               </span>
             )}
@@ -489,205 +686,358 @@ function BookRowCard({
             )}
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9aa0ad]">
-            {book.author ? (
-              <span className="truncate">{book.author}</span>
+          {/* Primary Chapter Readout (Backward-compatible with page-only books like 《影响力》 120/452) */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {chapterInfo?.chapter ? (
+              <span className="inline-flex items-center rounded-md border border-[#d99b43]/35 bg-[#d99b43]/14 px-2 py-0.5 font-medium text-[#f7dca8]">
+                {chapterInfo.chapter}
+              </span>
+            ) : hasRealPageProgress ? (
+              <span className="inline-flex items-center rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[#bcc2ce]">
+                第 ? 章 · {book.current_page}/{safeTotal} 页 · 页码选填
+              </span>
             ) : (
-              <span className="text-[#8e95a2]">未填写作者</span>
+              <span className="text-[#8e95a2]">未记章节 · 页码选填</span>
             )}
-            <span className="text-white/20">·</span>
-            <span className="text-xs tabular-nums text-[#9aa0ad]">
-              {hasChanges ? (
-                <>
-                  <span className="text-[#8e95a2]">{book.current_page}</span>
-                  <span className="mx-1 text-[#8e95a2]">→</span>
-                  <span className="font-semibold text-[#e5b15c]">
-                    {draftPage}
-                  </span>
-                  <span className="text-[#8e95a2]"> / {safeTotal} 页</span>
-                </>
-              ) : (
-                <>
-                  第 {book.current_page} / {safeTotal} 页
-                </>
-              )}
+
+            {book.author && (
+              <span className="truncate text-[#9aa0ad]">{book.author}</span>
+            )}
+
+            {chapterInfo?.chapter && hasRealPageProgress && (
+              <>
+                <span className="text-white/20">·</span>
+                <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
+                  {book.current_page}/{safeTotal} 页 ({draftPct}%)
+                </span>
+              </>
+            )}
+          </div>
+
+          {/* Latest Chapter Core Takeaway Preview */}
+          {chapterInfo?.summary && (
+            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#bcc2ce]">
+              {chapterInfo.summary}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onEdit(book)}
+          aria-label={`编辑《${book.title}》`}
+          title="编辑书籍信息"
+          className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#9aa0ad] transition sm:h-8 sm:w-8"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Primary Chapter-First Action Strip */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={handleQuickNextChapter}
+          title="章节号 +1 并记录本章核心收获"
+          className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg border-[#d99b43]/35 bg-[#d99b43]/12 px-3 text-xs font-semibold text-[#f7dca8] transition hover:bg-[#d99b43]/20 active:scale-[0.98] sm:h-8 sm:px-2.5"
+        >
+          <Plus className="h-3.5 w-3.5 text-[#e5b15c]" />
+          <span>+1 章</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleToggleTakeawayComposer}
+          aria-expanded={composerOpen}
+          className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#f2f3f5] transition active:scale-[0.98] sm:h-8"
+        >
+          <NotebookPen className="h-3.5 w-3.5 text-[#e5b15c]" />
+          <span>{composerOpen ? '收起记录' : '记本章收获'}</span>
+        </button>
+
+        {onCopyChapterPrompt && (
+          <button
+            type="button"
+            onClick={() => onCopyChapterPrompt(book, chapterInfo?.chapter)}
+            title="复制本章 Gemini 苏格拉底拷问提示词（含反例与应用追问）"
+            className="btn-tertiary inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition sm:h-8"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>拷问本章</span>
+          </button>
+        )}
+
+        {book.status === 'wishlist' && (
+          <button
+            type="button"
+            disabled={savingPage}
+            onClick={() => void handleStartReadingWishlist()}
+            className="btn-tertiary ml-auto inline-flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[#e5b15c] transition sm:h-8"
+          >
+            <Play className="h-3 w-3 fill-[#e5b15c]" />
+            <span>移入在读</span>
+          </button>
+        )}
+      </div>
+
+      {/* Inline Chapter + Key Takeaway Composer */}
+      {composerOpen && (
+        <form
+          onSubmit={(e) => void handleSaveChapterLog(e)}
+          className="mt-3 space-y-2.5 rounded-xl border border-white/[0.08] bg-[#0e1014] p-3.5"
+        >
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[#9aa0ad]">
+                当前章节 / 小节
+              </label>
+              <input
+                type="text"
+                value={chapterInput}
+                onChange={(e) => setChapterInput(e.target.value)}
+                placeholder="例如：第 3 章 承诺与一致"
+                maxLength={80}
+                className="input-obsidian h-9 w-full rounded-lg px-3 text-xs placeholder:text-[#8e95a2]/75"
+              />
+            </div>
+
+            <div className="flex items-end gap-1.5">
+              <div className="w-24">
+                <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                  专注(分·选填)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={600}
+                  value={optionalMinutesInput}
+                  onChange={(e) => setOptionalMinutesInput(e.target.value)}
+                  placeholder="如 25"
+                  className="input-obsidian h-9 w-full rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#8e95a2]/75"
+                />
+              </div>
+              <div className="w-24">
+                <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                  页码(选填)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={safeTotal}
+                  value={optionalPageInput}
+                  onChange={(e) => setOptionalPageInput(e.target.value)}
+                  placeholder={book.current_page > 0 ? `${book.current_page}` : '选填'}
+                  className="input-obsidian h-9 w-full rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#8e95a2]/75"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-[#9aa0ad]">
+              本章核心内容 / 收获（1–3 句）
+            </label>
+            <textarea
+              ref={takeawayRef}
+              rows={3}
+              value={takeawayInput}
+              onChange={(e) => setTakeawayInput(e.target.value)}
+              placeholder="例如：第 3 章 承诺与一致 —— 先给结论再讲理由，一旦人做出公开小承诺就会自动维持一致…"
+              maxLength={500}
+              className="input-obsidian w-full resize-none rounded-lg px-3 py-2 text-xs leading-relaxed placeholder:text-[#8e95a2]/75"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <span className="text-[11px] text-[#8e95a2]">
+              自动同步 Supabase · Notion · Sheets · Docs
             </span>
-            {deltaPages > 0 && (
-              <span className="rounded-md border border-[#d99b43]/35 bg-[#d99b43]/14 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#f7dca8]">
-                +{deltaPages}页
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setComposerOpen(false)}
+                className="btn-tertiary h-9 px-2.5 text-xs sm:h-8"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={submittingChapter}
+                className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 sm:h-8"
+              >
+                {submittingChapter ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                )}
+                <span>保存收获并同步</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Sync Badges feedback right after logging chapter takeaway */}
+      {lastSyncStatus && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#0e1014] px-3 py-2">
+          <span className="text-[11px] text-[#9aa0ad]">同步回执</span>
+          <SyncStatusBadges syncStatus={lastSyncStatus} variant="compact" />
+        </div>
+      )}
+
+      {/* Secondary Optional Page Progress Footer (+10页 / +25页 preserved + expandable slider) */}
+      <div className="mt-3.5 border-t border-white/[0.06] pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowPageSlider((v) => !v)}
+              className="btn-tertiary inline-flex h-8 items-center gap-1 rounded-md px-1.5 text-[11px] tabular-nums sm:h-7"
+            >
+              <span>
+                页码(选填):{' '}
+                {hasPageChanges ? (
+                  <span className="font-semibold text-[#e5b15c]">
+                    {book.current_page}→{draftPage}/{safeTotal}
+                  </span>
+                ) : (
+                  <span>
+                    {book.current_page}/{safeTotal} ({draftPct}%)
+                  </span>
+                )}
+              </span>
+              {showPageSlider ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+
+            {book.status !== 'finished' && draftPage < safeTotal && (
+              <div className="flex items-center gap-1">
+                {(unitMode === 'percent' ? [5, 10] : [10, 25]).map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    disabled={savingPage}
+                    onClick={() => bumpProgress(step)}
+                    className="btn-secondary inline-flex h-8 items-center rounded-md px-2 text-[11px] font-medium tabular-nums transition active:scale-95 disabled:opacity-40 sm:h-7"
+                  >
+                    +{step}
+                    {unitMode === 'percent' ? '%' : '页'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="ml-auto flex items-center gap-1.5">
+            {hasPageChanges ? (
+              <>
+                <button
+                  type="button"
+                  disabled={savingPage}
+                  onClick={() => setDraftPage(book.current_page)}
+                  aria-label="撤销页码修改"
+                  className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] text-[#9aa0ad] transition disabled:opacity-40 sm:h-7"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>撤销</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPage}
+                  onClick={() => void handleSaveProgress()}
+                  className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg border-[#d99b43]/40 bg-[#d99b43]/16 px-2.5 text-[11px] font-semibold text-[#f7dca8] transition active:scale-[0.98] disabled:opacity-50 sm:h-7"
+                >
+                  {savingPage ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : willFinish ? (
+                    <Trophy className="h-3 w-3" />
+                  ) : deltaPages > 0 ? (
+                    <Sparkles className="h-3 w-3" />
+                  ) : (
+                    <Check className="h-3 w-3" />
+                  )}
+                  <span>
+                    {willFinish
+                      ? `完读 +${expectedPageXp} XP`
+                      : deltaPages > 0
+                        ? `存页码 +${expectedPageXp} XP`
+                        : '存修正'}
+                  </span>
+                </button>
+              </>
+            ) : (
+              <span className="text-[11px] tabular-nums text-[#8e95a2]">
+                {book.status === 'finished'
+                  ? `已完读 · ${formatCompactTimestamp(book.updated_at)}`
+                  : chapterInfo?.updated_at
+                    ? `最近记于 ${formatCompactTimestamp(chapterInfo.updated_at)}`
+                    : `更新于 ${formatCompactTimestamp(book.updated_at)}`}
               </span>
             )}
           </div>
         </div>
 
-        {/* Big Percentage + Edit Icon */}
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="text-right">
-            <div
-              className={`text-2xl font-semibold leading-none tracking-tight tabular-nums sm:text-[28px] ${
-                hasChanges || isFinishedVisual
-                  ? 'text-[#e5b15c]'
-                  : 'text-[#f2f3f5]'
-              }`}
-            >
-              {draftPct}
-              <span className="ml-0.5 text-sm font-normal text-[#8e95a2]">%</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onEdit(book)}
-            aria-label={`编辑《${book.title}》`}
-            title="编辑书籍信息"
-            className="btn-secondary flex h-10 w-10 items-center justify-center rounded-lg text-[#9aa0ad] transition sm:h-8 sm:w-8"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Middle Row: Smooth Touch-Friendly Progress Slider */}
-      <div className="mt-2">
-        <BookProgressSlider
-          totalPages={safeTotal}
-          savedPage={book.current_page}
-          draftPage={draftPage}
-          unitMode={unitMode}
-          disabled={saving}
-          onChangePage={setDraftPage}
-        />
-      </div>
-
-      {/* Bottom Row: Unit Toggle + Quick Step Controls (Left) & Contextual Save CTA (Right) */}
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Page / Percent Mode + Quick Micro-Bumps */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Segmented unit switch */}
-          <div className="inline-flex items-center rounded-lg border border-white/[0.06] bg-[#080a0f]/80 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setUnitMode('page')}
-              className={`rounded-md px-2 py-0.5 font-medium transition ${
-                unitMode === 'page'
-                  ? 'bg-white/[0.1] text-[#f7f8fb]'
-                  : 'text-[#8e95a2] hover:text-[#f2f3f5]'
-              }`}
-            >
-              页数
-            </button>
-            <button
-              type="button"
-              onClick={() => setUnitMode('percent')}
-              className={`rounded-md px-2 py-0.5 font-medium transition ${
-                unitMode === 'percent'
-                  ? 'bg-white/[0.1] text-[#f7f8fb]'
-                  : 'text-[#8e95a2] hover:text-[#f2f3f5]'
-              }`}
-            >
-              %
-            </button>
-          </div>
-
-          {/* Direct numeric input */}
-          <div className="input-obsidian inline-flex h-7 items-center rounded-lg px-2">
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={unitMode === 'percent' ? 100 : safeTotal}
-              value={unitMode === 'percent' ? draftPct : draftPage}
-              onChange={(e) => handleDirectValueChange(e.target.value)}
-              aria-label={
-                unitMode === 'percent' ? '输入阅读百分比' : '输入当前页数'
-              }
-              className="w-11 bg-transparent text-right text-xs font-medium tabular-nums text-[#f7f8fb] focus:outline-none"
+        {/* Expandable Optional Page Slider & Exact Number Input */}
+        {showPageSlider && (
+          <div className="mt-2 space-y-2 rounded-lg border border-white/[0.06] bg-[#0e1014]/70 px-3 py-2">
+            <BookProgressSlider
+              totalPages={safeTotal}
+              savedPage={book.current_page}
+              draftPage={draftPage}
+              unitMode={unitMode}
+              disabled={savingPage}
+              onChangePage={setDraftPage}
             />
-            <span className="ml-1 text-[10px] tabular-nums text-[#8e95a2]">
-              {unitMode === 'percent' ? '%' : `/${safeTotal}`}
-            </span>
-          </div>
-
-          {/* Quick Bump Buttons */}
-          {book.status !== 'finished' && draftPage < safeTotal && (
-            <div className="flex items-center gap-1">
-              {(unitMode === 'percent' ? [5, 10] : [10, 25]).map((step) => (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-lg border border-white/[0.06] bg-[#0b0c0e] p-0.5 text-[11px]">
                 <button
-                  key={step}
                   type="button"
-                  disabled={saving}
-                  onClick={() => bumpProgress(step)}
-                  className="btn-secondary inline-flex h-7 items-center rounded-md px-2 text-[11px] font-medium tabular-nums transition active:scale-95 disabled:opacity-40"
+                  onClick={() => setUnitMode('page')}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    unitMode === 'page'
+                      ? 'bg-white/[0.1] text-[#f2f3f5]'
+                      : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+                  }`}
                 >
-                  +{step}
-                  {unitMode === 'percent' ? '%' : '页'}
+                  页数
                 </button>
-              ))}
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setUnitMode('percent')}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    unitMode === 'percent'
+                      ? 'bg-white/[0.1] text-[#f2f3f5]'
+                      : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+                  }`}
+                >
+                  %
+                </button>
+              </div>
 
-        {/* Right: Contextual Save Button or Quiet Status */}
-        <div className="ml-auto flex items-center gap-2">
-          {hasChanges ? (
-            <>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setDraftPage(book.current_page)}
-                aria-label="撤销进度拖动"
-                className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[#9aa3b5] transition disabled:opacity-40"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>撤销</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSaveProgress()}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 ${
-                  willFinish || deltaPages > 0
-                    ? 'btn-primary'
-                    : 'btn-secondary text-[#f7f8fb]'
-                }`}
-              >
-                {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : willFinish ? (
-                  <Trophy className="h-3.5 w-3.5" />
-                ) : deltaPages > 0 ? (
-                  <Sparkles className="h-3.5 w-3.5" />
-                ) : (
-                  <Check className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {willFinish
-                    ? `完读打卡 +${expectedXp} XP`
-                    : deltaPages > 0
-                      ? `保存进度 +${expectedXp} XP`
-                      : '保存修正'}
+              <div className="input-obsidian inline-flex h-7 items-center rounded-lg px-2">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={unitMode === 'percent' ? 100 : safeTotal}
+                  value={unitMode === 'percent' ? draftPct : draftPage}
+                  onChange={(e) => handleDirectValueChange(e.target.value)}
+                  aria-label={
+                    unitMode === 'percent' ? '输入阅读百分比' : '输入当前页数'
+                  }
+                  className="w-12 bg-transparent text-right text-xs font-medium tabular-nums text-[#f2f3f5] focus:outline-none"
+                />
+                <span className="ml-1 text-[10px] tabular-nums text-[#8e95a2]">
+                  {unitMode === 'percent' ? '%' : `/${safeTotal}`}
                 </span>
-              </button>
-            </>
-          ) : book.status === 'wishlist' ? (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleStartReadingWishlist()}
-              className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[#f7f8fb] transition"
-            >
-              <Play className="h-3 w-3 fill-[#e5b15c] text-[#e5b15c]" />
-              <span>移入在读</span>
-            </button>
-          ) : (
-            <span className="text-[11px] tabular-nums text-[#8e95a2]">
-              {book.status === 'finished'
-                ? `已完读 · ${formatCompactTimestamp(book.updated_at)}`
-                : `更新于 ${formatCompactTimestamp(book.updated_at)}`}
-            </span>
-          )}
-        </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -699,10 +1049,13 @@ function BookRowCard({
 
 export function BookshelfSection({
   books,
+  bookChapters,
   loading,
   onAddBook,
   onEditBook,
   onBookUpdated,
+  onChapterLogged,
+  onCopyChapterPrompt,
   onUnauthorized,
   onToast,
 }: BookshelfSectionProps) {
@@ -712,7 +1065,6 @@ export function BookshelfSection({
   const wishlistCount = books.filter((b) => b.status === 'wishlist').length;
   const finishedCount = books.filter((b) => b.status === 'finished').length;
 
-  // 若用户在「在读」筛选下没有在读书籍，但书架有其他书，则平滑展示全部避免空白困惑
   const effectiveFilter: ShelfFilter =
     filter === 'reading' && readingCount === 0 && books.length > 0
       ? 'all'
@@ -753,12 +1105,12 @@ export function BookshelfSection({
           </div>
           {books.length > 0 && (
             <p className="mt-0.5 text-xs text-[#8e95a2]">
-              拖动进度条 2 秒打卡 +20 XP · 完读 100% 额外奖励 +50 XP
+              以章节 + 1–3 句核心收获为主，同步写入 Notion / Sheets / Docs · 页码完全选填
             </p>
           )}
         </div>
 
-        {/* Filter Pills — collapsed when count/variety is low */}
+        {/* Filter Pills */}
         {showStatusFilters && (
           <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#141518] p-1">
             {filterTabs
@@ -791,7 +1143,6 @@ export function BookshelfSection({
       {loading ? (
         <div className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
       ) : visibleBooks.length === 0 ? (
-        /* Tight Compact 1-Row Empty State */
         <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa0ad]">
@@ -800,11 +1151,13 @@ export function BookshelfSection({
             <div className="min-w-0">
               <p className="text-xs font-medium text-[#f2f3f5]">
                 {books.length === 0
-                  ? '书架暂无在读书籍'
-                  : `「${filterTabs.find((t) => t.id === effectiveFilter)?.label ?? ''}」分类下暂无书籍`}
+                  ? '书架还没有在读书'
+                  : '当前筛选下暂无书籍'}
               </p>
-              <p className="mt-0.5 text-xs text-[#9aa0ad]">
-                添加一本正在读的书，合上书 2 秒拖动进度条即可记录推进并获 +20 XP。
+              <p className="mt-0.5 text-xs text-[#8e95a2]">
+                {books.length === 0
+                  ? '添一本书开始记录章节与核心收获，页码完全选填。'
+                  : '可切换筛选或点击右侧添加新书。'}
               </p>
             </div>
           </div>
@@ -812,21 +1165,23 @@ export function BookshelfSection({
           <button
             type="button"
             onClick={onAddBook}
-            className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-medium transition sm:h-8"
+            className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-8"
           >
             <BookPlus className="h-3.5 w-3.5 text-[#e5b15c]" />
-            <span>添书</span>
+            <span>+ 添加第一本书</span>
           </button>
         </div>
       ) : (
-        /* Book Cards List */
         <div className="space-y-3">
           {visibleBooks.map((book) => (
             <BookRowCard
               key={book.id}
               book={book}
+              chapterInfo={bookChapters[normalizeBookKey(book.title)] ?? null}
               onEdit={onEditBook}
               onUpdated={onBookUpdated}
+              onChapterLogged={onChapterLogged}
+              onCopyChapterPrompt={onCopyChapterPrompt}
               onUnauthorized={onUnauthorized}
               onToast={onToast}
             />

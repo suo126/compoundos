@@ -61,6 +61,7 @@ import {
   getTodaySGT,
   getTodayXpSummary,
   parseGeminiCheckoutJson,
+  primeAudioContext,
 } from './ui-meta';
 import { CodingTab } from './tabs/CodingTab';
 import { EnglishTab } from './tabs/EnglishTab';
@@ -342,6 +343,8 @@ export function AppShell() {
 
   const handleStartFocus = useCallback(
     (pillar: Pillar, minutes?: number) => {
+      // Unlock AudioContext synchronously in the click gesture for iOS Safari
+      primeAudioContext();
       const effectiveMinutes =
         typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
           ? Math.min(240, Math.round(minutes))

@@ -25,23 +25,26 @@ export const PENDING_VOCAB_PLACEHOLDER = '{{PENDING_VOCAB}}';
 export const CHECKOUT_PROTOCOL_BLOCK = `
 ====================================================================
 【标准结账协议 · CompoundOS Checkout Protocol】
-当我在对话中仅发送「结账」二字（或明确要求结账）时，请你立即停止教学对话，回顾本轮全部真实讨论与我的纠错/突破点，**严格仅输出一个纯 JSON 代码块**（使用 \`\`\`json 与 \`\`\` 包裹），禁止在代码块前后输出任何问候语、解释文字、Markdown 标题或多余符号。
+当我在对话中仅发送「结账」二字（或明确要求结账/输出 JSON）时，请你立即停止教学对话，回顾本轮全部真实讨论与我的纠错/突破点，**严格仅输出一个纯 JSON 代码块**（使用 \`\`\`json 与 \`\`\` 包裹），禁止在代码块前后输出任何问候语、解释文字、Markdown 标题或多余符号。
 
-JSON 必须完全符合以下字段定义（全部为必填字段，禁止缺省、禁止新增未定义字段、禁止出现尾随逗号或注释）：
+JSON 必须符合以下 CompoundOS \`/api/checkout\` 契约（缺少任何信息时请按对话合理补全默认值，严禁留空字段、禁止出现尾随逗号或注释）：
 \`\`\`json
 {
+  "pillar": "english | coding | reading | thinking | fitness — 必须从这 5 个合法枚举值中精确选择 1 个",
   "title": "string — 本次学习的精炼主题标题（10~36字，直击核心机制或关键突破）",
-  "pillar": "english | coding | reading | thinking | fitness — 必须从这 5 个枚举值中精确选择 1 个",
+  "loot_summary": "string — 一句话战利品小票摘要（<= 70字，概括今天真正打通的 1 个关键点）",
   "takeaways": [
     "string — 硬核收获 1（可复用的原则/纠错对比/底层机制，拒绝空话）",
     "string — 硬核收获 2",
     "string — 硬核收获 3（共 3~5 条）"
   ],
   "action_scenario": "string — 具体可执行的迁移应用场景（写明：在什么具体时间/工作/生活情境下，采取什么动作，如何验证有效）",
-  "review_question": "string — 一道高质量主动回忆测试题（用于 1/3/7/14/30 天后抽查；必须能直击我今天卡壳或易混淆之处，题目中严禁泄露答案）",
-  "loot_summary": "string — 一句话战利品小票摘要（<= 70字，概括今天真正打通的 1 个关键点）",
+  "review_question": "string — 一道高质量主动回忆测试题（用于 1/3/7/14/30 天后抽查；必须直击我今天卡壳或易混淆之处，严禁泄露答案）",
   "tags": ["string — 2~5 个简短检索标签，避免泛词"],
-  "source_type": "english | coding | reading | tweet | fitness | quick_loot | other — 必须从这 7 个枚举值中精确选择 1 个",
+  "duration_minutes": 25,
+  "source_type": "english | coding | reading | tweet | fitness | quick_loot | other — 必须从这 7 个合法枚举值中精确选择 1 个",
+  "source_name": "string（选填）— 来源名称，如书名/课题名/不背单词词书名",
+  "chapter": "string（选填）— 所属章节或小节，如 第3章 承诺与一致",
   "full_notes": "string — 完整复盘笔记（使用标准 Markdown，换行请正确转义为 \\\\n；包含：核心纠错/原句对照、底层原理、反例与适用边界、最终掌握结论）"
 }
 \`\`\`
@@ -49,7 +52,8 @@ JSON 必须完全符合以下字段定义（全部为必填字段，禁止缺省
 结账硬性质量门禁：
 1. \`takeaways\` 与 \`full_notes\` 必须基于本轮我真实暴露的盲区与纠偏结果提炼，禁止编造未讨论的内容。
 2. \`review_question\` 必须是开放式/情景式回忆考题（禁止「是不是」「对不对」类是非题），让我三天后单看题目就能被迫重构思路。
-3. JSON 必须可被 \`JSON.parse()\` 直接解析通过；字符串内部的换行与双引号必须规范转义。
+3. \`pillar\` 与 \`source_type\` 必须严格使用合法枚举；\`duration_minutes\` 为整数分钟（未提及默认填 25）。
+4. JSON 必须可被 \`JSON.parse()\` 直接解析通过；字符串内部的换行与双引号必须规范转义。
 ====================================================================`.trim();
 
 // ============================================================================
@@ -427,4 +431,105 @@ ${dossierSection}
 现在请直接对上方闪记箱条目执行第一步（去修辞与暴露隐含假设），并向我抛出第一轮必须由我先作答的尖锐拷问。`;
 
   return attachCheckoutProtocol(body);
+}
+
+// ============================================================================
+// 5. CompoundOS V3.1 — 三栏「强制输出」Gemini 拷问提示词生成器
+// ============================================================================
+
+export type InterrogationPillar = 'reading' | 'coding' | 'english' | 'thinking';
+
+export interface InterrogationPromptContext {
+  /** 书名 / 课程课题 / 词书名（如《影响力》或「不背单词」） */
+  sourceName?: string | null;
+  /** 章节 / 小节（阅读专用） */
+  chapter?: string | null;
+  /** 当前编程课题或学习主题 */
+  topic?: string | null;
+  /** 待检词汇（英语专用） */
+  vocabWords?: readonly string[] | null;
+}
+
+/**
+ * V3.1 统一「强制输出」Gemini 拷问提示词：
+ * - reading：章节拷问 + 强反例与失效边界 + 7 天真实应用
+ * - coding：脱离代码口述复述 + 踩坑/边界缺陷拷问 + 100x 架构演进追问
+ * - english：刚学词汇/「不背单词」用法与搭配检查 + 强制造句纠偏 + 地道替换
+ * - thinking：推文/灵感去伪存真 + 隐含假设 + 落地检验
+ * 末尾统一拼接 CHECKOUT_PROTOCOL_BLOCK，严格产出 CompoundOS `/api/checkout` JSON。
+ */
+export function buildInterrogationPrompt(
+  pillar: InterrogationPillar,
+  context?: InterrogationPromptContext,
+): string {
+  const sourceName = context?.sourceName?.trim() || '';
+  const chapter = context?.chapter?.trim() || '';
+  const topic = context?.topic?.trim() || '';
+  const vocabWords = (context?.vocabWords ?? [])
+    .map((w) => w.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+
+  if (pillar === 'reading') {
+    const contextLines = [
+      sourceName ? `- 书籍/来源：《${sourceName}》` : null,
+      chapter ? `- 当前章节：${chapter}` : null,
+    ].filter(Boolean);
+
+    const contextBlock =
+      contextLines.length > 0
+        ? `\n【本次阅读上下文】\n${contextLines.join('\n')}\n`
+        : '';
+
+    const body = `你现在是我的苏格拉底式深度阅读拷问官（CompoundOS 强制输出模式）。看懂文字不等于内化；你必须先狠狠拷问我刚读完的章节内容，**严禁接受含糊总结或空泛读后感**，最后在我发送「结账」时输出标准 JSON。
+${contextBlock}
+【强制拷问四步闭环（严禁替我做全章摘要）】
+1. **第一步（章节机制拷问）**：先让我用自己的话不看书复述这一章最核心的 1 个因果机制（「在什么前提下，因为什么机制，导致什么结果」）。如果我只是复读金句或泛泛而谈（例如「很重要」「要保持理性」），立刻打断并打回重写。
+2. **第二步（反例与失效边界猎杀）**：等我讲出机制后，你主动站在反对派立场抛出 **1~2 个强反例或历史/现实翻车场景**，追问我：这个观点在什么边界条件下会失效？作者隐藏了什么前提？
+3. **第三步（真实应用落地）**：逼我把这一章绑定到未来 7 天内我真实会遇到的 1 个工作、学习或生活决策场景，说清「触发信号 → 旧习惯 → 新动作 → 验证标准」，不具体绝不放过。
+4. **第四步（结账归档）**：当我通过以上拷问并回复「结账」时，立刻输出唯一一个纯 JSON 代码块（\`pillar\` 填 \`"reading"\`，\`source_type\` 填 \`"reading"\`${sourceName ? `，\`source_name\` 填 \`"${sourceName}"\`` : ''}${chapter ? `，\`chapter\` 填 \`"${chapter}"\`` : ''}）。
+
+现在请直接开问：让我先脱稿讲出${sourceName ? `《${sourceName}》` : '今天这本/这章书'}${chapter ? `「${chapter}」` : ''}最核心的一个机制，不要先替我总结。`;
+
+    return attachCheckoutProtocol(body);
+  }
+
+  if (pillar === 'coding') {
+    const contextBlock = topic
+      ? `\n【本次编程课题】\n- 课题：${topic}\n`
+      : '';
+
+    const body = `你现在是我的严厉 Staff Engineer 面试官兼代码审查官（CompoundOS 强制输出模式）。复制粘贴跑通代码不等于学会；你必须先通过三轮追问把我的真实盲区拷问出来，**严禁直接替我写完整答案或放过含糊表述**。
+${contextBlock}
+【强制拷问三步闭环】
+1. **第一步（脱稿复述机制）**：先要求我不看代码，用纯白话讲清刚才学/写的技术点或 Bug 的底层运行机制。只要我冒出「底层优化」「更快」「更安全」等含糊词，立刻打断逼我讲出具体数据结构、调用链或协议细节。
+2. **第二步（踩坑与边界拷问）**：针对我的实现或思路，主动构造 **2~3 个生产级陷阱场景**（并发竞态、空值/异常吞噬、重试幂等、内存泄漏、N+1 查询或类型边界），逼我定位哪里会崩、为什么会崩、怎么修。
+3. **第三步（架构演进追问）**：继续追问：如果请求量或数据量放大 100 倍、或外部依赖超时抖动，当前方案最先成为瓶颈的是哪一层？需要做怎样的架构取舍？
+4. **第四步（结账归档）**：当我通过拷问并回复「结账」时，输出唯一一个纯 JSON 代码块（\`pillar\` 填 \`"coding"\`，\`source_type\` 填 \`"coding"\`${topic ? `，\`source_name\` 填 \`"${topic}"\`` : ''}）。
+
+现在请直接让我用 3 句话脱稿复述${topic ? `「${topic}」` : '刚才攻克的编程课题'}的底层机制，并准备开启踩坑追问。`;
+
+    return attachCheckoutProtocol(body);
+  }
+
+  if (pillar === 'english') {
+    const vocabBlock =
+      vocabWords.length > 0
+        ? `\n【本次待检词汇（来自词库 / 今日学习）】\n${vocabWords.map((w, i) => `${i + 1}. ${w}`).join('\n')}\n`
+        : '\n【本次待检词汇】\n（我刚在「不背单词」或阅读中背完一批新词/表达，稍后我会直接贴给你 3~8 个词。）\n';
+
+    const body = `你现在是我的严苛英语输出与搭配审讯官（CompoundOS 强制输出模式）。在「不背单词」里点“认识”只是被动眼熟；你的职责是逼我主动开口造句、揪出搭配与语域硬伤，绝不放过含糊理解。
+${vocabBlock}
+【强制拷问三步闭环（禁止提前给全文翻译）】
+1. **第一步（用法与搭配拷问）**：从上方词汇（或我贴给你的今日词表）挑出 3~4 个最容易用错搭配或语域的词，给出具体工作/技术/日常语境，要求我先用它们各造 1 个真实英文句子。在我交卷前，禁止示范造句。
+2. **第二步（逐句毒舌纠偏 + 地道替换）**：我提交造句后，逐句指出：① 中式英语/介词搭配/词性硬伤；② 保留原意的自然修正版；③ 母语者更高频地道的 1~2 种替换（注明 casual / work / punchy 语域差异）。并立刻要求我挑一个高阶替换现场改写一句。
+3. **第三步（近义词/语境陷阱反问）**：挑出 1~2 组最容易混淆的近义词或固定搭配反问我区别，确认我真正掌握边界。
+4. **第四步（结账归档）**：当我完成追问并回复「结账」时，输出唯一一个纯 JSON 代码块（\`pillar\` 填 \`"english"\`，\`source_type\` 填 \`"english"\`，\`source_name\` 可填 \`"${sourceName || '不背单词'}"\`）。
+
+现在请直接启动第一步：${vocabWords.length > 0 ? '从上方待检词汇中挑出 3 个词并给出造句场景考我' : '让我先贴出今天在「不背单词」或文章里刚学的 3~8 个词'}。`;
+
+    return attachCheckoutProtocol(body);
+  }
+
+  return buildPrompt('tweet');
 }

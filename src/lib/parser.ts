@@ -128,22 +128,28 @@ function truncateText(text: string, maxLength: number): string {
 // 2. Zod 校验 Schema（严格契约 + 非核心字段自动补默认值）
 // ============================================================================
 
-const rawCheckoutInputSchema = z.object({
-  title: z
-    .string({ error: '缺少核心字段 title（本次学习/复利卡片标题）' })
-    .transform((s) => s.trim())
-    .refine((s) => s.length > 0, {
-      message: '核心字段 title 不能为空，请提供 8~40 字的精炼标题',
-    }),
-  pillar: z.unknown().optional(),
-  takeaways: z.unknown().optional(),
-  action_scenario: z.unknown().optional(),
-  review_question: z.unknown().optional(),
-  loot_summary: z.unknown().optional(),
-  tags: z.unknown().optional(),
-  source_type: z.unknown().optional(),
-  full_notes: z.unknown().optional(),
-});
+const rawCheckoutInputSchema = z
+  .object({
+    title: z
+      .string({ error: '缺少核心字段 title（本次学习/复利卡片标题）' })
+      .transform((s) => s.trim())
+      .refine((s) => s.length > 0, {
+        message: '核心字段 title 不能为空，请提供 8~40 字的精炼标题',
+      }),
+    pillar: z.unknown().optional(),
+    takeaways: z.unknown().optional(),
+    action_scenario: z.unknown().optional(),
+    review_question: z.unknown().optional(),
+    loot_summary: z.unknown().optional(),
+    tags: z.unknown().optional(),
+    source_type: z.unknown().optional(),
+    full_notes: z.unknown().optional(),
+    // 扩展可选字段（绝不因多余字段导致校验失败）
+    duration_minutes: z.unknown().optional(),
+    chapter: z.unknown().optional(),
+    source_name: z.unknown().optional(),
+  })
+  .passthrough();
 
 export const checkoutPayloadSchema: z.ZodType<CheckoutPayload> = z.object({
   title: z.string().min(1),
@@ -166,7 +172,14 @@ export const checkoutPayloadSchema: z.ZodType<CheckoutPayload> = z.object({
 });
 
 export type ParseCheckoutResult =
-  | { ok: true; data: CheckoutPayload; warnings: string[] }
+  | {
+      ok: true;
+      data: CheckoutPayload;
+      warnings: string[];
+      extractedDurationMinutes?: number;
+      extractedChapter?: string;
+      extractedSourceName?: string;
+    }
   | { ok: false; error: string; details?: unknown };
 
 // ============================================================================
@@ -174,17 +187,18 @@ export type ParseCheckoutResult =
 // ============================================================================
 
 /**
- * 自动剥离 Markdown 代码围栏，并提取第一个 `{` 到最后一个 `}` 之间的 JSON 片段。
+ * 自动剥离 Markdown 代码围栏与前后解释文字，优先提取最后一个包含 JSON 对象的围栏块，
+ * 兜底切片第一个 `{` 到最后一个 `}` 之间的 JSON 片段。
  */
 export function extractJsonObjectSlice(rawText: string): string | null {
   let cleaned = rawText.replace(/^\uFEFF/, '').trim();
   if (!cleaned) return null;
 
-  // 若存在完整的代码围栏块（如 ```json ... ```），优先尝试提取其中含 JSON 对象的块
+  // 若存在完整的代码围栏块（如 ```json ... ```），优先从最后一个块往前寻找含 JSON 对象的块
   const fencedMatches = [...cleaned.matchAll(/```(?:json|jsonc|javascript|js)?\s*([\s\S]*?)```/gi)];
   if (fencedMatches.length > 0) {
-    for (const match of fencedMatches) {
-      const inner = match[1]?.trim() ?? '';
+    for (let i = fencedMatches.length - 1; i >= 0; i -= 1) {
+      const inner = fencedMatches[i]?.[1]?.trim() ?? '';
       const firstBrace = inner.indexOf('{');
       const lastBrace = inner.lastIndexOf('}');
       if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -211,16 +225,18 @@ function parseJsonLenient(jsonSlice: string): { ok: true; value: unknown } | { o
   try {
     return { ok: true, value: JSON.parse(jsonSlice) };
   } catch (firstErr) {
-    // 二次兜底：清理对象/数组末尾多余的尾随逗号（例如 `, }` 或 `, ]`）
-    const withoutTrailingCommas = jsonSlice.replace(/,\s*([}\]])/g, '$1');
+    // 二次兜底：清理对象/数组末尾多余的尾随逗号（例如 `, }` 或 `, ]`）以及零宽字符
+    const sanitized = jsonSlice
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/,\s*([}\]])/g, '$1');
     try {
-      return { ok: true, value: JSON.parse(withoutTrailingCommas) };
+      return { ok: true, value: JSON.parse(sanitized) };
     } catch {
       const message =
         firstErr instanceof Error ? firstErr.message : '未知的 JSON 语法错误';
       return {
         ok: false,
-        error: `JSON 语法解析失败，请确认粘贴的结账块括号与引号完整（${message}）。`,
+        error: `JSON 语法解析失败，请检查引号、逗号或花括号是否完整后直接在下方修改（${message}）。`,
       };
     }
   }
@@ -290,15 +306,50 @@ export function normalizeCheckoutPayload(
     warnings.push('未提供 review_question，已自动生成默认回忆考题');
   }
 
-  let tags = dedupeStrings(
-    normalizeStringArray(raw.tags, true).map((t) => t.replace(/,/g, ' ').trim()),
-  );
+  const extractedChapter =
+    typeof raw.chapter === 'string' && raw.chapter.trim().length > 0
+      ? raw.chapter.trim().slice(0, 80)
+      : undefined;
+  const extractedSourceName =
+    typeof raw.source_name === 'string' && raw.source_name.trim().length > 0
+      ? raw.source_name.trim().slice(0, 100)
+      : undefined;
+
+  let extractedDurationMinutes: number | undefined;
+  if (raw.duration_minutes !== undefined && raw.duration_minutes !== null && raw.duration_minutes !== '') {
+    const parsedDur = Number(raw.duration_minutes);
+    if (Number.isFinite(parsedDur) && parsedDur >= 1) {
+      extractedDurationMinutes = Math.min(600, Math.round(parsedDur));
+    }
+  }
+
+  const extraTags: string[] = [];
+  if (extractedSourceName) {
+    extraTags.push(
+      pillar === 'reading' ? `book:${extractedSourceName}` : extractedSourceName,
+    );
+  }
+  if (extractedChapter) {
+    extraTags.push(`chapter:${extractedChapter}`);
+  }
+
+  let tags = dedupeStrings([
+    ...normalizeStringArray(raw.tags, true).map((t) => t.replace(/,/g, ' ').trim()),
+    ...extraTags,
+  ]);
   if (tags.length === 0) {
     tags = [pillar];
   }
 
   const rawNotes = typeof raw.full_notes === 'string' ? raw.full_notes.trim() : '';
-  const full_notes =
+  const metaHeaderParts = [
+    extractedSourceName ? `来源：${extractedSourceName}` : null,
+    extractedChapter ? `章节：${extractedChapter}` : null,
+  ].filter(Boolean);
+  const metaPrefix =
+    metaHeaderParts.length > 0 ? `> ${metaHeaderParts.join(' · ')}\n\n` : '';
+
+  const baseFullNotes =
     rawNotes ||
     [
       `## ${title}`,
@@ -312,6 +363,13 @@ export function normalizeCheckoutPayload(
       '### 主动回忆自测题',
       review_question,
     ].join('\n');
+
+  const full_notes =
+    metaPrefix &&
+    (!extractedSourceName || !baseFullNotes.includes(extractedSourceName)) &&
+    (!extractedChapter || !baseFullNotes.includes(extractedChapter))
+      ? `${metaPrefix}${baseFullNotes}`
+      : baseFullNotes;
 
   const candidate: CheckoutPayload = {
     title,
@@ -338,6 +396,9 @@ export function normalizeCheckoutPayload(
     ok: true,
     data: finalCheck.data,
     warnings,
+    extractedDurationMinutes,
+    extractedChapter,
+    extractedSourceName,
   };
 }
 

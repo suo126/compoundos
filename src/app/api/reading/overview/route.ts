@@ -8,6 +8,7 @@ import type {
 import { requireAuth } from '@/lib/auth';
 import { getSupabaseClient } from '@/lib/supabase';
 import {
+  extractBookChaptersFromLogs,
   extractMentalModelFromLog,
   isInternalReadingMicroLog,
   sortBookshelf,
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
       unprocessed_inbox_count: 0,
       processed_inbox_count: 0,
       models: [],
+      book_chapters: {},
       configured: false,
       warning:
         'Supabase 环境变量尚未配置，当前展示空状态预览。请在 .env.local 填写 SUPABASE_URL 与 SUPABASE_SERVICE_ROLE_KEY。',
@@ -111,6 +113,7 @@ export async function GET(request: NextRequest) {
     }
 
     const rawLogs = (logsRes.data ?? []) as DailyLogRecord[];
+    const bookChapters = extractBookChaptersFromLogs(rawLogs);
     const models = rawLogs
       .filter((row) => !isInternalReadingMicroLog(row))
       .map((row) => extractMentalModelFromLog(row));
@@ -122,6 +125,7 @@ export async function GET(request: NextRequest) {
       unprocessed_inbox_count: inbox.length,
       processed_inbox_count: processedInboxCount,
       models,
+      book_chapters: bookChapters,
       configured: true,
       warning: warnings.length > 0 ? warnings.join('；') : null,
     });

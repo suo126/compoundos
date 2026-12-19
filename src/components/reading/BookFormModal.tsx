@@ -1,25 +1,39 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { BookPlus, Loader2, Trash2, X } from 'lucide-react';
+import { BookPlus, ChevronDown, ChevronUp, Loader2, Trash2, X } from 'lucide-react';
 import type {
   ApiErrorResponse,
   BookItem,
   BookStatus,
+  CheckoutResponse,
   CreateBookResponse,
   DeleteBookResponse,
 } from '@/types/compound';
 import {
   BOOK_CATEGORY_PRESETS,
   BOOK_STATUS_META,
+  saveLocalBookChapter,
+  suggestNextChapterLabel,
+  type BookChapterSnapshot,
   type PatchBookExtendedResponse,
 } from './types';
 
 interface BookFormModalProps {
   open: boolean;
   editingBook: BookItem | null;
+  initialChapter?: string | null;
   onClose: () => void;
-  onSaved: (book: BookItem, mode: 'create' | 'edit', xpEarned?: number, justFinished?: boolean) => void;
+  onSaved: (
+    book: BookItem,
+    mode: 'create' | 'edit',
+    xpEarned?: number,
+    justFinished?: boolean,
+  ) => void;
+  onChapterLogged?: (
+    snapshot: BookChapterSnapshot,
+    res: CheckoutResponse,
+  ) => void;
   onDeleted: (bookId: string) => void;
   onUnauthorized: () => void;
 }
@@ -29,19 +43,32 @@ const TOTAL_PAGE_PRESETS = [200, 300, 400, 500] as const;
 export function BookFormModal({
   open,
   editingBook,
+  initialChapter,
   onClose,
   onSaved,
+  onChapterLogged,
   onDeleted,
   onUnauthorized,
 }: BookFormModalProps) {
+  const isEdit = Boolean(editingBook);
+  const hasExistingPages = Boolean(
+    editingBook &&
+      (editingBook.current_page > 0 || editingBook.total_pages !== 100),
+  );
+
   const [title, setTitle] = useState(editingBook?.title ?? '');
   const [author, setAuthor] = useState(editingBook?.author ?? '');
   const [category, setCategory] = useState(editingBook?.category ?? '');
+  const [chapter, setChapter] = useState(initialChapter ?? '');
+  const [chapterSummary, setChapterSummary] = useState('');
+  const [showOptionalPages, setShowOptionalPages] = useState(hasExistingPages);
   const [totalPages, setTotalPages] = useState(
-    String(editingBook?.total_pages ?? 300),
+    editingBook ? String(editingBook.total_pages) : '',
   );
   const [currentPage, setCurrentPage] = useState(
-    String(editingBook?.current_page ?? 0),
+    editingBook && editingBook.current_page > 0
+      ? String(editingBook.current_page)
+      : '',
   );
   const [status, setStatus] = useState<BookStatus>(
     editingBook?.status ?? 'reading',
@@ -53,8 +80,6 @@ export function BookFormModal({
 
   if (!open) return null;
 
-  const isEdit = Boolean(editingBook);
-
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitting || deleting) return;
@@ -65,23 +90,44 @@ export function BookFormModal({
       return;
     }
 
-    const parsedTotal = Math.round(Number(totalPages));
-    if (!Number.isFinite(parsedTotal) || parsedTotal < 1 || parsedTotal > 20000) {
-      setError('总页数需为 1 ~ 20000 之间的整数');
-      return;
+    // 页码完全选填：留空时新建默认 100（API 默认），编辑保留原 total_pages
+    let resolvedTotalPages: number | undefined;
+    if (totalPages.trim() !== '') {
+      const parsedTotal = Math.round(Number(totalPages));
+      if (!Number.isFinite(parsedTotal) || parsedTotal < 1 || parsedTotal > 20000) {
+        setError('总页数（选填）需为 1 ~ 20000 之间的整数');
+        return;
+      }
+      resolvedTotalPages = parsedTotal;
+    } else if (editingBook) {
+      resolvedTotalPages = editingBook.total_pages;
     }
 
-    const parsedCurrentRaw = currentPage.trim() === '' ? 0 : Math.round(Number(currentPage));
-    if (!Number.isFinite(parsedCurrentRaw) || parsedCurrentRaw < 0) {
-      setError('当前页数不能为负数');
-      return;
+    let resolvedCurrentPage: number | undefined;
+    if (currentPage.trim() !== '') {
+      const parsedCurrent = Math.round(Number(currentPage));
+      if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
+        setError('当前页数（选填）不能为负数');
+        return;
+      }
+      const cap = resolvedTotalPages ?? editingBook?.total_pages ?? 100;
+      resolvedCurrentPage = Math.min(cap, parsedCurrent);
+    } else if (editingBook) {
+      resolvedCurrentPage = editingBook.current_page;
     }
-    const clampedCurrent = Math.min(parsedTotal, parsedCurrentRaw);
+
+    const cleanChapter = chapter.trim();
+    const cleanSummary = chapterSummary.trim();
+    const willLogChapterCheckout = cleanSummary.length > 0;
 
     setSubmitting(true);
     setError(null);
 
     try {
+      let savedBook: BookItem;
+      let patchXpEarned: number | undefined;
+      let patchJustFinished: boolean | undefined;
+
       if (isEdit && editingBook) {
         const res = await fetch('/api/reading/books', {
           method: 'PATCH',
@@ -91,9 +137,10 @@ export function BookFormModal({
             title: cleanTitle,
             author: author.trim() || null,
             category: category.trim() || null,
-            total_pages: parsedTotal,
-            current_page: clampedCurrent,
+            total_pages: resolvedTotalPages,
+            current_page: resolvedCurrentPage,
             status,
+            skip_activity_log: willLogChapterCheckout ? true : undefined,
           }),
         });
 
@@ -116,8 +163,9 @@ export function BookFormModal({
           return;
         }
 
-        onSaved(data.book, 'edit', data.xp_earned, data.just_finished);
-        onClose();
+        savedBook = data.book;
+        patchXpEarned = data.xp_earned;
+        patchJustFinished = data.just_finished;
       } else {
         const res = await fetch('/api/reading/books', {
           method: 'POST',
@@ -126,8 +174,8 @@ export function BookFormModal({
             title: cleanTitle,
             author: author.trim() || null,
             category: category.trim() || null,
-            total_pages: parsedTotal,
-            current_page: clampedCurrent,
+            total_pages: resolvedTotalPages,
+            current_page: resolvedCurrentPage,
             status,
           }),
         });
@@ -151,9 +199,76 @@ export function BookFormModal({
           return;
         }
 
-        onSaved(data.book, 'create');
-        onClose();
+        savedBook = data.book;
       }
+
+      // 持久化当前章节到 localStorage；若填写了本章收获则同步写入 daily_logs + Notion/Sheets/Docs
+      if (cleanChapter || cleanSummary) {
+        const snapshot: BookChapterSnapshot = {
+          book_title: savedBook.title,
+          chapter: cleanChapter || '阅读进度',
+          summary: cleanSummary,
+          updated_at: new Date().toISOString(),
+        };
+        saveLocalBookChapter(snapshot);
+
+        if (willLogChapterCheckout) {
+          const tags = [
+            '阅读进度',
+            `book:${savedBook.title}`,
+            ...(cleanChapter ? [`chapter:${cleanChapter}`] : []),
+            ...(savedBook.category ? [savedBook.category] : []),
+          ];
+          const checkoutTitle = cleanChapter
+            ? `《${savedBook.title}》${cleanChapter}`
+            : `《${savedBook.title}》阅读收获`;
+          const pageNote =
+            resolvedCurrentPage && resolvedCurrentPage > 0
+              ? `当前页码：第 ${resolvedCurrentPage}/${savedBook.total_pages} 页`
+              : undefined;
+
+          const checkoutRes = await fetch('/api/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'quick_loot',
+              pillar: 'reading',
+              title: checkoutTitle,
+              loot_summary: cleanSummary,
+              tags,
+              notes: pageNote,
+            }),
+          });
+
+          if (checkoutRes.ok) {
+            const checkoutData = (await checkoutRes.json().catch(() => null)) as
+              | CheckoutResponse
+              | null;
+            if (checkoutData?.ok) {
+              onChapterLogged?.(
+                { ...snapshot, log_id: checkoutData.log.id },
+                checkoutData,
+              );
+              onSaved(
+                savedBook,
+                isEdit ? 'edit' : 'create',
+                checkoutData.xp_earned,
+                patchJustFinished,
+              );
+              onClose();
+              return;
+            }
+          }
+        }
+      }
+
+      onSaved(
+        savedBook,
+        isEdit ? 'edit' : 'create',
+        patchXpEarned,
+        patchJustFinished,
+      );
+      onClose();
     } catch {
       setError('网络异常，未能连接到服务');
     } finally {
@@ -208,7 +323,7 @@ export function BookFormModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={isEdit ? '编辑书籍信息' : '添加在读书籍'}
+      aria-label={isEdit ? '编辑书籍与进度' : '添加书籍 / 记章节进度'}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -216,19 +331,17 @@ export function BookFormModal({
     >
       <div className="surface-elevated flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa3b5]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa0ad]">
               <BookPlus className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#f7f8fb] sm:text-base">
-                {isEdit ? '编辑书籍信息' : '添加在读书'}
+              <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-base">
+                {isEdit ? '编辑书籍 / 记进度' : '添加书籍 / 记进度'}
               </h2>
-              <p className="text-[11px] text-[#9aa3b5]">
-                {isEdit
-                  ? '调整书名、总页数或书架状态'
-                  : '加入书架后，随时拖动进度条 2 秒打卡'}
+              <p className="text-[11px] text-[#9aa0ad]">
+                章节与核心收获优先，页码完全选填
               </p>
             </div>
           </div>
@@ -237,7 +350,8 @@ export function BookFormModal({
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+            title="关闭弹窗"
+            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -248,10 +362,11 @@ export function BookFormModal({
           onSubmit={handleSubmit}
           className="flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-safe"
         >
+          {/* Title */}
           <div>
             <label
               htmlFor="book-title-input"
-              className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
+              className="mb-1.5 block text-xs font-medium text-[#e6e8ec]"
             >
               书名 <span className="text-[#e5b15c]">*</span>
             </label>
@@ -262,16 +377,62 @@ export function BookFormModal({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="例如：穷查理宝典 / 思考，快与慢"
+              placeholder="例如：影响力 / 穷查理宝典 / 思考，快与慢"
               className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]/75"
             />
+          </div>
+
+          {/* Primary Reading Progress: Chapter + Core Content */}
+          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#0e1014] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="book-chapter-input"
+                className="text-xs font-medium text-[#e6e8ec]"
+              >
+                当前章节 / 小节（选填）
+              </label>
+              <button
+                type="button"
+                onClick={() => setChapter(suggestNextChapterLabel(chapter))}
+                className="btn-secondary h-6 rounded-md px-2 text-[11px] font-medium text-[#e5b15c] transition"
+              >
+                +1 章
+              </button>
+            </div>
+            <input
+              id="book-chapter-input"
+              type="text"
+              value={chapter}
+              onChange={(e) => setChapter(e.target.value)}
+              placeholder="例如：第 3 章 承诺与一致"
+              maxLength={80}
+              className="input-obsidian h-9 w-full rounded-lg px-3 text-xs placeholder:text-[#8e95a2]/75"
+            />
+
+            <div>
+              <label
+                htmlFor="book-chapter-summary-input"
+                className="mb-1.5 block text-xs font-medium text-[#e6e8ec]"
+              >
+                本章核心内容 / 收获（1–3 句，填写即自动同步知识库）
+              </label>
+              <textarea
+                id="book-chapter-summary-input"
+                rows={3}
+                value={chapterSummary}
+                onChange={(e) => setChapterSummary(e.target.value)}
+                placeholder="例如：第 3 章 承诺与一致 —— 先给结论再讲理由，一旦人做出公开小承诺，就会自动调整行为保持自我一致…"
+                maxLength={500}
+                className="input-obsidian w-full resize-none rounded-lg px-3 py-2 text-xs leading-relaxed placeholder:text-[#8e95a2]/75"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="book-author-input"
-                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
+                className="mb-1.5 block text-xs font-medium text-[#e6e8ec]"
               >
                 作者（选填）
               </label>
@@ -280,7 +441,7 @@ export function BookFormModal({
                 type="text"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
-                placeholder="例如：查理·芒格"
+                placeholder="例如：罗伯特·西奥迪尼"
                 className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]/75"
               />
             </div>
@@ -288,7 +449,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-category-input"
-                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
+                className="mb-1.5 block text-xs font-medium text-[#e6e8ec]"
               >
                 领域分类（选填）
               </label>
@@ -315,7 +476,7 @@ export function BookFormModal({
                   className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
                     active
                       ? 'border-[#d99b43]/50 bg-[#d99b43]/18 text-[#f2f3f5]'
-                      : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
+                      : 'border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
                   }`}
                 >
                   {preset}
@@ -324,65 +485,9 @@ export function BookFormModal({
             })}
           </div>
 
-          {/* Total Pages & Current Page */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label
-                  htmlFor="book-total-pages-input"
-                  className="text-xs font-medium text-[#e2e6f0]"
-                >
-                  总页数
-                </label>
-                <span className="text-[10px] text-[#8e95a2]">
-                  电子书可填 100
-                </span>
-              </div>
-              <input
-                id="book-total-pages-input"
-                type="number"
-                min={1}
-                max={20000}
-                value={totalPages}
-                onChange={(e) => setTotalPages(e.target.value)}
-                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm tabular-nums"
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {TOTAL_PAGE_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setTotalPages(String(p))}
-                    className="btn-secondary rounded px-1.5 py-0.5 text-[10px] tabular-nums text-[#9aa3b5] transition"
-                  >
-                    {p}页
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="book-current-page-input"
-                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
-              >
-                当前已读页数
-              </label>
-              <input
-                id="book-current-page-input"
-                type="number"
-                min={0}
-                max={20000}
-                value={currentPage}
-                onChange={(e) => setCurrentPage(e.target.value)}
-                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm tabular-nums"
-              />
-            </div>
-          </div>
-
           {/* Shelf Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#e2e6f0]">
+            <label className="mb-1.5 block text-xs font-medium text-[#e6e8ec]">
               书架状态
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -396,7 +501,7 @@ export function BookFormModal({
                     className={`flex h-9 items-center justify-center rounded-lg border text-xs font-medium transition ${
                       active
                         ? 'border-[#d99b43]/50 bg-[#d99b43]/18 text-[#f2f3f5]'
-                        : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
+                        : 'border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
                     }`}
                   >
                     {BOOK_STATUS_META[s].label}
@@ -404,6 +509,78 @@ export function BookFormModal({
                 );
               })}
             </div>
+          </div>
+
+          {/* Secondary Optional Page Numbers */}
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.02]">
+            <button
+              type="button"
+              onClick={() => setShowOptionalPages((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs text-[#9aa0ad] transition hover:text-[#f2f3f5]"
+            >
+              <span>
+                页码设置（选填 · 留空默认 100，电子书/听书可不填）
+              </span>
+              {showOptionalPages ? (
+                <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              )}
+            </button>
+
+            {showOptionalPages && (
+              <div className="grid grid-cols-2 gap-3 border-t border-white/[0.06] px-3.5 py-3">
+                <div>
+                  <label
+                    htmlFor="book-total-pages-input"
+                    className="mb-1.5 block text-xs font-medium text-[#bcc2ce]"
+                  >
+                    总页数（选填）
+                  </label>
+                  <input
+                    id="book-total-pages-input"
+                    type="number"
+                    min={1}
+                    max={20000}
+                    value={totalPages}
+                    onChange={(e) => setTotalPages(e.target.value)}
+                    placeholder="默认 100"
+                    className="input-obsidian h-9 w-full rounded-lg px-3 text-xs tabular-nums placeholder:text-[#8e95a2]/75"
+                  />
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {TOTAL_PAGE_PRESETS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setTotalPages(String(p))}
+                        className="btn-secondary rounded px-1.5 py-0.5 text-[10px] tabular-nums text-[#9aa0ad] transition"
+                      >
+                        {p}页
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="book-current-page-input"
+                    className="mb-1.5 block text-xs font-medium text-[#bcc2ce]"
+                  >
+                    当前已读页数（选填）
+                  </label>
+                  <input
+                    id="book-current-page-input"
+                    type="number"
+                    min={0}
+                    max={20000}
+                    value={currentPage}
+                    onChange={(e) => setCurrentPage(e.target.value)}
+                    placeholder="默认 0"
+                    className="input-obsidian h-9 w-full rounded-lg px-3 text-xs tabular-nums placeholder:text-[#8e95a2]/75"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {error && (
@@ -422,7 +599,7 @@ export function BookFormModal({
                 className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-50 ${
                   confirmDelete
                     ? 'bg-[#ef4444] text-white'
-                    : 'btn-secondary text-[#9aa3b5] hover:border-[#f87171]/35 hover:bg-[#f87171]/15 hover:text-[#fca5a5]'
+                    : 'btn-secondary text-[#9aa0ad] hover:border-[#f87171]/35 hover:bg-[#f87171]/15 hover:text-[#fca5a5]'
                 }`}
               >
                 {deleting ? (
@@ -447,10 +624,18 @@ export function BookFormModal({
               <button
                 type="submit"
                 disabled={submitting || deleting}
-                className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50"
+                className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isEdit ? '保存修改' : '加入书架'}</span>
+                <span>
+                  {chapterSummary.trim()
+                    ? isEdit
+                      ? '保存并同步收获'
+                      : '加书并同步收获'
+                    : isEdit
+                      ? '保存修改'
+                      : '加入书架'}
+                </span>
               </button>
             </div>
           </div>

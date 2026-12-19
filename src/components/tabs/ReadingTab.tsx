@@ -4,24 +4,34 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookPlus,
+  Check,
+  ClipboardPaste,
   Layers,
   RefreshCw,
+  Sparkles,
   Timer,
   Zap,
 } from 'lucide-react';
+import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   BookItem,
+  CheckoutResponse,
   ReadingInboxItem,
   TabCommonProps,
 } from '@/types/compound';
+import { copyTextToClipboard } from '@/components/ui-meta';
 import { BookFormModal } from '@/components/reading/BookFormModal';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
 import { InsightInbox } from '@/components/reading/InsightInbox';
 import { MentalModelsWall } from '@/components/reading/MentalModelsWall';
 import {
   isQuickReadingLogCard,
+  loadLocalBookChapters,
+  mergeBookChapterMaps,
+  normalizeBookKey,
   sortBookshelf,
+  type BookChapterSnapshot,
   type CreateReadingInboxExtendedResponse,
   type MentalModelCard,
   type PatchBookExtendedResponse,
@@ -36,6 +46,9 @@ export function ReadingTab({
   onToast,
 }: TabCommonProps) {
   const [books, setBooks] = useState<BookItem[]>([]);
+  const [bookChapters, setBookChapters] = useState<
+    Record<string, BookChapterSnapshot>
+  >({});
   const [inbox, setInbox] = useState<ReadingInboxItem[]>([]);
   const [processedInboxCount, setProcessedInboxCount] = useState(0);
   const [models, setModels] = useState<MentalModelCard[]>([]);
@@ -43,6 +56,7 @@ export function ReadingTab({
   const [refreshing, setRefreshing] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const [bookModalState, setBookModalState] = useState<{
     open: boolean;
@@ -58,6 +72,9 @@ export function ReadingTab({
 
   const applyOverviewPayload = useCallback((data: ReadingOverviewResponse) => {
     setBooks(sortBookshelf(data.books ?? []));
+    setBookChapters(
+      mergeBookChapterMaps(data.book_chapters, loadLocalBookChapters()),
+    );
     setInbox(data.inbox ?? []);
     setProcessedInboxCount(data.processed_inbox_count ?? 0);
     setModels(data.models ?? []);
@@ -222,6 +239,44 @@ export function ReadingTab({
     }
   }
 
+  function handleChapterLogged(
+    snapshot: BookChapterSnapshot,
+    res: CheckoutResponse,
+  ) {
+    const key = normalizeBookKey(snapshot.book_title);
+    if (key) {
+      setBookChapters((prev) => ({ ...prev, [key]: snapshot }));
+    }
+    if (res.xp_earned > 0) {
+      void onRefresh();
+    }
+    void fetchOverview({ silent: true });
+  }
+
+  async function handleCopyReadingInterrogationPrompt(
+    targetBook?: BookItem | null,
+    targetChapter?: string | null,
+  ) {
+    const book = targetBook ?? readingBooks[0] ?? null;
+    const chapter =
+      targetChapter ??
+      (book ? bookChapters[normalizeBookKey(book.title)]?.chapter : null);
+    const prompt = buildInterrogationPrompt('reading', {
+      sourceName: book?.title,
+      chapter,
+    });
+    const ok = await copyTextToClipboard(prompt);
+    if (ok) {
+      setCopiedPrompt(true);
+      onToast(
+        book
+          ? `已复制《${book.title}》${chapter ? `· ${chapter} ` : ''}Gemini 拷问提示词，拷问后发送「结账」粘贴入库`
+          : '已复制「阅读章节拷问」Gemini 提示词，拷问后发送「结账」粘贴入库',
+      );
+      window.setTimeout(() => setCopiedPrompt(false), 1800);
+    }
+  }
+
   function handleBookModalDeleted(bookId: string) {
     setBooks((prev) => prev.filter((b) => b.id !== bookId));
     onToast('已从书架移除该书籍');
@@ -269,7 +324,7 @@ export function ReadingTab({
               </h1>
             </div>
             <p className="mt-1 text-xs text-[#9aa0ad]">
-              2 秒推进书架进度 · 随手闪记金句 · 沉淀可复用思维模型
+              章节与核心收获优先 · 随手闪记金句 · Gemini 拷问沉淀思维模型
             </p>
           </div>
 
@@ -353,6 +408,48 @@ export function ReadingTab({
             </span>
           </div>
         </div>
+
+        {/* Forced-Output Loop Ribbon: Copy Gemini Interrogation Prompt -> Paste JSON & Sync */}
+        <div className="mt-4 flex flex-col gap-2.5 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#f2f3f5]">
+              强制输出闭环 · 读完一章就找 Gemini 拷问
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
+              章节机制拷问 + 反例边界 + 7 天应用 → 粘贴 JSON 一键同步 Notion · Sheets · Docs
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleCopyReadingInterrogationPrompt()}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
+                copiedPrompt
+                  ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
+                  : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
+              }`}
+            >
+              {copiedPrompt ? (
+                <Check className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
+              )}
+              <span>
+                {copiedPrompt ? '已复制拷问提示词' : '复制 Gemini 拷问提示词'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('reading')}
+              className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
+              <span>粘贴 JSON 入库并同步</span>
+            </button>
+          </div>
+        </div>
       </header>
 
       {/* Warning / Error Banner */}
@@ -382,16 +479,21 @@ export function ReadingTab({
       )}
 
       {/* ================================================================== */}
-      {/* 2. 在读书架（2 秒拖动打卡 +20 XP / 完读 +50 XP）                      */}
+      {/* 2. 在读书架（章节与核心收获优先，页码选填）                              */}
       {/* ================================================================== */}
       <BookshelfSection
         books={books}
+        bookChapters={bookChapters}
         loading={loading}
         onAddBook={() => setBookModalState({ open: true, editingBook: null })}
         onEditBook={(book) =>
           setBookModalState({ open: true, editingBook: book })
         }
         onBookUpdated={handleBookUpdated}
+        onChapterLogged={handleChapterLogged}
+        onCopyChapterPrompt={(book, chapter) =>
+          void handleCopyReadingInterrogationPrompt(book, chapter)
+        }
         onUnauthorized={handleUnauthorized}
         onToast={onToast}
       />
@@ -429,10 +531,17 @@ export function ReadingTab({
           key={bookModalState.editingBook?.id ?? 'new-book'}
           open={bookModalState.open}
           editingBook={bookModalState.editingBook}
+          initialChapter={
+            bookModalState.editingBook
+              ? bookChapters[normalizeBookKey(bookModalState.editingBook.title)]
+                  ?.chapter
+              : null
+          }
           onClose={() =>
             setBookModalState({ open: false, editingBook: null })
           }
           onSaved={handleBookModalSaved}
+          onChapterLogged={handleChapterLogged}
           onDeleted={handleBookModalDeleted}
           onUnauthorized={handleUnauthorized}
         />

@@ -7,15 +7,18 @@ import {
   CheckCircle2,
   ClipboardPaste,
   Copy,
-  ExternalLink,
   Loader2,
-  MinusCircle,
   Plus,
+  Sparkles,
   Trash2,
   X,
   Zap,
 } from 'lucide-react';
-import { buildPrompt } from '@/lib/prompts';
+import {
+  buildInterrogationPrompt,
+  buildPrompt,
+  type InterrogationPillar,
+} from '@/lib/prompts';
 import {
   ALL_PILLARS,
   type ApiErrorResponse,
@@ -23,14 +26,12 @@ import {
   type CheckoutRequest,
   type CheckoutResponse,
   type Pillar,
-  type SyncChannel,
-  type SyncStatus,
   type VocabQueueRecord,
 } from '@/types/compound';
+import { SyncStatusBadges } from './SyncStatusBadges';
 import {
   PILLAR_META,
   copyTextToClipboard,
-  isValidHttpUrl,
   parseGeminiCheckoutJson,
 } from './ui-meta';
 
@@ -53,12 +54,15 @@ interface CheckoutModalProps {
   }) => void;
 }
 
-const SYNC_CHANNEL_LABELS: Record<SyncChannel, string> = {
-  notion: 'Notion',
-  sheets: 'Sheets',
-  docs: 'Docs',
-  n8n: 'n8n',
-};
+const INTERROGATION_PILLARS: ReadonlyArray<{
+  id: InterrogationPillar;
+  label: string;
+}> = [
+  { id: 'reading', label: '阅读' },
+  { id: 'coding', label: '编程' },
+  { id: 'english', label: '英语' },
+  { id: 'thinking', label: '思维' },
+];
 
 const QUICK_DURATION_PRESETS = [15, 30, 45, 60] as const;
 
@@ -92,8 +96,16 @@ export function CheckoutModal({
   const [draftPayload, setDraftPayload] = useState<CheckoutPayload | null>(
     initialGeminiParse && initialGeminiParse.ok ? initialGeminiParse.payload : null,
   );
-  const [geminiDuration, setGeminiDuration] = useState('');
+  const [geminiDuration, setGeminiDuration] = useState(
+    initialGeminiParse && initialGeminiParse.ok && initialGeminiParse.durationMinutes
+      ? String(initialGeminiParse.durationMinutes)
+      : '',
+  );
   const [selectedVocabIds, setSelectedVocabIds] = useState<string[]>([]);
+  const [promptPillar, setPromptPillar] = useState<InterrogationPillar>(
+    initialPillar === 'fitness' ? 'reading' : initialPillar,
+  );
+  const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] = useState(false);
 
   // Tab 2: Quick Loot state
   const [quickPillar, setQuickPillar] = useState<Pillar>(initialPillar);
@@ -121,13 +133,34 @@ export function CheckoutModal({
       setParseError(null);
       return;
     }
-    const parsed = parseGeminiCheckoutJson(value, initialPillar);
+    const parsed = parseGeminiCheckoutJson(value, promptPillar);
     if (parsed.ok) {
       setDraftPayload(parsed.payload);
       setParseError(null);
+      if (parsed.durationMinutes && !geminiDuration.trim()) {
+        setGeminiDuration(String(parsed.durationMinutes));
+      }
     } else {
       setDraftPayload(null);
       setParseError(parsed.error);
+    }
+  }
+
+  async function handleCopyInterrogationPrompt() {
+    const prompt = buildInterrogationPrompt(promptPillar, {
+      vocabWords:
+        promptPillar === 'english'
+          ? pendingVocab.slice(0, 8).map((v) => v.word)
+          : undefined,
+    });
+    const ok = await copyTextToClipboard(prompt);
+    if (ok) {
+      setCopiedInterrogationPrompt(true);
+      onNotify({
+        message: `已复制「${PILLAR_META[promptPillar].shortLabel}」Gemini 拷问提示词，拷问完发送「结账」即可粘贴入库`,
+        tone: 'success',
+      });
+      window.setTimeout(() => setCopiedInterrogationPrompt(false), 1800);
     }
   }
 
@@ -320,69 +353,6 @@ export function CheckoutModal({
     }
   }
 
-  function renderSyncBadges(syncStatus: SyncStatus) {
-    const channels: SyncChannel[] = ['notion', 'sheets', 'docs', 'n8n'];
-    return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {channels.map((ch) => {
-          const item = syncStatus[ch];
-          const isOk = item.status === 'ok';
-          const isErr = item.status === 'error';
-          const hasLink = item.ref ? isValidHttpUrl(item.ref) : false;
-
-          return (
-            <div
-              key={ch}
-              title={item.error ?? item.ref ?? undefined}
-              className="flex flex-col gap-1 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-2.5"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-medium text-[#f7f8fb]">
-                  {SYNC_CHANNEL_LABELS[ch]}
-                </span>
-                {isOk ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#34d399]" />
-                ) : isErr ? (
-                  <AlertCircle className="h-3.5 w-3.5 text-[#f87171]" />
-                ) : (
-                  <MinusCircle className="h-3.5 w-3.5 text-[#8e95a2]" />
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span
-                  className={`truncate text-[11px] ${
-                    isOk
-                      ? 'text-[#6ee7b7]'
-                      : isErr
-                        ? 'text-[#fca5a5]'
-                        : 'text-[#8e95a2]'
-                  }`}
-                >
-                  {isOk
-                    ? '已同步'
-                    : isErr
-                      ? item.error || '同步失败'
-                      : item.error || '未配置'}
-                </span>
-                {hasLink && item.ref && (
-                  <a
-                    href={item.ref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 text-[#9aa3b5] hover:text-[#f7f8fb]"
-                    aria-label={`打开 ${SYNC_CHANNEL_LABELS[ch]} 链接`}
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
   return (
     <div
       role="dialog"
@@ -441,10 +411,14 @@ export function CheckoutModal({
               </div>
 
               <div>
-                <p className="mb-2 text-xs font-medium text-[#9aa3b5]">
-                  通道同步状态
+                <p className="mb-2 text-xs font-medium text-[#9aa0ad]">
+                  知识库通道同步结果
                 </p>
-                {renderSyncBadges(result.sync_status)}
+                <SyncStatusBadges
+                  syncStatus={result.sync_status}
+                  includeN8n
+                  variant="detailed"
+                />
               </div>
 
               <div className="flex items-center gap-2 pt-1">
@@ -521,31 +495,81 @@ export function CheckoutModal({
 
               {tab === 'gemini_json' ? (
                 <form onSubmit={handleSubmitGemini} className="space-y-4">
+                  {/* Step 1: Copy Tailored Gemini Interrogation Prompt */}
+                  <div className="rounded-xl border border-white/[0.08] bg-[#0e1014] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {INTERROGATION_PILLARS.map((item) => {
+                          const active = promptPillar === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setPromptPillar(item.id)}
+                              className={`h-7 rounded-md px-2 text-[11px] font-medium transition ${
+                                active
+                                  ? 'bg-white/[0.11] text-[#f2f3f5]'
+                                  : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyInterrogationPrompt()}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] ${
+                          copiedInterrogationPrompt
+                            ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
+                            : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
+                        }`}
+                      >
+                        {copiedInterrogationPrompt ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 text-[#e5b15c]" />
+                        )}
+                        <span>
+                          {copiedInterrogationPrompt
+                            ? '已复制拷问提示词'
+                            : '复制 Gemini 拷问提示词'}
+                        </span>
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-[#8e95a2]">
+                      先在 Gemini 完成拷问并发送「结账」，再将返回的 JSON 粘贴到下方即可自动入库并同步 Notion · Sheets · Docs。
+                    </p>
+                  </div>
+
                   <div>
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                       <label
                         htmlFor="gemini-json-input"
-                        className="text-xs font-medium text-[#9aa3b5]"
+                        className="text-xs font-medium text-[#bcc2ce]"
                       >
-                        粘贴 Gemini 结账 JSON
+                        粘贴 Gemini 输出的 JSON（自动剥离 ```json 围栏与前后闲聊）
                       </label>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void handleCopyCheckoutCommand()}
-                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-[#9aa3b5] transition"
+                          title="复制独立结账指令，粘贴到任意已有 Gemini 对话末尾"
+                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-[#9aa0ad] transition"
                         >
                           {copiedCheckoutPrompt ? (
                             <Check className="h-3 w-3 text-[#e5b15c]" />
                           ) : (
                             <Copy className="h-3 w-3" />
                           )}
-                          <span>结账指令</span>
+                          <span>独立结账指令</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handlePasteFromClipboard()}
-                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium text-[#f7f8fb] transition"
+                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium text-[#f2f3f5] transition"
                         >
                           <ClipboardPaste className="h-3 w-3" />
                           <span>粘贴</span>
@@ -558,13 +582,16 @@ export function CheckoutModal({
                       rows={5}
                       value={rawJson}
                       onChange={(e) => handleRawJsonChange(e.target.value)}
-                      placeholder={'粘贴 Gemini 返回的 ```json { ... } ``` 内容，下方实时解析'}
+                      placeholder={'直接粘贴 Gemini 整段回复或 ```json { ... } ```，下方实时解析（容忍尾随逗号与多余字段）'}
                       className="input-obsidian w-full rounded-xl p-3 font-mono text-xs leading-relaxed placeholder:text-[#8e95a2]"
                     />
 
                     {parseError && (
-                      <div className="mt-2 flex items-center gap-1.5 text-xs text-[#fca5a5]">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <div
+                        role="alert"
+                        className="mt-2 flex items-start gap-2 rounded-lg border border-[#f87171]/30 bg-[#f87171]/10 px-3 py-2 text-xs text-[#fca5a5]"
+                      >
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{parseError}</span>
                       </div>
                     )}
@@ -753,10 +780,10 @@ export function CheckoutModal({
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>入库并同步中…</span>
+                        <span>入库并同步 Notion · Sheets · Docs…</span>
                       </>
                     ) : (
-                      <span>确认结账并同步</span>
+                      <span>一键入库并同步知识库（Notion · Sheets · Docs）</span>
                     )}
                   </button>
                 </form>

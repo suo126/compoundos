@@ -20,7 +20,9 @@ import {
   formatKg,
   getSplitSchemeForType,
   isWorkoutSplitType,
+  lookupExerciseSpec,
   type CreateWorkoutLogExtendedResponse,
+  type ExerciseSpec,
   type FitnessOverviewData,
   type SplitPresetScheme,
   type UpsertFitnessDailyExtendedResponse,
@@ -53,8 +55,26 @@ export function FitnessTab({
 
   const [autoRestAfterLog, setAutoRestAfterLog] = useState(false);
   const [restTrigger, setRestTrigger] = useState<RestTimerTrigger | null>(null);
+  const [activeExerciseInfo, setActiveExerciseInfo] = useState<{
+    name: string;
+    spec: ExerciseSpec | null;
+  }>(() => {
+    const first = SPLIT_META.chest.exercises[0] ?? '平板卧推';
+    return { name: first, spec: lookupExerciseSpec(first) };
+  });
   const restSectionRef = useRef<HTMLDivElement | null>(null);
   const splitSyncedFromServerRef = useRef(false);
+
+  const handleActiveExerciseChange = useCallback(
+    (name: string, spec: ExerciseSpec | null) => {
+      setActiveExerciseInfo((prev) =>
+        prev.name === name && prev.spec?.restSeconds === spec?.restSeconds
+          ? prev
+          : { name, spec },
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -703,6 +723,8 @@ export function FitnessTab({
               todayLogs={todayLogs}
               recentLogs={overview?.recent_logs ?? []}
               exerciseHistoryMap={overview?.exerciseHistoryMap ?? {}}
+              autoRestAfterLog={autoRestAfterLog}
+              onActiveExerciseChange={handleActiveExerciseChange}
               onLogSubmitted={handleLogSubmitted}
               onDeleteLog={handleDeleteLog}
               onToast={onToast}
@@ -714,6 +736,8 @@ export function FitnessTab({
             <div ref={restSectionRef}>
               <RestTimerCard
                 externalTrigger={restTrigger}
+                recommendedSeconds={activeExerciseInfo.spec?.restSeconds ?? null}
+                recommendedExerciseName={activeExerciseInfo.spec?.name ?? null}
                 autoRestAfterLog={autoRestAfterLog}
                 onToggleAutoRest={handleToggleAutoRest}
                 onRestFinished={() => onToast('组间休息结束，准备下一组')}

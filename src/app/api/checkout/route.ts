@@ -172,6 +172,7 @@ export async function POST(request: NextRequest) {
   // 1) 标准化为严格 CheckoutPayload
   let payload: CheckoutPayload;
   let baseXp: number;
+  let effectiveDurationMinutes: number | undefined = input.duration_minutes;
 
   if (input.mode === 'gemini_json') {
     const parseResult =
@@ -193,6 +194,12 @@ export async function POST(request: NextRequest) {
 
     payload = parseResult.data;
     baseXp = XP_REWARDS.CHECKOUT;
+    if (
+      effectiveDurationMinutes === undefined &&
+      parseResult.extractedDurationMinutes
+    ) {
+      effectiveDurationMinutes = parseResult.extractedDurationMinutes;
+    }
   } else {
     const cleanTags =
       input.tags && input.tags.length > 0
@@ -244,12 +251,12 @@ export async function POST(request: NextRequest) {
     }
 
     // 若附带专注/运动时长，同步记录一条 focus_sessions（xp_earned=0，避免与结账 XP 重复计算）
-    if (input.duration_minutes && input.duration_minutes > 0) {
+    if (effectiveDurationMinutes && effectiveDurationMinutes > 0) {
       const sessionCreatedAt =
         logDate === getTodayDateString() ? createdAt : `${logDate}T12:00:00.000Z`;
       await supabase.from('focus_sessions').insert({
         pillar: payload.pillar,
-        duration_minutes: input.duration_minutes,
+        duration_minutes: effectiveDurationMinutes,
         xp_earned: 0,
         created_at: sessionCreatedAt,
       });
@@ -281,7 +288,7 @@ export async function POST(request: NextRequest) {
         logDate,
         createdAt,
         xpEarned: totalXpAwarded,
-        durationMinutes: input.duration_minutes,
+        durationMinutes: effectiveDurationMinutes,
       }),
       appendToMonthlyGoogleDoc(payload, {
         logDate,
@@ -345,7 +352,7 @@ export async function POST(request: NextRequest) {
       created_at: createdAt,
       xp_earned: totalXpAwarded,
       grand_slam_triggered: grandSlamTriggered,
-      duration_minutes: input.duration_minutes ?? 0,
+      duration_minutes: effectiveDurationMinutes ?? 0,
       notion_url: notionUrl,
       doc_ref: docRef,
       payload,

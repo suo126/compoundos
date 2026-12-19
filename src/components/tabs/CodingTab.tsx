@@ -6,18 +6,18 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardPaste,
   Code2,
-  Copy,
   Crown,
   History,
   Layers,
   Play,
   Plus,
-  ReceiptText,
   RefreshCw,
+  Sparkles,
   TerminalSquare,
 } from 'lucide-react';
-import { buildPrompt } from '@/lib/prompts';
+import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   CodingMilestone,
@@ -246,10 +246,19 @@ export function CodingTab({
   );
 
   async function handleCopyStrictMentorPrompt() {
-    const ok = await copyTextToClipboard(buildPrompt('coding'));
+    const currentTopic =
+      milestones.find((m) => m.status === 'in_progress')?.title ??
+      milestones.find((m) => m.status === 'todo')?.title;
+    const ok = await copyTextToClipboard(
+      buildInterrogationPrompt('coding', { topic: currentTopic }),
+    );
     if (ok) {
       setCopiedMentorPrompt(true);
-      onToast('已复制「严厉编程导师」提示词，直接粘贴到 Gemini 开练！');
+      onToast(
+        currentTopic
+          ? `已复制「${currentTopic}」Gemini 拷问提示词，拷问完发送「结账」即可粘贴入库`
+          : '已复制「编程复述与踩坑拷问」Gemini 提示词，拷问完发送「结账」粘贴入库',
+      );
       window.setTimeout(() => setCopiedMentorPrompt(false), 1800);
     }
   }
@@ -745,19 +754,23 @@ export function CodingTab({
               <button
                 type="button"
                 onClick={() => void handleCopyStrictMentorPrompt()}
-                title="复制严厉编程导师提示词粘贴到 Gemini"
+                title="复制编程强制输出拷问提示词（脱稿复述 + 踩坑 + 架构追问）粘贴到 Gemini"
                 className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
                   copiedMentorPrompt
                     ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
-                    : 'btn-secondary'
+                    : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
                 }`}
               >
                 {copiedMentorPrompt ? (
                   <Check className="h-3.5 w-3.5 shrink-0" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
                 )}
-                <span>{copiedMentorPrompt ? '已复制' : '导师提示词'}</span>
+                <span>
+                  {copiedMentorPrompt
+                    ? '已复制拷问提示词'
+                    : '复制 Gemini 拷问提示词'}
+                </span>
               </button>
             </div>
           </div>
@@ -794,10 +807,11 @@ export function CodingTab({
               <button
                 type="button"
                 onClick={() => onOpenCheckout('coding')}
+                title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
                 className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
               >
-                <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
-                <span>结账入库</span>
+                <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
+                <span>粘贴 JSON 入库并同步</span>
               </button>
             </div>
           </div>

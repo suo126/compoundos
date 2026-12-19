@@ -12,7 +12,13 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { playGentleChime, primeAudioContext } from '@/components/ui-meta';
+import {
+  playGentleChime,
+  primeAudioContext,
+  resumeAudioContextIfNeeded,
+  testTimerChime,
+  triggerTimerVibration,
+} from '@/components/ui-meta';
 import { formatRestClockMs } from './fitness-meta';
 
 const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
@@ -119,13 +125,7 @@ function triggerRestCompleteAlert(muted: boolean): void {
   if (!muted) {
     playGentleChime();
   }
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate([200, 100, 200]);
-    }
-  } catch {
-    // Ignore vibration unsupported / blocked errors
-  }
+  triggerTimerVibration();
 }
 
 export interface RestTimerTrigger {
@@ -135,6 +135,8 @@ export interface RestTimerTrigger {
 
 interface RestTimerCardProps {
   externalTrigger?: RestTimerTrigger | null;
+  recommendedSeconds?: number | null;
+  recommendedExerciseName?: string | null;
   autoRestAfterLog: boolean;
   onToggleAutoRest: () => void;
   onRestFinished?: () => void;
@@ -142,6 +144,8 @@ interface RestTimerCardProps {
 
 export function RestTimerCard({
   externalTrigger,
+  recommendedSeconds = null,
+  recommendedExerciseName = null,
   autoRestAfterLog,
   onToggleAutoRest,
   onRestFinished,
@@ -151,6 +155,7 @@ export function RestTimerCard({
 
   const stateRef = useRef<PersistedRestState>(state);
   const lastExternalTriggerIdRef = useRef<number | null>(null);
+  const lastSyncedRecRef = useRef<string | null>(null);
   const onRestFinishedRef = useRef(onRestFinished);
 
   useEffect(() => {
@@ -207,6 +212,53 @@ export function RestTimerCard({
     return () => window.clearTimeout(id);
   }, [hydrated, externalTrigger, startCountdown]);
 
+  // 切换动作时，若计时器处于空闲/已完成态，自动将预设同步为该动作推荐休息秒数；
+  // 若正在计时或已暂停，绝不强行中断，仅更新下次启动预设。
+  useEffect(() => {
+    if (!hydrated || !recommendedSeconds) return;
+    const syncKey = `${recommendedExerciseName ?? ''}::${recommendedSeconds}`;
+    if (lastSyncedRecRef.current === syncKey) return;
+    lastSyncedRecRef.current = syncKey;
+
+    const safeSec = Math.max(15, Math.min(600, Math.round(recommendedSeconds)));
+    const id = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.status === 'running' || prev.status === 'paused') {
+          if (prev.presetSeconds === safeSec) return prev;
+          const next: PersistedRestState = {
+            ...prev,
+            presetSeconds: safeSec,
+          };
+          savePersistedRest(next);
+          return next;
+        }
+
+        if (
+          prev.presetSeconds === safeSec &&
+          prev.totalSeconds === safeSec &&
+          prev.remainingMs === safeSec * 1000 &&
+          prev.status === 'idle'
+        ) {
+          return prev;
+        }
+
+        const next: PersistedRestState = {
+          ...prev,
+          status: 'idle',
+          presetSeconds: safeSec,
+          totalSeconds: safeSec,
+          endTimestamp: null,
+          remainingMs: safeSec * 1000,
+          notifiedEndTimestamp: null,
+        };
+        savePersistedRest(next);
+        return next;
+      });
+    }, 0);
+
+    return () => window.clearTimeout(id);
+  }, [hydrated, recommendedSeconds, recommendedExerciseName]);
+
   useEffect(() => {
     if (!hydrated || state.status !== 'running' || !state.endTimestamp) return;
 
@@ -246,18 +298,23 @@ export function RestTimerCard({
     const intervalId = window.setInterval(syncClock, 200);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
+        resumeAudioContextIfNeeded();
         syncClock();
       }
     };
+    const onFocusOrShow = () => {
+      resumeAudioContextIfNeeded();
+      syncClock();
+    };
     window.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', syncClock);
-    window.addEventListener('pageshow', syncClock);
+    window.addEventListener('focus', onFocusOrShow);
+    window.addEventListener('pageshow', onFocusOrShow);
 
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', syncClock);
-      window.removeEventListener('pageshow', syncClock);
+      window.removeEventListener('focus', onFocusOrShow);
+      window.removeEventListener('pageshow', onFocusOrShow);
     };
   }, [hydrated, state.status, state.endTimestamp]);
 
@@ -374,6 +431,7 @@ export function RestTimerCard({
   }, []);
 
   const handleSelectPreset = useCallback((seconds: number) => {
+    primeAudioContext();
     const safeSec = Math.max(5, Math.min(900, Math.round(seconds)));
     const ms = safeSec * 1000;
 
@@ -453,7 +511,17 @@ export function RestTimerCard({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => testTimerChime()}
+            title="立即解锁音频并试听休息结束提示音"
+            className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[#d4d8e1] transition active:scale-95 sm:h-8 sm:px-2 sm:text-[11px]"
+          >
+            <BellRing className="h-3 w-3 text-[#e5b15c]" />
+            <span>试听</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleAutoRest}
@@ -519,6 +587,11 @@ export function RestTimerCard({
           <div className="text-right">
             <p className="font-mono text-xs font-medium tabular-nums text-[#bcc2ce]">
               目标 {state.totalSeconds}s
+              {recommendedSeconds ? (
+                <span className="ml-1.5 text-[11px] text-[#e5b15c]">
+                  · 推荐 {recommendedSeconds}s
+                </span>
+              ) : null}
             </p>
             <p className="mt-0.5 text-[11px] text-[#8e95a2]">
               {isDone
@@ -529,7 +602,9 @@ export function RestTimerCard({
                     ? '锁屏零丢秒'
                     : state.status === 'paused'
                       ? '已暂停'
-                      : '选好时长 · 点击开始'}
+                      : recommendedExerciseName
+                        ? `${recommendedExerciseName} · 点击开始`
+                        : '选好时长 · 点击开始'}
             </p>
           </div>
         </div>
@@ -628,6 +703,10 @@ export function RestTimerCard({
           <span>归零</span>
         </button>
       </div>
+
+      <p className="mt-2.5 text-[11px] text-[#8e95a2]">
+        iPhone 开启侧边静音拨片时网页音会被静音
+      </p>
     </section>
   );
 }

@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Flame,
   Loader2,
   Minus,
   Plus,
+  Search,
   Trash2,
   Trophy,
   X,
@@ -16,24 +17,35 @@ import type {
   WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
-import { formatTimeHHMM } from '@/components/ui-meta';
+import { formatTimeHHMM, primeAudioContext } from '@/components/ui-meta';
 import {
+  EXERCISE_LIBRARY,
+  EXERCISE_MUSCLE_GROUP_META,
+  EXERCISE_MUSCLE_GROUP_ORDER,
+  REP_STYLE_META,
   SPLIT_META,
   calcEpley1RM,
   calcEpley1RMRaw,
   formatKg,
   formatLiftDisplay,
   lookupExerciseHistory,
+  lookupExerciseSpec,
   normalizeExerciseKey,
   type CreateWorkoutLogExtendedResponse,
   type ExerciseHistorySummary,
+  type ExerciseMuscleGroup,
+  type ExerciseSpec,
 } from './fitness-meta';
+
+type ExerciseFilterMode = 'split' | 'all' | ExerciseMuscleGroup;
 
 interface LiftPRLoggerProps {
   selectedSplit: WorkoutSplitType;
   todayLogs: WorkoutLog[];
   recentLogs: WorkoutLog[];
   exerciseHistoryMap: Record<string, ExerciseHistorySummary>;
+  autoRestAfterLog?: boolean;
+  onActiveExerciseChange?: (name: string, spec: ExerciseSpec | null) => void;
   onLogSubmitted: (res: CreateWorkoutLogExtendedResponse) => Promise<void> | void;
   onDeleteLog: (id: string) => Promise<void>;
   onToast: (msg: string, xp?: number) => void;
@@ -55,27 +67,17 @@ export function LiftPRLogger({
   todayLogs,
   recentLogs,
   exerciseHistoryMap,
+  autoRestAfterLog = false,
+  onActiveExerciseChange,
   onLogSubmitted,
   onDeleteLog,
   onToast,
 }: LiftPRLoggerProps) {
   const splitMeta = SPLIT_META[selectedSplit];
 
-  const quickExercises = useMemo(() => {
-    const result: string[] = [...splitMeta.exercises];
-    const seen = new Set(result.map((name) => normalizeExerciseKey(name)));
-
-    for (const log of recentLogs) {
-      if (log.split_type !== selectedSplit) continue;
-      const key = normalizeExerciseKey(log.exercise_name);
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        result.push(log.exercise_name);
-        if (result.length >= 8) break;
-      }
-    }
-    return result;
-  }, [splitMeta.exercises, recentLogs, selectedSplit]);
+  const [muscleFilter, setMuscleFilter] = useState<ExerciseFilterMode>('split');
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [showAllChips, setShowAllChips] = useState(false);
 
   const [exerciseOverride, setExerciseOverride] = useState<{
     split: WorkoutSplitType;
@@ -98,10 +100,97 @@ export function LiftPRLogger({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const quickExercises = useMemo(() => {
+    const query = exerciseSearch.trim().toLowerCase();
+    const seen = new Set<string>();
+    const result: string[] = [];
+
+    const pushUnique = (name: string) => {
+      const key = normalizeExerciseKey(name);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      result.push(name);
+    };
+
+    if (query) {
+      // Search across all built-in library + user's custom history exercises
+      for (const spec of EXERCISE_LIBRARY) {
+        const haystack =
+          `${spec.name} ${spec.primaryMuscle} ${spec.secondaryMuscles} ${EXERCISE_MUSCLE_GROUP_META[spec.muscleGroup].label}`.toLowerCase();
+        if (haystack.includes(query)) {
+          pushUnique(spec.name);
+        }
+      }
+      for (const log of recentLogs) {
+        if (log.exercise_name.toLowerCase().includes(query)) {
+          pushUnique(log.exercise_name);
+        }
+      }
+      for (const summary of Object.values(exerciseHistoryMap)) {
+        if (summary.exercise_name.toLowerCase().includes(query)) {
+          pushUnique(summary.exercise_name);
+        }
+      }
+      return result;
+    }
+
+    if (muscleFilter === 'split') {
+      // Put today's logged exercises for this split first, then curated split exercises, then custom history
+      for (const log of todayLogs) {
+        if (log.split_type === selectedSplit) {
+          pushUnique(log.exercise_name);
+        }
+      }
+      for (const name of splitMeta.exercises) {
+        pushUnique(name);
+      }
+      for (const log of recentLogs) {
+        if (log.split_type === selectedSplit) {
+          pushUnique(log.exercise_name);
+        }
+      }
+      return result;
+    }
+
+    if (muscleFilter === 'all') {
+      for (const spec of EXERCISE_LIBRARY) {
+        pushUnique(spec.name);
+      }
+      for (const summary of Object.values(exerciseHistoryMap)) {
+        pushUnique(summary.exercise_name);
+      }
+      return result;
+    }
+
+    for (const spec of EXERCISE_LIBRARY) {
+      if (spec.muscleGroup === muscleFilter) {
+        pushUnique(spec.name);
+      }
+    }
+    return result;
+  }, [
+    exerciseSearch,
+    muscleFilter,
+    splitMeta.exercises,
+    todayLogs,
+    recentLogs,
+    selectedSplit,
+    exerciseHistoryMap,
+  ]);
+
   const exerciseName =
     exerciseOverride && exerciseOverride.split === selectedSplit
       ? exerciseOverride.name
       : (splitMeta.exercises[0] ?? '平板卧推');
+
+  const activeSpec = useMemo(
+    () => lookupExerciseSpec(exerciseName),
+    [exerciseName],
+  );
+
+  useEffect(() => {
+    onActiveExerciseChange?.(exerciseName, activeSpec);
+  }, [exerciseName, activeSpec, onActiveExerciseChange]);
 
   const activeHistory = useMemo(
     () => lookupExerciseHistory(exerciseHistoryMap, exerciseName),
@@ -209,6 +298,11 @@ export function LiftPRLogger({
     if (!Number.isFinite(repsVal) || repsVal < 1 || repsVal > 500) {
       setFormError('次数需为 1 ~ 500 的正整数');
       return;
+    }
+
+    if (autoRestAfterLog) {
+      // Unlock AudioContext synchronously in user tap before async fetch starts auto-rest
+      primeAudioContext();
     }
 
     setSubmitting(true);
@@ -371,39 +465,148 @@ export function LiftPRLogger({
           </div>
         )}
 
-        {/* Quick Exercise Selector (ONLY highlights exercises with records today) */}
-        <div className="mt-3.5 flex flex-wrap gap-1.5">
-          {quickExercises.map((name) => {
-            const key = normalizeExerciseKey(name);
-            const isSelected = normalizeExerciseKey(exerciseName) === key;
-            const todaySets = todayExerciseSetsMap[key] ?? 0;
-            const hasLoggedToday = todaySets > 0;
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => handleSelectQuickExercise(name)}
-                aria-pressed={isSelected}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
-                  hasLoggedToday
-                    ? isSelected
-                      ? 'border border-[#34d399]/55 bg-[#34d399]/16 text-[#f2f3f5] ring-1 ring-white/25'
-                      : 'border border-[#34d399]/30 bg-[#34d399]/10 text-[#d1fae5] hover:bg-[#34d399]/16'
-                    : isSelected
-                      ? 'border border-white/[0.24] bg-white/[0.09] text-[#f2f3f5]'
-                      : 'btn-secondary text-[#9aa0ad]'
-                }`}
-              >
-                <span>{name}</span>
-                {hasLoggedToday && (
-                  <span className="font-mono text-[10px] font-semibold tabular-nums text-[#34d399]">
-                    {todaySets}组
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* Compact Muscle-Group Filter Bar + Exercise Search */}
+        <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="按目标肌群筛选动作"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {(
+              [
+                { id: 'split' as const, label: `${splitMeta.label}分化` },
+                ...EXERCISE_MUSCLE_GROUP_ORDER.map((g) => ({
+                  id: g as ExerciseFilterMode,
+                  label: EXERCISE_MUSCLE_GROUP_META[g].label,
+                })),
+                { id: 'all' as const, label: `全部 ${EXERCISE_LIBRARY.length}` },
+              ] as Array<{ id: ExerciseFilterMode; label: string }>
+            ).map((tab) => {
+              const active = !exerciseSearch.trim() && muscleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setMuscleFilter(tab.id);
+                    setExerciseSearch('');
+                    setShowAllChips(false);
+                  }}
+                  className={`h-7 rounded-md px-2 text-[11px] font-medium transition ${
+                    active
+                      ? 'bg-white/[0.11] text-[#f2f3f5]'
+                      : 'text-[#8e95a2] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-44">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8e95a2]" />
+            <input
+              type="search"
+              value={exerciseSearch}
+              onChange={(e) => {
+                setExerciseSearch(e.target.value);
+                setShowAllChips(true);
+              }}
+              placeholder="搜动作或肌群…"
+              aria-label="搜索健身动作库"
+              className="input-obsidian h-8 w-full rounded-lg pl-8 pr-2.5 text-xs placeholder:text-[#8e95a2]/80"
+            />
+          </div>
         </div>
+
+        {/* Quick Exercise Selector (ONLY highlights exercises with records today) */}
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {quickExercises.length === 0 ? (
+            <p className="py-1 text-xs text-[#8e95a2]">
+              未匹配到内置动作，可直接在下方输入自定义动作名记录。
+            </p>
+          ) : (
+            <>
+              {(showAllChips || exerciseSearch.trim() || muscleFilter !== 'split'
+                ? quickExercises
+                : quickExercises.slice(0, 10)
+              ).map((name) => {
+                const key = normalizeExerciseKey(name);
+                const isSelected = normalizeExerciseKey(exerciseName) === key;
+                const todaySets = todayExerciseSetsMap[key] ?? 0;
+                const hasLoggedToday = todaySets > 0;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => handleSelectQuickExercise(name)}
+                    aria-pressed={isSelected}
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
+                      hasLoggedToday
+                        ? isSelected
+                          ? 'border border-[#34d399]/55 bg-[#34d399]/16 text-[#f2f3f5] ring-1 ring-white/25'
+                          : 'border border-[#34d399]/30 bg-[#34d399]/10 text-[#d1fae5] hover:bg-[#34d399]/16'
+                        : isSelected
+                          ? 'border border-white/[0.24] bg-white/[0.09] text-[#f2f3f5]'
+                          : 'btn-secondary text-[#9aa0ad]'
+                    }`}
+                  >
+                    <span>{name}</span>
+                    {hasLoggedToday && (
+                      <span className="font-mono text-[10px] font-semibold tabular-nums text-[#34d399]">
+                        {todaySets}组
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {!exerciseSearch.trim() &&
+                muscleFilter === 'split' &&
+                quickExercises.length > 10 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllChips((v) => !v)}
+                    className="btn-tertiary inline-flex h-10 items-center px-2.5 text-xs font-medium sm:h-8"
+                  >
+                    {showAllChips
+                      ? '收起'
+                      : `展开全部 (${quickExercises.length})`}
+                  </button>
+                )}
+            </>
+          )}
+        </div>
+
+        {/* Compact Linear-Style Exercise Encyclopedia Metadata Ribbon */}
+        {activeSpec && (
+          <div className="mt-3 rounded-lg border border-white/[0.08] bg-[#0e1014] px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="text-[#9aa0ad]">
+                主练{' '}
+                <strong className="font-medium text-[#f2f3f5]">
+                  {activeSpec.primaryMuscle}
+                </strong>
+                <span className="mx-1.5 text-white/20">·</span>
+                协同{' '}
+                <span className="text-[#bcc2ce]">{activeSpec.secondaryMuscles}</span>
+              </span>
+              <span
+                className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ${REP_STYLE_META[activeSpec.repStyle].badgeClass}`}
+              >
+                {REP_STYLE_META[activeSpec.repStyle].label} {activeSpec.repRange}
+              </span>
+              <span className="inline-flex items-center rounded border border-white/[0.09] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#e5b15c]">
+                休息 {activeSpec.restSeconds}s
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#9aa0ad]">
+              {activeSpec.cue}
+            </p>
+          </div>
+        )}
 
         {/* Lift Form */}
         <form onSubmit={handleSubmit} className="mt-3.5 space-y-3">

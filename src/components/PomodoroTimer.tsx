@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Loader2,
   Pause,
@@ -24,6 +25,9 @@ import {
   formatClockMs,
   playGentleChime,
   primeAudioContext,
+  resumeAudioContextIfNeeded,
+  testTimerChime,
+  triggerTimerVibration,
 } from './ui-meta';
 
 // ============================================================================
@@ -42,6 +46,7 @@ export interface PomodoroState {
   endTimestamp: number | null;
   remainingMs: number;
   muted: boolean;
+  notifiedEndTimestamp?: number | null;
 }
 
 const DEFAULT_DURATION_MIN = 25;
@@ -54,6 +59,7 @@ const INITIAL_STATE: PomodoroState = {
   endTimestamp: null,
   remainingMs: DEFAULT_DURATION_MIN * 60 * 1000,
   muted: false,
+  notifiedEndTimestamp: null,
 };
 
 function loadPersistedState(): PomodoroState {
@@ -85,6 +91,10 @@ function loadPersistedState(): PomodoroState {
     const muted = Boolean(parsed.muted);
     const startedAtIso =
       typeof parsed.startedAtIso === 'string' ? parsed.startedAtIso : null;
+    const notifiedEndTimestamp =
+      typeof parsed.notifiedEndTimestamp === 'number'
+        ? parsed.notifiedEndTimestamp
+        : null;
 
     if (status === 'running' && typeof parsed.endTimestamp === 'number') {
       const remaining = Math.max(0, parsed.endTimestamp - Date.now());
@@ -96,6 +106,7 @@ function loadPersistedState(): PomodoroState {
         endTimestamp: parsed.endTimestamp,
         remainingMs: remaining,
         muted,
+        notifiedEndTimestamp,
       };
     }
 
@@ -112,6 +123,7 @@ function loadPersistedState(): PomodoroState {
       endTimestamp: null,
       remainingMs,
       muted,
+      notifiedEndTimestamp,
     };
   } catch {
     return INITIAL_STATE;
@@ -178,8 +190,15 @@ export function usePomodoroTimer({
       if (settledSessionIdRef.current === sessionKey) return;
       settledSessionIdRef.current = sessionKey;
 
-      if (!snapshot.muted) {
-        playGentleChime();
+      const endTs = snapshot.endTimestamp;
+      const alreadyNotified =
+        endTs !== null && snapshot.notifiedEndTimestamp === endTs;
+
+      if (!alreadyNotified) {
+        if (!snapshot.muted) {
+          playGentleChime();
+        }
+        triggerTimerVibration();
       }
 
       setState((prev) => ({
@@ -187,6 +206,7 @@ export function usePomodoroTimer({
         status: 'completed',
         endTimestamp: null,
         remainingMs: 0,
+        notifiedEndTimestamp: endTs ?? prev.notifiedEndTimestamp ?? null,
       }));
 
       setSettling(true);
@@ -273,16 +293,23 @@ export function usePomodoroTimer({
     const intervalId = window.setInterval(syncClock, 500);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
+        resumeAudioContextIfNeeded();
         syncClock();
       }
     };
+    const onFocusOrShow = () => {
+      resumeAudioContextIfNeeded();
+      syncClock();
+    };
     window.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', syncClock);
+    window.addEventListener('focus', onFocusOrShow);
+    window.addEventListener('pageshow', onFocusOrShow);
 
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', syncClock);
+      window.removeEventListener('focus', onFocusOrShow);
+      window.removeEventListener('pageshow', onFocusOrShow);
     };
   }, [hydrated, state.status, state.endTimestamp, settleCompletedSession]);
 
@@ -315,6 +342,7 @@ export function usePomodoroTimer({
         startedAtIso,
         endTimestamp,
         remainingMs,
+        notifiedEndTimestamp: null,
       };
     });
   }, []);
@@ -367,6 +395,7 @@ export function usePomodoroTimer({
   }, []);
 
   const toggleMute = useCallback(() => {
+    primeAudioContext();
     setState((prev) => ({ ...prev, muted: !prev.muted }));
   }, []);
 
@@ -463,6 +492,15 @@ export function PomodoroTimer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => testTimerChime()}
+              title="立即解锁音频并试听计时结束提示音"
+              className="btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[#d4d8e1] transition active:scale-95"
+            >
+              <BellRing className="h-3.5 w-3.5 text-[#e5b15c]" />
+              <span>试听提示音</span>
+            </button>
             <button
               type="button"
               onClick={onToggleMute}
@@ -694,11 +732,15 @@ export function PomodoroTimer({
             type="button"
             onClick={onReset}
             title="重置计时器"
-            className="btn-secondary flex h-11 w-11 items-center justify-center rounded-xl text-[#9aa3b5] transition"
+            className="btn-secondary flex h-11 w-11 items-center justify-center rounded-xl text-[#9aa0ad] transition"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
         </div>
+
+        <p className="mt-3 text-center text-[11px] text-[#8e95a2]">
+          iPhone 开启侧边静音拨片时网页音会被静音
+        </p>
       </div>
     </div>
   );

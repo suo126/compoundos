@@ -32,6 +32,14 @@ export interface MentalModelCard {
   created_at: string;
 }
 
+export interface BookChapterSnapshot {
+  book_title: string;
+  chapter: string;
+  summary: string;
+  updated_at: string;
+  log_id?: string;
+}
+
 export interface ReadingOverviewResponse {
   ok: true;
   books: BookItem[];
@@ -39,6 +47,8 @@ export interface ReadingOverviewResponse {
   unprocessed_inbox_count: number;
   processed_inbox_count: number;
   models: MentalModelCard[];
+  /** 由 daily_logs 推导出的每本书最近章节与核心收获（零 schema 变更，按标准化书名索引） */
+  book_chapters?: Record<string, BookChapterSnapshot>;
   configured?: boolean;
   warning?: string | null;
 }
@@ -272,6 +282,13 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
     return true;
   }
 
+  const hasChapterTag = card.tags.some(
+    (t) => t.toLowerCase().startsWith('chapter:') || t === '阅读进度',
+  );
+  if (hasChapterTag && !hasRichStructure) {
+    return true;
+  }
+
   const hasGenericQuickAction =
     !card.action_scenario ||
     card.action_scenario.includes('快速回想本次极速记录');
@@ -283,6 +300,168 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
   }
 
   return false;
+}
+
+// ============================================================================
+// Book Chapter Memory Helpers (Backward-Compatible Without DB Schema Changes)
+// ============================================================================
+
+const LOCAL_BOOK_CHAPTERS_KEY = 'compoundos_book_chapters_v1';
+
+export function normalizeBookKey(title: string): string {
+  return title
+    .replace(/[《》]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * 智能递增章节名：如「第 3 章 承诺与一致」->「第 4 章」，「Ch 2」->「Ch 3」，无记录则默认「第 1 章」。
+ */
+export function suggestNextChapterLabel(
+  currentChapter: string | null | undefined,
+): string {
+  const clean = (currentChapter ?? '').trim();
+  if (!clean) return '第 1 章';
+
+  const cnArabic = clean.match(/^(第\s*)(\d+)(\s*[章节讲回篇部])/);
+  if (cnArabic) {
+    const nextNum = Number(cnArabic[2]) + 1;
+    return `${cnArabic[1]}${nextNum}${cnArabic[3]}`;
+  }
+
+  const enMatch = clean.match(/^(ch(?:apter)?\.?\s*)(\d+)/i);
+  if (enMatch) {
+    const nextNum = Number(enMatch[2]) + 1;
+    return `${enMatch[1]}${nextNum}`;
+  }
+
+  const bareNum = clean.match(/(\d+)/);
+  if (bareNum) {
+    const nextNum = Number(bareNum[1]) + 1;
+    return `第 ${nextNum} 章`;
+  }
+
+  return '第 1 章';
+}
+
+/**
+ * 从 daily_logs（已按 created_at 倒序）自动推导每本书最近记录的章节与核心收获。
+ * 支持 tags 里的 `book:<书名>` / `chapter:<章节>`、raw_payload.source_name / chapter，
+ * 以及标题中的《书名》+ 章节模式。
+ */
+export function extractBookChaptersFromLogs(
+  logs: readonly DailyLogRecord[],
+): Record<string, BookChapterSnapshot> {
+  const map: Record<string, BookChapterSnapshot> = {};
+
+  for (const log of logs) {
+    const raw =
+      log.raw_payload && typeof log.raw_payload === 'object'
+        ? (log.raw_payload as Record<string, unknown>)
+        : {};
+    const tags = asStringArray(raw.tags);
+
+    let bookTitle = '';
+    let chapter = '';
+
+    for (const tag of tags) {
+      if (!bookTitle && /^book[:：]/i.test(tag)) {
+        bookTitle = tag.replace(/^book[:：]\s*/i, '').trim();
+      } else if (!chapter && /^chapter[:：]/i.test(tag)) {
+        chapter = tag.replace(/^chapter[:：]\s*/i, '').trim();
+      }
+    }
+
+    if (!bookTitle && typeof raw.book_title === 'string') {
+      bookTitle = raw.book_title.trim();
+    }
+    if (!bookTitle && typeof raw.source_name === 'string') {
+      bookTitle = raw.source_name.trim();
+    }
+    if (!chapter && typeof raw.chapter === 'string') {
+      chapter = raw.chapter.trim();
+    }
+
+    const titleText = (log.title ?? '').trim();
+    if (!bookTitle) {
+      const bookBracket = titleText.match(/《([^》]+)》/);
+      if (bookBracket?.[1]) {
+        bookTitle = bookBracket[1].trim();
+      }
+    }
+
+    if (!chapter) {
+      const afterBook = titleText.replace(/^《[^》]+》\s*[·\-—:：]?\s*/, '').trim();
+      const chapterInTitle = afterBook.match(
+        /^((?:第\s*\d+\s*[章节讲回篇部]|ch(?:apter)?\.?\s*\d+)[^\n]{0,28})/i,
+      );
+      if (chapterInTitle?.[1]) {
+        chapter = chapterInTitle[1].trim();
+      }
+    }
+
+    if (!bookTitle || !chapter) continue;
+
+    const key = normalizeBookKey(bookTitle);
+    if (!key || map[key]) continue; // logs 已按最新倒序排列
+
+    map[key] = {
+      book_title: bookTitle,
+      chapter,
+      summary: (log.loot_summary ?? '').trim(),
+      updated_at: log.created_at,
+      log_id: log.id,
+    };
+  }
+
+  return map;
+}
+
+export function loadLocalBookChapters(): Record<string, BookChapterSnapshot> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_BOOK_CHAPTERS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, BookChapterSnapshot>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveLocalBookChapter(snapshot: BookChapterSnapshot): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = loadLocalBookChapters();
+    const key = normalizeBookKey(snapshot.book_title);
+    if (!key) return;
+    existing[key] = snapshot;
+    window.localStorage.setItem(LOCAL_BOOK_CHAPTERS_KEY, JSON.stringify(existing));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function mergeBookChapterMaps(
+  serverMap: Record<string, BookChapterSnapshot> | undefined,
+  localMap: Record<string, BookChapterSnapshot>,
+): Record<string, BookChapterSnapshot> {
+  const merged: Record<string, BookChapterSnapshot> = { ...(serverMap ?? {}) };
+  for (const [key, localItem] of Object.entries(localMap)) {
+    const serverItem = merged[key];
+    if (!serverItem) {
+      merged[key] = localItem;
+    } else {
+      const localTs = Date.parse(localItem.updated_at) || 0;
+      const serverTs = Date.parse(serverItem.updated_at) || 0;
+      if (localTs >= serverTs) {
+        merged[key] = localItem;
+      }
+    }
+  }
+  return merged;
 }
 
 /**

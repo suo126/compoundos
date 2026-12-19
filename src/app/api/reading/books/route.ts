@@ -29,8 +29,20 @@ const createBookSchema = z.object({
   title: z.string({ error: '请填写书名' }).trim().min(1, '书名不能为空').max(200),
   author: z.string().trim().max(120).nullable().optional(),
   category: z.string().trim().max(60).nullable().optional(),
-  total_pages: z.number().int().min(1, '总页数至少为 1').max(20000).optional().default(100),
-  current_page: z.number().int().min(0, '当前页数不能为负数').max(20000).optional().default(0),
+  total_pages: z
+    .number()
+    .int()
+    .min(1, '总页数至少为 1')
+    .max(20000)
+    .nullish()
+    .transform((v) => v ?? 100),
+  current_page: z
+    .number()
+    .int()
+    .min(0, '当前页数不能为负数')
+    .max(20000)
+    .nullish()
+    .transform((v) => v ?? 0),
   status: bookStatusEnum.optional().default('reading'),
 });
 
@@ -45,6 +57,8 @@ const patchBookSchema = z.object({
   progress_percent: z.number().min(0).max(100).optional(),
   status: bookStatusEnum.optional(),
   focus_minutes: z.number().int().min(0).max(600).optional(),
+  /** 当已通过 /api/checkout 记录章节收获时，可跳过重复 micro-log 与重复 XP */
+  skip_activity_log: z.boolean().optional(),
 });
 
 const uuidSchema = z.string().uuid('书籍 ID 格式不正确');
@@ -283,7 +297,7 @@ export async function PATCH(request: NextRequest) {
     let totalXp: number | undefined;
     let grandSlamTriggered: boolean | undefined;
 
-    if (deltaPages > 0) {
+    if (deltaPages > 0 && !input.skip_activity_log) {
       const baseXp = BOOK_PROGRESS_XP + (justFinished ? BOOK_FINISHED_BONUS_XP : 0);
       const activityTitle = justFinished
         ? `完读《${updatedBook.title}》100% (+${deltaPages}页)`

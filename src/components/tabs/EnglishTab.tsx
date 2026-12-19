@@ -6,25 +6,29 @@ import {
   ArrowUpRight,
   BookCheck,
   Check,
+  ClipboardPaste,
   Download,
   Loader2,
   Play,
-  ReceiptText,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   Zap,
 } from 'lucide-react';
+import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
   DeleteVocabCardResponse,
+  SyncStatus,
   TabCommonProps,
   VocabCard,
   VocabDeckKey,
 } from '@/types/compound';
-import { isValidHttpUrl } from '@/components/ui-meta';
+import { SyncStatusBadges } from '@/components/SyncStatusBadges';
+import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { FlashcardModal } from '@/components/english/FlashcardModal';
 import { MultiDeckPromptBuilder } from '@/components/english/MultiDeckPromptBuilder';
 import { VocabImportModal } from '@/components/english/VocabImportModal';
@@ -91,10 +95,13 @@ export function EnglishTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // 「不背单词」1-line quick-log state
+  // 「不背单词」1-line quick-log & forced-output state
   const [bbdcWords, setBbdcWords] = useState<string>('30');
   const [bbdcMinutes, setBbdcMinutes] = useState<string>('20');
   const [submittingBbdc, setSubmittingBbdc] = useState<boolean>(false);
+  const [bbdcSyncStatus, setBbdcSyncStatus] = useState<SyncStatus | null>(null);
+  const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
+    useState<boolean>(false);
 
   // ==========================================================================
   // Fetch Decks & Cards
@@ -498,12 +505,37 @@ export function EnglishTab({
         return;
       }
 
+      setBbdcSyncStatus(data.sync_status);
       await Promise.resolve(onRefresh());
       onToast(`已记录「不背单词」${words} 词 · ${minutes}m`, data.xp_earned);
     } catch {
       onToast('网络异常，未能提交「不背单词」快记');
     } finally {
       setSubmittingBbdc(false);
+    }
+  }
+
+  async function handleCopyEnglishInterrogationPrompt() {
+    const dueWords = allCards
+      .filter((c) => !c.next_review_date || c.next_review_date <= today)
+      .slice(0, 8)
+      .map((c) => c.word);
+    const fallbackWords =
+      dueWords.length > 0 ? dueWords : allCards.slice(0, 8).map((c) => c.word);
+
+    const prompt = buildInterrogationPrompt('english', {
+      sourceName: '不背单词',
+      vocabWords: fallbackWords,
+    });
+    const ok = await copyTextToClipboard(prompt);
+    if (ok) {
+      setCopiedInterrogationPrompt(true);
+      onToast(
+        fallbackWords.length > 0
+          ? `已复制「英语用法/搭配拷问」提示词（含 ${fallbackWords.length} 词），拷问完发送「结账」粘贴入库`
+          : '已复制「不背单词用法/搭配拷问」提示词，粘贴到 Gemini 拷问后发送「结账」入库',
+      );
+      window.setTimeout(() => setCopiedInterrogationPrompt(false), 1800);
     }
   }
 
@@ -614,15 +646,6 @@ export function EnglishTab({
               <span className="truncate">导入词条</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenCheckout('english')}
-            className="btn-tertiary inline-flex h-10 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-9"
-          >
-            <ReceiptText className="h-3.5 w-3.5 shrink-0" />
-            <span>英语结账</span>
-          </button>
         </div>
 
         {!hasEnglishUrl && (
@@ -636,70 +659,125 @@ export function EnglishTab({
       </section>
 
       {/* ==================================================================== */}
-      {/* 1.5 FRICTIONLESS 1-LINE 「不背单词」今日快记 WIDGET                    */}
+      {/* 1.5 FRICTIONLESS 「不背单词」今日快记 + 强制输出闭环                    */}
       {/* ==================================================================== */}
-      <form
-        onSubmit={(e) => void handleQuickLogBbdc(e)}
-        aria-label="不背单词今日快记"
-        className="surface-glass flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BookCheck className="h-4 w-4 shrink-0 text-[#e5b15c]" />
+      <div className="space-y-2.5">
+        <form
+          onSubmit={(e) => void handleQuickLogBbdc(e)}
+          aria-label="不背单词今日快记"
+          className="surface-glass flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BookCheck className="h-4 w-4 shrink-0 text-[#e5b15c]" />
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-[#f2f3f5]">
+                「不背单词」今日快记
+              </span>
+              <span className="ml-2 hidden text-xs text-[#9aa0ad] md:inline">
+                外部刷词 App 完赛后 3 秒记入英语支柱并同步三路知识库
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
+              <span className="text-[#8e95a2]">词数</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={5000}
+                value={bbdcWords}
+                onChange={(e) => setBbdcWords(e.target.value)}
+                aria-label="不背单词今日背词数"
+                className="w-12 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
+              />
+              <span className="text-[11px] text-[#8e95a2]">词</span>
+            </label>
+
+            <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
+              <span className="text-[#8e95a2]">时长</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={300}
+                value={bbdcMinutes}
+                onChange={(e) => setBbdcMinutes(e.target.value)}
+                aria-label="不背单词学习分钟数"
+                className="w-11 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
+              />
+              <span className="text-[11px] text-[#8e95a2]">分</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={submittingBbdc}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#d99b43]/45 bg-[#d99b43]/16 px-3.5 text-xs font-semibold text-[#f7dca8] transition hover:bg-[#d99b43]/26 active:scale-[0.98] disabled:opacity-50 sm:h-8"
+            >
+              {submittingBbdc ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+              )}
+              <span>打卡入账</span>
+            </button>
+          </div>
+        </form>
+
+        {bbdcSyncStatus && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2">
+            <span className="text-[11px] text-[#9aa0ad]">
+              「不背单词」同步回执
+            </span>
+            <SyncStatusBadges syncStatus={bbdcSyncStatus} variant="compact" />
+          </div>
+        )}
+
+        {/* Forced-Output Loop Ribbon: Copy Gemini Interrogation Prompt -> Paste JSON & Sync */}
+        <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <span className="text-xs font-semibold text-[#f2f3f5]">
-              「不背单词」今日快记
-            </span>
-            <span className="ml-2 hidden text-xs text-[#9aa0ad] md:inline">
-              外部刷词 App 完赛后 3 秒记入英语支柱，直接点亮今日圆环
-            </span>
+            <p className="text-xs font-medium text-[#f2f3f5]">
+              强制输出闭环 · 背完词立刻用 Gemini 拷问用法与搭配
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
+              造句纠偏 + 地道替换 → 粘贴 JSON 一键同步 Notion · Sheets · Docs
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleCopyEnglishInterrogationPrompt()}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
+                copiedInterrogationPrompt
+                  ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
+                  : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
+              }`}
+            >
+              {copiedInterrogationPrompt ? (
+                <Check className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
+              )}
+              <span>
+                {copiedInterrogationPrompt
+                  ? '已复制拷问提示词'
+                  : '复制 Gemini 拷问提示词'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('english')}
+              className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
+              <span>粘贴 JSON 入库并同步</span>
+            </button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-          <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
-            <span className="text-[#8e95a2]">词数</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={5000}
-              value={bbdcWords}
-              onChange={(e) => setBbdcWords(e.target.value)}
-              aria-label="不背单词今日背词数"
-              className="w-12 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
-            />
-            <span className="text-[11px] text-[#8e95a2]">词</span>
-          </label>
-
-          <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
-            <span className="text-[#8e95a2]">时长</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={300}
-              value={bbdcMinutes}
-              onChange={(e) => setBbdcMinutes(e.target.value)}
-              aria-label="不背单词学习分钟数"
-              className="w-11 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
-            />
-            <span className="text-[11px] text-[#8e95a2]">分</span>
-          </label>
-
-          <button
-            type="submit"
-            disabled={submittingBbdc}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#d99b43]/45 bg-[#d99b43]/16 px-3.5 text-xs font-semibold text-[#f7dca8] transition hover:bg-[#d99b43]/26 active:scale-[0.98] disabled:opacity-50 sm:h-8"
-          >
-            {submittingBbdc ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-            )}
-            <span>打卡入账</span>
-          </button>
-        </div>
-      </form>
+      </div>
 
       {(loadError || decksData?.warning) && (
         <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.09] bg-[#141518] px-4 py-3 text-xs text-[#bcc2ce]">
