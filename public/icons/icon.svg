@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="35%" cy="22%" r="78%">
+      <stop offset="0%" stop-color="#1f1b16"/>
+      <stop offset="55%" stop-color="#111115"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </radialGradient>
+    <linearGradient id="compoundArc" x1="18%" y1="18%" x2="86%" y2="86%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#fcd34d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Cockpit dark canvas -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#27272a" stroke-width="6"/>
+
+  <!-- Compound 'C' orbital ring (270-degree open ring) -->
+  <path
+    d="M 358 154 A 144 144 0 1 0 358 358"
+    fill="none"
+    stroke="url(#compoundArc)"
+    stroke-width="44"
+    stroke-linecap="round"
+  />
+
+  <!-- 4-pillar exponential ascending bars inside center -->
+  <rect x="206" y="294" width="24" height="44" rx="8" fill="#38bdf8"/>
+  <rect x="244" y="266" width="24" height="72" rx="8" fill="#a78bfa"/>
+  <rect x="282" y="232" width="24" height="106" rx="8" fill="#fbbf24"/>
+  <rect x="320" y="190" width="24" height="148" rx="8" fill="#34d399"/>
+
+  <!-- Compound apex diamond spark -->
+  <path
+    d="M 380 120 L 392 146 L 418 158 L 392 170 L 380 196 L 368 170 L 342 158 L 368 146 Z"
+    fill="url(#sparkGrad)"
+  />
+</svg>

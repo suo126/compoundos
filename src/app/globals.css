@@ -1,1 +1,155 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: rgba(245, 158, 11, 0.28);
+    color: #fef3c7;
+  }
+}
+
+/* Subtle architectural surface polish */
+.surface-card {
+  background: linear-gradient(180deg, rgba(24, 24, 27, 0.84) 0%, rgba(17, 17, 20, 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.surface-elevated {
+  background: linear-gradient(180deg, rgba(28, 28, 33, 0.95) 0%, rgba(18, 18, 22, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 50px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* Ambient top cockpit glow */
+.cockpit-bg {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -15%, rgba(245, 158, 11, 0.08), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 88% 5%, rgba(16, 185, 129, 0.06), transparent 65%);
+}
+
+/* 100% completion progress glow & shimmer */
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  animation: shimmer-sweep 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* PIN error subtle shake */
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-pin-shake {
+  animation: pin-shake 0.32s ease-in-out;
+}
+
+/* Toast entrance */
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-enter {
+  animation: toast-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Blind box card slide out & in */
+@keyframes card-enter {
+  0% {
+    opacity: 0;
+    transform: translateX(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-card-enter {
+  animation: card-enter 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Thermal receipt perforated edge illusion */
+.receipt-serrated-top {
+  background-image: radial-gradient(circle at 6px 0px, #09090b 3.5px, transparent 4px);
+  background-size: 12px 6px;
+  background-repeat: repeat-x;
+}
+
+.receipt-serrated-bottom {
+  background-image: radial-gradient(circle at 6px 6px, #09090b 3.5px, transparent 4px);
+  background-size: 12px 6px;
+  background-repeat: repeat-x;
+}
+
+/* Clean restrained scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 113, 122, 0.35);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.5);
+}
+
+/* Safe area helper for iOS PWA bottom dock */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}

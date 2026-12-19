@@ -1,0 +1,302 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import {
+  ALL_PILLARS,
+  DAILY_CORE_PILLARS,
+  DEFAULT_DAILY_TARGETS,
+  type ApiErrorResponse,
+  type DailyCorePillar,
+  type DashboardResponse,
+  type HeatmapDay,
+  type Pillar,
+  type TodayLootReceipt,
+  type WeeklyPillarDay,
+} from '@/types/compound';
+import { requireAuth } from '@/lib/auth';
+import {
+  DEFAULT_ENGLISH_SITE_URL,
+  addDaysToDateString,
+  buildDashboardUserStats,
+  evaluateDailyPillars,
+  getAppSettings,
+  getDateRangeStrings,
+  getEmptyUserStats,
+  getOrInitUserStats,
+  getSupabaseClient,
+  getTodayDateString,
+  toLocalDateString,
+  type DailyPillarMetrics,
+} from '@/lib/supabase';
+
+const CORE_PILLAR_SET = new Set<string>(DAILY_CORE_PILLARS);
+const ALL_PILLAR_SET = new Set<string>(ALL_PILLARS);
+
+interface DayBucket {
+  totalMinutes: number;
+  xpEarned: number;
+  logsCount: number;
+  pillarMinutesAll: Record<Pillar, number>;
+  metrics: DailyPillarMetrics;
+}
+
+function createEmptyDayBucket(): DayBucket {
+  return {
+    totalMinutes: 0,
+    xpEarned: 0,
+    logsCount: 0,
+    pillarMinutesAll: {
+      english: 0,
+      coding: 0,
+      reading: 0,
+      thinking: 0,
+      fitness: 0,
+    },
+    metrics: {
+      minutesByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+      logsCountByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+      sessionsCountByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+    },
+  };
+}
+
+function computeHeatmapLevel(
+  bucket: DayBucket,
+  isPerfectDay: boolean,
+): 0 | 1 | 2 | 3 | 4 {
+  if (isPerfectDay) return 4;
+  if (bucket.totalMinutes === 0 && bucket.logsCount === 0 && bucket.xpEarned === 0) {
+    return 0;
+  }
+  if (bucket.totalMinutes >= 150 || bucket.logsCount >= 3) {
+    return 3;
+  }
+  if (bucket.totalMinutes >= 60 || bucket.logsCount >= 2) {
+    return 2;
+  }
+  return 1;
+}
+
+function buildEmptyDashboardResponse(today: string): DashboardResponse & {
+  configured: boolean;
+  warning: string;
+} {
+  const emptyEvaluation = evaluateDailyPillars(DEFAULT_DAILY_TARGETS, {
+    minutesByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+    logsCountByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+    sessionsCountByPillar: { english: 0, coding: 0, reading: 0, fitness: 0 },
+  });
+
+  const heatmap90d: HeatmapDay[] = getDateRangeStrings(today, 90).map((date) => ({
+    date,
+    total_minutes: 0,
+    xp_earned: 0,
+    logs_count: 0,
+    level: 0,
+  }));
+
+  const weeklyDistribution: WeeklyPillarDay[] = getDateRangeStrings(today, 7).map((date) => ({
+    date,
+    english: 0,
+    coding: 0,
+    reading: 0,
+    thinking: 0,
+    fitness: 0,
+    total_minutes: 0,
+  }));
+
+  return {
+    ok: true,
+    date: today,
+    pillars: emptyEvaluation.pillars,
+    overall_progress_percent: 0,
+    stats: getEmptyUserStats(today),
+    today_loot: [],
+    heatmap_90d: heatmap90d,
+    weekly_pillar_distribution: weeklyDistribution,
+    weekly_pillar_totals: {
+      english: 0,
+      coding: 0,
+      reading: 0,
+      thinking: 0,
+      fitness: 0,
+    },
+    english_site_url: DEFAULT_ENGLISH_SITE_URL,
+    pending_vocab_count: 0,
+    configured: false,
+    warning: 'Supabase 环境变量尚未配置，当前返回空仪表盘结构供前端调试。',
+  };
+}
+
+/**
+ * GET /api/dashboard — 聚合返回今日进度、四大支柱状态、90 天热力图、近 7 天分布、今日战利品、英语站点与待练生词数
+ */
+export async function GET(request: NextRequest) {
+  const authError = requireAuth(request);
+  if (authError) return authError;
+
+  const today = getTodayDateString();
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json(buildEmptyDashboardResponse(today));
+  }
+
+  try {
+    const startDate90 = addDaysToDateString(today, -89);
+    // 给 focus_sessions 查询多留 1 天缓冲以兼容 UTC 与本地时区偏移
+    const sessionsSinceIso = `${addDaysToDateString(startDate90, -1)}T00:00:00.000Z`;
+
+    const [settings, userStats, sessionsRes, logsRes, pendingVocabRes] = await Promise.all([
+      getAppSettings(supabase),
+      getOrInitUserStats(supabase, today),
+      supabase
+        .from('focus_sessions')
+        .select('pillar, duration_minutes, xp_earned, created_at')
+        .gte('created_at', sessionsSinceIso),
+      supabase
+        .from('daily_logs')
+        .select(
+          'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
+        )
+        .gte('log_date', startDate90)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('vocab_queue')
+        .select('id', { count: 'exact', head: true })
+        .eq('practiced', false),
+    ]);
+
+    if (sessionsRes.error) {
+      throw new Error(`查询 focus_sessions 失败: ${sessionsRes.error.message}`);
+    }
+    if (logsRes.error) {
+      throw new Error(`查询 daily_logs 失败: ${logsRes.error.message}`);
+    }
+
+    const dates90 = getDateRangeStrings(today, 90);
+    const dates7 = getDateRangeStrings(today, 7);
+
+    const buckets = new Map<string, DayBucket>();
+    for (const date of dates90) {
+      buckets.set(date, createEmptyDayBucket());
+    }
+
+    // 聚合 90 天内番茄钟与专注记录
+    for (const session of sessionsRes.data ?? []) {
+      const localDate = toLocalDateString(session.created_at);
+      const bucket = buckets.get(localDate);
+      if (!bucket) continue;
+
+      const minutes = Number(session.duration_minutes) || 0;
+      const xp = Number(session.xp_earned) || 0;
+      bucket.totalMinutes += minutes;
+      bucket.xpEarned += xp;
+
+      if (ALL_PILLAR_SET.has(session.pillar)) {
+        const p = session.pillar as Pillar;
+        bucket.pillarMinutesAll[p] += minutes;
+      }
+      if (CORE_PILLAR_SET.has(session.pillar)) {
+        const cp = session.pillar as DailyCorePillar;
+        bucket.metrics.minutesByPillar[cp] += minutes;
+        bucket.metrics.sessionsCountByPillar[cp] += 1;
+      }
+    }
+
+    // 聚合 90 天内每日战利品与结账记录
+    const todayLoot: TodayLootReceipt[] = [];
+    for (const log of logsRes.data ?? []) {
+      const logDate = String(log.log_date).slice(0, 10);
+      const bucket = buckets.get(logDate);
+      if (bucket) {
+        bucket.logsCount += 1;
+        bucket.xpEarned += Number(log.xp_earned) || 0;
+        if (CORE_PILLAR_SET.has(log.pillar)) {
+          const cp = log.pillar as DailyCorePillar;
+          bucket.metrics.logsCountByPillar[cp] += 1;
+        }
+      }
+
+      if (logDate === today) {
+        todayLoot.push({
+          id: log.id,
+          log_date: logDate,
+          pillar: log.pillar as Pillar,
+          title: log.title,
+          loot_summary: log.loot_summary,
+          xp_earned: Number(log.xp_earned) || 0,
+          notion_url: log.notion_url ?? null,
+          doc_ref: log.doc_ref ?? null,
+          created_at: log.created_at,
+        });
+      }
+    }
+
+    // 1) 今日四大支柱进度（应用防自欺规则）
+    const todayBucket = buckets.get(today) ?? createEmptyDayBucket();
+    const todayEval = evaluateDailyPillars(settings.daily_targets, todayBucket.metrics);
+
+    // 2) 90 天热力图（含每日专注分钟、产出数、XP 与是否完美日）
+    const heatmap90d: HeatmapDay[] = dates90.map((date) => {
+      const bucket = buckets.get(date) ?? createEmptyDayBucket();
+      const dayEval = evaluateDailyPillars(settings.daily_targets, bucket.metrics);
+      const isPerfectDay = dayEval.allCompleted || date === userStats.last_perfect_date;
+      return {
+        date,
+        total_minutes: bucket.totalMinutes,
+        xp_earned: bucket.xpEarned,
+        logs_count: bucket.logsCount,
+        level: computeHeatmapLevel(bucket, isPerfectDay),
+      };
+    });
+
+    // 3) 近 7 天支柱分布与累计汇总
+    const weeklyTotals: Record<Pillar, number> = {
+      english: 0,
+      coding: 0,
+      reading: 0,
+      thinking: 0,
+      fitness: 0,
+    };
+
+    const weeklyDistribution: WeeklyPillarDay[] = dates7.map((date) => {
+      const bucket = buckets.get(date) ?? createEmptyDayBucket();
+      const pm = bucket.pillarMinutesAll;
+      weeklyTotals.english += pm.english;
+      weeklyTotals.coding += pm.coding;
+      weeklyTotals.reading += pm.reading;
+      weeklyTotals.thinking += pm.thinking;
+      weeklyTotals.fitness += pm.fitness;
+
+      return {
+        date,
+        english: pm.english,
+        coding: pm.coding,
+        reading: pm.reading,
+        thinking: pm.thinking,
+        fitness: pm.fitness,
+        total_minutes: bucket.totalMinutes,
+      };
+    });
+
+    const response: DashboardResponse = {
+      ok: true,
+      date: today,
+      pillars: todayEval.pillars,
+      overall_progress_percent: todayEval.overallProgressPercent,
+      stats: buildDashboardUserStats(userStats, today),
+      today_loot: todayLoot,
+      heatmap_90d: heatmap90d,
+      weekly_pillar_distribution: weeklyDistribution,
+      weekly_pillar_totals: weeklyTotals,
+      english_site_url: settings.english_site_url,
+      pending_vocab_count: pendingVocabRes.count ?? 0,
+    };
+
+    return NextResponse.json(response);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '加载仪表盘聚合数据失败';
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { status: 500 },
+    );
+  }
+}
