@@ -98,23 +98,23 @@ export function MilestoneFormModal({
       role="dialog"
       aria-modal="true"
       aria-label="新增编程里程碑弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-zinc-800/90 sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl ring-1 ring-white/[0.08] sm:rounded-xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-violet-500/35 bg-violet-500/15 text-violet-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0]">
               <Flag className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100 sm:text-base">
+              <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-base">
                 新增编程里程碑
               </h2>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-[#8a8f98]">
                 添加自定义课程、技术专题或个人实战项目节点
               </p>
             </div>
@@ -124,7 +124,7 @@ export function MilestoneFormModal({
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:text-zinc-100"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -139,7 +139,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-phase"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
             >
               所属阶段 *
             </label>
@@ -149,7 +149,7 @@ export function MilestoneFormModal({
               value={phase}
               onChange={(e) => setPhase(e.target.value)}
               placeholder="例如：Phase 2 · 全栈核心"
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none"
+              className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-xs text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {phaseSuggestions.map((suggestion) => (
@@ -157,10 +157,10 @@ export function MilestoneFormModal({
                   key={suggestion}
                   type="button"
                   onClick={() => setPhase(suggestion)}
-                  className={`rounded-lg border px-2 py-1 text-[11px] transition ${
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                     phase === suggestion
-                      ? 'border-violet-400/50 bg-violet-500/20 text-violet-200'
-                      : 'border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-[#f2f3f5] text-[#0c0d0f]'
+                      : 'bg-[#1c1e22] text-[#8a8f98] hover:bg-[#252830] hover:text-[#f2f3f5]'
                   }`}
                 >
                   {suggestion}
@@ -173,7 +173,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-title"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
             >
               课程 / 实战主题标题 *
             </label>
@@ -184,7 +184,7 @@ export function MilestoneFormModal({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例如：Python FastAPI 异步任务与 Pydantic 校验实战"
               autoFocus
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none"
+              className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-xs text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
             />
           </div>
 
@@ -192,7 +192,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-desc"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
             >
               验收目标 / 简述（选填）
             </label>
@@ -202,13 +202,13 @@ export function MilestoneFormModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="这节课或项目跑通什么才算真正过关？"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none"
+              className="w-full rounded-lg bg-[#0c0d0f] px-3 py-2 text-xs leading-relaxed text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
             />
           </div>
 
           {/* Initial Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-[#d1d5db]">
               初始状态
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -223,14 +223,12 @@ export function MilestoneFormModal({
                   key={opt.key}
                   type="button"
                   onClick={() => setStatus(opt.key)}
-                  className={`h-9 rounded-xl border text-xs font-medium transition ${
+                  className={`h-9 rounded-lg text-xs font-medium transition ${
                     status === opt.key
                       ? opt.key === 'done'
-                        ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
-                        : opt.key === 'in_progress'
-                          ? 'border-violet-400/50 bg-violet-500/18 text-violet-200'
-                          : 'border-zinc-600 bg-zinc-800 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                        ? 'bg-[#d99b43]/15 text-[#d99b43]'
+                        : 'bg-[#f2f3f5] text-[#0c0d0f]'
+                      : 'bg-[#0c0d0f] text-[#8a8f98] hover:bg-[#1c1e22] hover:text-[#f2f3f5]'
                   }`}
                 >
                   {opt.label}
@@ -239,12 +237,12 @@ export function MilestoneFormModal({
             </div>
 
             {status === 'done' && (
-              <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3 py-2 text-[11px] text-amber-200">
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-lg bg-[#d99b43]/10 px-3 py-2 text-[11px] text-[#d99b43]">
                 <input
                   type="checkbox"
                   checked={isBackfill}
                   onChange={(e) => setIsBackfill(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded accent-amber-400"
+                  className="h-3.5 w-3.5 rounded accent-[#d99b43]"
                 />
                 <span>标记为历史已学补录（记录成就并发放 +40 XP，不刷爆今日专注分钟）</span>
               </label>
@@ -255,7 +253,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-takeaway"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
             >
               核心收获 / 避坑结论（选填）
             </label>
@@ -265,7 +263,7 @@ export function MilestoneFormModal({
               value={keyTakeaway}
               onChange={(e) => setKeyTakeaway(e.target.value)}
               placeholder="可随时留空，等学完再回来展开补充..."
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none"
+              className="w-full rounded-lg bg-[#0c0d0f] px-3 py-2 text-xs leading-relaxed text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
             />
           </div>
 
@@ -273,7 +271,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-notion"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
             >
               关联 Notion 链接（选填）
             </label>
@@ -283,12 +281,12 @@ export function MilestoneFormModal({
               value={notionUrl}
               onChange={(e) => setNotionUrl(e.target.value)}
               placeholder="https://www.notion.so/..."
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none"
+              className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 font-mono text-xs text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            <div className="rounded-lg bg-[#d97777]/12 px-3 py-2 text-xs text-[#e29797]">
               {error}
             </div>
           )}
@@ -297,14 +295,14 @@ export function MilestoneFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 flex-1 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800"
+              className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#1c1e22] text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 text-xs font-semibold text-zinc-950 transition hover:bg-violet-400 disabled:opacity-50"
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] text-xs font-semibold text-[#0c0d0f] transition hover:bg-white disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

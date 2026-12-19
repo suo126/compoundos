@@ -5,13 +5,9 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
-  Globe,
   Loader2,
   MinusCircle,
   Save,
-  Settings,
-  SlidersHorizontal,
-  Webhook,
   X,
 } from 'lucide-react';
 import {
@@ -53,25 +49,25 @@ const INTEGRATION_GUIDES: Array<{
     channel: 'notion',
     name: 'Notion 知识卡片库',
     envKeys: 'NOTION_TOKEN + NOTION_DATABASE_ID',
-    desc: '结账卡片自动写入数据库，驱动「3 分钟旧知盲盒」艾宾浩斯间隔复习。',
+    desc: '结账卡片自动写入数据库，驱动「3 分钟旧知盲盒」间隔复习。',
   },
   {
     channel: 'sheets',
     name: 'Google Sheets 流水账',
     envKeys: 'GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY + GOOGLE_SHEET_ID',
-    desc: '每次结账自动追加一行结构化记录（日期/支柱/标题/战利品/XP）。',
+    desc: '每次结账自动追加一行结构化记录（日期/支柱/标题/摘要/XP）。',
   },
   {
     channel: 'docs',
     name: 'Google Docs 完整复盘归档',
     envKeys: 'GOOGLE_DOCS_FOLDER_ID',
-    desc: '将完整 Markdown 复盘笔记归档至指定 Drive 文件夹，形成永久外脑文档。',
+    desc: '将完整 Markdown 复盘笔记归档至指定 Drive 文件夹。',
   },
   {
     channel: 'n8n',
     name: 'n8n 自动化 Webhook',
     envKeys: 'N8N_WEBHOOK_URL',
-    desc: '结账完成后异步 POST 标准 CheckoutPayload，可串联微信/TG/飞书/Anki 工作流。',
+    desc: '结账完成后异步 POST 标准载荷，串联微信/TG/飞书/Anki 工作流。',
   },
 ];
 
@@ -230,7 +226,7 @@ export function SettingsModal({
       }
 
       await onSettingsSaved();
-      onNotify({ message: '设置已保存并同步至指挥舱', tone: 'success' });
+      onNotify({ message: '设置已保存', tone: 'success' });
       onClose();
     } catch {
       setError('网络连接异常，设置未能保存');
@@ -243,34 +239,29 @@ export function SettingsModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="指挥舱设置与通道状态"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      aria-label="工作台设置与通道状态"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-zinc-800/90 sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl ring-1 ring-white/[0.08] sm:rounded-xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200">
-              <Settings className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-100 sm:text-base">
-                指挥舱设置与四端底座
-              </h2>
-              <p className="text-[11px] text-zinc-500">
-                配置英语背单词外链、每日目标分钟与通道接入指引
-              </p>
-            </div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-[15px]">
+              工作台设置
+            </h2>
+            <p className="text-[11px] text-[#6c727f]">
+              英语刷词外链、每日目标时长与外部同步通道
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="关闭设置"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:text-zinc-100"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -280,17 +271,16 @@ export function SettingsModal({
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 pb-safe">
           <form onSubmit={handleSave} className="space-y-5">
             {/* English Vocab Website URL */}
-            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-950/70 p-4">
-              <div className="mb-2 flex items-center justify-between gap-2">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="english-site-url"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200"
+                  className="text-xs font-medium text-[#d4d7de]"
                 >
-                  <Globe className="h-3.5 w-3.5 text-sky-400" />
-                  <span>英语背单词网站 URL</span>
+                  英语背单词网站 URL
                 </label>
                 {loading && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-500" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6c727f]" />
                 )}
               </div>
 
@@ -304,43 +294,43 @@ export function SettingsModal({
                     setEnglishUrl(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="https://你的背单词网站或词汇本地址"
-                  className="h-10 flex-1 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500/60 focus:outline-none focus:ring-1 focus:ring-sky-500/25"
+                  placeholder="https://你的背单词网站地址"
+                  className="h-10 flex-1 rounded-lg bg-[#0c0d0f] px-3 font-mono text-xs text-[#f2f3f5] placeholder:text-[#5c616b] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
                 />
                 <button
                   type="button"
                   onClick={handleTestUrl}
                   disabled={!canTestUrl}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/12 px-3.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] disabled:cursor-not-allowed disabled:opacity-35"
                 >
-                  <span>立即测试跳转</span>
+                  <span>测试跳转</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <p className="mt-2 text-[11px] text-zinc-500">
-                保存后，点击英语工作台「去四级网站刷词 ↗」将直接在新标签页打开该地址。
+              <p className="mt-1.5 text-[11px] text-[#6c727f]">
+                保存后在英语工作台点击「去四级网站刷词」直接打开该地址。
               </p>
             </div>
 
             {/* Daily Targets */}
-            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-950/70 p-4">
-              <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
-                <span>每日四大支柱目标时长（分钟）</span>
-              </div>
+            <div className="border-t border-white/[0.06] pt-4">
+              <p className="mb-2.5 text-xs font-medium text-[#d4d7de]">
+                每日四大支柱目标时长（分钟）
+              </p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {CORE_PILLAR_ORDER.map((pillar) => {
                   const meta = PILLAR_META[pillar];
                   return (
                     <div
                       key={pillar}
-                      className="rounded-xl border border-zinc-800 bg-zinc-900/80 p-2.5"
+                      className="rounded-lg bg-[#0c0d0f]/80 p-2.5"
                     >
                       <label
                         htmlFor={`target-${pillar}`}
-                        className={`block text-[11px] font-medium ${meta.accentText}`}
+                        className="flex items-center gap-1.5 text-[11px] font-medium text-[#a1a6b0]"
                       >
-                        {meta.label}
+                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
+                        <span>{meta.shortLabel}</span>
                       </label>
                       <div className="mt-1.5 flex items-center gap-1">
                         <input
@@ -351,9 +341,9 @@ export function SettingsModal({
                           value={targetInputs[pillar]}
                           onChange={(e) => updateTargetInput(pillar, e.target.value)}
                           onBlur={() => normalizeTargetOnBlur(pillar)}
-                          className="h-8 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2 font-mono text-xs font-semibold text-zinc-100 focus:border-amber-500/60 focus:outline-none"
+                          className="h-8 w-full rounded-md bg-[#141518] px-2 text-xs font-semibold tabular-nums text-[#f2f3f5] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
                         />
-                        <span className="font-mono text-[11px] text-zinc-500">
+                        <span className="text-[11px] text-[#6c727f]">
                           {meta.targetSuffix}
                         </span>
                       </div>
@@ -364,7 +354,7 @@ export function SettingsModal({
             </div>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <div className="rounded-lg bg-[#d97777]/12 px-3 py-2 text-xs text-[#e29797]">
                 {error}
               </div>
             )}
@@ -372,16 +362,16 @@ export function SettingsModal({
             <button
               type="submit"
               disabled={saving}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 text-xs font-semibold text-zinc-950 shadow-[0_6px_20px_-6px_rgba(245,158,11,0.45)] transition hover:bg-amber-400 active:scale-[0.99] disabled:opacity-50"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#f2f3f5] text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.99] disabled:opacity-45"
             >
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>保存设置中…</span>
+                  <span>保存中…</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4" />
+                  <Save className="h-3.5 w-3.5" />
                   <span>保存配置</span>
                 </>
               )}
@@ -389,61 +379,57 @@ export function SettingsModal({
           </form>
 
           {/* 4-Channel Integration Status & Setup Guide */}
-          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-950/70 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                <Webhook className="h-3.5 w-3.5 text-emerald-400" />
-                <span>三端底座 &amp; n8n Webhook 接入指引</span>
-              </div>
-              <span className="font-mono text-[10px] text-zinc-500">
-                服务端 .env.local 配置
+          <div className="border-t border-white/[0.06] pt-4">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-[#d4d7de]">
+                外部同步通道指引
+              </span>
+              <span className="font-mono text-[10px] text-[#6c727f]">
+                服务端环境变量
               </span>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="divide-y divide-white/[0.05] rounded-xl bg-[#0c0d0f]/75 px-3.5">
               {INTEGRATION_GUIDES.map((guide) => {
                 const live = lastSyncStatus?.[guide.channel];
                 return (
-                  <div
-                    key={guide.channel}
-                    className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-3"
-                  >
+                  <div key={guide.channel} className="py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-100">
+                      <span className="text-xs font-medium text-[#f2f3f5]">
                         {guide.name}
                       </span>
 
                       {live ? (
                         live.status === 'ok' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#84be9b]">
                             <CheckCircle2 className="h-3 w-3" />
-                            最近同步成功
+                            同步成功
                           </span>
                         ) : live.status === 'error' ? (
                           <span
                             title={live.error ?? undefined}
-                            className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/12 px-2 py-0.5 text-[10px] font-medium text-rose-300"
+                            className="inline-flex items-center gap-1 text-[11px] text-[#e29797]"
                           >
                             <AlertCircle className="h-3 w-3" />
-                            最近同步异常
+                            同步异常
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[10px] text-zinc-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#6c727f]">
                             <MinusCircle className="h-3 w-3" />
-                            未配置（自动跳过）
+                            未配置
                           </span>
                         )
                       ) : (
-                        <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-500">
-                          首次结账后回报状态
+                        <span className="text-[11px] text-[#5c616b]">
+                          首次结账后检测
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#8a8f98]">
                       {guide.desc}
                     </p>
-                    <p className="mt-1.5 break-all rounded-md bg-zinc-950/90 px-2 py-1 font-mono text-[10px] text-zinc-500">
+                    <p className="mt-1 break-all font-mono text-[10px] text-[#5c616b]">
                       {guide.envKeys}
                     </p>
                   </div>

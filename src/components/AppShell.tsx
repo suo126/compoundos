@@ -13,10 +13,8 @@ import {
   ArrowUpRight,
   BookA,
   BookOpen,
-  CheckCircle2,
-  Clock,
+  Check,
   Code2,
-  Crown,
   Dumbbell,
   Flame,
   LayoutDashboard,
@@ -26,7 +24,6 @@ import {
   RefreshCw,
   Settings,
   Shield,
-  Sparkles,
   Timer,
 } from 'lucide-react';
 import {
@@ -60,6 +57,8 @@ import {
   PILLAR_META,
   formatClockMs,
   formatDateHeader,
+  getPillarMetricDisplay,
+  getTodaySGT,
   parseGeminiCheckoutJson,
 } from './ui-meta';
 import { CodingTab } from './tabs/CodingTab';
@@ -76,9 +75,6 @@ interface NavItemConfig {
   label: string;
   title: string;
   pillar?: DailyCorePillar;
-  activeText: string;
-  activeBg: string;
-  activeBorder: string;
   icon: typeof LayoutDashboard;
 }
 
@@ -86,10 +82,7 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
   {
     id: 'today',
     label: '今日',
-    title: '今日指挥舱',
-    activeText: 'text-amber-300',
-    activeBg: 'bg-amber-500/12',
-    activeBorder: 'border-amber-500/30',
+    title: '今日工作台',
     icon: LayoutDashboard,
   },
   {
@@ -97,9 +90,6 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
     label: '英语',
     title: '英语实战',
     pillar: 'english',
-    activeText: 'text-sky-300',
-    activeBg: 'bg-sky-500/12',
-    activeBorder: 'border-sky-500/30',
     icon: BookA,
   },
   {
@@ -107,9 +97,6 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
     label: '编程',
     title: '硬核编程',
     pillar: 'coding',
-    activeText: 'text-violet-300',
-    activeBg: 'bg-violet-500/12',
-    activeBorder: 'border-violet-500/30',
     icon: Code2,
   },
   {
@@ -117,9 +104,6 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
     label: '阅读',
     title: '深度阅读',
     pillar: 'reading',
-    activeText: 'text-amber-300',
-    activeBg: 'bg-amber-500/12',
-    activeBorder: 'border-amber-500/30',
     icon: BookOpen,
   },
   {
@@ -127,9 +111,6 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
     label: '健身',
     title: '体能健身',
     pillar: 'fitness',
-    activeText: 'text-emerald-300',
-    activeBg: 'bg-emerald-500/12',
-    activeBorder: 'border-emerald-500/30',
     icon: Dumbbell,
   },
 ] as const;
@@ -343,7 +324,7 @@ export function AppShell() {
       void fetchDashboard();
       setPomodoroOpen(true);
       pushToast({
-        message: `完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注！`,
+        message: `完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注`,
         xp: result.xpEarned,
         tone: 'success',
       });
@@ -454,8 +435,8 @@ export function AppShell() {
       pushToast({
         message:
           action === 'remembered'
-            ? '旧知巩固成功，复习间隔已推进！'
-            : '已标记为模糊，明天盲盒再次抽检',
+            ? '旧知巩固完成，复习间隔已推进'
+            : '已标记为模糊，明天再次抽检',
         xp: xpEarned,
         tone: 'success',
       });
@@ -468,7 +449,7 @@ export function AppShell() {
     setLoading(true);
     void refreshAll();
     setReviewsRefreshSignal((n) => n + 1);
-    pushToast({ message: '指挥舱已解锁，欢迎回来', tone: 'success' });
+    pushToast({ message: '工作台已解锁', tone: 'success' });
   }, [pushToast, refreshAll]);
 
   // ==========================================================================
@@ -549,9 +530,7 @@ export function AppShell() {
     ? Object.values(lastSyncStatus).some((ch) => ch.status === 'ok')
     : false;
 
-  const dateHeader = formatDateHeader(
-    dashboard?.date ?? new Date().toISOString().slice(0, 10),
-  );
+  const dateHeader = formatDateHeader(dashboard?.date ?? getTodaySGT());
 
   const isTimerActive =
     pomodoro.state.status === 'running' || pomodoro.state.status === 'paused';
@@ -580,8 +559,8 @@ export function AppShell() {
   const shellStyle = useMemo(
     () =>
       ({
-        '--floating-capsule-offset': showFloatingCapsule ? '72px' : '0px',
-        '--desktop-capsule-offset': showFloatingCapsule ? '84px' : '0px',
+        '--floating-capsule-offset': showFloatingCapsule ? '68px' : '0px',
+        '--desktop-capsule-offset': showFloatingCapsule ? '80px' : '0px',
       }) as CSSProperties,
     [showFloatingCapsule],
   );
@@ -598,31 +577,31 @@ export function AppShell() {
 
       {/* Initial Loading Skeleton */}
       {loading && !dashboard && !requiresPin && (
-        <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 lg:pl-[244px] lg:pr-8">
-          <div className="h-20 animate-pulse rounded-2xl border border-zinc-800/80 bg-zinc-900/60" />
+        <div className="mx-auto max-w-[1260px] space-y-4 px-4 py-6 sm:px-6 lg:pl-[240px] lg:pr-8">
+          <div className="h-20 animate-pulse rounded-xl bg-[#141518]" />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-32 animate-pulse rounded-2xl border border-zinc-800/80 bg-zinc-900/50"
+                className="h-28 animate-pulse rounded-xl bg-[#141518]"
               />
             ))}
           </div>
-          <div className="h-56 animate-pulse rounded-2xl border border-zinc-800/80 bg-zinc-900/50" />
+          <div className="h-44 animate-pulse rounded-xl bg-[#141518]" />
         </div>
       )}
 
       {/* Error Fallback */}
       {!loading && !dashboard && !requiresPin && fetchError && (
         <div className="flex min-h-screen items-center justify-center px-4">
-          <div className="surface-elevated w-full max-w-md rounded-2xl border border-zinc-800 p-6 text-center">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-rose-400">
+          <div className="surface-elevated w-full max-w-sm rounded-xl p-6 text-center ring-1 ring-white/[0.06]">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-[#1c1e22] text-[#d97777]">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-base font-semibold text-zinc-100">
-              指挥舱初始化受阻
+            <h1 className="text-sm font-semibold text-[#f2f3f5]">
+              工作台初始化受阻
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
               {fetchError}
             </p>
             <button
@@ -631,7 +610,7 @@ export function AppShell() {
                 setLoading(true);
                 void refreshAll();
               }}
-              className="mt-5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
+              className="mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>重新加载</span>
@@ -644,112 +623,137 @@ export function AppShell() {
       {dashboard && (
         <>
           {/* ============================================================== */}
-          {/* DESKTOP LEFT FIXED SIDEBAR (220px, lg+)                        */}
+          {/* DESKTOP LEFT FIXED SIDEBAR (216px, lg+)                        */}
           {/* ============================================================== */}
           <aside
             aria-label="主导航侧边栏"
-            className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-zinc-800/80 bg-zinc-950/92 backdrop-blur-xl lg:flex"
+            className="fixed inset-y-0 left-0 z-30 hidden w-[216px] flex-col border-r border-white/[0.06] bg-[#0c0d0f] lg:flex"
           >
             {/* Brand */}
-            <div className="flex items-center gap-2.5 border-b border-zinc-800/70 px-4 py-4">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-500/20 via-amber-500/5 to-emerald-500/10 text-amber-400">
-                <Sparkles className="h-4 w-4" />
+            <div className="px-4 pb-3 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-semibold tracking-tight text-[#f2f3f5]">
+                  CompoundOS
+                </span>
+                <span className="text-[11px] tabular-nums text-[#6c727f]">
+                  {dateHeader.monthDay}
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-semibold tracking-tight text-zinc-100">
-                    CompoundOS
-                  </span>
-                  <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
-                    V2
-                  </span>
-                </div>
-                <p className="truncate font-mono text-[10px] text-zinc-500">
-                  {dateHeader.monthDay} · {dateHeader.weekday}
-                </p>
-              </div>
+              <p className="mt-0.5 text-[11px] text-[#6c727f]">
+                {dateHeader.weekday} · 个人复利工作台
+              </p>
             </div>
 
-            {/* 5 Navigation Tabs */}
-            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-              <p className="mb-2 px-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                Workspace
-              </p>
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                const pillarProgress = item.pillar
-                  ? dashboard.pillars[item.pillar]
-                  : null;
-                const isCompleted = Boolean(pillarProgress?.completed);
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${
-                      isActive
-                        ? `${item.activeBorder} ${item.activeBg} ${item.activeText}`
-                        : 'border-transparent text-zinc-400 hover:bg-zinc-900/80 hover:text-zinc-100'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </span>
-
-                    {item.id === 'today' ? (
-                      <span
-                        className={`font-mono text-[10px] font-semibold tabular-nums ${
-                          isPerfect ? 'text-amber-300' : 'text-zinc-500'
-                        }`}
-                      >
-                        {clampedProgress}%
-                      </span>
-                    ) : pillarProgress ? (
-                      isCompleted ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                      ) : (
-                        <span className="font-mono text-[10px] tabular-nums text-zinc-500">
-                          {pillarProgress.focused_minutes}m
-                        </span>
+            {/* Navigation + Quick Actions (Tight vertical rhythm, no empty chasm) */}
+            <nav className="flex-1 overflow-y-auto px-2.5 py-2">
+              <div className="space-y-0.5">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  const pillarProgress = item.pillar
+                    ? dashboard.pillars[item.pillar]
+                    : null;
+                  const isCompleted = Boolean(pillarProgress?.completed);
+                  const pillarMeta = item.pillar ? PILLAR_META[item.pillar] : null;
+                  const metric = item.pillar
+                    ? getPillarMetricDisplay(
+                        item.pillar,
+                        pillarProgress ?? undefined,
+                        dashboard.today_loot,
                       )
-                    ) : null}
-                  </button>
-                );
-              })}
+                    : null;
 
-              {/* Quick Actions in Sidebar */}
-              <div className="space-y-2 border-t border-zinc-800/70 pt-4">
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectTab(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+                        isActive
+                          ? 'bg-[#1c1e22] font-medium text-[#f2f3f5]'
+                          : 'text-[#8a8f98] hover:bg-[#141518] hover:text-[#d4d7de]'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-[#f2f3f5]' : 'text-[#6c727f] group-hover:text-[#a1a6b0]'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                        {pillarMeta && (
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillarMeta.dotColor} ${
+                              isActive ? 'opacity-100' : 'opacity-65'
+                            }`}
+                          />
+                        )}
+                      </span>
+
+                      {item.id === 'today' ? (
+                        <span
+                          className={`text-[11px] font-medium tabular-nums ${
+                            isPerfect
+                              ? 'text-[#d99b43]'
+                              : isActive
+                                ? 'text-[#a1a6b0]'
+                                : 'text-[#6c727f]'
+                          }`}
+                        >
+                          {clampedProgress}%
+                        </span>
+                      ) : isCompleted ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#d99b43]" />
+                      ) : metric ? (
+                        <span className="text-[11px] tabular-nums text-[#6c727f]">
+                          {pillarProgress?.focused_minutes ?? 0}m
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Quick Actions (Restrained solid button — never competes with page CTAs) */}
+              <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3">
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-500 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98]"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#22252b] text-xs font-medium text-[#f2f3f5] ring-1 ring-white/[0.08] transition hover:bg-[#2b2f37] active:scale-[0.98]"
                 >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
+                  <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#d99b43]" />
                   <span>结账 / 快记</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setPomodoroOpen(true)}
-                  className={`flex h-9 w-full items-center justify-between rounded-xl border px-3 text-xs font-medium transition ${
+                  className={`flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-xs font-medium transition ${
                     isTimerActive
-                      ? 'border-amber-500/40 bg-amber-500/12 text-amber-200'
-                      : 'border-zinc-800 bg-zinc-900/75 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+                      ? 'bg-[#d99b43]/14 text-[#e5b363]'
+                      : 'bg-[#141518] text-[#a1a6b0] hover:bg-[#1c1e22] hover:text-[#f2f3f5]'
                   }`}
                 >
-                  <span className="flex items-center gap-1.5">
-                    <Timer className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="flex items-center gap-2">
+                    <Timer
+                      className={`h-3.5 w-3.5 ${
+                        isTimerActive ? 'text-[#d99b43]' : 'text-[#6c727f]'
+                      }`}
+                    />
                     <span>
                       {isTimerActive
                         ? PILLAR_META[pomodoro.state.pillar].shortLabel
                         : '番茄钟'}
                     </span>
                   </span>
-                  <span className="font-mono text-[11px] font-semibold tabular-nums text-amber-300">
+                  <span
+                    className={`tabular-nums ${
+                      isTimerActive
+                        ? 'font-semibold text-[#e5b363]'
+                        : 'text-[#6c727f]'
+                    }`}
+                  >
                     {isTimerActive
                       ? formatClockMs(pomodoro.state.remainingMs)
                       : `${pomodoro.state.durationMinutes}m`}
@@ -758,48 +762,45 @@ export function AppShell() {
               </div>
             </nav>
 
-            {/* Sidebar Bottom: Level / Streak Status + Settings */}
-            <div className="border-t border-zinc-800/80 p-3">
-              <div className="rounded-xl bg-zinc-900/75 p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300 ring-1 ring-inset ring-amber-400/25">
-                    LV.{dashboard.stats.level}
+            {/* Sidebar Footer: Quiet Level / Streak + Settings */}
+            <div className="border-t border-white/[0.06] p-2.5">
+              <div className="rounded-xl bg-[#141518] p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-semibold tabular-nums text-[#f2f3f5]">
+                    Lv.{dashboard.stats.level}
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums text-zinc-300">
+                  <span className="text-[11px] tabular-nums text-[#8a8f98]">
                     {dashboard.stats.total_xp.toLocaleString()} XP
                   </span>
                 </div>
 
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#1c1e22]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
+                    className="h-full rounded-full bg-[#d99b43] transition-all duration-500"
                     style={{ width: `${xpPercent}%` }}
                   />
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-[11px]">
+                <div className="mt-2.5 flex items-center justify-between text-[11px]">
                   <div
                     title={`当前连胜 ${dashboard.stats.current_streak} 天 · 最佳 ${dashboard.stats.best_streak} 天 · 护盾 ${dashboard.stats.shield_remaining}`}
-                    className="flex items-center gap-1.5 font-mono tabular-nums text-zinc-300"
+                    className="flex items-center gap-2 tabular-nums text-[#8a8f98]"
                   >
-                    <Flame
-                      className={`h-3.5 w-3.5 ${
-                        dashboard.stats.current_streak > 0
-                          ? 'fill-amber-400/30 text-amber-400'
-                          : 'text-zinc-500'
-                      }`}
-                    />
-                    <span>{dashboard.stats.current_streak}天</span>
-                    <span className="text-zinc-700">·</span>
-                    <Shield
-                      className={`h-3 w-3 ${
-                        dashboard.stats.shield_active
-                          ? 'fill-emerald-400/20 text-emerald-400'
-                          : 'text-zinc-600'
-                      }`}
-                    />
-                    <span className="text-zinc-400">
-                      {dashboard.stats.shield_remaining}
+                    <span className="inline-flex items-center gap-1">
+                      <Flame
+                        className={`h-3.5 w-3.5 ${
+                          dashboard.stats.current_streak > 0
+                            ? 'text-[#d99b43]'
+                            : 'text-[#5c616b]'
+                        }`}
+                      />
+                      <span className="text-[#d4d7de]">
+                        {dashboard.stats.current_streak}天
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[#6c727f]">
+                      <Shield className="h-3 w-3" />
+                      <span>{dashboard.stats.shield_remaining}</span>
                     </span>
                   </div>
 
@@ -810,13 +811,13 @@ export function AppShell() {
                     }
                     aria-label="打开设置"
                     title="系统设置与同步状态"
-                    className="relative flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+                    className="relative flex h-7 w-7 items-center justify-center rounded-md text-[#8a8f98] transition hover:bg-[#1c1e22] hover:text-[#f2f3f5]"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     {(syncHasError || syncHasOk) && (
                       <span
                         className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${
-                          syncHasError ? 'bg-rose-400' : 'bg-emerald-400'
+                          syncHasError ? 'bg-[#d97777]' : 'bg-[#6fb38a]'
                         }`}
                       />
                     )}
@@ -827,38 +828,32 @@ export function AppShell() {
           </aside>
 
           {/* ============================================================== */}
-          {/* MOBILE ULTRA-MINIMAL STICKY TOP BAR (< lg)                     */}
+          {/* MOBILE MINIMAL STICKY TOP BAR (< lg)                           */}
           {/* ============================================================== */}
-          <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/88 pt-safe backdrop-blur-xl lg:hidden">
-            <div className="flex h-13 items-center justify-between gap-2 px-3.5">
-              {/* Left: Active Tab Title + Today Progress Pill */}
+          <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0c0d0f]/92 pt-safe backdrop-blur-md lg:hidden">
+            <div className="flex h-12 items-center justify-between gap-2 px-3.5">
+              {/* Left: Active Tab Title + Quiet Progress */}
               <div className="flex min-w-0 items-center gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/12 text-amber-400">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </div>
-                <span className="truncate text-sm font-semibold tracking-tight text-zinc-100">
+                <span className="truncate text-[15px] font-semibold tracking-tight text-[#f2f3f5]">
                   {activeTab === 'today' ? 'CompoundOS' : activeNavMeta.title}
                 </span>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                    isPerfect
-                      ? 'border-amber-400/45 bg-amber-500/15 text-amber-300'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-300'
+                  className={`shrink-0 rounded-md bg-[#141518] px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                    isPerfect ? 'text-[#d99b43]' : 'text-[#8a8f98]'
                   }`}
                 >
-                  {isPerfect && <Crown className="h-3 w-3 text-amber-400" />}
                   {clampedProgress}%
                 </span>
               </div>
 
-              {/* Right: Quick + Checkout & Settings Icon */}
+              {/* Right: Restrained Primary Checkout & Settings */}
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-amber-500 px-2.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-400 active:scale-95"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#22252b] px-2.5 text-xs font-medium text-[#f2f3f5] ring-1 ring-white/[0.08] transition hover:bg-[#2b2f37] active:scale-95"
                 >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
+                  <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#d99b43]" />
                   <span>结账</span>
                 </button>
 
@@ -868,13 +863,13 @@ export function AppShell() {
                     setSettingsState({ open: true, focusEnglishUrl: false })
                   }
                   aria-label="打开设置"
-                  className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400 transition active:scale-95"
+                  className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[#141518] text-[#8a8f98] transition hover:bg-[#1c1e22] hover:text-[#f2f3f5] active:scale-95"
                 >
                   <Settings className="h-4 w-4" />
                   {(syncHasError || syncHasOk) && (
                     <span
                       className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
-                        syncHasError ? 'bg-rose-400' : 'bg-emerald-400'
+                        syncHasError ? 'bg-[#d97777]' : 'bg-[#6fb38a]'
                       }`}
                     />
                   )}
@@ -886,51 +881,47 @@ export function AppShell() {
           {/* ============================================================== */}
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
-          <main className="pb-28 pb-mobile-shell min-h-[calc(100vh-52px)] w-full lg:min-h-screen lg:pb-12 lg:pl-[220px]">
-            <div className="mx-auto max-w-[1280px] px-3.5 py-4 sm:px-6 lg:px-8 lg:py-6">
+          <main className="pb-24 pb-mobile-shell min-h-[calc(100vh-48px)] w-full lg:min-h-screen lg:pb-10 lg:pl-[216px]">
+            <div className="mx-auto max-w-[1224px] px-3.5 py-4 sm:px-6 lg:px-8 lg:py-6">
               {activeTab === 'today' && (
                 <div className="space-y-4 lg:space-y-5">
-                  {/* Slim Today Progress Bar Header Card */}
-                  <section className="surface-card rounded-2xl border border-zinc-800/90 p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <h1 className="text-sm font-semibold text-zinc-100 sm:text-base">
+                  {/* Slim Today Progress Bar Surface */}
+                  <section className="surface-card rounded-xl px-4 py-4 sm:px-5 sm:py-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-2.5">
+                        <h1 className="text-sm font-semibold tracking-tight text-[#f2f3f5] sm:text-[15px]">
                           今日复利进度
                         </h1>
-                        <span className="font-mono text-[11px] tabular-nums text-zinc-500">
-                          {completedPillarsCount}/4 支柱亮灯
+                        <span className="text-xs tabular-nums text-[#8a8f98]">
+                          {completedPillarsCount}/4 支柱达成
                         </span>
                         {isPerfect && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                            <Crown className="h-3 w-3 text-amber-400" />
+                          <span className="text-xs font-medium text-[#d99b43]">
                             全满贯
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-baseline gap-3">
                         {/* Mobile Compact Level & Streak */}
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] lg:hidden">
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                            LV.{dashboard.stats.level}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 text-zinc-300">
-                            <Flame className="h-3 w-3 text-amber-400" />
+                        <div className="flex items-center gap-2 text-[11px] tabular-nums text-[#8a8f98] lg:hidden">
+                          <span>Lv.{dashboard.stats.level}</span>
+                          <span className="inline-flex items-center gap-0.5 text-[#d4d7de]">
+                            <Flame className="h-3 w-3 text-[#d99b43]" />
                             {dashboard.stats.current_streak}d
                           </span>
                         </div>
 
-                        <div className="hidden items-center gap-1 font-mono text-xs tabular-nums text-zinc-400 sm:flex">
-                          <Clock className="h-3.5 w-3.5 text-emerald-400" />
-                          <span className="font-semibold text-zinc-100">
+                        <span className="hidden text-xs tabular-nums text-[#8a8f98] sm:inline">
+                          <strong className="font-medium text-[#d4d7de]">
                             {totalFocusedMinutes}
-                          </span>
-                          <span>/{totalTargetMinutes}m</span>
-                        </div>
+                          </strong>
+                          /{totalTargetMinutes}m
+                        </span>
 
                         <span
-                          className={`font-mono text-base font-bold tabular-nums ${
-                            isPerfect ? 'text-amber-300' : 'text-zinc-100'
+                          className={`text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${
+                            isPerfect ? 'text-[#d99b43]' : 'text-[#f2f3f5]'
                           }`}
                         >
                           {clampedProgress}%
@@ -938,39 +929,28 @@ export function AppShell() {
                       </div>
                     </div>
 
-                    <div
-                      className={`relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-900 ${
-                        isPerfect ? 'ring-1 ring-amber-400/50' : ''
-                      }`}
-                    >
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#1c1e22]">
                       <div
-                        className={`relative h-full rounded-full transition-all duration-700 ease-out ${
-                          isPerfect
-                            ? 'progress-shimmer bg-gradient-to-r from-emerald-400 to-amber-400'
-                            : 'bg-amber-400'
-                        }`}
+                        className="h-full rounded-full bg-[#d99b43] transition-all duration-500 ease-out"
                         style={{ width: `${clampedProgress}%` }}
                       />
                     </div>
                   </section>
 
                   {/* Today Main 2-Column Cockpit */}
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] lg:items-start lg:gap-5">
-                    {/* Left Column: 4 Pillar Status Quick-Switch Cards + 3-Min Blind Box */}
-                    <div className="min-w-0 space-y-4 lg:space-y-5">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:items-start lg:gap-5">
+                    {/* Left Column: 4 Pillar Quick-Switch Cards + Compact Blind Box */}
+                    <div className="min-w-0 space-y-4">
                       <section aria-label="四大支柱快切卡">
-                        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                        <div className="grid grid-cols-2 gap-3">
                           {CORE_PILLAR_ORDER.map((pillarKey) => {
                             const meta = PILLAR_META[pillarKey];
                             const prog = dashboard.pillars[pillarKey];
-                            const focused = prog?.focused_minutes ?? 0;
-                            const target = prog?.target_minutes ?? 60;
-                            const pct = Math.max(
-                              0,
-                              Math.min(100, Math.round(prog?.completion_percent ?? 0)),
+                            const metric = getPillarMetricDisplay(
+                              pillarKey,
+                              prog,
+                              dashboard.today_loot,
                             );
-                            const completed = Boolean(prog?.completed);
-                            const logsCount = prog?.logs_count ?? 0;
                             const isThisTimerActive =
                               isTimerActive && pomodoro.state.pillar === pillarKey;
 
@@ -986,35 +966,28 @@ export function AppShell() {
                                     handleSelectTab(pillarKey);
                                   }
                                 }}
-                                className={`surface-card group relative min-w-0 cursor-pointer rounded-2xl border p-3.5 transition hover:border-zinc-700 active:scale-[0.99] sm:p-4 ${
-                                  completed
-                                    ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
-                                    : isThisTimerActive
-                                      ? `${meta.accentBorder} ring-1 ${meta.ringColor}`
-                                      : 'border-zinc-800/85'
+                                className={`surface-card group relative min-w-0 cursor-pointer rounded-xl p-4 transition-colors hover:bg-[#181a1f] active:scale-[0.99] sm:p-4.5 ${
+                                  isThisTimerActive
+                                    ? 'ring-1 ring-[#d99b43]/45'
+                                    : ''
                                 }`}
                               >
-                                {/* Top row: Pillar Name + Status Light */}
-                                <div className="flex items-start justify-between gap-2">
+                                {/* Top row: Micro-dot + Pillar Name + Quiet Status/Play */}
+                                <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-2">
                                     <span
-                                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                                        completed
-                                          ? 'bg-emerald-400'
-                                          : meta.dotColor
-                                      }`}
+                                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
                                     />
-                                    <span className="truncate text-sm font-semibold text-zinc-100">
+                                    <span className="truncate text-[13px] font-medium text-[#d4d7de] group-hover:text-[#f2f3f5]">
                                       {meta.shortLabel}
                                     </span>
                                   </div>
 
-                                  <div className="flex shrink-0 items-center gap-1">
-                                    {completed ? (
-                                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                                        <CheckCircle2 className="h-3 w-3" />
-                                        <span className="sm:hidden">已亮</span>
-                                        <span className="hidden sm:inline">已点亮</span>
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    {metric.completed ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#d99b43]">
+                                        <Check className="h-3 w-3 stroke-[2.5]" />
+                                        <span className="hidden sm:inline">已达成</span>
                                       </span>
                                     ) : (
                                       <button
@@ -1024,42 +997,48 @@ export function AppShell() {
                                           handleStartFocus(pillarKey);
                                         }}
                                         title={`开始${meta.shortLabel}专注`}
-                                        className="flex h-6 w-6 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-400 transition hover:border-amber-500/40 hover:text-amber-300"
+                                        aria-label={`开始${meta.shortLabel}专注`}
+                                        className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
                                       >
-                                        <Play className="h-3 w-3 fill-current" />
+                                        <Play className="h-2.5 w-2.5 fill-current" />
                                       </button>
                                     )}
-                                    <ArrowUpRight className="h-3.5 w-3.5 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-zinc-300" />
+                                    <ArrowUpRight className="h-3.5 w-3.5 text-[#5c616b] transition group-hover:text-[#a1a6b0]" />
                                   </div>
                                 </div>
 
-                                {/* Middle telemetry */}
-                                <div className="mt-3 flex items-baseline justify-between gap-1 font-mono">
-                                  <span className="text-base font-bold tabular-nums text-zinc-100">
-                                    {focused}
-                                    <span className="ml-0.5 text-[11px] font-normal text-zinc-500">
-                                      /{target}
-                                      {meta.targetSuffix}
+                                {/* Core Metric (Real Sets/Duration, Never Contradictory 0/60m+) */}
+                                <div className="mt-4 flex items-baseline justify-between gap-2">
+                                  <div className="min-w-0 truncate tabular-nums">
+                                    <span className="text-2xl font-semibold tracking-tight text-[#f2f3f5]">
+                                      {metric.primaryValue}
                                     </span>
-                                  </span>
+                                    {metric.primaryUnit && (
+                                      <span className="ml-0.5 text-xs font-normal text-[#6c727f]">
+                                        {metric.primaryUnit}
+                                      </span>
+                                    )}
+                                  </div>
                                   <span
-                                    className={`text-[10px] ${
-                                      logsCount > 0
-                                        ? 'font-medium text-emerald-300'
-                                        : 'text-zinc-500'
+                                    className={`shrink-0 text-[11px] tabular-nums ${
+                                      metric.completed
+                                        ? 'text-[#a1a6b0]'
+                                        : 'text-[#6c727f]'
                                     }`}
                                   >
-                                    {logsCount} 战果
+                                    {metric.secondaryText}
                                   </span>
                                 </div>
 
-                                {/* Mini Progress Bar */}
-                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/90">
+                                {/* Slim Single-Accent Progress Bar */}
+                                <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#1c1e22]">
                                   <div
                                     className={`h-full rounded-full transition-all duration-500 ${
-                                      completed ? 'bg-emerald-400' : meta.barColor
+                                      metric.completed
+                                        ? 'bg-[#d99b43]/85'
+                                        : 'bg-[#d99b43]'
                                     }`}
-                                    style={{ width: `${pct}%` }}
+                                    style={{ width: `${metric.barPercent}%` }}
                                   />
                                 </div>
                               </div>
@@ -1068,24 +1047,37 @@ export function AppShell() {
                         </div>
                       </section>
 
-                      {/* 3-Min Old Knowledge Blind Box */}
+                      {/* 3-Min Old Knowledge Blind Box (Collapses to 1-line bar when unconfigured/empty) */}
                       <ReviewBlindBox
                         refreshSignal={reviewsRefreshSignal}
                         onReviewed={handleReviewDone}
                         onUnauthorized={handleUnauthorized}
+                        onOpenSettings={() =>
+                          setSettingsState({ open: true, focusEnglishUrl: false })
+                        }
                         onNotify={pushToast}
                       />
                     </div>
 
-                    {/* Right Column: Today Loot Receipt + (Desktop Expanded / Mobile Collapsible) 90d Heatmap */}
+                    {/* Right Column: Today Loot Ledger */}
                     <MotivationPanel
                       dashboard={dashboard}
-                      collapsibleAnalyticsOnMobile
+                      sections="loot"
                       onOpenQuickLoot={() =>
                         openCheckoutModal('fitness', { tab: 'quick_loot' })
                       }
                     />
                   </div>
+
+                  {/* Row 3: Balanced 7-Day Pillar Bars (60%) + Compact 90-Day Heatmap (40%) */}
+                  <MotivationPanel
+                    dashboard={dashboard}
+                    sections="analytics"
+                    collapsibleAnalyticsOnMobile
+                    onOpenQuickLoot={() =>
+                      openCheckoutModal('fitness', { tab: 'quick_loot' })
+                    }
+                  />
                 </div>
               )}
 
@@ -1098,43 +1090,33 @@ export function AppShell() {
 
           {/* ============================================================== */}
           {/* CROSS-TAB FLOATING POMODORO CAPSULE                            */}
-          {/* Mobile: exactly 12px above bottom nav bar                      */}
-          {/* Desktop: bottom-right corner                                   */}
           {/* ============================================================== */}
           {showFloatingCapsule && (
-            <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:px-0">
-              <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-zinc-950/95 px-3 py-2 shadow-xl shadow-black/75 backdrop-blur-xl lg:min-w-[248px]">
+            <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:inset-x-auto lg:bottom-5 lg:right-5 lg:px-0">
+              <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl bg-[#1c1e22]/95 px-3.5 py-2.5 shadow-2xl shadow-black/75 ring-1 ring-white/[0.08] backdrop-blur-md lg:min-w-[240px]">
                 <button
                   type="button"
                   onClick={() => setPomodoroOpen(true)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    {pomodoro.state.status === 'running' && (
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                    )}
-                    <span
-                      className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                        pomodoro.state.status === 'completed'
-                          ? 'bg-emerald-400'
-                          : pomodoro.state.status === 'running'
-                            ? 'bg-amber-400'
-                            : 'bg-zinc-400'
-                      }`}
-                    />
-                  </span>
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      pomodoro.state.status === 'running'
+                        ? 'bg-[#d99b43]'
+                        : pomodoro.state.status === 'completed'
+                          ? 'bg-[#6fb38a]'
+                          : 'bg-[#6c727f]'
+                    }`}
+                  />
 
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-zinc-100">
+                    <p className="truncate text-xs font-medium text-[#f2f3f5]">
                       {PILLAR_META[pomodoro.state.pillar].shortLabel}
                       {pomodoro.state.status === 'completed'
-                        ? '专注已完成'
+                        ? ' · 专注完成'
                         : pomodoro.state.status === 'paused'
-                          ? '专注已暂停'
-                          : '专注进行中'}
-                    </p>
-                    <p className="truncate font-mono text-[10px] text-zinc-400">
-                      跨栏目不中断 · 点击展开
+                          ? ' · 已暂停'
+                          : ' · 专注中'}
                     </p>
                   </div>
                 </button>
@@ -1143,10 +1125,10 @@ export function AppShell() {
                   <button
                     type="button"
                     onClick={() => setPomodoroOpen(true)}
-                    className="font-mono text-sm font-bold tabular-nums text-amber-300"
+                    className="text-sm font-semibold tabular-nums text-[#e5b363]"
                   >
                     {pomodoro.state.status === 'completed'
-                      ? 'DONE'
+                      ? '完成'
                       : formatClockMs(pomodoro.state.remainingMs)}
                   </button>
 
@@ -1163,12 +1145,12 @@ export function AppShell() {
                           ? '暂停番茄钟'
                           : '继续番茄钟'
                       }
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/15 text-amber-300 transition hover:bg-amber-500/25 active:scale-95"
+                      className="flex h-7 w-7 items-center justify-center rounded-md bg-[#262930] text-[#f2f3f5] transition hover:bg-[#30343d] active:scale-95"
                     >
                       {pomodoro.state.status === 'running' ? (
                         <Pause className="h-3.5 w-3.5" />
                       ) : (
-                        <Play className="h-3.5 w-3.5 fill-amber-300" />
+                        <Play className="h-3.5 w-3.5 fill-current" />
                       )}
                     </button>
                   )}
@@ -1182,7 +1164,7 @@ export function AppShell() {
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800/90 bg-zinc-950/95 backdrop-blur-xl lg:hidden"
+            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.06] bg-[#0c0d0f]/95 backdrop-blur-md lg:hidden"
           >
             <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1">
               {NAV_ITEMS.map((item) => {
@@ -1198,21 +1180,17 @@ export function AppShell() {
                     type="button"
                     onClick={() => handleSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex h-full touch-manipulation flex-col items-center justify-center gap-1 rounded-xl transition active:scale-95 ${
-                      isActive ? item.activeText : 'text-zinc-500 hover:text-zinc-300'
+                    className={`relative flex h-full touch-manipulation flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                      isActive ? 'text-[#f2f3f5]' : 'text-[#6c727f] hover:text-[#a1a6b0]'
                     }`}
                   >
-                    <span
-                      className={`relative flex h-7 w-11 items-center justify-center rounded-full transition ${
-                        isActive ? item.activeBg : ''
-                      }`}
-                    >
-                      <Icon className="h-[19px] w-[19px]" />
+                    <span className="relative flex h-6 w-10 items-center justify-center">
+                      <Icon className="h-[18px] w-[18px]" />
                       {isDone && (
-                        <span className="absolute right-2 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-zinc-950" />
+                        <span className="absolute right-1.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#d99b43]" />
                       )}
                     </span>
-                    <span className="text-[10px] font-semibold leading-none">
+                    <span className="text-[10px] font-medium leading-none">
                       {item.label}
                     </span>
                   </button>
@@ -1222,7 +1200,7 @@ export function AppShell() {
           </nav>
 
           {/* ============================================================== */}
-          {/* MODALS (V1.0 Pomodoro / Checkout / Settings Preserved Intact)  */}
+          {/* MODALS                                                         */}
           {/* ============================================================== */}
           <PomodoroTimer
             open={pomodoroOpen}

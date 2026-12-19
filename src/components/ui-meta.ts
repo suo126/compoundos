@@ -2,12 +2,20 @@ import {
   type CheckoutPayload,
   type DailyCorePillar,
   type Pillar,
+  type PillarDailyProgress,
   type PromptTemplateId,
+  type TodayLootReceipt,
 } from '@/types/compound';
 import { parseCheckoutText } from '@/lib/parser';
 
 // ============================================================================
-// Pillar Visual & Copy Metadata
+// Display Timezone (Unified Asia/Singapore — UTC+8)
+// ============================================================================
+
+export const APP_DISPLAY_TIMEZONE = 'Asia/Singapore';
+
+// ============================================================================
+// Pillar Visual & Copy Metadata (Converged Palette: Micro-Dot & Subtle Text Only)
 // ============================================================================
 
 export interface PillarMeta {
@@ -32,81 +40,81 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     id: 'english',
     label: '英语实战',
     shortLabel: '英语',
-    englishName: 'ENGLISH',
+    englishName: 'English',
     targetSuffix: 'm',
     description: '主动造句纠偏 · 生词注入 · 反向精读',
     promptTemplateId: 'english',
     promptActionLabel: '复制英语提示词',
-    accentText: 'text-sky-400',
-    accentBgSoft: 'bg-sky-500/10',
-    accentBorder: 'border-sky-500/25',
-    barColor: 'bg-sky-400',
-    dotColor: 'bg-sky-400',
-    ringColor: 'ring-sky-400/40',
+    accentText: 'text-[#8cb0cf]',
+    accentBgSoft: 'bg-[#1c1e22]',
+    accentBorder: 'border-white/[0.08]',
+    barColor: 'bg-[#d99b43]',
+    dotColor: 'bg-[#7aa2c4]',
+    ringColor: 'ring-white/[0.12]',
   },
   coding: {
     id: 'coding',
     label: '硬核编程',
     shortLabel: '编程',
-    englishName: 'CODING',
+    englishName: 'Coding',
     targetSuffix: 'm',
     description: '脏代码排雷 · 最小复现 · 口述根因',
     promptTemplateId: 'coding',
     promptActionLabel: '复制编程提示词',
-    accentText: 'text-violet-400',
-    accentBgSoft: 'bg-violet-500/10',
-    accentBorder: 'border-violet-500/25',
-    barColor: 'bg-violet-400',
-    dotColor: 'bg-violet-400',
-    ringColor: 'ring-violet-400/40',
+    accentText: 'text-[#aba0cc]',
+    accentBgSoft: 'bg-[#1c1e22]',
+    accentBorder: 'border-white/[0.08]',
+    barColor: 'bg-[#d99b43]',
+    dotColor: 'bg-[#9b8bc2]',
+    ringColor: 'ring-white/[0.12]',
   },
   reading: {
     id: 'reading',
     label: '深度阅读',
     shortLabel: '阅读',
-    englishName: 'READING',
+    englishName: 'Reading',
     targetSuffix: 'm',
     description: '因果机制提炼 · 反例边界 · 7 日迁移',
     promptTemplateId: 'reading',
     promptActionLabel: '复制阅读提示词',
-    accentText: 'text-amber-400',
-    accentBgSoft: 'bg-amber-500/10',
-    accentBorder: 'border-amber-500/25',
-    barColor: 'bg-amber-400',
-    dotColor: 'bg-amber-400',
-    ringColor: 'ring-amber-400/40',
+    accentText: 'text-[#dfb068]',
+    accentBgSoft: 'bg-[#1c1e22]',
+    accentBorder: 'border-white/[0.08]',
+    barColor: 'bg-[#d99b43]',
+    dotColor: 'bg-[#d99b43]',
+    ringColor: 'ring-white/[0.12]',
   },
   fitness: {
     id: 'fitness',
     label: '体能健身',
     shortLabel: '健身',
-    englishName: 'FITNESS',
+    englishName: 'Fitness',
     targetSuffix: 'm+',
     description: '力量与有氧 · 精力底座 · 10 秒快记',
     promptTemplateId: 'tweet',
     promptActionLabel: '复制灵感提纯词',
-    accentText: 'text-emerald-400',
-    accentBgSoft: 'bg-emerald-500/10',
-    accentBorder: 'border-emerald-500/25',
-    barColor: 'bg-emerald-400',
-    dotColor: 'bg-emerald-400',
-    ringColor: 'ring-emerald-400/40',
+    accentText: 'text-[#84be9b]',
+    accentBgSoft: 'bg-[#1c1e22]',
+    accentBorder: 'border-white/[0.08]',
+    barColor: 'bg-[#d99b43]',
+    dotColor: 'bg-[#6fb38a]',
+    ringColor: 'ring-white/[0.12]',
   },
   thinking: {
     id: 'thinking',
     label: '思维卡片',
     shortLabel: '思维',
-    englishName: 'THINKING',
+    englishName: 'Thinking',
     targetSuffix: 'm',
     description: '推文降噪 · 第一性原理 · 碎片提纯',
     promptTemplateId: 'tweet',
     promptActionLabel: '复制推文提纯词',
-    accentText: 'text-rose-400',
-    accentBgSoft: 'bg-rose-500/10',
-    accentBorder: 'border-rose-500/25',
-    barColor: 'bg-rose-400',
-    dotColor: 'bg-rose-400',
-    ringColor: 'ring-rose-400/40',
+    accentText: 'text-[#c9959e]',
+    accentBgSoft: 'bg-[#1c1e22]',
+    accentBorder: 'border-white/[0.08]',
+    barColor: 'bg-[#d99b43]',
+    dotColor: 'bg-[#bf838e]',
+    ringColor: 'ring-white/[0.12]',
   },
 };
 
@@ -118,10 +126,28 @@ export const CORE_PILLAR_ORDER: readonly DailyCorePillar[] = [
 ] as const;
 
 // ============================================================================
-// Formatting Helpers
+// Formatting Helpers (Strict Asia/Singapore Timezone)
 // ============================================================================
 
 const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+const sgtTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: APP_DISPLAY_TIMEZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+const sgtDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: APP_DISPLAY_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function getTodaySGT(now: Date = new Date()): string {
+  return sgtDateFormatter.format(now);
+}
 
 export function formatDateHeader(dateStr: string): {
   fullDate: string;
@@ -130,18 +156,14 @@ export function formatDateHeader(dateStr: string): {
 } {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) {
-    const now = new Date();
-    return {
-      fullDate: now.toISOString().slice(0, 10),
-      weekday: WEEKDAY_CN[now.getDay()],
-      monthDay: `${now.getMonth() + 1}月${now.getDate()}日`,
-    };
+    const todayIso = getTodaySGT();
+    return formatDateHeader(todayIso);
   }
   const [y, m, d] = parts;
-  const dt = new Date(y, m - 1, d);
+  const dt = new Date(Date.UTC(y, m - 1, d));
   return {
     fullDate: dateStr,
-    weekday: WEEKDAY_CN[dt.getDay()],
+    weekday: WEEKDAY_CN[dt.getUTCDay()],
     monthDay: `${m}月${d}日`,
   };
 }
@@ -149,8 +171,8 @@ export function formatDateHeader(dateStr: string): {
 export function formatShortWeekday(dateStr: string): string {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr.slice(5);
-  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-  return WEEKDAY_CN[dt.getDay()].replace('周', '');
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return WEEKDAY_CN[dt.getUTCDay()].replace('周', '');
 }
 
 export function formatClockMs(ms: number): string {
@@ -160,10 +182,34 @@ export function formatClockMs(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+/**
+ * 统一按 Asia/Singapore（UTC+8）格式化记录时间 HH:mm，避免 UTC 偏移 8 小时。
+ */
 export function formatTimeHHMM(isoStr: string): string {
   const dt = new Date(isoStr);
   if (Number.isNaN(dt.getTime())) return '--:--';
-  return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+  const formatted = sgtTimeFormatter.format(dt);
+  return formatted.startsWith('24:') ? `00:${formatted.slice(3)}` : formatted;
+}
+
+export function formatDateYYYYMMDDInSGT(isoStr: string | null | undefined): string {
+  if (!isoStr) return '';
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return isoStr.slice(0, 10);
+  return sgtDateFormatter.format(dt);
+}
+
+export function formatCompactTimestampSGT(isoStr: string): string {
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return '';
+  const datePart = sgtDateFormatter.format(dt);
+  const todayPart = getTodaySGT();
+  const timePart = formatTimeHHMM(isoStr);
+  if (datePart === todayPart) {
+    return `今天 ${timePart}`;
+  }
+  const [, mm, dd] = datePart.split('-');
+  return `${Number(mm)}/${Number(dd)} ${timePart}`;
 }
 
 export function getReviewStageLabel(stage: number): string {
@@ -175,6 +221,361 @@ export function getReviewStageLabel(stage: number): string {
     4: 'D+30+ 肌肉记忆',
   };
   return map[stage] ?? `阶段 ${stage + 1}`;
+}
+
+// ============================================================================
+// Pillar Real Metric Presentation (Eliminates "0/60m+" on Completed Pillars)
+// ============================================================================
+
+export interface ParsedFitnessLootInfo {
+  isWorkoutLog: boolean;
+  isPr: boolean;
+  splitLabel: string | null;
+  exerciseName: string;
+  liftDisplay: string | null;
+  setsCount: number;
+  est1Rm: string | null;
+  extraNote: string | null;
+}
+
+/**
+ * 解析健身 daily_logs 标题与摘要（兼容 /api/fitness/log 生成的格式及快捷打卡）。
+ */
+export function parseFitnessLootItem(item: TodayLootReceipt): ParsedFitnessLootInfo {
+  const cleanTitle = item.title.replace(/^🔥\s*/, '').trim();
+  const cleanSummary = (item.loot_summary ?? '').replace(/^🔥\s*/, '').trim();
+  const isPr =
+    item.title.includes('新PR') ||
+    item.title.includes('🔥') ||
+    cleanSummary.includes('新PR');
+
+  // Extract explicit sets count like "× 4组" or "x4组"
+  const setsMatch =
+    cleanSummary.match(/[×x]\s*(\d+)\s*组/) ?? cleanTitle.match(/[×x]\s*(\d+)\s*组/);
+  const explicitSets = setsMatch ? Math.max(1, Number(setsMatch[1])) : null;
+
+  // Extract 1RM note if present
+  const oneRmMatch = cleanSummary.match(/估算\s*1RM\s*([\d.]+\s*kg)/i);
+  const est1Rm = oneRmMatch ? oneRmMatch[1].replace(/\s+/g, '') : null;
+
+  // Extract split label from "胸日 · ..." or "胸分化 · ..."
+  const splitMatch =
+    cleanTitle.match(/^([^\s·]+)日\s*·\s*/) ??
+    cleanSummary.match(/(?:新PR[!！]\s*)?([^\s·]+)分化\s*·\s*/);
+  const splitLabel = splitMatch ? splitMatch[1] : null;
+
+  // Strip prefix ("新PR · ", "胸日 · ") to isolate "平板卧推 80kg × 8"
+  const bodyFromTitle = cleanTitle
+    .replace(/^新PR\s*[·!！]\s*/, '')
+    .replace(/^[^\s·]+日\s*·\s*/, '')
+    .trim();
+
+  // Match "<exerciseName> <weight/bodyweight> × <reps>"
+  const liftMatch = bodyFromTitle.match(
+    /^(.+?)\s+((?:[\d.]+\s*kg|自重)\s*[×x]\s*\d+)$/i,
+  );
+
+  if (liftMatch) {
+    const exerciseName = liftMatch[1].trim();
+    const liftDisplay = liftMatch[2].replace(/\s*[×x]\s*/i, ' × ').trim();
+
+    // Check if summary carries trailing custom note after 1RM/sets
+    let extraNote: string | null = null;
+    const segments = cleanSummary.split(/\s*·\s*/).map((s) => s.trim()).filter(Boolean);
+    const tailSegments = segments.filter(
+      (seg) =>
+        !seg.includes('分化') &&
+        !seg.includes('新PR') &&
+        !seg.includes(exerciseName) &&
+        !/^估算\s*1RM/i.test(seg),
+    );
+    if (tailSegments.length > 0) {
+      extraNote = tailSegments.join(' · ');
+    }
+
+    return {
+      isWorkoutLog: true,
+      isPr,
+      splitLabel,
+      exerciseName,
+      liftDisplay,
+      setsCount: explicitSets ?? 1,
+      est1Rm,
+      extraNote,
+    };
+  }
+
+  return {
+    isWorkoutLog: Boolean(splitLabel || explicitSets),
+    isPr,
+    splitLabel,
+    exerciseName: bodyFromTitle || cleanTitle,
+    liftDisplay: null,
+    setsCount: explicitSets ?? (splitLabel ? 1 : 0),
+    est1Rm,
+    extraNote: null,
+  };
+}
+
+export function countTodayFitnessSets(todayLoot: readonly TodayLootReceipt[]): number {
+  let total = 0;
+  for (const item of todayLoot) {
+    if (item.pillar !== 'fitness') continue;
+    const parsed = parseFitnessLootItem(item);
+    if (parsed.setsCount > 0) {
+      total += parsed.setsCount;
+    }
+  }
+  return total;
+}
+
+export interface PillarMetricDisplay {
+  /** Large primary figure (e.g. "35", "15", "2") */
+  primaryValue: string;
+  /** Compact unit immediately following primaryValue (e.g. "/60m", "组", "项") */
+  primaryUnit: string;
+  /** Quiet right-hand meta readout (e.g. "已完成", "1 战果", "未开始") */
+  secondaryText: string;
+  /** Progress bar fill percentage (0-100) */
+  barPercent: number;
+  /** Whether pillar is completed today */
+  completed: boolean;
+}
+
+export function getPillarMetricDisplay(
+  pillarKey: DailyCorePillar,
+  progress: PillarDailyProgress | undefined,
+  todayLoot: readonly TodayLootReceipt[],
+): PillarMetricDisplay {
+  const meta = PILLAR_META[pillarKey];
+  const focused = progress?.focused_minutes ?? 0;
+  const target = progress?.target_minutes ?? 60;
+  const logsCount = progress?.logs_count ?? 0;
+  const completed = Boolean(progress?.completed);
+  const rawPct = Math.max(0, Math.min(100, Math.round(progress?.completion_percent ?? 0)));
+
+  if (pillarKey === 'fitness') {
+    const setsCount = countTodayFitnessSets(todayLoot);
+    if (focused > 0) {
+      return {
+        primaryValue: String(focused),
+        primaryUnit: `/${target}${meta.targetSuffix}`,
+        secondaryText: setsCount > 0 ? `${setsCount} 组` : completed ? '已完成' : `${rawPct}%`,
+        barPercent: completed ? 100 : rawPct,
+        completed,
+      };
+    }
+    if (completed) {
+      if (setsCount > 0) {
+        return {
+          primaryValue: String(setsCount),
+          primaryUnit: ' 组',
+          secondaryText: '已完成',
+          barPercent: 100,
+          completed: true,
+        };
+      }
+      if (logsCount > 0) {
+        return {
+          primaryValue: String(logsCount),
+          primaryUnit: ' 次训练',
+          secondaryText: '已完成',
+          barPercent: 100,
+          completed: true,
+        };
+      }
+      return {
+        primaryValue: '已达标',
+        primaryUnit: '',
+        secondaryText: '已完成',
+        barPercent: 100,
+        completed: true,
+      };
+    }
+    return {
+      primaryValue: '0',
+      primaryUnit: `/${target}${meta.targetSuffix}`,
+      secondaryText: '待开练',
+      barPercent: 0,
+      completed: false,
+    };
+  }
+
+  // English / Coding / Reading
+  if (focused > 0) {
+    return {
+      primaryValue: String(focused),
+      primaryUnit: `/${target}${meta.targetSuffix}`,
+      secondaryText:
+        logsCount > 0
+          ? `${logsCount} 战果`
+          : completed
+            ? '已完成'
+            : `${rawPct}%`,
+      barPercent: completed ? 100 : rawPct,
+      completed,
+    };
+  }
+
+  if (completed && logsCount > 0) {
+    return {
+      primaryValue: String(logsCount),
+      primaryUnit: ' 项',
+      secondaryText: '已完成',
+      barPercent: 100,
+      completed: true,
+    };
+  }
+
+  return {
+    primaryValue: '0',
+    primaryUnit: `/${target}${meta.targetSuffix}`,
+    secondaryText: logsCount > 0 ? `${logsCount} 战果` : '未开始',
+    barPercent: rawPct,
+    completed,
+  };
+}
+
+// ============================================================================
+// Today Loot Deduplication & Same-Action Folding
+// ============================================================================
+
+export interface GroupedLootRow {
+  key: string;
+  pillar: Pillar;
+  title: string;
+  /** Compact non-redundant detail (null when subtitle only duplicates title) */
+  subtitle: string | null;
+  /** Folded badge like "4 组" or "×3", null for single plain item */
+  countLabel: string | null;
+  isPr: boolean;
+  totalXp: number;
+  latestTime: string;
+  notionUrl: string | null;
+  items: TodayLootReceipt[];
+}
+
+function normalizeForDupCheck(text: string): string {
+  return text
+    .replace(/^🔥\s*/, '')
+    .replace(/新PR[!！·\s]*/g, '')
+    .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]+/g, '')
+    .toLowerCase();
+}
+
+function extractNonRedundantSubtitle(
+  title: string,
+  summary: string | null | undefined,
+): string | null {
+  const cleanSummary = (summary ?? '').replace(/^🔥\s*/, '').trim();
+  if (!cleanSummary) return null;
+  const normTitle = normalizeForDupCheck(title);
+  const normSummary = normalizeForDupCheck(cleanSummary);
+  if (!normSummary || normSummary === normTitle) return null;
+  if (normSummary.includes(normTitle) && normSummary.length - normTitle.length <= 10) {
+    return null;
+  }
+  return cleanSummary;
+}
+
+/**
+ * 将今日战利品流水去重并按相同动作/条目适度折叠，消灭标题副标题重复与刷屏噪音。
+ */
+export function groupTodayLoot(items: readonly TodayLootReceipt[]): GroupedLootRow[] {
+  const groups = new Map<string, GroupedLootRow & { fitnessSets: number; bestLift: string | null }>();
+  const order: string[] = [];
+
+  for (const item of items) {
+    if (item.pillar === 'fitness') {
+      const parsed = parseFitnessLootItem(item);
+      if (parsed.isWorkoutLog) {
+        const key = `fitness::${parsed.exerciseName.toLowerCase()}`;
+        const existing = groups.get(key);
+        const itemTime = formatTimeHHMM(item.created_at);
+        const setDescriptor = [parsed.liftDisplay, parsed.est1Rm ? `1RM ${parsed.est1Rm}` : null]
+          .filter(Boolean)
+          .join(' · ');
+
+        if (!existing) {
+          order.push(key);
+          groups.set(key, {
+            key,
+            pillar: 'fitness',
+            title: parsed.exerciseName,
+            subtitle: setDescriptor || parsed.extraNote || null,
+            countLabel: parsed.setsCount > 0 ? `${parsed.setsCount} 组` : null,
+            isPr: parsed.isPr,
+            totalXp: item.xp_earned || 0,
+            latestTime: itemTime,
+            notionUrl: item.notion_url,
+            items: [item],
+            fitnessSets: parsed.setsCount,
+            bestLift: parsed.liftDisplay,
+          });
+        } else {
+          existing.items.push(item);
+          existing.totalXp += item.xp_earned || 0;
+          existing.fitnessSets += parsed.setsCount;
+          existing.isPr = existing.isPr || parsed.isPr;
+          existing.countLabel = `${existing.fitnessSets} 组`;
+          if (!existing.bestLift && parsed.liftDisplay) {
+            existing.bestLift = parsed.liftDisplay;
+            existing.subtitle = setDescriptor || existing.subtitle;
+          }
+          if (!existing.notionUrl && item.notion_url) {
+            existing.notionUrl = item.notion_url;
+          }
+        }
+        continue;
+      }
+    }
+
+    const cleanTitle = item.title.replace(/^🔥\s*/, '').trim();
+    const key = `${item.pillar}::${cleanTitle.toLowerCase()}`;
+    const existing = groups.get(key);
+    const itemTime = formatTimeHHMM(item.created_at);
+
+    if (!existing) {
+      order.push(key);
+      groups.set(key, {
+        key,
+        pillar: item.pillar,
+        title: cleanTitle,
+        subtitle: extractNonRedundantSubtitle(cleanTitle, item.loot_summary),
+        countLabel: null,
+        isPr: item.title.includes('PR'),
+        totalXp: item.xp_earned || 0,
+        latestTime: itemTime,
+        notionUrl: item.notion_url,
+        items: [item],
+        fitnessSets: 0,
+        bestLift: null,
+      });
+    } else {
+      existing.items.push(item);
+      existing.totalXp += item.xp_earned || 0;
+      existing.countLabel = `×${existing.items.length}`;
+      if (!existing.notionUrl && item.notion_url) {
+        existing.notionUrl = item.notion_url;
+      }
+    }
+  }
+
+  return order.map((key) => {
+    const g = groups.get(key)!;
+    return {
+      key: g.key,
+      pillar: g.pillar,
+      title: g.title,
+      subtitle: g.subtitle,
+      countLabel: g.countLabel,
+      isPr: g.isPr,
+      totalXp: g.totalXp,
+      latestTime: g.latestTime,
+      notionUrl: g.notionUrl,
+      items: g.items,
+    };
+  });
 }
 
 // ============================================================================

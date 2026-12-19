@@ -2,14 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Activity,
-  Award,
-  BarChart3,
   ChevronDown,
+  ChevronRight,
   ExternalLink,
   Plus,
-  Receipt,
-  Sparkles,
 } from 'lucide-react';
 import {
   ALL_PILLARS,
@@ -23,7 +19,9 @@ import {
   PILLAR_META,
   formatShortWeekday,
   formatTimeHHMM,
+  groupTodayLoot,
   isValidHttpUrl,
+  parseFitnessLootItem,
 } from './ui-meta';
 
 interface MotivationPanelProps {
@@ -31,14 +29,16 @@ interface MotivationPanelProps {
   onOpenQuickLoot: () => void;
   /** 手机端默认折叠 90 天热力图与 7 日分布，避免首屏过长；桌面端始终展开 */
   collapsibleAnalyticsOnMobile?: boolean;
+  /** 可拆分为仅渲染今日战利品（loot）或仅渲染底部统计双卡（analytics），默认 all */
+  sections?: 'all' | 'loot' | 'analytics';
 }
 
 const HEATMAP_LEVEL_CLASSES: Record<HeatmapDay['level'], string> = {
-  0: 'bg-zinc-900/95 border-zinc-800/80',
-  1: 'bg-emerald-950 border-emerald-800/70',
-  2: 'bg-emerald-800/80 border-emerald-600/60',
-  3: 'bg-emerald-500/85 border-emerald-400/70',
-  4: 'bg-emerald-400 border-amber-400 ring-1 ring-amber-400/70',
+  0: 'bg-[#1c1e22]',
+  1: 'bg-[#3b2f1e]',
+  2: 'bg-[#6b4e27]',
+  3: 'bg-[#a67633]',
+  4: 'bg-[#d99b43]',
 };
 
 const PILLAR_STACK_ORDER: readonly Pillar[] = [
@@ -50,21 +50,25 @@ const PILLAR_STACK_ORDER: readonly Pillar[] = [
 ];
 
 const PILLAR_BAR_COLORS: Record<Pillar, string> = {
-  english: 'bg-sky-400',
-  coding: 'bg-violet-400',
-  reading: 'bg-amber-400',
-  fitness: 'bg-emerald-400',
-  thinking: 'bg-rose-400',
+  english: 'bg-[#7aa2c4]',
+  coding: 'bg-[#9b8bc2]',
+  reading: 'bg-[#d99b43]',
+  fitness: 'bg-[#6fb38a]',
+  thinking: 'bg-[#bf838e]',
 };
 
 export function MotivationPanel({
   dashboard,
   onOpenQuickLoot,
   collapsibleAnalyticsOnMobile = false,
+  sections = 'all',
 }: MotivationPanelProps) {
   const [mobileAnalyticsOpen, setMobileAnalyticsOpen] = useState(false);
+  const [expandedGroupKeys, setExpandedGroupKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+
   const {
-    date,
     today_loot,
     overall_progress_percent,
     heatmap_90d,
@@ -73,6 +77,8 @@ export function MotivationPanel({
   } = dashboard;
 
   const isGrandSlam = Math.round(overall_progress_percent) >= 100;
+
+  const groupedLoot = useMemo(() => groupTodayLoot(today_loot), [today_loot]);
 
   const todayTotalLootXp = useMemo(
     () => today_loot.reduce((sum, item) => sum + (item.xp_earned || 0), 0),
@@ -88,7 +94,16 @@ export function MotivationPanel({
     [dashboard.pillars],
   );
 
-  // Organize 90 days into columns of 7 rows (GitHub style, aligned to weekday)
+  function toggleExpandGroup(key: string) {
+    setExpandedGroupKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // Organize 90 days into columns of 7 rows (aligned to weekday, compact proportion)
   const heatmapColumns = useMemo(() => {
     const days = heatmap_90d.slice(-90);
     if (days.length === 0) return [] as Array<Array<HeatmapDay | null>>;
@@ -97,13 +112,10 @@ export function MotivationPanel({
     const firstDayOfWeek =
       firstDateParts.length === 3 && !firstDateParts.some(Number.isNaN)
         ? new Date(
-            firstDateParts[0],
-            firstDateParts[1] - 1,
-            firstDateParts[2],
-          ).getDay()
+            Date.UTC(firstDateParts[0], firstDateParts[1] - 1, firstDateParts[2]),
+          ).getUTCDay()
         : 0;
 
-    // Pad leading cells so Sunday=0 .. Saturday=6
     const padded: Array<HeatmapDay | null> = [
       ...Array.from({ length: firstDayOfWeek }, () => null),
       ...days,
@@ -139,11 +151,10 @@ export function MotivationPanel({
     useState<WeeklyPillarDay | null>(null);
 
   const maxWeeklyMinutes = useMemo(() => {
-    const peak = Math.max(
+    return Math.max(
       60,
       ...weekly_pillar_distribution.map((d) => d.total_minutes || 0),
     );
-    return peak;
   }, [weekly_pillar_distribution]);
 
   const total7dMinutes = useMemo(
@@ -158,214 +169,37 @@ export function MotivationPanel({
       ? weekly_pillar_distribution[weekly_pillar_distribution.length - 1]
       : null);
 
-  return (
-    <aside
-      aria-label="双引擎激励看板"
-      className="flex min-w-0 flex-col gap-4"
-    >
-      {/* ================================================================== */}
-      {/* ENGINE 1: Today's Loot Receipt (Thermal Receipt / Mission Clear)   */}
-      {/* ================================================================== */}
-      <section className="surface-card relative overflow-hidden rounded-2xl border border-zinc-800/85">
-        {/* Subtle perforated receipt top */}
-        <div className="receipt-serrated-top h-1.5 w-full opacity-90" />
+  const showLoot = sections === 'all' || sections === 'loot';
+  const showAnalytics = sections === 'all' || sections === 'analytics';
+  const splitAnalyticsRow = sections === 'analytics';
 
-        <div className="px-4 pb-4 pt-3 sm:px-5">
-          {/* Receipt Header */}
-          <div className="flex items-start justify-between gap-2 border-b border-dashed border-zinc-800 pb-3">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <Receipt className="h-4 w-4 text-amber-400" />
-                <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-                  今日战利品小票
-                </h2>
-              </div>
-              <p className="mt-0.5 font-mono text-[10px] tracking-wider text-zinc-500">
-                COMPOUNDOS // RECEIPT #{date.replace(/-/g, '')}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenQuickLoot}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-200"
-            >
-              <Plus className="h-3 w-3" />
-              <span>快记</span>
-            </button>
-          </div>
-
-          {/* Itemized Loot Stream */}
-          {today_loot.length === 0 ? (
-            <div className="my-4 rounded-xl border border-dashed border-zinc-800/90 bg-zinc-950/60 px-4 py-6 text-center">
-              <p className="font-mono text-xs text-zinc-400">
-                [ 0 ITEMS LOGGED TODAY ]
-              </p>
-              <p className="mt-1.5 text-xs text-zinc-500">
-                完成一轮番茄钟或点击「结账打卡」，在此打印你的第一条复利战果
-              </p>
-            </div>
-          ) : (
-            <ul className="my-3 max-h-[300px] space-y-2.5 overflow-y-auto pr-0.5">
-              {today_loot.map((item) => {
-                const meta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
-                return (
-                  <li
-                    key={item.id}
-                    className="group rounded-xl bg-zinc-950/65 p-2.5 transition hover:bg-zinc-950/90"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
-                          />
-                          <span
-                            className={`text-[10px] font-semibold ${meta.accentText}`}
-                          >
-                            {meta.shortLabel}
-                          </span>
-                          <span className="font-mono text-[10px] text-zinc-600">
-                            {formatTimeHHMM(item.created_at)}
-                          </span>
-                          {item.notion_url && isValidHttpUrl(item.notion_url) && (
-                            <a
-                              href={item.notion_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="在 Notion 中查看"
-                              className="text-zinc-500 transition hover:text-zinc-200"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                        <p className="mt-1 truncate text-xs font-semibold text-zinc-100">
-                          {item.title}
-                        </p>
-                        {item.loot_summary &&
-                          item.loot_summary !== item.title && (
-                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-400">
-                              {item.loot_summary}
-                            </p>
-                          )}
-                      </div>
-
-                      <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-300">
-                        +{item.xp_earned} XP
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {/* Receipt Footer & Grand Slam Seal */}
-          <div className="relative border-t border-dashed border-zinc-800 pt-3">
-            <div className="flex items-center justify-between font-mono text-xs">
-              <span className="text-zinc-500">TODAY ITEMS</span>
-              <span className="tabular-nums text-zinc-200">
-                {today_loot.length} 项 · {todayFocusedMinutes} min
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between font-mono text-xs">
-              <span className="text-zinc-500">RECEIPT XP</span>
-              <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-amber-300">
-                <Sparkles className="h-3 w-3 text-amber-400" />+
-                {todayTotalLootXp} XP
-              </span>
-            </div>
-
-            {/* Grand Slam Stamp */}
-            <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-950/65 px-3 py-2">
-              {isGrandSlam ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <Award className="h-4 w-4 text-amber-400" />
-                    <span className="text-xs font-semibold text-amber-300">
-                      今日全满贯已盖章
-                    </span>
-                  </div>
-                  <span className="-rotate-3 rounded-md border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-amber-300">
-                    GRAND SLAM
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[11px] text-zinc-500">
-                    全满贯印章进度
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold tabular-nums text-zinc-300">
-                    还差 {Math.max(0, 100 - Math.round(overall_progress_percent))}%
-                  </span>
-                </>
-              )}
-            </div>
+  const heatmapCard = (
+    <section className="surface-card flex flex-col justify-between rounded-xl p-4 sm:p-5">
+      <div>
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+            90 天热力图
+          </h2>
+          <div className="flex items-center gap-2 text-[11px] tabular-nums text-[#8a8f98]">
+            <span>活跃 {activeDays90}天</span>
+            {perfectDays90 > 0 && (
+              <span className="text-[#d99b43]">满贯 {perfectDays90}天</span>
+            )}
           </div>
         </div>
 
-        {/* Subtle perforated receipt bottom */}
-        <div className="receipt-serrated-bottom h-1.5 w-full opacity-90" />
-      </section>
-
-      {/* Mobile Collapsible Analytics Trigger (V2 Today Slim Mode) */}
-      {collapsibleAnalyticsOnMobile && (
-        <button
-          type="button"
-          onClick={() => setMobileAnalyticsOpen((open) => !open)}
-          aria-expanded={mobileAnalyticsOpen}
-          className="surface-card flex items-center justify-between gap-3 rounded-2xl border border-zinc-800/90 px-4 py-3 text-left transition hover:border-zinc-700 lg:hidden"
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Activity className="h-4 w-4 shrink-0 text-emerald-400" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-zinc-200">
-                90 天复利热力图与 7 日投入
-              </p>
-              <p className="font-mono text-[10px] text-zinc-500">
-                活跃 {activeDays90}d · 全满贯 {perfectDays90}d · 近 7 日 {total7dMinutes}m
-              </p>
-            </div>
+        {/* Compact proportional matrix — no scrollbar, constrained cell size */}
+        <div className="flex items-center gap-2 overflow-hidden">
+          <div className="flex shrink-0 flex-col justify-between self-stretch py-0.5 text-[10px] leading-none text-[#5c616b]">
+            <span>日</span>
+            <span>三</span>
+            <span>六</span>
           </div>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
-              mobileAnalyticsOpen ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      )}
 
-      <div
-        className={
-          collapsibleAnalyticsOnMobile
-            ? `${mobileAnalyticsOpen ? 'flex' : 'hidden'} flex-col gap-4 lg:flex`
-            : 'flex flex-col gap-4'
-        }
-      >
-      {/* ================================================================== */}
-      {/* ENGINE 2A: 90-Day GitHub-Style Compound Heatmap                    */}
-      {/* ================================================================== */}
-      <section className="surface-card rounded-2xl border border-zinc-800/90 p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-              90 天复利热力图
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-zinc-400">
-            <span>活跃 {activeDays90}d</span>
-            <span className="text-zinc-700">·</span>
-            <span className="text-amber-300">全满贯 {perfectDays90}d</span>
-          </div>
-        </div>
-
-        {/* Heatmap Grid — fits cleanly inside 375px and desktop 35% column */}
-        <div className="overflow-x-auto pb-1">
           <div
-            className="grid w-full gap-[3px]"
+            className="grid flex-1 gap-[3px]"
             style={{
+              maxWidth: `${Math.max(1, heatmapColumns.length) * 20}px`,
               gridTemplateColumns: `repeat(${Math.max(1, heatmapColumns.length)}, minmax(0, 1fr))`,
             }}
           >
@@ -376,7 +210,7 @@ export function MotivationPanel({
                     return (
                       <div
                         key={`empty-${colIdx}-${rowIdx}`}
-                        className="aspect-square w-full rounded-[3px] bg-transparent"
+                        className="aspect-square w-full max-w-[17px] rounded-[3px] bg-transparent"
                       />
                     );
                   }
@@ -389,9 +223,13 @@ export function MotivationPanel({
                       onFocus={() => setInspectedDay(day)}
                       onClick={() => setInspectedDay(day)}
                       aria-label={`${day.date}：专注 ${day.total_minutes} 分钟，战利品 ${day.logs_count} 条`}
-                      className={`aspect-square w-full rounded-[3px] border transition-transform hover:scale-110 focus:outline-none ${
+                      className={`aspect-square w-full max-w-[17px] rounded-[3px] transition-opacity focus:outline-none ${
                         HEATMAP_LEVEL_CLASSES[day.level]
-                      } ${isSelected ? 'scale-110 ring-1 ring-white/80' : ''}`}
+                      } ${
+                        isSelected
+                          ? 'ring-1 ring-[#f2f3f5]/85'
+                          : 'hover:opacity-80'
+                      }`}
                     />
                   );
                 })}
@@ -399,82 +237,56 @@ export function MotivationPanel({
             ))}
           </div>
         </div>
+      </div>
 
-        {/* Interactive Inspected Day Telemetry Readout */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-950/65 px-3 py-2 text-[11px]">
-          {activeHeatmapDay ? (
-            <>
-              <div className="flex items-center gap-1.5 font-mono">
-                <span className="font-semibold text-zinc-200">
-                  {activeHeatmapDay.date}
-                </span>
-                {activeHeatmapDay.level === 4 && (
-                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-inset ring-amber-400/35">
-                    全满贯
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2.5 font-mono tabular-nums text-zinc-400">
-                <span>
-                  <strong className="text-zinc-100">
-                    {activeHeatmapDay.total_minutes}
-                  </strong>
-                  m
-                </span>
-                <span>
-                  <strong className="text-zinc-100">
-                    {activeHeatmapDay.logs_count}
-                  </strong>{' '}
-                  战果
-                </span>
-                <span className="text-amber-300">
-                  +{activeHeatmapDay.xp_earned} XP
-                </span>
-              </div>
-            </>
-          ) : (
-            <span className="text-zinc-500">悬停或点击方格查看当日复利数据</span>
-          )}
-        </div>
-
-        {/* Compact Legend */}
-        <div className="mt-2.5 flex items-center justify-between text-[10px] text-zinc-500">
-          <span>低活跃</span>
-          <div className="flex items-center gap-1.5">
-            {([0, 1, 2, 3, 4] as const).map((lvl) => (
-              <span
-                key={lvl}
-                title={lvl === 4 ? '全满贯完美日' : `强度 ${lvl}`}
-                className={`h-2.5 w-2.5 rounded-[2px] border ${HEATMAP_LEVEL_CLASSES[lvl]}`}
-              />
-            ))}
+      {/* Interactive Selected Day Readout + Compact Legend */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+        {activeHeatmapDay ? (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums text-[#8a8f98]">
+            <span className="font-medium text-[#d4d7de]">
+              {activeHeatmapDay.date}
+            </span>
+            <span>{activeHeatmapDay.total_minutes}m</span>
+            <span>{activeHeatmapDay.logs_count} 项</span>
+            <span className="text-[#d99b43]">+{activeHeatmapDay.xp_earned} XP</span>
           </div>
-          <span className="text-amber-400/90">金边=全满贯</span>
-        </div>
-      </section>
+        ) : (
+          <span className="text-[#6c727f]">点击方格查看当日明细</span>
+        )}
 
-      {/* ================================================================== */}
-      {/* ENGINE 2B: Last 7 Days Pillar Distribution Stacked Bar Chart       */}
-      {/* ================================================================== */}
-      <section className="surface-card rounded-2xl border border-zinc-800/90 p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-              近 7 日支柱投入分布
-            </h2>
-          </div>
-          <span className="font-mono text-[11px] tabular-nums text-zinc-400">
-            总计 <strong className="text-zinc-100">{total7dMinutes}</strong>m
+        <div className="flex items-center gap-1" title="活跃强度由低到高">
+          {([0, 1, 2, 3, 4] as const).map((lvl) => (
+            <span
+              key={lvl}
+              className={`h-2.5 w-2.5 rounded-[2px] ${HEATMAP_LEVEL_CLASSES[lvl]}`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const weeklyCard = (
+    <section className="surface-card flex flex-col justify-between rounded-xl p-4 sm:p-5">
+      <div>
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+            近 7 日投入
+          </h2>
+          <span className="text-xs tabular-nums text-[#8a8f98]">
+            合计 <strong className="font-semibold text-[#f2f3f5]">{total7dMinutes}</strong>m
           </span>
         </div>
 
-        {/* 7-Day Vertical Stacked Bars */}
-        <div className="grid grid-cols-7 gap-2 pt-2">
+        {/* 7-Day Vertical Bars */}
+        <div className="grid grid-cols-7 gap-2 pt-1">
           {weekly_pillar_distribution.map((day) => {
             const totalHeightPct =
               maxWeeklyMinutes > 0
-                ? Math.min(100, Math.round((day.total_minutes / maxWeeklyMinutes) * 100))
+                ? Math.min(
+                    100,
+                    Math.round((day.total_minutes / maxWeeklyMinutes) * 100),
+                  )
                 : 0;
             const isSelected = activeWeekDay?.date === day.date;
 
@@ -487,22 +299,24 @@ export function MotivationPanel({
                 onClick={() => setSelectedWeekDay(day)}
                 className="group flex flex-col items-center gap-1.5 focus:outline-none"
               >
-                <span className="font-mono text-[10px] tabular-nums text-zinc-500 group-hover:text-zinc-200">
-                  {day.total_minutes > 0 ? day.total_minutes : '·'}
+                <span
+                  className={`text-[10px] tabular-nums ${
+                    isSelected ? 'font-medium text-[#d4d7de]' : 'text-[#6c727f]'
+                  }`}
+                >
+                  {day.total_minutes > 0 ? day.total_minutes : '—'}
                 </span>
 
                 <div
-                  className={`flex h-28 w-full max-w-[28px] flex-col justify-end overflow-hidden rounded-lg border bg-zinc-950/90 p-0.5 transition ${
-                    isSelected
-                      ? 'border-zinc-500/80 bg-zinc-900'
-                      : 'border-zinc-800/80 group-hover:border-zinc-700'
+                  className={`flex h-24 w-4 flex-col justify-end overflow-hidden rounded-sm bg-[#1c1e22] transition sm:w-6 ${
+                    isSelected ? 'ring-1 ring-white/20' : 'opacity-85 group-hover:opacity-100'
                   }`}
                 >
-                  {day.total_minutes > 0 ? (
+                  {day.total_minutes > 0 && (
                     <div
-                      className="flex w-full flex-col-reverse gap-[1px] overflow-hidden rounded-[5px]"
+                      className="flex w-full flex-col-reverse gap-[1px]"
                       style={{
-                        height: `${Math.max(8, totalHeightPct)}%`,
+                        height: `${Math.max(10, totalHeightPct)}%`,
                       }}
                     >
                       {PILLAR_STACK_ORDER.map((p) => {
@@ -513,21 +327,19 @@ export function MotivationPanel({
                           <div
                             key={p}
                             style={{ height: `${segPct}%` }}
-                            className={`w-full ${PILLAR_BAR_COLORS[p]} opacity-90`}
+                            className={`w-full ${PILLAR_BAR_COLORS[p]}`}
                           />
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="h-1 w-full rounded bg-zinc-800/60" />
                   )}
                 </div>
 
                 <span
-                  className={`font-mono text-[10px] ${
+                  className={`text-[10px] ${
                     isSelected
-                      ? 'font-semibold text-amber-300'
-                      : 'text-zinc-500'
+                      ? 'font-medium text-[#f2f3f5]'
+                      : 'text-[#6c727f]'
                   }`}
                 >
                   {formatShortWeekday(day.date)}
@@ -536,54 +348,266 @@ export function MotivationPanel({
             );
           })}
         </div>
+      </div>
 
-        {/* Selected Day Breakdown */}
-        {activeWeekDay && (
-          <div className="mt-3 rounded-xl bg-zinc-950/65 px-3 py-2">
-            <div className="mb-1.5 flex items-center justify-between font-mono text-[11px]">
-              <span className="text-zinc-300">{activeWeekDay.date} 明细</span>
-              <span className="tabular-nums text-zinc-400">
-                共 {activeWeekDay.total_minutes} min
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {PILLAR_STACK_ORDER.map((p) => (
-                <span
-                  key={p}
-                  className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-zinc-400"
-                >
+      {/* Selected Day Inline Breakdown */}
+      {activeWeekDay && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+          <span className="font-medium tabular-nums text-[#a1a6b0]">
+            {activeWeekDay.date.slice(5)}
+          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-[#8a8f98]">
+            {PILLAR_STACK_ORDER.map((p) => {
+              const mins = activeWeekDay[p] ?? 0;
+              if (mins === 0 && (weekly_pillar_totals[p] ?? 0) === 0) return null;
+              return (
+                <span key={p} className="inline-flex items-center gap-1">
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${PILLAR_BAR_COLORS[p]}`}
                   />
                   <span>{PILLAR_META[p].shortLabel}</span>
-                  <strong className="text-zinc-200">{activeWeekDay[p]}m</strong>
+                  <strong className="font-medium text-[#d4d7de]">{mins}m</strong>
                 </span>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </div>
+      )}
+    </section>
+  );
+
+  return (
+    <aside
+      aria-label={
+        sections === 'loot'
+          ? '今日战利品'
+          : sections === 'analytics'
+            ? '90 天热力图与近 7 日投入'
+            : '今日战利品与复利统计'
+      }
+      className="flex min-w-0 flex-col gap-4"
+    >
+      {/* ================================================================== */}
+      {/* 1. Today's Loot Ledger (Compact, De-duplicated, SGT Timezone)      */}
+      {/* ================================================================== */}
+      {showLoot && (
+      <section className="surface-card rounded-xl p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 pb-3">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+              今日战利品
+            </h2>
+            <span className="text-xs tabular-nums text-[#6c727f]">
+              {today_loot.length} 条
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenQuickLoot}
+            className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1c1e22] px-2.5 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>快记</span>
+          </button>
+        </div>
+
+        {/* Itemized / Folded Stream */}
+        {groupedLoot.length === 0 ? (
+          <div className="rounded-lg bg-[#0c0d0f]/60 px-4 py-5 text-center">
+            <p className="text-xs text-[#8a8f98]">今日暂无记录</p>
+            <p className="mt-1 text-[11px] text-[#5c616b]">
+              完成专注或点击「快记」沉淀第一条复利战果
+            </p>
+          </div>
+        ) : (
+          <ul className="max-h-[300px] divide-y divide-white/[0.05] overflow-y-auto border-t border-white/[0.06] pr-0.5">
+            {groupedLoot.map((row) => {
+              const meta = PILLAR_META[row.pillar] ?? PILLAR_META.thinking;
+              const canExpand = row.items.length > 1;
+              const isExpanded = expandedGroupKeys.has(row.key);
+
+              return (
+                <li key={row.key} className="py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
+                        />
+                        {canExpand ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandGroup(row.key)}
+                            className="flex min-w-0 items-center gap-1.5 text-left"
+                          >
+                            <span className="truncate text-[13px] font-medium text-[#f2f3f5] hover:text-white">
+                              {row.title}
+                            </span>
+                            {row.countLabel && (
+                              <span className="shrink-0 rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#a1a6b0]">
+                                {row.countLabel}
+                              </span>
+                            )}
+                            {row.isPr && (
+                              <span className="shrink-0 text-[10px] font-semibold text-[#d99b43]">
+                                PR
+                              </span>
+                            )}
+                            <ChevronRight
+                              className={`h-3 w-3 shrink-0 text-[#5c616b] transition-transform ${
+                                isExpanded ? 'rotate-90 text-[#a1a6b0]' : ''
+                              }`}
+                            />
+                          </button>
+                        ) : (
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[13px] font-medium text-[#f2f3f5]">
+                              {row.title}
+                            </span>
+                            {row.countLabel && (
+                              <span className="shrink-0 rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#a1a6b0]">
+                                {row.countLabel}
+                              </span>
+                            )}
+                            {row.isPr && (
+                              <span className="shrink-0 text-[10px] font-semibold text-[#d99b43]">
+                                PR
+                              </span>
+                            )}
+                            {row.notionUrl && isValidHttpUrl(row.notionUrl) && (
+                              <a
+                                href={row.notionUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="在 Notion 中查看"
+                                className="shrink-0 text-[#6c727f] transition hover:text-[#d4d7de]"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {row.subtitle && (
+                        <p className="mt-0.5 truncate pl-3.5 text-[11px] text-[#8a8f98]">
+                          {row.subtitle}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-baseline gap-2.5 tabular-nums">
+                      <span className="text-[11px] text-[#6c727f]">
+                        {row.latestTime}
+                      </span>
+                      <span className="min-w-[42px] text-right text-xs font-medium text-[#d99b43]">
+                        +{row.totalXp}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Expanded individual entries for folded items */}
+                  {canExpand && isExpanded && (
+                    <ul className="mt-2 space-y-1 pl-3.5">
+                      {row.items.map((sub) => {
+                        const fitnessInfo =
+                          sub.pillar === 'fitness'
+                            ? parseFitnessLootItem(sub)
+                            : null;
+                        const detail =
+                          fitnessInfo?.isWorkoutLog && fitnessInfo.liftDisplay
+                            ? `${fitnessInfo.liftDisplay}${
+                                fitnessInfo.setsCount > 1
+                                  ? ` × ${fitnessInfo.setsCount}组`
+                                  : ''
+                              }${fitnessInfo.isPr ? ' · PR' : ''}`
+                            : sub.loot_summary || sub.title;
+
+                        return (
+                          <li
+                            key={sub.id}
+                            className="flex items-center justify-between gap-2 text-[11px] text-[#8a8f98]"
+                          >
+                            <span className="truncate">{detail}</span>
+                            <span className="shrink-0 tabular-nums text-[#6c727f]">
+                              {formatTimeHHMM(sub.created_at)} · +{sub.xp_earned}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
 
-        {/* 7-Day Pillar Totals Legend */}
-        <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid-cols-2 xl:grid-cols-3">
-          {PILLAR_STACK_ORDER.map((p) => (
-            <div
-              key={p}
-              className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-2 py-1 text-[11px]"
-            >
-              <span className="flex items-center gap-1.5 text-zinc-400">
-                <span
-                  className={`h-2 w-2 rounded-full ${PILLAR_BAR_COLORS[p]}`}
-                />
-                <span>{PILLAR_META[p].shortLabel}</span>
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-zinc-200">
-                {weekly_pillar_totals[p] ?? 0}m
-              </span>
-            </div>
-          ))}
+        {/* Quiet Summary Footer */}
+        <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs">
+          <div className="flex items-center gap-2 text-[#8a8f98] tabular-nums">
+            <span>专注 {todayFocusedMinutes}m</span>
+            {isGrandSlam && (
+              <span className="font-medium text-[#d99b43]">· 今日全满贯</span>
+            )}
+          </div>
+          <span className="font-semibold tabular-nums text-[#d99b43]">
+            +{todayTotalLootXp} XP
+          </span>
         </div>
       </section>
-      </div>
+      )}
+
+      {/* Mobile Collapsible Analytics Trigger */}
+      {showAnalytics && collapsibleAnalyticsOnMobile && (
+        <button
+          type="button"
+          onClick={() => setMobileAnalyticsOpen((open) => !open)}
+          aria-expanded={mobileAnalyticsOpen}
+          className="surface-card flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition hover:bg-[#181a1f] lg:hidden"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#f2f3f5]">
+              90 天热力图与 7 日分布
+            </p>
+            <p className="mt-0.5 text-[11px] tabular-nums text-[#6c727f]">
+              活跃 {activeDays90} 天 · 全满贯 {perfectDays90} 天 · 近 7 日 {total7dMinutes}m
+            </p>
+          </div>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#6c727f] transition-transform duration-200 ${
+              mobileAnalyticsOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      )}
+
+      {showAnalytics && (
+        <div
+          className={
+            splitAnalyticsRow
+              ? collapsibleAnalyticsOnMobile
+                ? `${mobileAnalyticsOpen ? 'grid' : 'hidden'} grid-cols-1 gap-4 lg:grid lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:gap-5`
+                : 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:gap-5'
+              : collapsibleAnalyticsOnMobile
+                ? `${mobileAnalyticsOpen ? 'flex' : 'hidden'} flex-col gap-4 lg:flex`
+                : 'flex flex-col gap-4'
+          }
+        >
+          {splitAnalyticsRow ? (
+            <>
+              {weeklyCard}
+              {heatmapCard}
+            </>
+          ) : (
+            <>
+              {heatmapCard}
+              {weeklyCard}
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

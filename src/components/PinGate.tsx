@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import type { ApiErrorResponse, AuthRequest, AuthResponse } from '@/types/compound';
 
 interface PinGateProps {
@@ -57,34 +57,26 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/95 px-4 backdrop-blur-xl">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute left-1/2 top-1/3 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/10 blur-[100px]" />
-        <div className="absolute right-1/4 bottom-1/4 h-56 w-56 rounded-full bg-emerald-500/8 blur-[90px]" />
-      </div>
-
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0d0f]/95 px-4 backdrop-blur-md">
       <div
         key={shakeKey}
-        className={`surface-elevated relative w-full max-w-sm rounded-2xl border border-zinc-800/90 p-6 sm:p-7 ${
+        className={`surface-elevated relative w-full max-w-sm rounded-xl p-6 ring-1 ring-white/[0.08] sm:p-7 ${
           error ? 'animate-pin-shake' : ''
         }`}
       >
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.18)]">
-            <KeyRound className="h-5 w-5" />
+          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-lg bg-[#1c1e22] text-[#d4d7de]">
+            <KeyRound className="h-4 w-4" />
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-2.5 py-0.5 font-mono text-[11px] tracking-wider text-zinc-400">
-            COMPOUNDOS · V2.0
-          </div>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight text-zinc-100">
-            解锁复利指挥舱
+          <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5]">
+            解锁 CompoundOS
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-            输入个人访问口令以同步今日专注、盲盒复习与四端知识资产
+          <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
+            输入个人访问口令进入工作台
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label htmlFor="compound-pin-input" className="sr-only">
               访问口令 PIN
@@ -101,14 +93,14 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                   setPin(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="输入访问 PIN 口令"
-                className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950/90 pl-4 pr-11 font-mono text-sm tracking-[0.22em] text-zinc-100 placeholder:tracking-normal placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                placeholder="输入访问口令"
+                className="h-11 w-full rounded-lg bg-[#0c0d0f] pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] text-[#f2f3f5] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#5c616b] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
               />
               <button
                 type="button"
                 onClick={() => setShowPin((s) => !s)}
                 aria-label={showPin ? '隐藏口令' : '显示口令'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-800/80 hover:text-zinc-300"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#6c727f] transition hover:bg-[#1c1e22] hover:text-[#d4d7de]"
               >
                 {showPin ? (
                   <EyeOff className="h-4 w-4" />
@@ -119,33 +111,28 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             </div>
 
             {error && (
-              <p className="mt-2 text-xs font-medium text-rose-400">{error}</p>
+              <p className="mt-2 text-xs text-[#e29797]">{error}</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={submitting || pin.trim().length === 0}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-4 text-sm font-semibold text-zinc-950 shadow-[0_8px_24px_-6px_rgba(245,158,11,0.45)] transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
           >
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>验证身份中…</span>
+                <span>验证中…</span>
               </>
             ) : (
               <>
-                <span>进入指挥舱</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>进入工作台</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </>
             )}
           </button>
         </form>
-
-        <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/80" />
-          <span>HttpOnly 会话凭证 · 端到端私人工作空间</span>
-        </div>
       </div>
     </div>
   );

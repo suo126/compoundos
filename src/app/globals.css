@@ -3,13 +3,44 @@
 @layer base {
   :root {
     color-scheme: dark;
+
+    /* 3-Layer Matte Obsidian Surface System */
+    --bg-canvas: #0c0d0f;
+    --bg-surface: #141518;
+    --bg-elevated: #1c1e22;
+    --bg-hover: #22252b;
+
+    /* Typography Ink Hierarchy */
+    --ink-primary: #f2f3f5;
+    --ink-secondary: #a1a6b0;
+    --ink-muted: #6c727f;
+
+    /* Single Primary Accent (Restrained Precision Amber) */
+    --accent: #d99b43;
+    --accent-soft: rgba(217, 155, 67, 0.14);
+    --hairline: rgba(255, 255, 255, 0.06);
+
+    /* Shell Safe-Area Offsets */
+    --mobile-tabbar-height: 60px;
+    --floating-capsule-offset: 0px;
+    --desktop-capsule-offset: 0px;
   }
 
   html,
   body {
-    background-color: #09090b;
-    color: #f4f4f5;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family:
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Microsoft YaHei",
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -17,75 +48,62 @@
   }
 
   ::selection {
-    background-color: rgba(245, 158, 11, 0.28);
-    color: #fef3c7;
+    background-color: rgba(217, 155, 67, 0.28);
+    color: #f9ebd2;
   }
 }
 
-/* Unified 3-layer dark surface tokens (Canvas #09090b -> Card #111114 -> Control #18181b) */
+/* Quiet 3-layer matte surfaces (depth via luminance step, not thick borders) */
+.cockpit-bg {
+  background-color: var(--bg-canvas);
+}
+
 .surface-card {
-  background-color: #111114;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background-color: var(--bg-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .surface-elevated {
-  background-color: #141418;
+  background-color: var(--bg-surface);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 16px 40px -16px rgba(0, 0, 0, 0.78);
+    0 24px 48px -18px rgba(0, 0, 0, 0.82);
 }
 
-/* Clean restrained cockpit canvas */
-.cockpit-bg {
-  background-color: #09090b;
-  background-image: radial-gradient(
-    ellipse 65% 38% at 50% -18%,
-    rgba(245, 158, 11, 0.045),
-    transparent 70%
-  );
+.surface-control {
+  background-color: var(--bg-elevated);
 }
 
-/* 100% completion progress glow & shimmer */
-@keyframes shimmer-sweep {
-  0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(220%);
-  }
+.hairline-t {
+  border-top: 1px solid var(--hairline);
 }
 
-.progress-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 100%
-  );
-  animation: shimmer-sweep 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.hairline-b {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.hairline-r {
+  border-right: 1px solid var(--hairline);
 }
 
 /* PIN error subtle shake */
 @keyframes pin-shake {
   0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-6px); }
-  40% { transform: translateX(6px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(4px); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
 }
 
 .animate-pin-shake {
-  animation: pin-shake 0.32s ease-in-out;
+  animation: pin-shake 0.3s ease-in-out;
 }
 
 /* Toast entrance */
 @keyframes toast-enter {
   0% {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
+    transform: translateY(-6px) scale(0.98);
   }
   100% {
     opacity: 1;
@@ -94,47 +112,42 @@
 }
 
 .animate-toast-enter {
-  animation: toast-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: toast-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Blind box card slide out & in */
+/* Flashcard / Blind-box card reveal */
 @keyframes card-enter {
   0% {
     opacity: 0;
-    transform: translateX(14px) scale(0.985);
+    transform: translateX(10px);
   }
   100% {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translateX(0);
   }
 }
 
 .animate-card-enter {
-  animation: card-enter 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: card-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Thermal receipt perforated edge illusion */
-.receipt-serrated-top {
-  background-image: radial-gradient(circle at 6px 0px, #09090b 3.5px, transparent 4px);
-  background-size: 12px 6px;
-  background-repeat: repeat-x;
-}
-
-.receipt-serrated-bottom {
-  background-image: radial-gradient(circle at 6px 6px, #09090b 3.5px, transparent 4px);
-  background-size: 12px 6px;
-  background-repeat: repeat-x;
+@media (prefers-reduced-motion: reduce) {
+  .animate-pin-shake,
+  .animate-toast-enter,
+  .animate-card-enter {
+    animation: none;
+  }
 }
 
 /* Clean restrained scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(113, 113, 122, 0.35) transparent;
+  scrollbar-color: rgba(138, 143, 152, 0.22) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 *::-webkit-scrollbar-track {
@@ -142,21 +155,15 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(113, 113, 122, 0.35);
+  background-color: rgba(138, 143, 152, 0.22);
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(161, 161, 170, 0.5);
+  background-color: rgba(138, 143, 152, 0.38);
 }
 
 /* Safe area helpers for iOS PWA top header, bottom nav bar & floating timer capsule */
-:root {
-  --mobile-tabbar-height: 64px;
-  --floating-capsule-offset: 0px;
-  --desktop-capsule-offset: 0px;
-}
-
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -169,14 +176,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Positioned exactly 12px above the fixed mobile bottom navigation bar */
+/* Positioned exactly 10px above the fixed mobile bottom navigation bar */
 .mobile-floating-capsule {
-  bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 12px);
+  bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 10px);
 }
 
-/* Reserve bottom scroll clearance on mobile (>= pb-28) so content clears bottom nav + active capsule */
+/* Reserve bottom scroll clearance on mobile so content clears bottom nav + active capsule */
 .pb-mobile-shell {
   padding-bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 3.5rem
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 2.5rem
   );
 }

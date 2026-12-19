@@ -92,15 +92,15 @@ export const BOOK_STATUS_META: Record<
 > = {
   reading: {
     label: '在读',
-    badgeClass: 'border-amber-500/30 bg-amber-500/12 text-amber-300',
+    badgeClass: 'bg-[#d99b43]/14 text-[#e3b162]',
   },
   finished: {
     label: '已完读',
-    badgeClass: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300',
+    badgeClass: 'bg-[#1c1e22] text-[#84be9b]',
   },
   wishlist: {
     label: '想读',
-    badgeClass: 'border-zinc-700 bg-zinc-800/80 text-zinc-400',
+    badgeClass: 'bg-[#1c1e22] text-[#8a8f98]',
   },
 };
 
@@ -116,23 +116,20 @@ export const INBOX_SOURCE_META: Record<
   book: {
     label: '书籍',
     placeholderTitle: '选填书名（如：思考，快与慢）',
-    pillActiveClass:
-      'border-amber-400/50 bg-amber-500/15 text-amber-200 shadow-sm',
-    badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
+    badgeClass: 'bg-[#1c1e22] text-[#dfb068]',
   },
   tweet: {
     label: '推文',
     placeholderTitle: '选填作者或主题（如：@naval / 复利）',
-    pillActiveClass:
-      'border-sky-400/50 bg-sky-500/15 text-sky-200 shadow-sm',
-    badgeClass: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
+    badgeClass: 'bg-[#1c1e22] text-[#8cb0cf]',
   },
   idea: {
     label: '灵感',
     placeholderTitle: '选填灵感主题（如：决策偏误）',
-    pillActiveClass:
-      'border-rose-400/50 bg-rose-500/15 text-rose-200 shadow-sm',
-    badgeClass: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
+    badgeClass: 'bg-[#1c1e22] text-[#c9959e]',
   },
 };
 
@@ -307,16 +304,26 @@ export function extractMentalModelFromLog(log: DailyLogRecord): MentalModelCard 
 export function formatCompactTimestamp(isoStr: string): string {
   const dt = new Date(isoStr);
   if (Number.isNaN(dt.getTime())) return '';
-  const now = new Date();
-  const sameDay =
-    dt.getFullYear() === now.getFullYear() &&
-    dt.getMonth() === now.getMonth() &&
-    dt.getDate() === now.getDate();
-
-  const hh = String(dt.getHours()).padStart(2, '0');
-  const mm = String(dt.getMinutes()).padStart(2, '0');
-  if (sameDay) {
-    return `今天 ${hh}:${mm}`;
+  const tz = 'Asia/Singapore';
+  const dateFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const timeFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const datePart = dateFmt.format(dt);
+  const todayPart = dateFmt.format(new Date());
+  const rawTime = timeFmt.format(dt);
+  const hhmm = rawTime.startsWith('24:') ? `00:${rawTime.slice(3)}` : rawTime;
+  if (datePart === todayPart) {
+    return `今天 ${hhmm}`;
   }
-  return `${dt.getMonth() + 1}/${dt.getDate()} ${hh}:${mm}`;
+  const [, mm, dd] = datePart.split('-');
+  return `${Number(mm)}/${Number(dd)} ${hhmm}`;
 }

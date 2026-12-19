@@ -32,7 +32,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#09090b',
+  themeColor: '#0c0d0f',
 };
 
 export default function RootLayout({
@@ -42,7 +42,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" className="dark">
-      <body className="cockpit-bg min-h-screen text-zinc-100 antialiased selection:bg-amber-500/25 selection:text-amber-200">
+      <body className="cockpit-bg min-h-screen text-[#f2f3f5] antialiased selection:bg-[#d99b43]/25 selection:text-[#f9ebd2]">
         {children}
       </body>
     </html>

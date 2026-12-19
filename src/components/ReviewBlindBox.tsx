@@ -3,14 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Brain,
-  CheckCircle2,
+  Check,
   ExternalLink,
-  HelpCircle,
   Loader2,
   RefreshCw,
   RotateCcw,
-  Sparkles,
-  Target,
 } from 'lucide-react';
 import type {
   ApiErrorResponse,
@@ -26,6 +23,7 @@ interface ReviewBlindBoxProps {
   refreshSignal: number;
   onReviewed: (xpEarned: number, action: ReviewAction) => Promise<void>;
   onUnauthorized: () => void;
+  onOpenSettings?: () => void;
   onNotify: (payload: {
     message: string;
     xp?: number;
@@ -33,18 +31,23 @@ interface ReviewBlindBoxProps {
   }) => void;
 }
 
+type ExtendedReviewsResponse = GetReviewsResponse & {
+  configured?: boolean;
+};
+
 export function ReviewBlindBox({
   refreshSignal,
   onReviewed,
   onUnauthorized,
+  onOpenSettings,
   onNotify,
 }: ReviewBlindBoxProps) {
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [totalInitial, setTotalInitial] = useState(0);
   const [reviewedCount, setReviewedCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [configured, setConfigured] = useState<boolean>(true);
   const [warning, setWarning] = useState<string | null>(null);
-  const [source, setSource] = useState<GetReviewsResponse['source']>('empty');
   const [flipped, setFlipped] = useState(false);
   const [submittingAction, setSubmittingAction] = useState<ReviewAction | null>(
     null,
@@ -59,7 +62,7 @@ export function ReviewBlindBox({
         return;
       }
       const data = (await res.json().catch(() => null)) as
-        | GetReviewsResponse
+        | ExtendedReviewsResponse
         | ApiErrorResponse
         | null;
 
@@ -68,7 +71,7 @@ export function ReviewBlindBox({
         setWarning(
           data && !data.ok && data.error
             ? data.error
-            : '未能加载复习队列，可稍后刷新重试',
+            : '未能加载复习队列',
         );
         return;
       }
@@ -77,11 +80,11 @@ export function ReviewBlindBox({
       setCards(topThree);
       setTotalInitial(topThree.length);
       setReviewedCount(0);
-      setSource(data.source);
+      setConfigured(data.configured !== false);
       setWarning(data.warning ?? null);
       setFlipped(false);
     } catch {
-      setWarning('网络连接异常，暂无法获取盲盒卡片');
+      setWarning('网络异常，暂无法获取盲盒');
     } finally {
       setLoading(false);
     }
@@ -104,7 +107,7 @@ export function ReviewBlindBox({
           return;
         }
         const data = (await res.json().catch(() => null)) as
-          | GetReviewsResponse
+          | ExtendedReviewsResponse
           | ApiErrorResponse
           | null;
 
@@ -115,7 +118,7 @@ export function ReviewBlindBox({
           setWarning(
             data && !data.ok && data.error
               ? data.error
-              : '未能加载复习队列，可稍后刷新重试',
+              : '未能加载复习队列',
           );
           return;
         }
@@ -124,12 +127,12 @@ export function ReviewBlindBox({
         setCards(topThree);
         setTotalInitial(topThree.length);
         setReviewedCount(0);
-        setSource(data.source);
+        setConfigured(data.configured !== false);
         setWarning(data.warning ?? null);
         setFlipped(false);
       } catch {
         if (!cancelled) {
-          setWarning('网络连接异常，暂无法获取盲盒卡片');
+          setWarning('网络异常，暂无法获取盲盒');
         }
       } finally {
         if (!cancelled) {
@@ -186,7 +189,7 @@ export function ReviewBlindBox({
       }
 
       setSlidingOut(action === 'remembered' ? 'right' : 'left');
-      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
 
       setCards((prev) => prev.slice(1));
       setReviewedCount((c) => c + 1);
@@ -203,38 +206,96 @@ export function ReviewBlindBox({
 
   const slotTotal = Math.max(totalInitial, reviewedCount + cards.length);
   const currentStep = Math.min(reviewedCount + 1, Math.max(1, slotTotal));
+  const isNotionMissing =
+    !configured || Boolean(warning && /notion/i.test(warning));
+
+  // ==========================================================================
+  // Collapsed 1-Line Lightweight Bar when Loading, Unconfigured, or Empty
+  // ==========================================================================
+  if (loading) {
+    return (
+      <section
+        aria-label="3 分钟旧知盲盒"
+        className="surface-card flex items-center justify-between gap-3 rounded-xl px-4 py-3"
+      >
+        <div className="flex items-center gap-2.5 text-xs text-[#6c727f]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8a8f98]" />
+          <span>正在检查到期旧知卡片…</span>
+        </div>
+      </section>
+    );
+  }
+
+  if (!currentCard) {
+    return (
+      <section
+        aria-label="3 分钟旧知盲盒"
+        className="surface-card flex items-center justify-between gap-3 rounded-xl px-4 py-3"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Brain className="h-4 w-4 shrink-0 text-[#6c727f]" />
+          <span className="shrink-0 text-xs font-medium text-[#d4d7de]">
+            旧知盲盒
+          </span>
+          <span className="truncate text-xs text-[#6c727f]">
+            {reviewedCount > 0 ? (
+              <span className="text-[#d99b43]">
+                今日 {reviewedCount} 张已复习完成
+              </span>
+            ) : isNotionMissing ? (
+              '未接入 Notion 知识库，接入后将按遗忘曲线推送回忆卡片'
+            ) : warning ? (
+              warning
+            ) : (
+              '今日暂无到期复习卡片'
+            )}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isNotionMissing && onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="rounded-md bg-[#1c1e22] px-2.5 py-1 text-[11px] font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+            >
+              配置指引
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            title="刷新盲盒"
+            aria-label="刷新旧知盲盒"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#6c727f] transition hover:bg-[#1c1e22] hover:text-[#d4d7de]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  // ==========================================================================
+  // Expanded Active Review Card (Only when Due Cards Exist)
+  // ==========================================================================
+  const pMeta = PILLAR_META[currentCard.pillar] ?? PILLAR_META.thinking;
 
   return (
     <section
       aria-label="3 分钟旧知盲盒"
-      className="surface-card rounded-2xl border border-zinc-800/90 p-4 sm:p-5"
+      className="surface-card rounded-xl p-4 sm:p-5"
     >
       {/* Header */}
       <div className="mb-3.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
-            <Brain className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold tracking-tight text-zinc-100 sm:text-base">
-                3 分钟旧知盲盒
-              </h2>
-              {cards.length > 0 && (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amber-300">
-                  {currentStep} / {slotTotal}
-                </span>
-              )}
-              {source === 'local' && cards.length > 0 && (
-                <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-                  LOCAL
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-zinc-500">
-              主动提取抗遗忘 · 最多 3 张到期复利卡片
-            </p>
-          </div>
+        <div className="flex items-center gap-2">
+          <Brain className="h-4 w-4 text-[#d99b43]" />
+          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+            3 分钟旧知盲盒
+          </h2>
+          <span className="rounded-md bg-[#1c1e22] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#a1a6b0]">
+            {currentStep} / {slotTotal}
+          </span>
         </div>
 
         <button
@@ -242,197 +303,160 @@ export function ReviewBlindBox({
           onClick={() => void handleRefresh()}
           disabled={loading}
           title="刷新今日盲盒"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
+          aria-label="刷新今日盲盒"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-[#6c727f] transition hover:bg-[#1c1e22] hover:text-[#d4d7de]"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      {/* Loading State */}
-      {loading ? (
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/60 p-6 text-zinc-500">
-          <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
-          <span className="text-xs">正在抽取今日到期卡片…</span>
-        </div>
-      ) : !currentCard ? (
-        /* Empty / Cleared State */
-        <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-950/50 px-5 py-7 text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
-            {reviewedCount > 0 ? (
-              <CheckCircle2 className="h-5 w-5" />
-            ) : (
-              <Sparkles className="h-5 w-5 text-amber-400" />
-            )}
+      {/* Active Card */}
+      <div
+        key={currentCard.id}
+        className={`animate-card-enter transition-all duration-200 ${
+          slidingOut === 'right'
+            ? 'translate-x-6 opacity-0'
+            : slidingOut === 'left'
+              ? '-translate-x-6 opacity-0'
+              : 'translate-x-0 opacity-100'
+        }`}
+      >
+        <div className="rounded-xl bg-[#0c0d0f]/75 p-4">
+          {/* Top Meta */}
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-[#a1a6b0]">
+                <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
+                {pMeta.shortLabel}
+              </span>
+              <span className="text-[#5c616b]">·</span>
+              <span className="text-[#6c727f]">
+                {getReviewStageLabel(currentCard.review_stage)}
+              </span>
+            </div>
+
+            {currentCard.notion_url &&
+              isValidHttpUrl(currentCard.notion_url) &&
+              flipped && (
+                <a
+                  href={currentCard.notion_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#8a8f98] transition hover:text-[#f2f3f5]"
+                >
+                  <span>Notion 原卡</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
           </div>
-          <h3 className="text-sm font-semibold text-zinc-200">
-            {reviewedCount > 0
-              ? `今日 ${reviewedCount} 张旧知盲盒已全部清仓`
-              : '当前暂无到期复习卡片'}
+
+          {/* Card Title */}
+          <h3 className="text-[15px] font-semibold leading-snug text-[#f2f3f5]">
+            {currentCard.title}
           </h3>
-          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-500">
-            {warning
-              ? warning
-              : reviewedCount > 0
-                ? '主动提取已完成，艾宾浩斯间隔已自动推进。明天继续收割复利！'
-                : '当你通过「结账打卡」沉淀新卡片（或接入 Notion 数据库）后，系统会在 1/3/7/14/30 天节点自动推送到这里。'}
-          </p>
-        </div>
-      ) : (
-        /* Active Blind-Box Card */
-        <div
-          key={currentCard.id}
-          className={`animate-card-enter transition-all duration-200 ${
-            slidingOut === 'right'
-              ? 'translate-x-8 opacity-0'
-              : slidingOut === 'left'
-                ? '-translate-x-8 opacity-0'
-                : 'translate-x-0 opacity-100'
-          }`}
-        >
-          {(() => {
-            const pMeta = PILLAR_META[currentCard.pillar] ?? PILLAR_META.thinking;
-            return (
-              <div className="rounded-xl bg-zinc-950/65 p-4 sm:p-5">
-                {/* Card Top Meta */}
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${pMeta.accentBorder} ${pMeta.accentBgSoft} ${pMeta.accentText}`}
-                    >
-                      {pMeta.label}
-                    </span>
-                    <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-                      {getReviewStageLabel(currentCard.review_stage)}
-                    </span>
-                  </div>
 
-                  {currentCard.notion_url &&
-                    isValidHttpUrl(currentCard.notion_url) &&
-                    flipped && (
-                    <a
-                      href={currentCard.notion_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-zinc-400 transition hover:text-zinc-200"
-                    >
-                      <span>Notion 原卡</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-
-                {/* Title */}
-                <h3 className="text-base font-semibold leading-snug text-zinc-100">
-                  {currentCard.title}
-                </h3>
-
-                {/* Front vs Back Flip Area */}
-                {!flipped ? (
+          {/* Front vs Back */}
+          {!flipped ? (
+            <button
+              type="button"
+              onClick={() => setFlipped(true)}
+              className="group mt-3 block w-full rounded-lg bg-[#141518] p-3.5 text-left transition hover:bg-[#1c1e22]"
+            >
+              <p className="text-[11px] font-medium text-[#d99b43]">
+                主动回忆自测题
+              </p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#f2f3f5]">
+                {currentCard.review_question ||
+                  '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
+              </p>
+              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-[#8a8f98] transition group-hover:text-[#f2f3f5]">
+                <span>点击翻面核对答案</span>
+                <RotateCcw className="h-3 w-3" />
+              </div>
+            </button>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {/* Takeaways */}
+              <div className="rounded-lg bg-[#141518] p-3.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[#d99b43]">
+                    核心结论（{currentCard.takeaways.length} 条）
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setFlipped(true)}
-                    className="group mt-3.5 block w-full rounded-xl border border-amber-500/20 bg-gradient-to-b from-amber-500/[0.06] to-zinc-900/50 p-4 text-left transition hover:border-amber-400/40 hover:bg-amber-500/[0.09]"
+                    onClick={() => setFlipped(false)}
+                    className="text-[11px] text-[#6c727f] transition hover:text-[#d4d7de]"
                   >
-                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-400">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                      <span>主动回忆自测题（先在脑中作答，再点击翻面）</span>
-                    </div>
-                    <p className="text-sm leading-relaxed text-zinc-100">
-                      {currentCard.review_question ||
-                        '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
-                    </p>
-                    <div className="mt-4 flex items-center justify-end gap-1.5 text-xs font-medium text-amber-300/90 transition group-hover:text-amber-300">
-                      <span>点击翻面核对核心结论</span>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </div>
+                    翻回题目
                   </button>
-                ) : (
-                  <div className="mt-3.5 space-y-3.5">
-                    {/* Core Takeaways */}
-                    <div className="rounded-xl border-l-2 border-emerald-400/70 bg-zinc-900/70 p-3.5">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold tracking-wide text-emerald-400">
-                          核心结论（{currentCard.takeaways.length} 条）
+                </div>
+                {currentCard.takeaways.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {currentCard.takeaways.slice(0, 5).map((point, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2 text-[13px] leading-relaxed text-[#d4d7de]"
+                      >
+                        <span className="mt-0.5 text-xs font-medium tabular-nums text-[#6c727f]">
+                          {idx + 1}.
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setFlipped(false)}
-                          className="text-[11px] text-zinc-500 transition hover:text-zinc-300"
-                        >
-                          翻回题目
-                        </button>
-                      </div>
-                      {currentCard.takeaways.length > 0 ? (
-                        <ul className="space-y-2">
-                          {currentCard.takeaways.slice(0, 5).map((point, idx) => (
-                            <li
-                              key={idx}
-                              className="flex items-start gap-2 text-xs leading-relaxed text-zinc-200 sm:text-sm"
-                            >
-                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 font-mono text-[10px] font-semibold text-emerald-300">
-                                {idx + 1}
-                              </span>
-                              <span>{point}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-xs text-zinc-400">
-                          {currentCard.loot_summary}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Action Scenario */}
-                    {currentCard.action_scenario && (
-                      <div className="rounded-xl bg-zinc-900/65 p-3">
-                        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
-                          <Target className="h-3.5 w-3.5" />
-                          <span>适用与迁移场景</span>
-                        </div>
-                        <p className="text-xs leading-relaxed text-zinc-300">
-                          {currentCard.action_scenario}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Action Buttons */}
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={submittingAction !== null}
-                        onClick={() => void handleAction('forgot')}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700/90 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 transition hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-200 active:scale-[0.98] disabled:opacity-50"
-                      >
-                        {submittingAction === 'forgot' ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
-                        )}
-                        <span>模糊，明天再见</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={submittingAction !== null}
-                        onClick={() => void handleAction('remembered')}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
-                      >
-                        {submittingAction === 'remembered' ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4" />
-                        )}
-                        <span>彻底记住</span>
-                      </button>
-                    </div>
-                  </div>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-[#8a8f98]">
+                    {currentCard.loot_summary}
+                  </p>
                 )}
               </div>
-            );
-          })()}
+
+              {/* Action Scenario */}
+              {currentCard.action_scenario && (
+                <div className="rounded-lg bg-[#141518] p-3">
+                  <p className="text-[11px] font-medium text-[#8a8f98]">
+                    迁移场景
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#d4d7de]">
+                    {currentCard.action_scenario}
+                  </p>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={submittingAction !== null}
+                  onClick={() => void handleAction('forgot')}
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98] disabled:opacity-50"
+                >
+                  {submittingAction === 'forgot' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3.5 w-3.5 text-[#8a8f98]" />
+                  )}
+                  <span>模糊，明天再见</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submittingAction !== null}
+                  onClick={() => void handleAction('remembered')}
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-3 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98] disabled:opacity-50"
+                >
+                  {submittingAction === 'remembered' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5 stroke-[2.4]" />
+                  )}
+                  <span>彻底记住</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </section>
   );
 }

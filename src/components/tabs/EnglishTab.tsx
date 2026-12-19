@@ -4,15 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
-  BookA,
-  CheckCircle2,
+  Check,
   Download,
   Loader2,
   Play,
   ReceiptText,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   Zap,
@@ -448,49 +446,43 @@ export function EnglishTab({
   // ==========================================================================
 
   return (
-    <div className="min-w-0 space-y-4 lg:space-y-5">
+    <div className="min-w-0 space-y-4">
       {/* ==================================================================== */}
       {/* 1. 顶部英语指挥条                                                     */}
       {/* ==================================================================== */}
       <section
         aria-label="英语实战指挥条"
-        className="surface-card rounded-2xl border border-zinc-800/85 p-4 sm:p-5"
+        className="surface-card rounded-xl p-4 sm:p-5"
       >
-        {/* Top Row: Identity + Focus Progress Pill */}
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/14 text-sky-400">
-              <BookA className="h-5 w-5" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#7aa2c4]" />
+              <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5] sm:text-lg">
+                英语实战
+              </h1>
+              {focusCompleted && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#d99b43]">
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                  今日已达标
+                </span>
+              )}
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
-                  英语实战工作台
-                </h1>
-                {focusCompleted && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-3 w-3" />
-                    今日已达标
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                四级刷词 → 分池词库 SRS → 1 分钟滑卡 → 跨词库造句结账
-              </p>
-            </div>
+            <p className="mt-1 text-xs text-[#6c727f]">
+              四级刷词 · 分池词库 SRS · 1 分钟滑卡 · 造句结账
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl bg-zinc-950/80 px-3 py-1.5 text-right font-mono tabular-nums">
-              <div className="text-sm font-bold text-sky-300">
+          <div className="flex items-center gap-2.5">
+            <div className="text-right tabular-nums">
+              <div className="text-lg font-semibold leading-none text-[#f2f3f5]">
                 {focusedMinutes}
-                <span className="text-xs font-normal text-zinc-500">
-                  {' '}
-                  / {targetMinutes}m
+                <span className="ml-0.5 text-xs font-normal text-[#6c727f]">
+                  /{targetMinutes}m
                 </span>
               </div>
-              <div className="text-[10px] text-zinc-500">
-                今日英语专注 · {focusPercent}%
+              <div className="mt-1 text-[11px] text-[#6c727f]">
+                今日专注 {focusPercent}%
               </div>
             </div>
 
@@ -503,21 +495,17 @@ export function EnglishTab({
               disabled={loading}
               aria-label="刷新英语工作台"
               title="刷新数据"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95 disabled:opacity-50"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-95 disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {/* Slim Today English Progress Track */}
-        <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-900">
+        {/* Slim Single-Accent Progress Track */}
+        <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1c1e22]">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              focusCompleted
-                ? 'bg-gradient-to-r from-emerald-500 to-emerald-300'
-                : 'bg-gradient-to-r from-sky-500 to-sky-300'
-            }`}
+            className="h-full rounded-full bg-[#d99b43] transition-all duration-500"
             style={{ width: `${focusPercent}%` }}
           />
         </div>
@@ -527,16 +515,12 @@ export function EnglishTab({
           <button
             type="button"
             onClick={handleOpenEnglishSite}
-            className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition active:scale-[0.98] sm:w-auto ${
-              hasEnglishUrl
-                ? 'bg-sky-500 text-zinc-950 hover:bg-sky-400'
-                : 'border border-amber-500/35 bg-amber-500/12 text-amber-200 hover:bg-amber-500/18'
-            }`}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98] sm:w-auto"
           >
             <span>去四级网站刷词</span>
-            <ArrowUpRight className="h-4 w-4 shrink-0" />
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             {englishSiteHost && (
-              <span className="hidden rounded bg-zinc-950/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold sm:inline">
+              <span className="hidden rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
                 {englishSiteHost}
               </span>
             )}
@@ -546,52 +530,50 @@ export function EnglishTab({
             <button
               type="button"
               onClick={() => onStartFocus('english', 25)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 active:scale-[0.98]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
             >
-              <Play className="h-3.5 w-3.5 shrink-0 fill-amber-400/50 text-amber-400" />
-              <span className="truncate">开始 25m 英语专注</span>
+              <Play className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+              <span className="truncate">25m 英语专注</span>
             </button>
 
             <button
               type="button"
               onClick={() => onOpenCheckout('english')}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 active:scale-[0.98]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
             >
-              <ReceiptText className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
               <span className="truncate">英语结账</span>
             </button>
           </div>
         </div>
 
-        {/* Clear inline reminder if English site URL is missing */}
         {!hasEnglishUrl && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-            <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#d99b43]/10 px-3 py-2 text-[11px] text-[#e3b162]">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>
-              尚未配置四级刷词网站链接，请点击侧边栏/右上角「设置」填入你的英语刷词网址。
+              尚未配置四级刷词网站链接，请在「设置」中填入网址。
             </span>
           </div>
         )}
       </section>
 
-      {/* Warning / Error Banner if Supabase unconfigured or migration missing */}
       {(loadError || decksData?.warning) && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex items-start gap-2.5 rounded-xl bg-[#d99b43]/10 px-4 py-3 text-xs text-[#e3b162]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="leading-relaxed">{loadError || decksData?.warning}</p>
         </div>
       )}
 
       {/* ==================================================================== */}
-      {/* 2. 分池词库网络（2×2 精致卡片网格，手机端双列紧凑排布）                 */}
+      {/* 2. 分池词库网络（2×2 卡片网格）                                        */}
       {/* ==================================================================== */}
       <section aria-label="分池词库网络" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold tracking-tight text-zinc-100 sm:text-base">
-              分池词库网络
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+              分池词库
             </h2>
-            <span className="rounded-full bg-zinc-900 px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            <span className="text-xs tabular-nums text-[#6c727f]">
               共 {totalVocabCount} 词 · 掌握 {totalMasteredCount}
             </span>
           </div>
@@ -600,21 +582,19 @@ export function EnglishTab({
             <button
               type="button"
               onClick={() => handleStartFlashcards('all')}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-500/15 px-3.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/22 active:scale-[0.98]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#d99b43]/16 px-3 text-xs font-semibold text-[#e5b363] transition hover:bg-[#d99b43]/24 active:scale-[0.98]"
             >
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              <span>全库联刷 ({totalDueCount} 待复习)</span>
+              <Zap className="h-3.5 w-3.5" />
+              <span>全库联刷 ({totalDueCount})</span>
             </button>
           )}
         </div>
 
-        {/* Strict 2x2 Grid on Mobile (375px) & Desktop */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 gap-3">
           {deckSummaries.map((deck) => {
             const meta = VOCAB_DECK_META[deck.key];
             const isExporting = exportingDeck === deck.key;
             const hasDue = deck.due > 0;
-            const isUrgentDue = deck.due >= 10;
             const learningPct =
               deck.total > 0
                 ? Math.min(
@@ -626,61 +606,54 @@ export function EnglishTab({
             return (
               <article
                 key={deck.key}
-                className="surface-card flex min-w-0 flex-col justify-between rounded-2xl border border-zinc-800/85 p-3 transition hover:border-zinc-700/90 sm:p-4"
+                className="surface-card flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition-colors hover:bg-[#181a1f] sm:p-4"
               >
-                {/* Deck Header (clickable to focus word list below) */}
                 <div>
                   <button
                     type="button"
                     onClick={() => setActiveListDeck(deck.key)}
                     className="group w-full text-left"
                   >
-                    <div className="flex items-start justify-between gap-1.5">
-                      <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${meta.dotColor}`}
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
                         />
-                        <h3 className="truncate text-xs font-semibold text-zinc-100 group-hover:text-white sm:text-sm">
+                        <h3 className="truncate text-[13px] font-semibold text-[#f2f3f5] sm:text-sm">
                           {deck.name}
                         </h3>
                       </div>
 
-                      {/* Due Red / Amber Badge */}
                       {hasDue ? (
-                        <span
-                          className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums sm:px-2 ${
-                            isUrgentDue
-                              ? 'bg-rose-500/18 text-rose-300'
-                              : 'bg-amber-500/18 text-amber-300'
-                          }`}
-                        >
-                          {deck.due}待刷
+                        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[#d99b43]">
+                          {deck.due} 待刷
                         </span>
                       ) : deck.total > 0 ? (
-                        <span className="shrink-0 rounded-full bg-emerald-500/14 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 sm:px-2">
+                        <span className="shrink-0 text-[11px] text-[#6c727f]">
                           已清
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded-full bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 sm:px-2">
+                        <span className="shrink-0 text-[11px] text-[#5c616b]">
                           空库
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 hidden truncate text-[11px] text-zinc-500 sm:block">
+                    <p className="mt-1 hidden truncate text-[11px] text-[#6c727f] sm:block">
                       {deck.description}
                     </p>
 
-                    {/* Counts + Mastery Bar */}
-                    <div className="mt-2.5 sm:mt-3">
-                      <div className="flex items-baseline justify-between gap-1 font-mono text-[11px] tabular-nums">
-                        <span className="truncate text-zinc-300">
-                          <strong className="text-sm text-zinc-100 sm:text-base">
+                    <div className="mt-3">
+                      <div className="flex items-baseline justify-between gap-1 tabular-nums">
+                        <div>
+                          <strong className="text-xl font-semibold tracking-tight text-[#f2f3f5]">
                             {deck.total}
                           </strong>
-                          <span className="ml-0.5 text-[10px] text-zinc-500">词</span>
-                        </span>
-                        <span className="shrink-0 text-[10px] text-zinc-400">
+                          <span className="ml-0.5 text-[11px] text-[#6c727f]">
+                            词
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-[#8a8f98]">
                           掌握 {deck.mastered}
                           <span className="hidden sm:inline">
                             {' '}
@@ -691,17 +664,17 @@ export function EnglishTab({
 
                       <div
                         title={`已掌握 ${deck.mastered} 词 · 巩固中 ${deck.learning} 词 · 总计 ${deck.total} 词`}
-                        className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-900"
+                        className="mt-2 flex h-1 w-full overflow-hidden rounded-full bg-[#1c1e22]"
                       >
                         {deck.mastery_percent > 0 && (
                           <div
-                            className="h-full bg-emerald-400 transition-all duration-500"
+                            className="h-full bg-[#d99b43] transition-all duration-500"
                             style={{ width: `${deck.mastery_percent}%` }}
                           />
                         )}
                         {learningPct > 0 && (
                           <div
-                            className={`h-full opacity-50 transition-all duration-500 ${meta.barColor}`}
+                            className="h-full bg-[#d99b43]/35 transition-all duration-500"
                             style={{ width: `${learningPct}%` }}
                           />
                         )}
@@ -710,20 +683,23 @@ export function EnglishTab({
                   </button>
                 </div>
 
-                {/* Actions: >= 44px touch targets even at 375px 2-col layout */}
-                <div className="mt-3 space-y-1.5 sm:mt-3.5">
+                <div className="mt-3.5 space-y-1.5">
                   <button
                     type="button"
                     onClick={() => handleStartFlashcards(deck.key)}
-                    className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-[0.97] ${
+                    className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition active:scale-[0.98] ${
                       hasDue
-                        ? `${meta.accentBg} ${meta.accentText} ring-1 ring-inset ${meta.accentBorder} hover:brightness-110`
-                        : 'bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
+                        ? 'bg-[#22252b] text-[#f2f3f5] ring-1 ring-white/[0.08] hover:bg-[#2b2f37]'
+                        : 'bg-[#1c1e22] text-[#a1a6b0] hover:bg-[#252830] hover:text-[#f2f3f5]'
                     }`}
                   >
-                    <Zap className="h-3.5 w-3.5 shrink-0" />
+                    <Zap
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        hasDue ? 'text-[#d99b43]' : 'text-[#6c727f]'
+                      }`}
+                    />
                     <span className="truncate">
-                      {hasDue ? '开始刷卡' : deck.total > 0 ? '提前刷卡' : '开始刷卡'}
+                      {hasDue ? '开始刷卡' : deck.total > 0 ? '提前刷卡' : '导入词条'}
                     </span>
                   </button>
 
@@ -732,11 +708,10 @@ export function EnglishTab({
                       type="button"
                       onClick={() => openImportModal(deck.key)}
                       title={`批量导入至${deck.name}`}
-                      className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-zinc-900/90 px-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-[0.97] sm:text-xs"
+                      className="flex h-9 items-center justify-center gap-1 rounded-lg bg-[#1c1e22] px-1.5 text-[11px] font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
                     >
-                      <Upload className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                      <span className="truncate sm:hidden">导入</span>
-                      <span className="hidden truncate sm:inline">批量导入</span>
+                      <Upload className="h-3 w-3 shrink-0" />
+                      <span className="truncate">导入</span>
                     </button>
 
                     <button
@@ -744,15 +719,14 @@ export function EnglishTab({
                       disabled={isExporting || deck.total === 0}
                       onClick={() => void handleExportAnki(deck.key)}
                       title={`导出${deck.name}为 Anki CSV`}
-                      className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-zinc-900/90 px-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:text-xs"
+                      className="flex h-9 items-center justify-center gap-1 rounded-lg bg-[#1c1e22] px-1.5 text-[11px] font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
                     >
                       {isExporting ? (
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-400" />
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
                       ) : (
-                        <Download className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <Download className="h-3 w-3 shrink-0" />
                       )}
-                      <span className="truncate sm:hidden">导出</span>
-                      <span className="hidden truncate sm:inline">导出 Anki</span>
+                      <span className="truncate">导出</span>
                     </button>
                   </div>
                 </div>
@@ -773,32 +747,31 @@ export function EnglishTab({
       />
 
       {/* ==================================================================== */}
-      {/* 4. 词库词表管理（检索 / 仅待复习筛选 / 删除误录词条 / 全库导出）          */}
+      {/* 4. 词库词表管理                                                       */}
       {/* ==================================================================== */}
       <section
         aria-label="词库词表明细"
-        className="surface-card rounded-2xl border border-zinc-800/85 p-4 sm:p-5"
+        className="surface-card rounded-xl p-4 sm:p-5"
       >
-        {/* Header & Global Export */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100 sm:text-base">
-              词表管理与纠错
+            <h2 className="text-sm font-semibold text-[#f2f3f5]">
+              词表管理
             </h2>
-            <p className="text-[11px] text-zinc-500">
-              支持按词库或到期状态筛选，随时清理误录词条或全量导出 Anki
+            <p className="mt-0.5 text-[11px] text-[#6c727f]">
+              按词库或到期状态筛选，清理误录词条或全量导出 Anki
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() =>
                 openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck)
               }
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-500/14 px-3.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/22 active:scale-[0.98]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1c1e22] px-3 text-xs font-medium text-[#f2f3f5] transition hover:bg-[#252830] active:scale-[0.98]"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-3.5 w-3.5 text-[#8a8f98]" />
               <span>导入词条</span>
             </button>
 
@@ -806,28 +779,28 @@ export function EnglishTab({
               type="button"
               disabled={exportingDeck === 'all' || totalVocabCount === 0}
               onClick={() => void handleExportAnki('all')}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1c1e22] px-3 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
             >
               {exportingDeck === 'all' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Download className="h-3.5 w-3.5 text-emerald-400" />
+                <Download className="h-3.5 w-3.5" />
               )}
               <span>导出全库</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Bar: Deck Pills + Search + DueOnly */}
+        {/* Filter Bar */}
         <div className="mt-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveListDeck('all')}
-              className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition ${
+              className={`h-8 rounded-lg px-2.5 text-xs font-medium transition ${
                 activeListDeck === 'all'
-                  ? 'bg-zinc-100 text-zinc-950'
-                  : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#252830] text-[#f2f3f5] ring-1 ring-white/[0.1]'
+                  : 'bg-[#1c1e22] text-[#8a8f98] hover:text-[#f2f3f5]'
               }`}
             >
               全部 ({totalVocabCount})
@@ -840,15 +813,15 @@ export function EnglishTab({
                   key={d.key}
                   type="button"
                   onClick={() => setActiveListDeck(d.key)}
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition ${
                     isActive
-                      ? `${meta.accentBg} ${meta.accentText}`
-                      : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-[#252830] text-[#f2f3f5] ring-1 ring-white/[0.1]'
+                      : 'bg-[#1c1e22] text-[#8a8f98] hover:text-[#f2f3f5]'
                   }`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
                   <span>{d.name}</span>
-                  <span className="font-mono text-[10px] opacity-75">
+                  <span className="text-[10px] tabular-nums opacity-70">
                     {d.total}
                   </span>
                 </button>
@@ -858,26 +831,26 @@ export function EnglishTab({
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6c727f]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索单词、释义或例句…"
-                className="h-11 w-full rounded-xl border border-zinc-800/90 bg-zinc-950/80 pl-9 pr-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500/60 focus:outline-none"
+                className="h-9 w-full rounded-lg bg-[#0c0d0f] pl-8 pr-3 text-xs text-[#f2f3f5] placeholder:text-[#5c616b] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setListDueOnly((v) => !v)}
-              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition ${
+              className={`inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-medium transition ${
                 listDueOnly
-                  ? 'bg-amber-500/18 text-amber-300'
-                  : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#d99b43]/16 text-[#e5b363]'
+                  : 'bg-[#1c1e22] text-[#a1a6b0] hover:text-[#f2f3f5]'
               }`}
             >
-              <span>仅看今日待复习</span>
+              仅看今日待复习
             </button>
           </div>
         </div>
@@ -885,31 +858,30 @@ export function EnglishTab({
         {/* Word Rows */}
         <div className="mt-3">
           {loading && !decksData ? (
-            <div className="flex min-h-[120px] items-center justify-center gap-2 text-xs text-zinc-500">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-              <span>正在加载词库卡片…</span>
+            <div className="flex min-h-[100px] items-center justify-center gap-2 text-xs text-[#6c727f]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>正在加载词库…</span>
             </div>
           ) : visibleListCards.length === 0 ? (
-            <div className="flex min-h-[130px] flex-col items-center justify-center rounded-xl bg-zinc-950/50 px-4 py-6 text-center">
-              <Sparkles className="mb-2 h-5 w-5 text-zinc-600" />
-              <p className="text-xs font-medium text-zinc-300">
+            <div className="flex min-h-[110px] flex-col items-center justify-center rounded-lg bg-[#0c0d0f]/60 px-4 py-6 text-center">
+              <p className="text-xs text-[#8a8f98]">
                 {totalVocabCount === 0
-                  ? '词库还是空的，粘贴第一批生词开始积累复利'
-                  : '当前筛选条件下没有匹配的词条'}
+                  ? '词库为空，粘贴第一批生词开始积累'
+                  : '当前筛选条件下没有匹配词条'}
               </p>
               {totalVocabCount === 0 && (
                 <button
                   type="button"
                   onClick={() => openImportModal('cet4')}
-                  className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-500 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400"
+                  className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>批量粘贴导入首批词汇</span>
+                  <span>导入首批词汇</span>
                 </button>
               )}
             </div>
           ) : (
-            <div className="max-h-[420px] divide-y divide-zinc-800/60 overflow-y-auto pr-1">
+            <div className="max-h-[420px] divide-y divide-white/[0.05] overflow-y-auto border-t border-white/[0.06] pr-1">
               {visibleListCards.slice(0, 120).map((card) => {
                 const meta = VOCAB_DECK_META[card.deck];
                 const isDue = !card.next_review_date || card.next_review_date <= today;
@@ -919,50 +891,47 @@ export function EnglishTab({
                 return (
                   <div
                     key={card.id}
-                    className="flex items-start justify-between gap-3 py-3"
+                    className="flex items-start justify-between gap-3 py-2.5"
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="break-words text-sm font-semibold text-zinc-100">
-                          {card.word}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
+                          <span className="break-words text-[13px] font-semibold text-[#f2f3f5]">
+                            {card.word}
+                          </span>
                         </span>
                         {card.phonetic && (
-                          <span className="font-mono text-[11px] text-zinc-500">
+                          <span className="font-mono text-[11px] text-[#6c727f]">
                             {card.phonetic}
                           </span>
                         )}
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${meta.accentBg} ${meta.accentText}`}
-                        >
-                          {meta.badge}
-                        </span>
-                        <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                        <span className="text-[11px] text-[#6c727f]">
                           {getVocabStageLabel(card.stage)}
                         </span>
                         {isDue ? (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                            今日待复习
+                          <span className="text-[11px] font-medium text-[#d99b43]">
+                            待复习
                           </span>
                         ) : (
-                          <span className="font-mono text-[10px] text-zinc-500">
-                            下次 {card.next_review_date}
+                          <span className="text-[11px] tabular-nums text-[#5c616b]">
+                            {card.next_review_date}
                           </span>
                         )}
                       </div>
 
                       {card.meaning && (
-                        <p className="break-words text-xs leading-relaxed text-zinc-300">
+                        <p className="break-words pl-3 text-xs text-[#a1a6b0]">
                           {card.meaning}
                         </p>
                       )}
                       {card.example && (
-                        <p className="break-words text-[11px] leading-relaxed text-zinc-500">
-                          例句：{card.example}
+                        <p className="break-words pl-3 text-[11px] text-[#6c727f]">
+                          {card.example}
                         </p>
                       )}
                     </div>
 
-                    {/* Delete mistaken word button (2-step inline confirm) */}
                     <div className="flex shrink-0 items-center gap-1">
                       {isConfirming ? (
                         <>
@@ -970,19 +939,19 @@ export function EnglishTab({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => void handleDeleteCard(card)}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-rose-500 px-3 text-xs font-semibold text-zinc-950 transition hover:bg-rose-400 disabled:opacity-50"
+                            className="inline-flex h-7 items-center rounded-md bg-[#c95656] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#d66565] disabled:opacity-50"
                           >
                             {isDeleting ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <span>确认删</span>
+                              '删除'
                             )}
                           </button>
                           <button
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="inline-flex min-h-[44px] items-center rounded-xl bg-zinc-900 px-2.5 text-xs text-zinc-400 transition hover:text-zinc-200"
+                            className="inline-flex h-7 items-center rounded-md bg-[#1c1e22] px-2 text-[11px] text-[#a1a6b0] hover:text-[#f2f3f5]"
                           >
                             取消
                           </button>
@@ -993,9 +962,9 @@ export function EnglishTab({
                           onClick={() => setConfirmDeleteId(card.id)}
                           aria-label={`删除 ${card.word}`}
                           title="删除误录词条"
-                          className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-rose-500/12 hover:text-rose-300 active:scale-95"
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-[#5c616b] transition hover:bg-[#1c1e22] hover:text-[#e29797]"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -1004,8 +973,8 @@ export function EnglishTab({
               })}
 
               {visibleListCards.length > 120 && (
-                <div className="py-3 text-center font-mono text-[11px] text-zinc-500">
-                  当前展示前 120 词，共 {visibleListCards.length} 词（可用搜索框快速定位）
+                <div className="py-3 text-center text-[11px] tabular-nums text-[#6c727f]">
+                  展示前 120 词，共 {visibleListCards.length} 词
                 </div>
               )}
             </div>
@@ -1013,9 +982,6 @@ export function EnglishTab({
         </div>
       </section>
 
-      {/* ==================================================================== */}
-      {/* MODALS: 1-Min Flashcard Review + Bulk Paste Import Drawer             */}
-      {/* ==================================================================== */}
       {flashcardState.open && (
         <FlashcardModal
           key={flashcardState.sessionId}

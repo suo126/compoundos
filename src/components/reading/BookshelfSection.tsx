@@ -228,15 +228,11 @@ function BookProgressSlider({
         className="group relative flex h-10 w-full cursor-pointer touch-pan-y select-none items-center focus:outline-none"
       >
         {/* Background Rail */}
-        <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-zinc-800/95 ring-1 ring-inset ring-white/[0.04]">
+        <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
           {/* Base Saved Fill */}
           <div
-            className={`absolute inset-y-0 left-0 rounded-full transition-[width] ${
+            className={`absolute inset-y-0 left-0 rounded-full bg-[#d99b43] transition-[width] ${
               dragging ? 'duration-0' : 'duration-150'
-            } ${
-              isComplete
-                ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
-                : 'bg-gradient-to-r from-amber-600/90 to-amber-400/90'
             }`}
             style={{ width: `${baseFillWidth}%` }}
           />
@@ -244,10 +240,8 @@ function BookProgressSlider({
           {/* Newly Advanced Gain Segment */}
           {gainWidth > 0 && (
             <div
-              className={`absolute inset-y-0 rounded-r-full transition-[width] ${
+              className={`absolute inset-y-0 rounded-r-full bg-[#f0c57e] transition-[width] ${
                 dragging ? 'duration-0' : 'duration-150'
-              } ${
-                isComplete ? 'bg-emerald-300' : 'bg-amber-300'
               }`}
               style={{
                 left: `${gainLeft}%`,
@@ -260,14 +254,14 @@ function BookProgressSlider({
         {/* Thumb Handle */}
         <div
           className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-transform ${
-            dragging ? 'scale-115 duration-0' : 'duration-150 group-hover:scale-105'
+            dragging ? 'scale-110 duration-0' : 'duration-150 group-hover:scale-105'
           }`}
           style={{ left: `${draftPct}%` }}
         >
           {/* Floating Dragging Bubble */}
           {dragging && (
             <div
-              className={`absolute -top-9 whitespace-nowrap rounded-lg border border-amber-400/40 bg-zinc-950/95 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-200 shadow-lg ${bubbleAlignClass}`}
+              className={`absolute -top-9 whitespace-nowrap rounded-lg bg-[#1c1e22] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#f2f3f5] ring-1 ring-white/[0.1] shadow-lg ${bubbleAlignClass}`}
             >
               {draftPct}% · {draftPage}页
               {deltaPages > 0 ? ` (+${deltaPages})` : ''}
@@ -275,14 +269,10 @@ function BookProgressSlider({
           )}
 
           <div
-            className={`flex h-5 w-5 items-center justify-center rounded-full border-2 border-zinc-950 shadow-md ${
-              isComplete
-                ? 'bg-emerald-300 ring-4 ring-emerald-400/20'
-                : 'bg-amber-300 ring-4 ring-amber-400/18'
+            className={`flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#141518] shadow-sm ${
+              isComplete ? 'bg-[#f2f3f5]' : 'bg-[#d99b43]'
             }`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-zinc-950/80" />
-          </div>
+          />
         </div>
       </div>
     </div>
@@ -472,53 +462,47 @@ function BookRowCard({
 
   return (
     <article
-      className={`surface-card rounded-2xl border p-4 transition-colors sm:p-5 ${
-        hasChanges
-          ? willFinish
-            ? 'border-emerald-400/50'
-            : 'border-amber-400/50'
-          : book.status === 'finished'
-            ? 'border-emerald-500/25'
-            : 'border-zinc-800/85 hover:border-zinc-700/90'
+      className={`surface-card rounded-xl p-4 transition sm:p-5 ${
+        hasChanges ? 'ring-1 ring-[#d99b43]/40' : ''
       }`}
     >
       {/* Top Row: Book Info + Large Percentage Readout */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-[15px] font-semibold tracking-tight text-zinc-100 sm:text-base">
+            <h3 className="truncate text-[15px] font-semibold tracking-tight text-[#f2f3f5] sm:text-base">
               《{book.title}》
             </h3>
             {book.category && (
-              <span className="inline-flex shrink-0 items-center rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+              <span className="inline-flex shrink-0 items-center rounded bg-[#1c1e22] px-2 py-0.5 text-[11px] font-medium text-[#a1a6b0]">
                 {book.category}
               </span>
             )}
             {book.status !== 'reading' && (
               <span
-                className={`inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${statusMeta.badgeClass}`}
+                className={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-[10px] font-medium ${statusMeta.badgeClass}`}
               >
                 {statusMeta.label}
               </span>
             )}
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-400">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8a8f98]">
             {book.author ? (
               <span className="truncate">{book.author}</span>
             ) : (
-              <span className="text-zinc-500">未填写作者</span>
+              <span className="text-[#6c727f]">未填写作者</span>
             )}
-            <span className="text-zinc-700">·</span>
-            <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+            <span className="text-white/15">·</span>
+            <span className="text-xs tabular-nums text-[#8a8f98]">
               {hasChanges ? (
                 <>
-                  <span className="text-zinc-500">{book.current_page}</span>
-                  <span className="mx-1 text-zinc-600">→</span>
-                  <span className="font-semibold text-amber-300">
+                  <span className="text-[#6c727f]">{book.current_page}</span>
+                  <span className="mx-1 text-[#6c727f]">/</span>
+                  <span className="font-semibold text-[#d99b43]">
                     {draftPage}
                   </span>
-                  <span className="text-zinc-500"> / {safeTotal} 页</span>
+                  <span className="text-[#6c727f]"> / {safeTotal} 页</span>
                 </>
               ) : (
                 <>
@@ -527,13 +511,7 @@ function BookRowCard({
               )}
             </span>
             {deltaPages > 0 && (
-              <span
-                className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
-                  willFinish
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-amber-500/15 text-amber-300'
-                }`}
-              >
+              <span className="rounded bg-[#d99b43]/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#d99b43]">
                 +{deltaPages}页
               </span>
             )}
@@ -541,19 +519,17 @@ function BookRowCard({
         </div>
 
         {/* Big Percentage + Edit Icon */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <div className="text-right">
             <div
-              className={`font-mono text-2xl font-bold leading-none tracking-tight tabular-nums sm:text-[28px] ${
-                isFinishedVisual
-                  ? 'text-emerald-400'
-                  : hasChanges
-                    ? 'text-amber-300'
-                    : 'text-zinc-100'
+              className={`text-2xl font-semibold leading-none tracking-tight tabular-nums sm:text-[28px] ${
+                hasChanges || isFinishedVisual
+                  ? 'text-[#d99b43]'
+                  : 'text-[#f2f3f5]'
               }`}
             >
               {draftPct}
-              <span className="ml-0.5 text-sm font-medium text-zinc-500">%</span>
+              <span className="ml-0.5 text-sm font-normal text-[#6c727f]">%</span>
             </div>
           </div>
 
@@ -562,7 +538,7 @@ function BookRowCard({
             onClick={() => onEdit(book)}
             aria-label={`编辑《${book.title}》`}
             title="编辑书籍信息"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800/90 bg-zinc-900/80 text-zinc-500 transition hover:border-zinc-700 hover:text-zinc-200"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -570,7 +546,7 @@ function BookRowCard({
       </div>
 
       {/* Middle Row: Smooth Touch-Friendly Progress Slider */}
-      <div className="mt-2.5">
+      <div className="mt-2">
         <BookProgressSlider
           totalPages={safeTotal}
           savedPage={book.current_page}
@@ -586,14 +562,14 @@ function BookRowCard({
         {/* Left: Page / Percent Mode + Quick Micro-Bumps */}
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Segmented unit switch */}
-          <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950/90 p-0.5 text-[11px]">
+          <div className="inline-flex items-center rounded-lg bg-[#0c0d0f] p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => setUnitMode('page')}
               className={`rounded-md px-2 py-0.5 font-medium transition ${
                 unitMode === 'page'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-300'
+                  ? 'bg-[#252830] text-[#f2f3f5]'
+                  : 'text-[#6c727f] hover:text-[#d1d5db]'
               }`}
             >
               页数
@@ -603,8 +579,8 @@ function BookRowCard({
               onClick={() => setUnitMode('percent')}
               className={`rounded-md px-2 py-0.5 font-medium transition ${
                 unitMode === 'percent'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-300'
+                  ? 'bg-[#252830] text-[#f2f3f5]'
+                  : 'text-[#6c727f] hover:text-[#d1d5db]'
               }`}
             >
               %
@@ -612,7 +588,7 @@ function BookRowCard({
           </div>
 
           {/* Direct numeric input */}
-          <div className="inline-flex h-7 items-center rounded-lg border border-zinc-800 bg-zinc-950/90 px-2">
+          <div className="inline-flex h-7 items-center rounded-lg bg-[#0c0d0f] px-2 ring-1 ring-white/[0.06]">
             <input
               type="number"
               inputMode="numeric"
@@ -623,9 +599,9 @@ function BookRowCard({
               aria-label={
                 unitMode === 'percent' ? '输入阅读百分比' : '输入当前页数'
               }
-              className="w-11 bg-transparent text-right font-mono text-xs tabular-nums text-zinc-100 focus:outline-none"
+              className="w-11 bg-transparent text-right text-xs font-medium tabular-nums text-[#f2f3f5] focus:outline-none"
             />
-            <span className="ml-1 font-mono text-[10px] text-zinc-500">
+            <span className="ml-1 text-[10px] tabular-nums text-[#6c727f]">
               {unitMode === 'percent' ? '%' : `/${safeTotal}`}
             </span>
           </div>
@@ -639,7 +615,7 @@ function BookRowCard({
                   type="button"
                   disabled={saving}
                   onClick={() => bumpProgress(step)}
-                  className="inline-flex h-7 items-center rounded-lg border border-zinc-800/90 bg-zinc-900/75 px-2 font-mono text-[11px] font-medium text-zinc-300 transition hover:border-amber-500/35 hover:bg-amber-500/10 hover:text-amber-200 active:scale-95 disabled:opacity-40"
+                  className="inline-flex h-7 items-center rounded-md bg-[#1c1e22] px-2 text-[11px] font-medium tabular-nums text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-95 disabled:opacity-40"
                 >
                   +{step}
                   {unitMode === 'percent' ? '%' : '页'}
@@ -649,7 +625,7 @@ function BookRowCard({
           )}
         </div>
 
-        {/* Right: Bottom-Right Floating Save Button or Quiet Status */}
+        {/* Right: Contextual Save Button or Quiet Status */}
         <div className="ml-auto flex items-center gap-2">
           {hasChanges ? (
             <>
@@ -658,7 +634,7 @@ function BookRowCard({
                 disabled={saving}
                 onClick={() => setDraftPage(book.current_page)}
                 aria-label="撤销进度拖动"
-                className="inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-40"
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1c1e22] px-2.5 text-xs font-medium text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5] disabled:opacity-40"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>撤销</span>
@@ -668,12 +644,12 @@ function BookRowCard({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveProgress()}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
                   willFinish
-                    ? 'bg-emerald-400 text-zinc-950 hover:bg-emerald-300'
+                    ? 'bg-[#d99b43] text-[#0c0d0f] hover:bg-[#e5ad5b]'
                     : deltaPages > 0
-                      ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
-                      : 'border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                      ? 'bg-[#f2f3f5] text-[#0c0d0f] hover:bg-white'
+                      : 'bg-[#252830] text-[#f2f3f5] hover:bg-[#2f333d]'
                 }`}
               >
                 {saving ? (
@@ -699,13 +675,13 @@ function BookRowCard({
               type="button"
               disabled={saving}
               onClick={() => void handleStartReadingWishlist()}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-500/20"
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1c1e22] px-2.5 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#252830]"
             >
-              <Play className="h-3 w-3 fill-amber-300" />
+              <Play className="h-3 w-3 fill-[#d99b43] text-[#d99b43]" />
               <span>移入在读</span>
             </button>
           ) : (
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="text-[11px] tabular-nums text-[#6c727f]">
               {book.status === 'finished'
                 ? `已完读 · ${formatCompactTimestamp(book.updated_at)}`
                 : `更新于 ${formatCompactTimestamp(book.updated_at)}`}
@@ -758,28 +734,24 @@ export function BookshelfSection({
     <section aria-label="在读书架" className="space-y-3">
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
-            <BookMarked className="h-4 w-4" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <BookMarked className="h-4 w-4 shrink-0 text-[#8a8f98]" />
+            <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5] sm:text-base">
+              在读书架
+            </h2>
+            <span className="text-xs tabular-nums text-[#6c727f]">
+              在读 {readingCount} · 完读 {finishedCount}
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold tracking-tight text-zinc-100 sm:text-base">
-                在读书架
-              </h2>
-              <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-zinc-400">
-                在读 {readingCount} · 完读 {finishedCount}
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-500">
-              拖动进度条 2 秒打卡 +20 XP · 完读 100% 额外奖励 +50 XP
-            </p>
-          </div>
+          <p className="mt-0.5 text-xs text-[#6c727f]">
+            拖动进度条 2 秒打卡 +20 XP · 完读 100% 额外奖励 +50 XP
+          </p>
         </div>
 
         {/* Filter Pills */}
         {books.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#141518] p-1">
             {filterTabs.map((tab) => {
               const active = effectiveFilter === tab.id;
               return (
@@ -787,14 +759,14 @@ export function BookshelfSection({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
                     active
-                      ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-                      : 'text-zinc-500 hover:text-zinc-300'
+                      ? 'bg-[#252830] text-[#f2f3f5]'
+                      : 'text-[#8a8f98] hover:text-[#d1d5db]'
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className="font-mono text-[10px] tabular-nums opacity-75">
+                  <span className="text-[11px] tabular-nums opacity-70">
                     {tab.count}
                   </span>
                 </button>
@@ -810,30 +782,30 @@ export function BookshelfSection({
           {[0, 1].map((i) => (
             <div
               key={i}
-              className="h-36 animate-pulse rounded-2xl border border-zinc-800/80 bg-zinc-900/50"
+              className="h-32 animate-pulse rounded-xl bg-[#141518]"
             />
           ))}
         </div>
       ) : visibleBooks.length === 0 ? (
         /* Empty State */
-        <div className="surface-card flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 px-5 py-8 text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
-            <BookOpen className="h-5 w-5" />
+        <div className="surface-card flex flex-col items-center justify-center rounded-xl px-5 py-8 text-center">
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#1c1e22] text-[#8a8f98]">
+            <BookOpen className="h-4 w-4" />
           </div>
-          <h3 className="text-sm font-semibold text-zinc-200">
+          <h3 className="text-sm font-medium text-[#f2f3f5]">
             {books.length === 0
               ? '书架还是空的，放上你正在读的第一本书'
               : `当前「${
                   filterTabs.find((t) => t.id === effectiveFilter)?.label ?? ''
                 }」分类下暂无书籍`}
           </h3>
-          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-500">
-            不再干挂计时器——每次合上书或退出微信读书，进来拖一下进度条，2 秒记录真实推进并获得 +20 XP 正反馈。
+          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#6c727f]">
+            每次合上书或退出微信读书，拖动进度条 2 秒记录真实推进并获得 +20 XP 正反馈。
           </p>
           <button
             type="button"
             onClick={onAddBook}
-            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
+            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white"
           >
             <BookPlus className="h-3.5 w-3.5" />
             <span>添加第一本在读书</span>

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   BookPlus,
   ReceiptText,
   RefreshCw,
@@ -250,35 +249,37 @@ export function ReadingTab({
       {/* ================================================================== */}
       <section
         aria-label="阅读与思维极速操作区"
-        className="surface-card rounded-2xl border border-zinc-800/85 p-4 sm:p-5"
+        className="surface-card rounded-xl p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           {/* Left Identity */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/12 text-amber-400">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
-                阅读与思维资产库
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: '#d99b43' }}
+                aria-hidden="true"
+              />
+              <h1 className="text-lg font-semibold tracking-tight text-[#f2f3f5]">
+                阅读与思维
               </h1>
-              <p className="text-xs text-zinc-400">
-                2 秒推进书架进度 · 10 秒捕获金句推文 · 沉淀可复用思维模型
-              </p>
             </div>
+            <p className="mt-1 text-xs text-[#8a8f98]">
+              2 秒推进书架进度 · 10 秒捕获金句推文 · 沉淀可复用思维模型
+            </p>
           </div>
 
-          {/* Right Lightweight Optional Focus Timer & Refresh (Does NOT Steal Visual Focus) */}
-          <div className="flex items-center gap-1.5">
+          {/* Right Lightweight Optional Focus Timer & Refresh */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onStartFocus('reading', 25)}
               title="可选：开启 25 分钟深度阅读计时器"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-zinc-800/90 bg-zinc-950/80 px-2.5 text-[11px] font-medium text-zinc-400 transition hover:border-amber-500/30 hover:text-amber-300"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1c1e22] px-2.5 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
             >
-              <Timer className="h-3.5 w-3.5 text-amber-400/80" />
-              <span>专注阅读计时</span>
-              <span className="hidden font-mono text-[10px] tabular-nums text-zinc-500 sm:inline">
+              <Timer className="h-3.5 w-3.5 text-[#8a8f98]" />
+              <span>专注计时</span>
+              <span className="hidden text-[11px] tabular-nums text-[#6c727f] sm:inline">
                 · {focusedMinutes}/{targetMinutes}m
               </span>
             </button>
@@ -289,7 +290,7 @@ export function ReadingTab({
               onClick={() => void handleManualRefresh()}
               aria-label="刷新阅读与思维数据"
               title="刷新数据"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-800/90 bg-zinc-950/80 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -298,14 +299,14 @@ export function ReadingTab({
           </div>
         </div>
 
-        {/* Hero Action Buttons (Single Primary Focal CTA + Clean Monochrome Secondaries) */}
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+        {/* Hero Action Buttons */}
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <button
             type="button"
             onClick={handleJumpToQuickInbox}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98] sm:h-10"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98]"
           >
-            <Zap className="h-3.5 w-3.5 fill-zinc-950" />
+            <Zap className="h-3.5 w-3.5 fill-[#0c0d0f]" />
             <span>+ 10 秒闪记</span>
           </button>
 
@@ -314,33 +315,33 @@ export function ReadingTab({
             onClick={() =>
               setBookModalState({ open: true, editingBook: null })
             }
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 active:scale-[0.98] sm:h-10"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
           >
-            <BookPlus className="h-3.5 w-3.5 text-amber-400" />
+            <BookPlus className="h-3.5 w-3.5 text-[#8a8f98]" />
             <span>+ 添加在读书</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenCheckout('reading')}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 active:scale-[0.98] sm:h-10"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
           >
-            <ReceiptText className="h-3.5 w-3.5 text-emerald-400" />
-            <span>阅读/推文结账</span>
+            <ReceiptText className="h-3.5 w-3.5 text-[#8a8f98]" />
+            <span>阅读 / 推文结账</span>
           </button>
 
-          {/* Subtle Inline Asset Summary on Desktop */}
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-800/70 pt-2.5 text-[11px] text-zinc-500 sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">
-            <span className="font-mono tabular-nums">
-              在读 <strong className="text-zinc-200">{readingBooks.length}</strong> 本
+          {/* Subtle Inline Asset Summary */}
+          <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5 text-xs text-[#6c727f] sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">
+            <span className="tabular-nums">
+              在读 <strong className="font-semibold text-[#f2f3f5]">{readingBooks.length}</strong> 本
             </span>
-            <span className="text-zinc-800">·</span>
-            <span className="font-mono tabular-nums">
-              待挖闪记 <strong className="text-zinc-200">{inbox.length}</strong> 条
+            <span className="text-white/15">·</span>
+            <span className="tabular-nums">
+              待挖闪记 <strong className="font-semibold text-[#f2f3f5]">{inbox.length}</strong> 条
             </span>
-            <span className="text-zinc-800">·</span>
-            <span className="font-mono tabular-nums">
-              思维模型 <strong className="text-emerald-300">{models.length}</strong> 枚
+            <span className="text-white/15">·</span>
+            <span className="tabular-nums">
+              思维模型 <strong className="font-semibold text-[#d99b43]">{models.length}</strong> 枚
             </span>
           </div>
         </div>
@@ -349,10 +350,10 @@ export function ReadingTab({
       {/* Warning / Error Banner */}
       {(warning || error) && (
         <div
-          className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed ${
+          className={`flex items-start gap-2.5 rounded-xl px-4 py-3 text-xs leading-relaxed ${
             error
-              ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+              ? 'bg-[#d97777]/12 text-[#e29797]'
+              : 'bg-[#d99b43]/12 text-[#d99b43]'
           }`}
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -363,7 +364,7 @@ export function ReadingTab({
             <button
               type="button"
               onClick={() => void fetchOverview()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/25"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#d97777]/20 px-2.5 py-1 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#d97777]/30"
             >
               <RefreshCw className="h-3 w-3" />
               <span>重试</span>
