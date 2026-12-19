@@ -444,14 +444,14 @@ export function CommandCenter() {
                 onClick={() => setPomodoroOpen(true)}
                 className={`flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-lg px-3 text-left transition active:scale-[0.98] ${
                   isTimerActive
-                    ? 'border border-[#6e85ff]/35 bg-[#5e72eb]/16 text-[#c7d2fe]'
-                    : 'bg-white/[0.04] text-[#dce1ec] hover:bg-white/[0.08]'
+                    ? 'border border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
+                    : 'bg-white/[0.04] text-[#d4d8e1] hover:bg-white/[0.08]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Timer
                     className={`h-4 w-4 shrink-0 ${
-                      isTimerActive ? 'text-[#8ba0ff]' : 'text-[#8e97aa]'
+                      isTimerActive ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
                     }`}
                   />
                   <div className="min-w-0">
@@ -460,7 +460,7 @@ export function CommandCenter() {
                         ? `${PILLAR_META[pomodoro.state.pillar].shortLabel}专注`
                         : '番茄钟'}
                     </p>
-                    <p className="truncate text-[10px] text-[#646e82]">
+                    <p className="truncate text-[10px] text-[#8e95a2]">
                       {isTimerActive
                         ? pomodoro.state.status === 'running'
                           ? '点击展开'
@@ -470,7 +470,7 @@ export function CommandCenter() {
                   </div>
                 </div>
 
-                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#8ba0ff]">
+                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#e5b15c]">
                   {isTimerActive ? (
                     formatClockMs(pomodoro.state.remainingMs)
                   ) : (

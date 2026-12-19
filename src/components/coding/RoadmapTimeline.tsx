@@ -16,11 +16,10 @@ import {
   History,
   Loader2,
   Pencil,
+  Play,
   Plus,
   Save,
-  Sparkles,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import type { CodingMilestone, CodingMilestoneStatus } from '@/types/compound';
@@ -72,18 +71,6 @@ interface EditDraft {
   notion_url: string;
   status: CodingMilestoneStatus;
   isBackfill: boolean;
-}
-
-function getNextCycleStatus(current: CodingMilestoneStatus): CodingMilestoneStatus {
-  if (current === 'todo') return 'in_progress';
-  if (current === 'in_progress') return 'done';
-  return 'todo';
-}
-
-function getStatusLabel(status: CodingMilestoneStatus): string {
-  if (status === 'done') return '已通关';
-  if (status === 'in_progress') return '进行中';
-  return '未开始';
 }
 
 export function RoadmapTimeline({
@@ -223,84 +210,58 @@ export function RoadmapTimeline({
     ]);
   }
 
-  function handleCircleClick(milestone: CodingMilestone) {
-    if (busyMilestoneId === milestone.id) return;
-    if (backfillMode && milestone.status !== 'done') {
-      void onChangeStatus(milestone, 'done', true);
-      return;
-    }
-    const nextStatus = getNextCycleStatus(milestone.status);
-    void onChangeStatus(milestone, nextStatus, backfillMode && nextStatus === 'done');
-  }
-
   return (
     <section className="min-w-0 space-y-4">
       {/* Section Header (Open on Canvas) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f7f8fb] sm:text-base">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#818cf8]" />
-            <span>可视化通关路线图</span>
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f2f3f5] sm:text-base">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#a78bfa]" />
+            <span>通关路线图</span>
           </h2>
-          <p className="mt-0.5 text-xs text-[#7b859a]">
-            点左侧圆圈切换状态（未开始 / 进行中 / 已通关），首次通关奖励 +40 XP
+          <p className="mt-0.5 text-xs text-[#9aa0ad]">
+            直接在右侧点击「开始」或「标记通关」推进课题，首次通关奖励 +40 XP
           </p>
         </div>
 
-        {/* Backfill Mode Quick Toggle */}
-        <button
-          type="button"
-          onClick={() => setBackfillMode((prev) => !prev)}
-          aria-pressed={backfillMode}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 sm:text-[11px] ${
-            backfillMode
-              ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
-              : 'btn-secondary text-[#8e97aa]'
-          }`}
-          title="开启后点击未完成圆圈将直接按历史已学补勾为「已通关」（+40 XP，不刷今日专注时长）"
-        >
-          <History className="h-3.5 w-3.5" />
-          <span>历史补勾模式</span>
-          <span
-            className={`rounded px-1 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+        {/* Backfill Mode Quick Toggle — only shown when milestones exist */}
+        {milestones.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setBackfillMode((prev) => !prev)}
+            aria-pressed={backfillMode}
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 sm:text-[11px] ${
               backfillMode
-                ? 'bg-[#5e72eb]/30 text-white'
-                : 'bg-white/[0.06] text-[#646e82]'
+                ? 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8]'
+                : 'btn-secondary text-[#9aa0ad]'
             }`}
+            title="开启后点击「标记通关」将按历史已学补勾入账（+40 XP，不叠加今日专注时长）"
           >
-            {backfillMode ? 'ON' : 'OFF'}
-          </span>
-        </button>
+            <History className="h-3.5 w-3.5" />
+            <span>历史补勾模式</span>
+            <span
+              className={`rounded px-1 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                backfillMode
+                  ? 'bg-[#d99b43]/30 text-[#f2f3f5]'
+                  : 'bg-white/[0.06] text-[#8e95a2]'
+              }`}
+            >
+              {backfillMode ? 'ON' : 'OFF'}
+            </span>
+          </button>
+        )}
       </div>
 
-      {/* Onboarding Tip Bar */}
-      <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-2">
-          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
-          <p className="text-xs leading-relaxed text-[#9aa3b5]">
-            之前已经学过几节课？直接点亮对应节点，或把旧聊天一键导入知识库。
-            {backfillMode && (
-              <span className="ml-1.5 inline-block text-[#a5b4fc]">
-                当前已开启补勾模式：点圆圈直接一键通关，不叠加今日专注分钟
-              </span>
-            )}
-          </p>
+      {backfillMode && milestones.length > 0 && (
+        <div className="rounded-xl border border-[#d99b43]/28 bg-[#d99b43]/10 px-3.5 py-2 text-xs text-[#f7dca8]">
+          已开启历史补勾模式：点击任意课题右侧「标记通关」将直接计为历史已学（+40 XP，不叠加今日专注时长）。
         </div>
-
-        <button
-          type="button"
-          onClick={onOpenHistoryImport}
-          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5"
-        >
-          <Upload className="h-3 w-3 text-[#8ba0ff]" />
-          <span>一键导入旧聊天</span>
-        </button>
-      </div>
+      )}
 
       {/* DB Migration / Config Warning */}
       {warning && (
-        <div className="flex items-start gap-2 rounded-xl border border-[#6e85ff]/25 bg-[#5e72eb]/10 px-3.5 py-2.5 text-xs text-[#c7d2fe]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8ba0ff]" />
+        <div className="flex items-start gap-2 rounded-xl border border-white/[0.09] bg-[#141518] px-3.5 py-2.5 text-xs text-[#bcc2ce]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e5b15c]" />
           <span className="leading-relaxed">{warning}</span>
         </div>
       )}
@@ -308,36 +269,37 @@ export function RoadmapTimeline({
       {/* Loading Skeleton */}
       {loading && milestones.length === 0 ? (
         <div className="space-y-2.5">
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-14 animate-pulse rounded-xl bg-white/[0.03]"
+              className="h-14 animate-pulse rounded-xl bg-white/[0.04]"
             />
           ))}
         </div>
       ) : milestones.length === 0 ? (
-        /* Empty State */
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-8 text-center">
-          <p className="text-sm font-medium text-[#f7f8fb]">暂无编程路线图节点</p>
-          <p className="mt-1 text-xs text-[#646e82]">
-            可以手动新增当前在学的课程里程碑，或把旧 Gemini 编程对话批量提纯生成路线图。
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        /* Compact Quiet Empty Row */
+        <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#f2f3f5]">暂无编程课题节点</p>
+            <p className="mt-0.5 text-xs text-[#9aa0ad]">
+              手动新增一个当前在攻克的课题，或点击顶部「导入历史课程」自动生成路线图。
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#f7f8fb] transition sm:h-9"
+              className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium text-[#f2f3f5] transition sm:h-8"
             >
-              <Plus className="h-3.5 w-3.5 text-[#8ba0ff]" />
-              <span>新增里程碑</span>
+              <Plus className="h-3.5 w-3.5 text-[#e5b15c]" />
+              <span>新增课题</span>
             </button>
             <button
               type="button"
               onClick={onOpenHistoryImport}
-              className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition sm:h-9"
+              className="btn-tertiary inline-flex h-10 items-center gap-1 px-2.5 text-xs font-medium transition sm:h-8"
             >
-              <Upload className="h-3.5 w-3.5 text-[#8ba0ff]" />
-              <span>批量补录历史课程</span>
+              <span>导入历史课程</span>
             </button>
           </div>
         </div>
@@ -359,17 +321,17 @@ export function RoadmapTimeline({
                     <span
                       className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium ${
                         phaseDone
-                          ? 'bg-[#5e72eb]/18 text-[#a5b4fc]'
-                          : 'border border-white/[0.07] bg-white/[0.04] text-[#e2e6f0]'
+                          ? 'bg-[#34d399]/14 text-[#6ee7b7]'
+                          : 'border border-white/[0.08] bg-white/[0.04] text-[#e6e8ec]'
                       }`}
                     >
                       {group.phase}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#646e82]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
                       {group.doneCount}/{group.items.length} 已通关
                     </span>
                   </div>
-                  <div className="hidden h-1 w-24 overflow-hidden rounded-full bg-white/[0.06] sm:block">
+                  <div className="hidden h-1 w-24 overflow-hidden rounded-full bg-white/[0.07] sm:block">
                     <div
                       className="progress-fill h-full rounded-full transition-all duration-500"
                       style={{ width: `${phasePct}%` }}
@@ -390,55 +352,47 @@ export function RoadmapTimeline({
 
                     return (
                       <div key={milestone.id} className="relative flex items-stretch gap-3">
-                        {/* Timeline Rail & Interactive Status Circle */}
-                        <div className="relative flex w-7 shrink-0 flex-col items-center">
+                        {/* Timeline Rail & Status Indicator */}
+                        <div className="relative flex w-6 shrink-0 flex-col items-center">
                           {!isLastInPhase && (
                             <span
                               aria-hidden="true"
                               className={`absolute top-8 bottom-[-14px] w-px transition-colors ${
-                                isDone ? 'bg-[#6e85ff]/45' : 'bg-white/[0.08]'
+                                isDone ? 'bg-[#34d399]/40' : 'bg-white/[0.08]'
                               }`}
                             />
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleCircleClick(milestone)}
-                            disabled={isBusy}
-                            aria-label={`切换「${milestone.title}」状态（当前：${getStatusLabel(milestone.status)}）`}
-                            title={
-                              backfillMode && !isDone
-                                ? '历史补勾模式：点击直接点亮为已通关（+40 XP）'
-                                : `当前：${getStatusLabel(milestone.status)} · 点击切换为「${getStatusLabel(getNextCycleStatus(milestone.status))}」`
-                            }
-                            className={`relative z-10 mt-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-all active:scale-90 disabled:cursor-wait ${
+                          <span
+                            aria-hidden="true"
+                            className={`relative z-10 mt-3.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                               isDone
-                                ? 'bg-[#5e72eb] text-white shadow-[0_0_10px_rgba(94,114,235,0.45)]'
+                                ? 'bg-[#34d399]/20 text-[#34d399] ring-1 ring-[#34d399]/50'
                                 : isInProgress
-                                  ? 'border border-[#6e85ff] bg-[#5e72eb]/18 text-[#8ba0ff]'
-                                  : 'border border-white/[0.16] bg-[#080a0f] text-[#646e82] hover:border-white/35 hover:text-[#e2e6f0]'
+                                  ? 'border border-[#e5b15c] bg-[#d99b43]/16 text-[#e5b15c]'
+                                  : 'border border-white/[0.18] bg-[#0f1014] text-[#8e95a2]'
                             }`}
                           >
                             {isBusy ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : isDone ? (
-                              <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                              <Check className="h-3 w-3 stroke-[2.8]" />
                             ) : isInProgress ? (
-                              <span className="h-2 w-2 rounded-full bg-[#7dd3fc] shadow-[0_0_6px_rgba(125,211,252,0.75)]" />
+                              <span className="h-2 w-2 rounded-full bg-[#e5b15c]" />
                             ) : (
                               <Circle className="h-2 w-2" />
                             )}
-                          </button>
+                          </span>
                         </div>
 
                         {/* Node Surface */}
                         <div
                           className={`min-w-0 flex-1 rounded-xl border transition-all ${
                             isInProgress
-                              ? 'surface-glass border-[#6e85ff]/35'
-                              : 'border-white/[0.06] bg-white/[0.02] hover:border-white/[0.1] hover:bg-white/[0.035]'
+                              ? 'surface-glass border-[#d99b43]/40'
+                              : 'border-white/[0.08] bg-[#141518] hover:border-white/[0.13]'
                           }`}
                         >
-                          {/* Clickable Summary Row */}
+                          {/* Clickable Summary Row + Explicit Right Action Buttons */}
                           <div
                             role="button"
                             tabIndex={0}
@@ -449,16 +403,16 @@ export function RoadmapTimeline({
                                 toggleExpand(milestone.id);
                               }
                             }}
-                            className="flex cursor-pointer items-start justify-between gap-2.5 px-4 py-3"
+                            className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                           >
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0 flex-1 cursor-pointer">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-[11px] font-medium tabular-nums text-[#646e82]">
+                                <span className="font-mono text-[11px] font-medium tabular-nums text-[#8e95a2]">
                                   #{String(globalIndex + 1).padStart(2, '0')}
                                 </span>
 
                                 {isDone ? (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8ba0ff]">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6ee7b7]">
                                     <CalendarCheck2 className="h-3 w-3" />
                                     <span>
                                       已通关
@@ -466,25 +420,25 @@ export function RoadmapTimeline({
                                     </span>
                                   </span>
                                 ) : isInProgress ? (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7dd3fc]">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#e5b15c]">
                                     <Clock3 className="h-3 w-3" />
                                     <span>进行中</span>
                                   </span>
                                 ) : (
-                                  <span className="text-[11px] text-[#646e82]">
+                                  <span className="text-[11px] text-[#8e95a2]">
                                     未开始
                                   </span>
                                 )}
 
                                 {milestone.key_takeaway && (
-                                  <span className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#8e97aa]">
+                                  <span className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[#bcc2ce]">
                                     <BookMarked className="h-2.5 w-2.5" />
                                     <span>笔记</span>
                                   </span>
                                 )}
 
                                 {milestone.notion_url && (
-                                  <span className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#9aa3b5]">
+                                  <span className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[#bcc2ce]">
                                     <ExternalLink className="h-2.5 w-2.5" />
                                     <span>Notion</span>
                                   </span>
@@ -493,26 +447,116 @@ export function RoadmapTimeline({
 
                               <h3
                                 className={`mt-1 break-words text-sm font-medium leading-snug ${
-                                  isDone ? 'text-[#dce1ec]' : 'text-[#f7f8fb]'
+                                  isDone ? 'text-[#bcc2ce]' : 'text-[#f2f3f5]'
                                 }`}
                               >
                                 {milestone.title}
                               </h3>
 
                               {!isExpanded && milestone.description && (
-                                <p className="mt-1 line-clamp-1 text-xs text-[#646e82]">
+                                <p className="mt-1 line-clamp-1 text-xs text-[#9aa0ad]">
                                   {milestone.description}
                                 </p>
                               )}
                             </div>
 
-                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb]">
-                              {isExpanded ? (
-                                <ChevronUp className="h-4 w-4" />
+                            {/* Explicit Unmistakable Right-Side Status Actions */}
+                            <div
+                              className="flex shrink-0 items-center justify-end gap-1.5"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {isDone ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void onChangeStatus(milestone, 'todo', false)
+                                  }
+                                  title="已通关 · 点击可重开为未开始"
+                                  className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#34d399]/30 bg-[#34d399]/12 px-3 text-xs font-medium text-[#6ee7b7] transition hover:bg-[#34d399]/20 disabled:opacity-50 sm:h-8 sm:px-2.5"
+                                >
+                                  <span>已通关 ✓</span>
+                                </button>
+                              ) : isInProgress ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void onChangeStatus(
+                                      milestone,
+                                      'done',
+                                      backfillMode,
+                                    )
+                                  }
+                                  title={
+                                    backfillMode
+                                      ? '历史补勾标记通关 (+40 XP)'
+                                      : '标记本课题通关 (+40 XP)'
+                                  }
+                                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#d99b43]/45 bg-[#d99b43]/16 px-3 text-xs font-medium text-[#f7dca8] transition hover:bg-[#d99b43]/25 disabled:opacity-50 sm:h-8 sm:px-2.5"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                  )}
+                                  <span>标记通关</span>
+                                </button>
                               ) : (
-                                <ChevronDown className="h-4 w-4" />
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void onChangeStatus(
+                                        milestone,
+                                        'in_progress',
+                                        false,
+                                      )
+                                    }
+                                    title="将该课题设为进行中"
+                                    className="btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs font-medium transition disabled:opacity-50 sm:h-8 sm:px-2.5"
+                                  >
+                                    <Play className="h-3 w-3 text-[#e5b15c]" />
+                                    <span>开始</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void onChangeStatus(
+                                        milestone,
+                                        'done',
+                                        backfillMode,
+                                      )
+                                    }
+                                    title={
+                                      backfillMode
+                                        ? '历史补勾标记通关 (+40 XP)'
+                                        : '直接标记通关 (+40 XP)'
+                                    }
+                                    className="btn-tertiary inline-flex h-10 items-center gap-1 px-2.5 text-xs font-medium transition disabled:opacity-50 sm:h-8"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>标记通关</span>
+                                  </button>
+                                </>
                               )}
-                            </span>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(milestone.id)}
+                                title={isExpanded ? '收起详情与笔记' : '展开详情与笔记'}
+                                aria-label={isExpanded ? '收起详情' : '展开详情'}
+                                className="btn-tertiary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg sm:h-8 sm:w-8"
+                              >
+                                {isExpanded ? (
+                                  <ChevronUp className="h-4 w-4" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
                           </div>
 
                           {/* Expanded Content or Inline Editor */}
@@ -614,7 +658,7 @@ export function RoadmapTimeline({
                                         )
                                       }
                                       placeholder="写下你这节课真正打通的底层原理、关键坑点或可复用结论..."
-                                      className="input-obsidian w-full rounded-lg px-2.5 py-2 text-xs leading-relaxed placeholder:text-[#525b6e]"
+                                      className="input-obsidian w-full rounded-lg px-2.5 py-2 text-xs leading-relaxed placeholder:text-[#8e95a2]/75"
                                     />
                                   </div>
 
@@ -633,7 +677,7 @@ export function RoadmapTimeline({
                                         )
                                       }
                                       placeholder="https://www.notion.so/..."
-                                      className="input-obsidian h-9 w-full rounded-lg px-2.5 font-mono text-xs placeholder:text-[#525b6e]"
+                                      className="input-obsidian h-9 w-full rounded-lg px-2.5 font-mono text-xs placeholder:text-[#8e95a2]/75"
                                     />
                                   </div>
 
@@ -650,7 +694,7 @@ export function RoadmapTimeline({
                                                 : prev,
                                             )
                                           }
-                                          className="h-3.5 w-3.5 rounded accent-[#5e72eb]"
+                                          className="h-3.5 w-3.5 rounded accent-[#d99b43]"
                                         />
                                         <span>
                                           标记为历史已学补勾（记录成就与 +40 XP，不叠加今日专注分钟）
@@ -694,27 +738,27 @@ export function RoadmapTimeline({
                                   )}
 
                                   {/* Core Takeaway Box */}
-                                  <div className="rounded-lg border border-white/[0.06] bg-[#080a0f]/75 p-3">
+                                  <div className="rounded-lg border border-white/[0.07] bg-[#0e1014] p-3">
                                     <div className="flex items-center justify-between gap-2">
-                                      <span className="text-[11px] font-medium text-[#8ba0ff]">
+                                      <span className="text-[11px] font-medium text-[#e5b15c]">
                                         核心收获与关键笔记
                                       </span>
                                       {!milestone.key_takeaway && (
                                         <button
                                           type="button"
                                           onClick={() => startEditing(milestone)}
-                                          className="text-[11px] text-[#9aa3b5] transition hover:text-[#f7f8fb]"
+                                          className="text-[11px] text-[#9aa0ad] transition hover:text-[#f2f3f5]"
                                         >
                                           + 补充笔记
                                         </button>
                                       )}
                                     </div>
                                     {milestone.key_takeaway ? (
-                                      <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#e2e6f0]">
+                                      <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#e6e8ec]">
                                         {milestone.key_takeaway}
                                       </p>
                                     ) : (
-                                      <p className="mt-1 text-xs text-[#646e82]">
+                                      <p className="mt-1 text-xs text-[#8e95a2]">
                                         暂未记录本课核心复盘，点击下方「编辑」随时沉淀要点或绑定 Notion 卡片。
                                       </p>
                                     )}
@@ -730,7 +774,7 @@ export function RoadmapTimeline({
                                           rel="noopener noreferrer"
                                           className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
                                         >
-                                          <ExternalLink className="h-3.5 w-3.5 text-[#8ba0ff]" />
+                                          <ExternalLink className="h-3.5 w-3.5 text-[#e5b15c]" />
                                           <span>打开关联 Notion 知识卡片</span>
                                         </a>
                                       </div>
@@ -761,7 +805,7 @@ export function RoadmapTimeline({
                                             }
                                             className={`h-7 rounded-md px-2.5 text-[11px] font-medium transition ${
                                               active
-                                                ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
+                                                ? 'border border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
                                                 : 'border border-white/[0.06] bg-white/[0.025] text-[#8e97aa] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                                             }`}
                                           >
@@ -777,7 +821,7 @@ export function RoadmapTimeline({
                                           onClick={() =>
                                             void onChangeStatus(milestone, 'done', true)
                                           }
-                                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#6e85ff]/30 bg-[#5e72eb]/12 px-2.5 text-[11px] font-medium text-[#a5b4fc] transition hover:bg-[#5e72eb]/22"
+                                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#d99b43]/35 bg-[#d99b43]/12 px-2.5 text-[11px] font-medium text-[#f7dca8] transition hover:bg-[#d99b43]/22"
                                           title="记录历史已学通关（+40 XP，不增加今日专注时长）"
                                         >
                                           <History className="h-3 w-3" />
@@ -845,7 +889,7 @@ export function RoadmapTimeline({
                                           onClick={() => setConfirmDeleteId(milestone.id)}
                                           aria-label="删除节点"
                                           title="删除节点"
-                                          className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.06] bg-white/[0.025] text-[#646e82] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5]"
+                                          className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.06] bg-white/[0.025] text-[#8e95a2] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5]"
                                         >
                                           <Trash2 className="h-3.5 w-3.5" />
                                         </button>

@@ -373,6 +373,38 @@ export function RestTimerCard({
     });
   }, []);
 
+  const handleSelectPreset = useCallback((seconds: number) => {
+    const safeSec = Math.max(5, Math.min(900, Math.round(seconds)));
+    const ms = safeSec * 1000;
+
+    setState((prev) => {
+      if (prev.status === 'running') {
+        const next: PersistedRestState = {
+          ...prev,
+          presetSeconds: safeSec,
+          totalSeconds: safeSec,
+          endTimestamp: Date.now() + ms,
+          remainingMs: ms,
+          notifiedEndTimestamp: null,
+        };
+        savePersistedRest(next);
+        return next;
+      }
+
+      const next: PersistedRestState = {
+        ...prev,
+        status: 'idle',
+        presetSeconds: safeSec,
+        totalSeconds: safeSec,
+        endTimestamp: null,
+        remainingMs: ms,
+        notifiedEndTimestamp: null,
+      };
+      savePersistedRest(next);
+      return next;
+    });
+  }, []);
+
   const handleToggleMute = useCallback(() => {
     primeAudioContext();
     setState((prev) => {
@@ -398,23 +430,23 @@ export function RestTimerCard({
     <section
       aria-label="组间休息倒计时"
       className={`surface-glass relative rounded-2xl p-5 transition ${
-        isDone || isFinalTenSeconds ? 'ring-1 ring-[#6e85ff]/55' : ''
+        isDone || isFinalTenSeconds ? 'ring-1 ring-[#d99b43]/55' : ''
       }`}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold tracking-tight text-[#f7f8fb]">
+          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
             组间休息
           </h2>
           {isRunning && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8ba0ff]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8ba0ff] shadow-[0_0_8px_rgba(139,160,255,0.8)]" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#e5b15c]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#e5b15c]" />
               计时中
             </span>
           )}
           {isDone && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7dd3fc]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34d399]">
               <BellRing className="h-3 w-3" />
               开下一组
             </span>
@@ -429,8 +461,8 @@ export function RestTimerCard({
             title="记完一组后自动启动组间倒计时"
             className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95 sm:h-8 sm:px-2.5 sm:text-[11px] ${
               autoRestAfterLog
-                ? 'border border-[#6e85ff]/35 bg-[#5e72eb]/16 text-[#c7d2fe]'
-                : 'btn-secondary text-[#8e97aa]'
+                ? 'border border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
+                : 'btn-secondary text-[#9aa0ad]'
             }`}
           >
             <Zap className="h-3 w-3" />
@@ -442,12 +474,18 @@ export function RestTimerCard({
             onClick={handleToggleMute}
             aria-label={state.muted ? '开启提示音' : '静音提示音'}
             title={state.muted ? '提示音已静音（点击开启）' : '提示音已开启（点击静音）'}
-            className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8"
+            className="btn-secondary inline-flex h-10 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition active:scale-95 sm:h-8 sm:px-2"
           >
             {state.muted ? (
-              <VolumeX className="h-3.5 w-3.5 text-[#525b6e]" />
+              <>
+                <VolumeX className="h-3.5 w-3.5 text-[#8e95a2]" />
+                <span className="text-[#8e95a2]">静音</span>
+              </>
             ) : (
-              <Volume2 className="h-3.5 w-3.5 text-[#dce1ec]" />
+              <>
+                <Volume2 className="h-3.5 w-3.5 text-[#d4d8e1]" />
+                <span className="text-[#d4d8e1]">铃声</span>
+              </>
             )}
           </button>
         </div>
@@ -455,12 +493,12 @@ export function RestTimerCard({
 
       {/* Precision Clock Display */}
       <div
-        className="mt-4 rounded-xl border border-white/[0.06] bg-[#080a0f]/80 px-4 py-4"
+        className="mt-4 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/85 px-4 py-4"
         style={
           isRunning
             ? {
                 backgroundImage:
-                  'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(94, 114, 235, 0.14), transparent 72%)',
+                  'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(217, 155, 67, 0.14), transparent 72%)',
               }
             : undefined
         }
@@ -468,19 +506,21 @@ export function RestTimerCard({
         <div className="flex items-baseline justify-between gap-2">
           <span
             className={`text-5xl font-semibold tracking-[-0.04em] tabular-nums sm:text-[54px] sm:leading-none ${
-              isDone || isFinalTenSeconds
-                ? 'text-[#7dd3fc]'
-                : 'text-[#f7f8fb]'
+              isDone
+                ? 'text-[#34d399]'
+                : isFinalTenSeconds
+                  ? 'text-[#e5b15c]'
+                  : 'text-[#f2f3f5]'
             }`}
           >
             {formatRestClockMs(state.remainingMs)}
           </span>
 
           <div className="text-right">
-            <p className="font-mono text-xs font-medium tabular-nums text-[#9aa3b5]">
+            <p className="font-mono text-xs font-medium tabular-nums text-[#bcc2ce]">
               目标 {state.totalSeconds}s
             </p>
-            <p className="mt-0.5 text-[11px] text-[#646e82]">
+            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
               {isDone
                 ? '组休结束'
                 : isFinalTenSeconds
@@ -489,13 +529,13 @@ export function RestTimerCard({
                     ? '锁屏零丢秒'
                     : state.status === 'paused'
                       ? '已暂停'
-                      : '点秒数开表'}
+                      : '选好时长 · 点击开始'}
             </p>
           </div>
         </div>
 
-        {/* Slim Indigo-Sky Progress Bar */}
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+        {/* Slim Amber Progress Bar */}
+        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
           <div
             className="progress-fill h-full rounded-full transition-[width] duration-200 ease-linear"
             style={{ width: `${progressPercent}%` }}
@@ -503,20 +543,21 @@ export function RestTimerCard({
         </div>
       </div>
 
-      {/* 4 Preset Seconds */}
+      {/* Duration Preset Selector (Selects preset cleanly; single unified Start button below) */}
       <div className="mt-3 grid grid-cols-4 gap-1.5">
         {REST_PRESETS_SECONDS.map((sec) => {
-          const isSelectedPreset =
-            state.presetSeconds === sec && (isRunning || state.status === 'paused');
+          const isSelectedPreset = state.presetSeconds === sec;
           return (
             <button
               key={sec}
               type="button"
-              onClick={() => startCountdown(sec, true)}
+              onClick={() => handleSelectPreset(sec)}
+              aria-pressed={isSelectedPreset}
+              title={`设定组间休息为 ${sec} 秒`}
               className={`flex h-10 items-center justify-center rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9 ${
                 isSelectedPreset
-                  ? 'border border-[#6e85ff]/45 bg-[#5e72eb]/16 text-[#f7f8fb]'
-                  : 'btn-secondary'
+                  ? 'border border-[#d99b43]/50 bg-[#d99b43]/16 font-semibold text-[#f2f3f5]'
+                  : 'btn-secondary text-[#9aa0ad]'
               }`}
             >
               {sec}s
@@ -525,36 +566,15 @@ export function RestTimerCard({
         })}
       </div>
 
-      {/* Fine-Tune & Playback Controls */}
-      <div className="mt-2 grid grid-cols-4 gap-1.5">
-        <button
-          type="button"
-          onClick={() => handleAdjustSeconds(-15)}
-          disabled={state.status === 'idle' || state.status === 'done'}
-          aria-label="减少 15 秒"
-          className="btn-secondary inline-flex h-10 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 disabled:opacity-35 sm:h-9"
-        >
-          <Minus className="h-3 w-3" />
-          <span>15s</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleAdjustSeconds(15)}
-          aria-label="增加 15 秒"
-          className="btn-secondary inline-flex h-10 items-center justify-center gap-0.5 rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9"
-        >
-          <Plus className="h-3 w-3" />
-          <span>15s</span>
-        </button>
-
+      {/* Unified Primary Playback Trigger + Fine-Tune Controls */}
+      <div className="mt-2.5 flex items-center gap-1.5">
         <button
           type="button"
           onClick={handlePauseOrResume}
-          className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition active:scale-95 sm:h-9 ${
+          className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] sm:h-9 ${
             isRunning
-              ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/18 text-[#c7d2fe] hover:bg-[#5e72eb]/26'
-              : 'btn-secondary text-[#f7f8fb]'
+              ? 'border border-[#d99b43]/45 bg-[#d99b43]/18 text-[#f7dca8] hover:bg-[#d99b43]/26'
+              : 'border border-white/[0.16] bg-white/[0.1] text-[#f2f3f5] hover:bg-white/[0.15]'
           }`}
         >
           {isRunning ? (
@@ -564,17 +584,45 @@ export function RestTimerCard({
             </>
           ) : (
             <>
-              <Play className="h-3.5 w-3.5 fill-[#8ba0ff] text-[#8ba0ff]" />
-              <span>{state.status === 'paused' ? '继续' : '开始'}</span>
+              <Play className="h-3.5 w-3.5 fill-[#e5b15c] text-[#e5b15c]" />
+              <span>
+                {state.status === 'paused'
+                  ? '继续计时'
+                  : `开始 ${state.presetSeconds}s`}
+              </span>
             </>
           )}
         </button>
 
         <button
           type="button"
+          onClick={() => handleAdjustSeconds(-15)}
+          disabled={state.status === 'idle' || state.status === 'done'}
+          aria-label="减少 15 秒"
+          title="减少 15 秒"
+          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-0.5 rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 disabled:opacity-35 sm:h-9"
+        >
+          <Minus className="h-3 w-3" />
+          <span>15s</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleAdjustSeconds(15)}
+          aria-label="增加 15 秒"
+          title="增加 15 秒"
+          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-0.5 rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9"
+        >
+          <Plus className="h-3 w-3" />
+          <span>15s</span>
+        </button>
+
+        <button
+          type="button"
           onClick={handleReset}
           aria-label="重置倒计时"
-          className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-white/[0.025] text-xs font-medium text-[#8e97aa] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] active:scale-95 sm:h-9"
+          title="重置归零"
+          className="btn-tertiary inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium transition active:scale-95 sm:h-9"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>归零</span>

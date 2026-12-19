@@ -45,6 +45,8 @@ export interface RecentSplitDay {
   date: string;
   split_type: WorkoutSplitType | null;
   logs_count: number;
+  /** 当日实际总组数（sum(sets)），与今日训练记录保持一致 */
+  sets_count?: number;
   has_pr: boolean;
   protein_taken: boolean;
   creatine_taken: boolean;
@@ -99,7 +101,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '器械夹胸',
       '龙门架绳索夹胸',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   back: {
     id: 'back',
@@ -113,7 +115,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '坐姿器械划船',
       '直臂下压',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   legs: {
     id: 'legs',
@@ -127,7 +129,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '倒蹬腿举',
       '坐姿腿屈伸',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   shoulders_arms: {
     id: 'shoulders_arms',
@@ -141,7 +143,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '杠铃弯举',
       '绳索下压',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   push: {
     id: 'push',
@@ -155,7 +157,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '双杠臂屈伸',
       '绳索下压',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   pull: {
     id: 'pull',
@@ -169,7 +171,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '绳索面拉',
       '哑铃弯举',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
   full: {
     id: 'full',
@@ -183,7 +185,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '引体向上',
       '站姿推举',
     ],
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
 };
 

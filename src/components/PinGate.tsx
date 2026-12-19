@@ -65,13 +65,13 @@ export function PinGate({ onUnlocked }: PinGateProps) {
         }`}
       >
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-[#5e72eb]/15 text-[#8ba0ff]">
+          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-[#e5b15c]">
             <KeyRound className="h-4 w-4" />
           </div>
-          <h1 className="text-base font-semibold tracking-tight text-[#f7f8fb]">
+          <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5]">
             解锁 CompoundOS
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#9aa3b5]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#9aa0ad]">
             输入个人访问口令进入工作台
           </p>
         </div>
@@ -94,13 +94,14 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                   if (error) setError(null);
                 }}
                 placeholder="输入访问口令"
-                className="input-obsidian h-11 w-full rounded-xl pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#646e82]"
+                className="input-obsidian h-11 w-full rounded-xl pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#7c8492]"
               />
               <button
                 type="button"
                 onClick={() => setShowPin((s) => !s)}
+                title={showPin ? '隐藏口令' : '显示口令'}
                 aria-label={showPin ? '隐藏口令' : '显示口令'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#e2e6f0]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#8e95a2] transition hover:bg-white/[0.06] hover:text-[#f2f3f5]"
               >
                 {showPin ? (
                   <EyeOff className="h-4 w-4" />

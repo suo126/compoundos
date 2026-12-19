@@ -253,7 +253,7 @@ export function BookFormModal({
               htmlFor="book-title-input"
               className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
             >
-              书名 <span className="text-[#8ba0ff]">*</span>
+              书名 <span className="text-[#e5b15c]">*</span>
             </label>
             <input
               id="book-title-input"
@@ -263,7 +263,7 @@ export function BookFormModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例如：穷查理宝典 / 思考，快与慢"
-              className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
+              className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]/75"
             />
           </div>
 
@@ -281,7 +281,7 @@ export function BookFormModal({
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="例如：查理·芒格"
-                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]/75"
               />
             </div>
 
@@ -298,7 +298,7 @@ export function BookFormModal({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="例如：心理学 / 投资学"
-                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]/75"
               />
             </div>
           </div>
@@ -314,7 +314,7 @@ export function BookFormModal({
                   onClick={() => setCategory(active ? '' : preset)}
                   className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
                     active
-                      ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 text-[#f7f8fb]'
+                      ? 'border-[#d99b43]/50 bg-[#d99b43]/18 text-[#f2f3f5]'
                       : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                   }`}
                 >
@@ -334,7 +334,7 @@ export function BookFormModal({
                 >
                   总页数
                 </label>
-                <span className="text-[10px] text-[#646e82]">
+                <span className="text-[10px] text-[#8e95a2]">
                   电子书可填 100
                 </span>
               </div>
@@ -395,7 +395,7 @@ export function BookFormModal({
                     onClick={() => setStatus(s)}
                     className={`flex h-9 items-center justify-center rounded-lg border text-xs font-medium transition ${
                       active
-                        ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 text-[#f7f8fb]'
+                        ? 'border-[#d99b43]/50 bg-[#d99b43]/18 text-[#f2f3f5]'
                         : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                     }`}
                   >

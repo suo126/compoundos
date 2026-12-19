@@ -1,6 +1,7 @@
 import {
   type CheckoutPayload,
   type DailyCorePillar,
+  type DashboardResponse,
   type Pillar,
   type PillarDailyProgress,
   type PromptTemplateId,
@@ -51,7 +52,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#60a5fa]',
-    ringColor: 'ring-[#6e85ff]/35',
+    ringColor: 'ring-[#d99b43]/40',
   },
   coding: {
     id: 'coding',
@@ -66,8 +67,8 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     accentBgSoft: 'bg-white/[0.04]',
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
-    dotColor: 'bg-[#818cf8]',
-    ringColor: 'ring-[#6e85ff]/35',
+    dotColor: 'bg-[#a78bfa]',
+    ringColor: 'ring-[#d99b43]/40',
   },
   reading: {
     id: 'reading',
@@ -83,7 +84,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#38bdf8]',
-    ringColor: 'ring-[#6e85ff]/35',
+    ringColor: 'ring-[#d99b43]/40',
   },
   fitness: {
     id: 'fitness',
@@ -99,7 +100,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#34d399]',
-    ringColor: 'ring-[#6e85ff]/35',
+    ringColor: 'ring-[#d99b43]/40',
   },
   thinking: {
     id: 'thinking',
@@ -110,12 +111,12 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '推文降噪 · 第一性原理 · 碎片提纯',
     promptTemplateId: 'tweet',
     promptActionLabel: '复制推文提纯词',
-    accentText: 'text-[#c4b5fd]',
+    accentText: 'text-[#e5b15c]',
     accentBgSoft: 'bg-white/[0.04]',
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
-    dotColor: 'bg-[#a78bfa]',
-    ringColor: 'ring-[#6e85ff]/35',
+    dotColor: 'bg-[#e5b15c]',
+    ringColor: 'ring-[#d99b43]/40',
   },
 };
 
@@ -328,6 +329,58 @@ export function countTodayFitnessSets(todayLoot: readonly TodayLootReceipt[]): n
     }
   }
   return total;
+}
+
+/**
+ * 统一今日 XP 汇总口径（全站唯一真相源）：
+ * - lootXp：今日 daily_logs 战利品流水合计
+ * - focusXp：今日 focus_sessions 番茄钟独立产出 XP（= totalTodayXp - lootXp）
+ * - totalTodayXp：今日总 XP（daily_logs + focus_sessions，与 90 天热力图当日口径严格一致）
+ */
+export interface TodayXpSummary {
+  lootXp: number;
+  focusXp: number;
+  totalTodayXp: number;
+}
+
+export function getTodayXpSummary(dashboard: DashboardResponse): TodayXpSummary {
+  const lootXp = dashboard.today_loot.reduce(
+    (sum, item) => sum + (Number(item.xp_earned) || 0),
+    0,
+  );
+  const todayHeatmapEntry =
+    dashboard.heatmap_90d.find((d) => d.date === dashboard.date) ??
+    dashboard.heatmap_90d[dashboard.heatmap_90d.length - 1] ??
+    null;
+  const heatmapXp = todayHeatmapEntry ? Number(todayHeatmapEntry.xp_earned) || 0 : lootXp;
+  const totalTodayXp = Math.max(lootXp, heatmapXp);
+  const focusXp = Math.max(0, totalTodayXp - lootXp);
+
+  return { lootXp, focusXp, totalTodayXp };
+}
+
+/**
+ * 侧边栏各支柱紧凑实时读数：即使已达标也保留真实统计值（如 85m / 28 组 / 2 项），不隐藏在裸 ✓ 后。
+ */
+export function getSidebarPillarStatText(
+  pillarKey: DailyCorePillar,
+  progress: PillarDailyProgress | undefined,
+  todayLoot: readonly TodayLootReceipt[],
+): string {
+  const focused = progress?.focused_minutes ?? 0;
+  const logsCount = progress?.logs_count ?? 0;
+
+  if (pillarKey === 'fitness') {
+    const setsCount = countTodayFitnessSets(todayLoot);
+    if (setsCount > 0) return `${setsCount} 组`;
+    if (focused > 0) return `${focused}m`;
+    if (logsCount > 0) return `${logsCount} 次`;
+    return '0 组';
+  }
+
+  if (focused > 0) return `${focused}m`;
+  if (logsCount > 0) return `${logsCount} 项`;
+  return '0m';
 }
 
 export interface PillarMetricDisplay {

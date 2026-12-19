@@ -28,8 +28,8 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           tone === 'error'
             ? 'bg-[#f87171]'
             : tone === 'info'
-              ? 'bg-[#9aa3b5]'
-              : 'bg-[#8ba0ff]';
+              ? 'bg-[#9aa0ad]'
+              : 'bg-[#e5b15c]';
 
         return (
           <div
@@ -38,12 +38,12 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
 
-            <span className="text-xs font-medium leading-snug text-[#f7f8fb]">
+            <span className="text-xs font-medium leading-snug text-[#f2f3f5]">
               {toast.message}
             </span>
 
             {typeof toast.xp === 'number' && toast.xp > 0 && (
-              <span className="shrink-0 text-xs font-semibold tabular-nums text-[#8ba0ff]">
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#e5b15c]">
                 +{toast.xp} XP
               </span>
             )}
@@ -51,8 +51,9 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
+              title="关闭通知"
               aria-label="关闭通知"
-              className="ml-0.5 rounded p-0.5 text-[#646e82] transition hover:bg-white/[0.08] hover:text-[#f7f8fb]"
+              className="ml-0.5 rounded p-0.5 text-[#8e95a2] transition hover:bg-white/[0.08] hover:text-[#f2f3f5]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

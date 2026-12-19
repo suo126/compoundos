@@ -268,16 +268,18 @@ export function InsightInbox({
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#8ba0ff]" />
-            <h2 className="text-sm font-semibold tracking-tight text-[#f7f8fb] sm:text-[15px]">
-              10 秒金句与推文闪记箱
+            <Sparkles className="h-4 w-4 shrink-0 text-[#e5b15c]" />
+            <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5] sm:text-[15px]">
+              金句与推文闪记箱
             </h2>
-            <span className="text-xs tabular-nums text-[#646e82]">
-              待深挖 {items.length} · 已归档 {processedCount}
-            </span>
+            {(items.length > 0 || processedCount > 0) && (
+              <span className="font-mono text-xs tabular-nums text-[#8e95a2]">
+                待深挖 {items.length} · 已归档 {processedCount}
+              </span>
+            )}
           </div>
-          <p className="mt-0.5 text-xs text-[#646e82]">
-            随手粘贴即奖 +{INBOX_CAPTURE_XP} XP · 积攒后勾选打包发给 Gemini 交叉拷问
+          <p className="mt-0.5 text-xs text-[#9aa0ad]">
+            随手存入即奖 +{INBOX_CAPTURE_XP} XP · 积攒后勾选打包发给 Gemini 交叉拷问
           </p>
         </div>
 
@@ -285,26 +287,26 @@ export function InsightInbox({
           <button
             type="button"
             onClick={toggleSelectAll}
-            className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
+            className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
           >
             {allSelected ? (
-              <CheckSquare className="h-3.5 w-3.5 text-[#8ba0ff]" />
+              <CheckSquare className="h-3.5 w-3.5 text-[#e5b15c]" />
             ) : (
-              <Square className="h-3.5 w-3.5 text-[#646e82]" />
+              <Square className="h-3.5 w-3.5 text-[#8e95a2]" />
             )}
             <span>{allSelected ? '取消全选' : '全选待深挖'}</span>
           </button>
         )}
       </div>
 
-      {/* Always-Ready 10-Second Minimalist Capture Composer */}
+      {/* Always-Ready Minimalist Capture Composer (Unified "存入闪记" + ⌘↵) */}
       <form
         onSubmit={handleFormSubmit}
-        className="surface-glass rounded-2xl p-4 transition focus-within:border-[#6e85ff]/45 sm:p-5"
+        className="surface-glass rounded-2xl p-4 transition focus-within:border-[#d99b43]/45 sm:p-5"
       >
         {/* Top Row: Source Switcher + Optional Source Title */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.06] bg-[#080a0f]/80 p-1">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#0e1014] p-1">
             {SOURCE_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = sourceType === opt.id;
@@ -316,7 +318,7 @@ export function InsightInbox({
                   className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:px-2.5 ${
                     active
                       ? INBOX_SOURCE_META[opt.id].pillActiveClass
-                      : 'text-[#646e82] hover:text-[#e2e6f0]'
+                      : 'text-[#8e95a2] hover:text-[#f2f3f5]'
                   }`}
                 >
                   <Icon className="h-3 w-3" />
@@ -333,14 +335,15 @@ export function InsightInbox({
               onChange={(e) => setSourceTitle(e.target.value)}
               placeholder={currentSourceMeta.placeholderTitle}
               aria-label="书名或主题（选填）"
-              className="input-obsidian h-10 w-full rounded-xl px-3 pr-7 text-xs placeholder:text-[#646e82] sm:h-9"
+              className="input-obsidian h-10 w-full rounded-xl px-3 pr-7 text-xs sm:h-9"
             />
             {sourceTitle && (
               <button
                 type="button"
                 onClick={() => setSourceTitle('')}
+                title="清空出处标题"
                 aria-label="清空出处标题"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#646e82] hover:text-[#f7f8fb]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8e95a2] hover:text-[#f2f3f5]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -351,7 +354,7 @@ export function InsightInbox({
         {/* One-Tap Active Book Title Shortcuts (When Source = Book) */}
         {sourceType === 'book' && readingBooks.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[#646e82]">在读快选：</span>
+            <span className="text-[11px] text-[#8e95a2]">在读快选：</span>
             {readingBooks.slice(0, 4).map((b) => {
               const active = sourceTitle.trim() === b.title;
               return (
@@ -361,8 +364,8 @@ export function InsightInbox({
                   onClick={() => setSourceTitle(active ? '' : b.title)}
                   className={`max-w-[160px] truncate rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
                     active
-                      ? 'border-[#6e85ff]/35 bg-[#5e72eb]/18 text-[#b4c4ff]'
-                      : 'border-white/[0.06] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
+                      ? 'border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
+                      : 'border-white/[0.08] bg-white/[0.03] text-[#bcc2ce] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
                   }`}
                 >
                   《{b.title}》
@@ -385,8 +388,8 @@ export function InsightInbox({
                 void submitCapture();
               }
             }}
-            placeholder="切进来粘贴一句金句、推文摘录或碎片想法，点发送即可切回看书 App…"
-            className="input-obsidian w-full resize-none rounded-xl px-3.5 py-2.5 text-sm leading-relaxed placeholder:text-[#646e82]"
+            placeholder="粘贴一句金句、推文摘录或碎片想法，按 ⌘↵ 或点击「存入闪记」立即归档…"
+            className="input-obsidian w-full resize-none rounded-xl px-3.5 py-2.5 text-sm leading-relaxed"
           />
         </div>
 
@@ -396,50 +399,47 @@ export function InsightInbox({
             <button
               type="button"
               onClick={() => void handleQuickPaste()}
-              className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
+              className="btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
             >
-              <ClipboardPaste className="h-3.5 w-3.5 text-[#9aa3b5]" />
+              <ClipboardPaste className="h-3.5 w-3.5 text-[#9aa0ad]" />
               <span>一键粘贴</span>
             </button>
-            <span className="hidden text-[11px] text-[#646e82] sm:inline">
-              ⌘ / Ctrl + Enter 快速存入
+            <span className="hidden text-[11px] text-[#8e95a2] sm:inline">
+              每次存入 +{INBOX_CAPTURE_XP} XP
             </span>
           </div>
 
           <button
             type="submit"
             disabled={submitting || !content.trim()}
-            className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:h-9"
+            title={`存入闪记箱 (+${INBOX_CAPTURE_XP} XP · 快捷键 ⌘↵)`}
+            className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed sm:h-9 ${
+              content.trim()
+                ? 'border border-[#d99b43]/50 bg-[#d99b43]/18 text-[#f7dca8] hover:bg-[#d99b43]/28'
+                : 'border border-white/[0.08] bg-white/[0.04] text-[#8e95a2]'
+            }`}
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Send className="h-3.5 w-3.5" />
             )}
-            <span>存入闪记 +{INBOX_CAPTURE_XP} XP</span>
+            <span>存入闪记</span>
+            <kbd className="hidden rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] leading-none opacity-80 sm:inline">
+              ⌘↵
+            </kbd>
           </button>
         </div>
       </form>
 
-      {/* Unprocessed Inbox List */}
+      {/* Unprocessed Inbox List — Quiet 1-line status when empty (no bulky dark empty box!) */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="surface-glass h-24 animate-pulse rounded-2xl"
-            />
-          ))}
-        </div>
+        <div className="h-14 animate-pulse rounded-xl bg-white/[0.04]" />
       ) : items.length === 0 ? (
-        <div className="surface-glass rounded-2xl px-5 py-6 text-center">
-          <p className="text-xs font-medium text-[#e2e6f0]">
-            当前闪记箱已清空（累计已归档 {processedCount} 条）
-          </p>
-          <p className="mt-1 text-xs text-[#646e82]">
-            看书或刷推文遇到触动你的句子，直接丢进上方输入框，晚间批量发给 Gemini 深挖转正。
-          </p>
-        </div>
+        <p className="px-1 text-xs text-[#8e95a2]">
+          待深挖闪记已清空
+          {processedCount > 0 ? `（累计已归档 ${processedCount} 条）` : ' · 在上方随手记下金句，晚间批量发给 Gemini 深挖'}
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {items.map((item) => {
@@ -463,8 +463,8 @@ export function InsightInbox({
                 }}
                 className={`group relative cursor-pointer rounded-2xl p-4 text-left transition ${
                   selected
-                    ? 'border border-[#6e85ff]/55 bg-[#5e72eb]/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'surface-glass hover:border-white/[0.13]'
+                    ? 'border border-[#d99b43]/55 bg-[#d99b43]/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                    : 'surface-glass hover:border-white/[0.14]'
                 }`}
               >
                 {/* Top Meta Row */}
@@ -473,8 +473,8 @@ export function InsightInbox({
                     <span
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded transition ${
                         selected
-                          ? 'bg-[#5e72eb] text-white shadow-[0_0_8px_rgba(94,114,235,0.5)]'
-                          : 'border border-white/[0.15] bg-[#080a0f]/80 text-transparent group-hover:border-white/30'
+                          ? 'bg-[#e5b15c] text-[#0d0e11]'
+                          : 'border border-white/[0.18] bg-[#0e1014] text-transparent group-hover:border-white/35'
                       }`}
                     >
                       <Check className="h-3 w-3 stroke-[3]" />
@@ -487,7 +487,7 @@ export function InsightInbox({
                     </span>
 
                     {item.source_title && (
-                      <span className="max-w-[180px] truncate text-xs font-medium text-[#e2e6f0]">
+                      <span className="max-w-[180px] truncate text-xs font-medium text-[#e6e8ec]">
                         {item.source_type === 'book'
                           ? `《${item.source_title}》`
                           : item.source_title}
@@ -496,7 +496,7 @@ export function InsightInbox({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="text-[11px] tabular-nums text-[#646e82]">
+                    <span className="text-[11px] tabular-nums text-[#8e95a2]">
                       {formatCompactTimestamp(item.created_at)}
                     </span>
                     <button
@@ -506,8 +506,9 @@ export function InsightInbox({
                         e.stopPropagation();
                         void handleDeleteItem(item.id);
                       }}
+                      title="删除该条闪记"
                       aria-label="删除该条闪记"
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-[#646e82] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5] disabled:opacity-40"
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-[#8e95a2] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5] disabled:opacity-40"
                     >
                       {isDeleting ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -519,7 +520,7 @@ export function InsightInbox({
                 </div>
 
                 {/* Quote / Idea Content */}
-                <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#e2e6f0] sm:text-sm">
+                <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#e6e8ec] sm:text-sm">
                   {item.content}
                 </p>
               </div>
@@ -534,7 +535,7 @@ export function InsightInbox({
           <div className="surface-elevated flex flex-col gap-2.5 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center justify-between gap-2 sm:justify-start">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fb]">
-                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-md border border-[#6e85ff]/30 bg-[#5e72eb]/20 px-1.5 text-[11px] font-semibold tabular-nums text-[#b4c4ff]">
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-md border border-[#d99b43]/35 bg-[#d99b43]/16 px-1.5 text-[11px] font-semibold tabular-nums text-[#f7dca8]">
                   {activeSelectedIds.length}
                 </span>
                 <span>条闪记已勾选</span>

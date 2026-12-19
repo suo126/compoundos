@@ -247,12 +247,12 @@ export function SettingsModal({
     >
       <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-[#f7f8fb] sm:text-[15px]">
+            <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-[15px]">
               工作台设置
             </h2>
-            <p className="text-[11px] text-[#646e82]">
+            <p className="text-[11px] text-[#8e95a2]">
               英语刷词外链、每日目标时长与外部同步通道
             </p>
           </div>
@@ -260,8 +260,9 @@ export function SettingsModal({
           <button
             type="button"
             onClick={onClose}
+            title="关闭设置"
             aria-label="关闭设置"
-            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -280,7 +281,7 @@ export function SettingsModal({
                   英语背单词网站 URL
                 </label>
                 {loading && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#646e82]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8e95a2]" />
                 )}
               </div>
 
@@ -295,7 +296,7 @@ export function SettingsModal({
                     if (error) setError(null);
                   }}
                   placeholder="https://你的背单词网站地址"
-                  className="input-obsidian h-10 flex-1 rounded-xl px-3 font-mono text-xs placeholder:text-[#646e82]"
+                  className="input-obsidian h-10 flex-1 rounded-xl px-3 font-mono text-xs placeholder:text-[#8e95a2]/75"
                 />
                 <button
                   type="button"
@@ -307,7 +308,7 @@ export function SettingsModal({
                   <ExternalLink className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-[#646e82]">
+              <p className="mt-1.5 text-[11px] text-[#8e95a2]">
                 保存后在英语工作台点击「去四级网站刷词」直接打开该地址。
               </p>
             </div>
@@ -343,7 +344,7 @@ export function SettingsModal({
                           onBlur={() => normalizeTargetOnBlur(pillar)}
                           className="input-obsidian h-8 w-full rounded-lg px-2 text-xs font-semibold tabular-nums"
                         />
-                        <span className="text-[11px] text-[#646e82]">
+                        <span className="text-[11px] text-[#8e95a2]">
                           {meta.targetSuffix}
                         </span>
                       </div>
@@ -381,21 +382,21 @@ export function SettingsModal({
           {/* 4-Channel Integration Status & Setup Guide */}
           <div className="border-t border-white/[0.06] pt-4">
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-[#e2e6f0]">
+              <span className="text-xs font-medium text-[#e6e8ec]">
                 外部同步通道指引
               </span>
-              <span className="font-mono text-[10px] text-[#646e82]">
+              <span className="font-mono text-[10px] text-[#8e95a2]">
                 服务端环境变量
               </span>
             </div>
 
-            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-3.5">
+            <div className="divide-y divide-white/[0.07] rounded-xl border border-white/[0.07] bg-[#0e1014] px-3.5">
               {INTEGRATION_GUIDES.map((guide) => {
                 const live = lastSyncStatus?.[guide.channel];
                 return (
                   <div key={guide.channel} className="py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#f7f8fb]">
+                      <span className="text-xs font-medium text-[#f2f3f5]">
                         {guide.name}
                       </span>
 
@@ -414,22 +415,22 @@ export function SettingsModal({
                             同步异常
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[#646e82]">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#8e95a2]">
                             <MinusCircle className="h-3 w-3" />
                             未配置
                           </span>
                         )
                       ) : (
-                        <span className="text-[11px] text-[#646e82]">
+                        <span className="text-[11px] text-[#8e95a2]">
                           首次结账后检测
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#9aa3b5]">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#9aa0ad]">
                       {guide.desc}
                     </p>
-                    <p className="mt-1 break-all font-mono text-[10px] text-[#646e82]">
+                    <p className="mt-1 break-all font-mono text-[10px] text-[#8e95a2]">
                       {guide.envKeys}
                     </p>
                   </div>

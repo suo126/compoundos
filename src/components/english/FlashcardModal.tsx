@@ -347,14 +347,14 @@ export function FlashcardModal({
                 </span>
               )}
             </div>
-            <p className="truncate text-[11px] text-[#646e82]">
+            <p className="truncate text-[11px] text-[#8e95a2]">
               {isPracticeAhead ? '今日到期已清空 · 提前巩固' : '1 分钟 Anki 滑卡复习'}
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
             {cardXp + bonusXp > 0 && (
-              <span className="text-xs font-semibold tabular-nums text-[#8ba0ff]">
+              <span className="text-xs font-semibold tabular-nums text-[#e5b15c]">
                 +{cardXp + bonusXp} XP
               </span>
             )}
@@ -397,7 +397,7 @@ export function FlashcardModal({
             </div>
           ) : isCompleted ? (
             <div className="flex min-h-[280px] flex-col items-center justify-center py-4 text-center">
-              <CheckCircle2 className="mb-3 h-8 w-8 text-[#8ba0ff]" />
+              <CheckCircle2 className="mb-3 h-8 w-8 text-[#e5b15c]" />
               <h3 className="text-base font-semibold tracking-tight text-[#f7f8fb]">
                 本轮 {reviewedCount} 词复习完成
               </h3>
@@ -426,7 +426,7 @@ export function FlashcardModal({
                 </div>
               </div>
 
-              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold tabular-nums text-[#8ba0ff]">
+              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold tabular-nums text-[#e5b15c]">
                 {settlingSession ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -481,7 +481,7 @@ export function FlashcardModal({
                         {activeDeckMeta.name}
                       </span>
                       <span className="text-white/15">·</span>
-                      <span className="text-[#646e82]">
+                      <span className="text-[#8e95a2]">
                         {getVocabStageLabel(currentCard.stage)}
                       </span>
                     </div>
@@ -527,7 +527,7 @@ export function FlashcardModal({
                       </div>
 
                       <div>
-                        <div className="mb-1 text-[11px] font-medium text-[#8ba0ff]">
+                        <div className="mb-1 text-[11px] font-medium text-[#e5b15c]">
                           核心释义
                         </div>
                         <p className="text-[15px] leading-relaxed font-medium text-[#f7f8fb]">
@@ -546,7 +546,7 @@ export function FlashcardModal({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2 text-[11px] text-[#646e82]">
+                  <div className="flex items-center justify-between pt-2 text-[11px] text-[#8e95a2]">
                     <span className="inline-flex items-center gap-1.5">
                       {flipped ? (
                         <>
@@ -560,7 +560,7 @@ export function FlashcardModal({
                         </>
                       )}
                     </span>
-                    <span className="hidden font-mono text-[10px] text-[#646e82] sm:inline">
+                    <span className="hidden font-mono text-[10px] text-[#8e95a2] sm:inline">
                       Space
                     </span>
                   </div>
@@ -623,13 +623,13 @@ export function FlashcardModal({
                     )}
                     <span>秒认</span>
                   </span>
-                  <span className="text-[10px] text-white/75">
+                  <span className="text-[10px] text-[#0d0e11]/70">
                     +{knowNextStep.intervalDays} 天
                   </span>
                 </button>
               </div>
 
-              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10px] text-[#646e82] sm:flex">
+              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10px] text-[#8e95a2] sm:flex">
                 <span>
                   <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#9aa3b5]">
                     Space

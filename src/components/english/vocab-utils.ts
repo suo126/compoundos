@@ -51,7 +51,7 @@ export const VOCAB_DECK_META: Record<VocabDeckKey, VocabDeckMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#60a5fa]',
-    activeRing: 'ring-[#6e85ff]/35',
+    activeRing: 'ring-[#d99b43]/40',
   },
   coding: {
     key: 'coding',
@@ -69,7 +69,7 @@ export const VOCAB_DECK_META: Record<VocabDeckKey, VocabDeckMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#818cf8]',
-    activeRing: 'ring-[#6e85ff]/35',
+    activeRing: 'ring-[#d99b43]/40',
   },
   tweet: {
     key: 'tweet',
@@ -87,7 +87,7 @@ export const VOCAB_DECK_META: Record<VocabDeckKey, VocabDeckMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#a78bfa]',
-    activeRing: 'ring-[#6e85ff]/35',
+    activeRing: 'ring-[#d99b43]/40',
   },
   daily: {
     key: 'daily',
@@ -105,7 +105,7 @@ export const VOCAB_DECK_META: Record<VocabDeckKey, VocabDeckMeta> = {
     accentBorder: 'border-white/[0.08]',
     barColor: 'progress-fill',
     dotColor: 'bg-[#38bdf8]',
-    activeRing: 'ring-[#6e85ff]/35',
+    activeRing: 'ring-[#d99b43]/40',
   },
 };
 

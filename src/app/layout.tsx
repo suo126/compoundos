@@ -45,7 +45,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#07080b',
+  themeColor: '#0b0c0e',
 };
 
 export default function RootLayout({
@@ -58,7 +58,7 @@ export default function RootLayout({
       lang="zh-CN"
       className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="cockpit-bg min-h-screen text-[#f7f8fb] antialiased selection:bg-[#5e72eb]/35 selection:text-white">
+      <body className="cockpit-bg min-h-screen text-[#f2f3f5] antialiased selection:bg-[#d99b43]/30 selection:text-white">
         {children}
       </body>
     </html>

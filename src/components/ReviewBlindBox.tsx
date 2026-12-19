@@ -216,10 +216,10 @@ export function ReviewBlindBox({
     return (
       <section
         aria-label="3 分钟旧知盲盒"
-        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2.5"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#141518] px-4 py-2.5"
       >
-        <div className="flex items-center gap-2.5 text-xs text-[#7b859a]">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8ba0ff]" />
+        <div className="flex items-center gap-2.5 text-xs text-[#9aa0ad]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e5b15c]" />
           <span>正在检查到期旧知卡片…</span>
         </div>
       </section>
@@ -230,16 +230,16 @@ export function ReviewBlindBox({
     return (
       <section
         aria-label="3 分钟旧知盲盒"
-        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2.5"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#141518] px-4 py-2.5"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <Brain className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
-          <span className="shrink-0 text-xs font-medium text-[#dce1ec]">
+          <Brain className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
+          <span className="shrink-0 text-xs font-medium text-[#e6e8ec]">
             旧知盲盒
           </span>
-          <span className="truncate text-xs text-[#646e82]">
+          <span className="truncate text-xs text-[#8e95a2]">
             {reviewedCount > 0 ? (
-              <span className="text-[#8ba0ff]">
+              <span className="text-[#34d399]">
                 今日 {reviewedCount} 张已复习完成
               </span>
             ) : isNotionMissing ? (
@@ -265,11 +265,12 @@ export function ReviewBlindBox({
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            title="刷新盲盒"
+            title="刷新旧知盲盒"
             aria-label="刷新旧知盲盒"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb] sm:h-7 sm:w-7 sm:rounded-md"
+            className="btn-tertiary inline-flex h-10 items-center justify-center gap-1 rounded-lg px-2.5 text-xs sm:h-7 sm:px-2 sm:text-[11px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">刷新</span>
           </button>
         </div>
       </section>
@@ -289,11 +290,11 @@ export function ReviewBlindBox({
       {/* Header */}
       <div className="mb-3.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Brain className="h-4 w-4 text-[#8ba0ff]" />
-          <h2 className="text-sm font-semibold tracking-tight text-[#f7f8fb]">
+          <Brain className="h-4 w-4 text-[#e5b15c]" />
+          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
             3 分钟旧知盲盒
           </h2>
-          <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#a5b4fc]">
+          <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#e5b15c]">
             {currentStep} / {slotTotal}
           </span>
         </div>
@@ -304,9 +305,10 @@ export function ReviewBlindBox({
           disabled={loading}
           title="刷新今日盲盒"
           aria-label="刷新今日盲盒"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#f7f8fb]"
+          className="btn-tertiary inline-flex h-7 items-center gap-1 px-2 text-[11px]"
         >
           <RefreshCw className="h-3.5 w-3.5" />
+          <span>刷新</span>
         </button>
       </div>
 
@@ -321,16 +323,16 @@ export function ReviewBlindBox({
               : 'translate-x-0 opacity-100'
         }`}
       >
-        <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
+        <div className="rounded-xl border border-white/[0.07] bg-[#0f1014] p-4">
           {/* Top Meta */}
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 text-[#9aa3b5]">
+              <span className="inline-flex items-center gap-1.5 text-[#bcc2ce]">
                 <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                 {pMeta.shortLabel}
               </span>
               <span className="text-white/20">·</span>
-              <span className="text-[#646e82]">
+              <span className="text-[#8e95a2]">
                 {getReviewStageLabel(currentCard.review_stage)}
               </span>
             </div>
@@ -342,7 +344,7 @@ export function ReviewBlindBox({
                   href={currentCard.notion_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#8ba0ff] transition hover:text-[#a5b4fc]"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#e5b15c] transition hover:text-[#f7dca8]"
                 >
                   <span>Notion 原卡</span>
                   <ExternalLink className="h-3 w-3" />
@@ -351,7 +353,7 @@ export function ReviewBlindBox({
           </div>
 
           {/* Card Title */}
-          <h3 className="text-[15px] font-semibold leading-snug text-[#f7f8fb]">
+          <h3 className="text-[15px] font-semibold leading-snug text-[#f2f3f5]">
             {currentCard.title}
           </h3>
 
@@ -360,16 +362,16 @@ export function ReviewBlindBox({
             <button
               type="button"
               onClick={() => setFlipped(true)}
-              className="group mt-3 block w-full rounded-xl border border-white/[0.07] bg-white/[0.03] p-3.5 text-left transition hover:border-[#6e85ff]/35 hover:bg-white/[0.05]"
+              className="group mt-3 block w-full rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 text-left transition hover:border-[#d99b43]/40 hover:bg-white/[0.05]"
             >
-              <p className="text-[11px] font-medium text-[#8ba0ff]">
+              <p className="text-[11px] font-medium text-[#e5b15c]">
                 主动回忆自测题
               </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[#f7f8fb]">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#f2f3f5]">
                 {currentCard.review_question ||
                   '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
               </p>
-              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-[#8e97aa] transition group-hover:text-[#f7f8fb]">
+              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-[#9aa0ad] transition group-hover:text-[#f2f3f5]">
                 <span>点击翻面核对答案</span>
                 <RotateCcw className="h-3 w-3" />
               </div>
@@ -377,15 +379,15 @@ export function ReviewBlindBox({
           ) : (
             <div className="mt-3 space-y-3">
               {/* Takeaways */}
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#8ba0ff]">
+                  <span className="text-[11px] font-medium text-[#e5b15c]">
                     核心结论（{currentCard.takeaways.length} 条）
                   </span>
                   <button
                     type="button"
                     onClick={() => setFlipped(false)}
-                    className="text-[11px] text-[#646e82] transition hover:text-[#e2e6f0]"
+                    className="text-[11px] text-[#8e95a2] transition hover:text-[#f2f3f5]"
                   >
                     翻回题目
                   </button>
@@ -395,9 +397,9 @@ export function ReviewBlindBox({
                     {currentCard.takeaways.slice(0, 5).map((point, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2 text-[13px] leading-relaxed text-[#dce1ec]"
+                        className="flex items-start gap-2 text-[13px] leading-relaxed text-[#e6e8ec]"
                       >
-                        <span className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#646e82]">
+                        <span className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#8e95a2]">
                           {idx + 1}.
                         </span>
                         <span>{point}</span>
@@ -405,7 +407,7 @@ export function ReviewBlindBox({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#8e97aa]">
+                  <p className="text-xs text-[#9aa0ad]">
                     {currentCard.loot_summary}
                   </p>
                 )}
@@ -413,11 +415,11 @@ export function ReviewBlindBox({
 
               {/* Action Scenario */}
               {currentCard.action_scenario && (
-                <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                  <p className="text-[11px] font-medium text-[#8e97aa]">
+                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+                  <p className="text-[11px] font-medium text-[#9aa0ad]">
                     迁移场景
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#dce1ec]">
+                  <p className="mt-1 text-xs leading-relaxed text-[#e6e8ec]">
                     {currentCard.action_scenario}
                   </p>
                 </div>
@@ -434,7 +436,7 @@ export function ReviewBlindBox({
                   {submittingAction === 'forgot' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <RotateCcw className="h-3.5 w-3.5 text-[#8e97aa]" />
+                    <RotateCcw className="h-3.5 w-3.5 text-[#9aa0ad]" />
                   )}
                   <span>模糊，明天再见</span>
                 </button>

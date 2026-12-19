@@ -146,14 +146,14 @@ export function BodyAndSuppsCard({
       aria-label="增肌补剂与体重追踪"
       className="pt-1"
     >
-      {/* Open Hairline Header (Eliminates Box Stacking on Left Column) */}
-      <div className="flex items-baseline justify-between gap-2 border-b border-white/[0.06] pb-3">
-        <h2 className="text-sm font-semibold tracking-tight text-[#f7f8fb]">
+      {/* Open Hairline Header */}
+      <div className="flex items-baseline justify-between gap-2 border-b border-white/[0.08] pb-3">
+        <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
           补剂与体重
         </h2>
         <span
           className={`font-mono text-[11px] font-medium tabular-nums ${
-            bothTaken ? 'text-[#8ba0ff]' : 'text-[#646e82]'
+            bothTaken ? 'text-[#34d399]' : 'text-[#8e95a2]'
           }`}
         >
           {bothTaken ? '双补剂已达成' : '双补剂 +10 XP'}
@@ -170,15 +170,15 @@ export function BodyAndSuppsCard({
           onClick={() => void onToggleSupplement('protein_taken')}
           className={`flex h-14 items-center justify-between gap-2 rounded-xl px-3.5 text-left transition active:scale-[0.98] disabled:opacity-60 ${
             proteinTaken
-              ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/14 text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-              : 'btn-secondary text-[#9aa3b5]'
+              ? 'border border-[#34d399]/35 bg-[#34d399]/12 text-[#f2f3f5]'
+              : 'btn-secondary text-[#bcc2ce]'
           }`}
         >
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold">蛋白粉</p>
             <p
               className={`text-[11px] ${
-                proteinTaken ? 'text-[#a5b4fc]' : 'text-[#646e82]'
+                proteinTaken ? 'text-[#6ee7b7]' : 'text-[#8e95a2]'
               }`}
             >
               {proteinTaken ? '今日已服' : '未打卡'}
@@ -188,8 +188,8 @@ export function BodyAndSuppsCard({
           <span
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition ${
               proteinTaken
-                ? 'bg-[#6e85ff] text-white shadow-[0_0_10px_rgba(110,133,255,0.5)]'
-                : 'border border-white/[0.14] bg-[#080a0f] text-transparent'
+                ? 'bg-[#34d399] text-[#0d0e11]'
+                : 'border border-white/[0.16] bg-[#0b0c0e] text-transparent'
             }`}
           >
             <Check className="h-3 w-3 stroke-[3]" />
@@ -204,15 +204,15 @@ export function BodyAndSuppsCard({
           onClick={() => void onToggleSupplement('creatine_taken')}
           className={`flex h-14 items-center justify-between gap-2 rounded-xl px-3.5 text-left transition active:scale-[0.98] disabled:opacity-60 ${
             creatineTaken
-              ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/14 text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-              : 'btn-secondary text-[#9aa3b5]'
+              ? 'border border-[#34d399]/35 bg-[#34d399]/12 text-[#f2f3f5]'
+              : 'btn-secondary text-[#bcc2ce]'
           }`}
         >
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold">肌酸</p>
             <p
               className={`text-[11px] ${
-                creatineTaken ? 'text-[#a5b4fc]' : 'text-[#646e82]'
+                creatineTaken ? 'text-[#6ee7b7]' : 'text-[#8e95a2]'
               }`}
             >
               {creatineTaken ? '今日已服' : '未打卡'}
@@ -222,8 +222,8 @@ export function BodyAndSuppsCard({
           <span
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition ${
               creatineTaken
-                ? 'bg-[#6e85ff] text-white shadow-[0_0_10px_rgba(110,133,255,0.5)]'
-                : 'border border-white/[0.14] bg-[#080a0f] text-transparent'
+                ? 'bg-[#34d399] text-[#0d0e11]'
+                : 'border border-white/[0.16] bg-[#0b0c0e] text-transparent'
             }`}
           >
             <Check className="h-3 w-3 stroke-[3]" />
@@ -236,16 +236,16 @@ export function BodyAndSuppsCard({
         <div className="mb-1.5 flex items-center justify-between text-[11px]">
           <label
             htmlFor="fitness-bodyweight-kg"
-            className="font-medium text-[#8e97aa]"
+            className="font-medium text-[#9aa0ad]"
           >
             今日体重
           </label>
           {daily?.bodyweight_kg != null ? (
-            <span className="font-mono tabular-nums text-[#9aa3b5]">
+            <span className="font-mono tabular-nums text-[#bcc2ce]">
               已录 {formatKg(daily.bodyweight_kg)} kg
             </span>
           ) : latestBodyweightKg != null ? (
-            <span className="font-mono tabular-nums text-[#646e82]">
+            <span className="font-mono tabular-nums text-[#8e95a2]">
               最近 {formatKg(latestBodyweightKg)} kg
             </span>
           ) : null}
@@ -270,9 +270,9 @@ export function BodyAndSuppsCard({
                   ? `上次 ${formatKg(latestBodyweightKg)}`
                   : '输入体重，如 70.5'
               }
-              className="input-obsidian h-10 w-full rounded-lg pl-3 pr-10 font-mono text-base font-semibold tabular-nums placeholder:font-sans placeholder:text-xs placeholder:font-normal placeholder:text-[#525b6e]"
+              className="input-obsidian h-10 w-full rounded-lg pl-3 pr-10 font-mono text-base font-semibold tabular-nums placeholder:font-sans placeholder:text-xs placeholder:font-normal placeholder:text-[#8e95a2]/75"
             />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#646e82]">
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#8e95a2]">
               kg
             </span>
           </div>
@@ -295,13 +295,13 @@ export function BodyAndSuppsCard({
         )}
       </form>
 
-      {/* 30-Day Bodyweight Sparkline (Cool Luminous Indigo-Sky) */}
-      <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+      {/* 30-Day Bodyweight Sparkline (Warm Amber Precision) */}
+      <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#141518] p-3.5">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-2">
-            <span className="text-[#8e97aa]">近 30 天趋势</span>
+            <span className="text-[#9aa0ad]">近 30 天趋势</span>
             {bodyweightDelta30d !== null && (
-              <span className="inline-flex items-center gap-0.5 font-mono font-medium tabular-nums text-[#7dd3fc]">
+              <span className="inline-flex items-center gap-0.5 font-mono font-medium tabular-nums text-[#e5b15c]">
                 {bodyweightDelta30d > 0 ? (
                   <TrendingUp className="h-3 w-3" />
                 ) : bodyweightDelta30d < 0 ? (
@@ -315,15 +315,15 @@ export function BodyAndSuppsCard({
           </div>
 
           {activePoint && (
-            <span className="font-mono font-medium tabular-nums text-[#f7f8fb]">
+            <span className="font-mono font-medium tabular-nums text-[#f2f3f5]">
               {formatShortMonthDay(activePoint.date)} · {formatKg(activePoint.kg)}kg
             </span>
           )}
         </div>
 
         {!chartGeometry ? (
-          <div className="flex h-16 items-center justify-center text-center">
-            <p className="text-[11px] text-[#525b6e]">
+          <div className="flex h-14 items-center justify-center text-center">
+            <p className="text-xs text-[#8e95a2]">
               录入体重后自动绘制 30 天曲线
             </p>
           </div>
@@ -337,8 +337,8 @@ export function BodyAndSuppsCard({
             >
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6e85ff" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#6e85ff" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#d99b43" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#d99b43" stopOpacity="0.0" />
                 </linearGradient>
                 <linearGradient
                   id={`${gradientId}-stroke`}
@@ -347,8 +347,8 @@ export function BodyAndSuppsCard({
                   x2="1"
                   y2="0"
                 >
-                  <stop offset="0%" stopColor="#5e72eb" />
-                  <stop offset="100%" stopColor="#7dd3fc" />
+                  <stop offset="0%" stopColor="#d99b43" />
+                  <stop offset="100%" stopColor="#f0c77c" />
                 </linearGradient>
               </defs>
 
@@ -357,7 +357,7 @@ export function BodyAndSuppsCard({
                 y1={chartGeometry.padTop}
                 x2={chartGeometry.width - 8}
                 y2={chartGeometry.padTop}
-                stroke="rgba(255, 255, 255, 0.05)"
+                stroke="rgba(255, 255, 255, 0.06)"
                 strokeDasharray="3 4"
                 strokeWidth="1"
               />
@@ -366,7 +366,7 @@ export function BodyAndSuppsCard({
                 y1={chartGeometry.baselineY}
                 x2={chartGeometry.width - 8}
                 y2={chartGeometry.baselineY}
-                stroke="rgba(255, 255, 255, 0.06)"
+                stroke="rgba(255, 255, 255, 0.07)"
                 strokeDasharray="3 4"
                 strokeWidth="1"
               />
@@ -403,8 +403,8 @@ export function BodyAndSuppsCard({
                       cx={pt.x}
                       cy={pt.y}
                       r={isActive ? '4' : '2.4'}
-                      fill={isActive ? '#f7f8fb' : '#7dd3fc'}
-                      stroke="#080a0f"
+                      fill={isActive ? '#f2f3f5' : '#e5b15c'}
+                      stroke="#0b0c0e"
                       strokeWidth="1.6"
                     />
                   </g>
@@ -412,7 +412,7 @@ export function BodyAndSuppsCard({
               })}
             </svg>
 
-            <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#646e82]">
+            <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#8e95a2]">
               <span>
                 最低 {formatKg(chartGeometry.rawMin)}kg · 最高{' '}
                 {formatKg(chartGeometry.rawMax)}kg

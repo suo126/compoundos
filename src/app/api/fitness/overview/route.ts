@@ -56,6 +56,7 @@ function buildEmptyOverview(today: string, warning?: string): FitnessOverviewDat
       date,
       split_type: null,
       logs_count: 0,
+      sets_count: 0,
       has_pr: false,
       protein_taken: false,
       creatine_taken: false,
@@ -243,10 +244,13 @@ export async function GET(request: NextRequest) {
         resolvedSplit = dayLogs[0].split_type;
       }
 
+      const totalSets = dayLogs.reduce((sum, l) => sum + (l.sets || 1), 0);
+
       return {
         date,
         split_type: resolvedSplit,
         logs_count: dayLogs.length,
+        sets_count: totalSets,
         has_pr: dayLogs.some((l) => l.is_pr),
         protein_taken: Boolean(dailyRow?.protein_taken),
         creatine_taken: Boolean(dailyRow?.creatine_taken),

@@ -92,7 +92,7 @@ export const BOOK_STATUS_META: Record<
 > = {
   reading: {
     label: '在读',
-    badgeClass: 'bg-[#5e72eb]/16 text-[#a5b4fc]',
+    badgeClass: 'bg-[#d99b43]/16 text-[#e5b15c]',
   },
   finished: {
     label: '已完读',
@@ -100,7 +100,7 @@ export const BOOK_STATUS_META: Record<
   },
   wishlist: {
     label: '想读',
-    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
   },
 };
 
@@ -116,20 +116,20 @@ export const INBOX_SOURCE_META: Record<
   book: {
     label: '书籍',
     placeholderTitle: '选填书名（如：思考，快与慢）',
-    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
     badgeClass: 'bg-white/[0.06] text-[#7dd3fc]',
   },
   tweet: {
     label: '推文',
     placeholderTitle: '选填作者或主题（如：@naval / 复利）',
-    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
     badgeClass: 'bg-white/[0.06] text-[#93c5fd]',
   },
   idea: {
     label: '灵感',
     placeholderTitle: '选填灵感主题（如：决策偏误）',
-    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
-    badgeClass: 'bg-white/[0.06] text-[#c4b5fd]',
+    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeClass: 'bg-white/[0.06] text-[#e5b15c]',
   },
 };
 
@@ -184,11 +184,105 @@ export function sortBookshelf(books: BookItem[]): BookItem[] {
  * 以避免污染「思维模型陈列墙」。
  */
 export function isInternalReadingMicroLog(log: DailyLogRecord): boolean {
-  if (!log.raw_payload || typeof log.raw_payload !== 'object') {
+  const raw =
+    log.raw_payload && typeof log.raw_payload === 'object'
+      ? (log.raw_payload as Record<string, unknown>)
+      : null;
+
+  if (raw) {
+    const source = raw.source;
+    if (typeof source === 'string' && INTERNAL_MICRO_LOG_SOURCES.has(source)) {
+      return true;
+    }
+  }
+
+  // 兜底识别历史书架自动推进流水（如 `推进《xxx》至 40% (+20页)` 且无多条提纯结论）
+  const title = (log.title ?? '').trim();
+  const hasMultipleTakeaways =
+    raw && Array.isArray(raw.takeaways) && raw.takeaways.length >= 2;
+  if (
+    !hasMultipleTakeaways &&
+    /^(?:推进|完读)《.+》.*\+\d+\s*页/.test(title)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function normalizeForSimilarity(text: string): string {
+  return text
+    .replace(/[《》「」『』""''（）()【】[\]\s·\-—–:：,，.。!！?？/]+/g, '')
+    .toLowerCase();
+}
+
+/**
+ * 消除卡片标题与摘要完全相同或近乎重复的视觉噪音。
+ * 若 essence 与 title 高度重合，返回 null 避免重复渲染两遍。
+ */
+export function getNonRedundantEssence(
+  title: string,
+  essence: string | null | undefined,
+): string | null {
+  const cleanEssence = (essence ?? '').trim();
+  if (!cleanEssence) return null;
+  const normTitle = normalizeForSimilarity(title);
+  const normEssence = normalizeForSimilarity(cleanEssence);
+  if (!normEssence || normEssence === normTitle) return null;
+  if (
+    normTitle.length >= 4 &&
+    normEssence.includes(normTitle) &&
+    normEssence.length - normTitle.length <= 10
+  ) {
+    return null;
+  }
+  return cleanEssence;
+}
+
+/**
+ * 区分「真正沉淀的思维模型卡片」与「快速阅读日志 / 页码进度流水」。
+ * 快速阅读日志应单独归入轻量阅读流水，绝不伪装成思维模型卡片塞入陈列墙。
+ */
+export function isQuickReadingLogCard(card: MentalModelCard): boolean {
+  if (
+    card.source_type === 'quick_loot' ||
+    card.source_type === 'book_progress' ||
+    card.source_type === 'book_finished'
+  ) {
+    return true;
+  }
+
+  const hasRichStructure =
+    card.takeaways.length >= 2 ||
+    Boolean(card.counterexample) ||
+    card.full_notes.trim().length >= 160;
+
+  if (hasRichStructure) {
     return false;
   }
-  const source = (log.raw_payload as Record<string, unknown>).source;
-  return typeof source === 'string' && INTERNAL_MICRO_LOG_SOURCES.has(source);
+
+  const combined = `${card.title} ${card.essence}`;
+  const looksLikePageProgress =
+    /^(?:推进|完读)《.+》/.test(card.title) ||
+    /(?:读到|看到|进度|第)\s*\d+\s*[页pP%]/.test(combined) ||
+    /\+\d+\s*页/.test(combined) ||
+    /\b[pP]\.?\s*\d+(?:\s*[-~至到]\s*[pP]?\.?\s*\d+)?\b/.test(combined);
+
+  if (looksLikePageProgress) {
+    return true;
+  }
+
+  const hasGenericQuickAction =
+    !card.action_scenario ||
+    card.action_scenario.includes('快速回想本次极速记录');
+  const essenceDuplicatesTitle =
+    getNonRedundantEssence(card.title, card.essence) === null;
+
+  if (card.takeaways.length <= 1 && hasGenericQuickAction && essenceDuplicatesTitle) {
+    return true;
+  }
+
+  return false;
 }
 
 /**

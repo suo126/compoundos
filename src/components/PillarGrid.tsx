@@ -228,7 +228,7 @@ export function PillarGrid({
             className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
           >
             {copiedKey === 'tweet' ? (
-              <Check className="h-3.5 w-3.5 text-[#8ba0ff]" />
+              <Check className="h-3.5 w-3.5 text-[#e5b15c]" />
             ) : (
               <Wand2 className="h-3.5 w-3.5 text-[#7b859a]" />
             )}
@@ -241,7 +241,7 @@ export function PillarGrid({
             className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
           >
             {copiedKey === 'checkout_only' ? (
-              <Check className="h-3.5 w-3.5 text-[#8ba0ff]" />
+              <Check className="h-3.5 w-3.5 text-[#e5b15c]" />
             ) : (
               <Copy className="h-3.5 w-3.5 text-[#7b859a]" />
             )}
@@ -267,7 +267,7 @@ export function PillarGrid({
             <article
               key={pillarKey}
               className={`surface-glass relative flex flex-col justify-between rounded-2xl p-4 transition sm:p-5 ${
-                isActiveFocus ? 'ring-1 ring-[#6e85ff]/45' : ''
+                isActiveFocus ? 'ring-1 ring-[#d99b43]/45' : ''
               }`}
             >
               {/* Card Header */}
@@ -282,7 +282,7 @@ export function PillarGrid({
                         {meta.label}
                       </h3>
                       {metric.completed && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#8ba0ff]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#e5b15c]">
                           <Check className="h-3 w-3 stroke-[2.5]" />
                           已达成
                         </span>
@@ -293,7 +293,7 @@ export function PillarGrid({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 truncate text-[11px] text-[#646e82]">
+                    <p className="mt-1 truncate text-[11px] text-[#8e95a2]">
                       {meta.description}
                     </p>
                   </div>
@@ -323,7 +323,7 @@ export function PillarGrid({
                         {metric.primaryValue}
                       </span>
                       {metric.primaryUnit && (
-                        <span className="ml-0.5 text-xs text-[#646e82]">
+                        <span className="ml-0.5 text-xs text-[#8e95a2]">
                           {metric.primaryUnit}
                         </span>
                       )}
@@ -363,7 +363,7 @@ export function PillarGrid({
                   {pillarKey === 'english' && copyingEnglish ? (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                   ) : isCopied ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
                   ) : (
                     <Copy className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
                   )}
@@ -394,16 +394,16 @@ export function PillarGrid({
                     className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs text-[#8e97aa] transition hover:text-[#f7f8fb]"
                   >
                     <span className="flex items-center gap-2">
-                      <Upload className="h-3.5 w-3.5 text-[#646e82]" />
+                      <Upload className="h-3.5 w-3.5 text-[#8e95a2]" />
                       <span>快速导入生词</span>
-                      <span className="font-mono text-[11px] tabular-nums text-[#646e82]">
+                      <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
                         待练 {dashboard.pending_vocab_count}
                       </span>
                     </span>
                     {vocabPanelOpen ? (
-                      <ChevronUp className="h-3.5 w-3.5 text-[#646e82]" />
+                      <ChevronUp className="h-3.5 w-3.5 text-[#8e95a2]" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5 text-[#646e82]" />
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8e95a2]" />
                     )}
                   </button>
 
@@ -417,10 +417,10 @@ export function PillarGrid({
                           placeholder={
                             '每行一个生词或 CSV，例如：\nubiquitous - 无处不在的\nleverage'
                           }
-                          className="input-obsidian w-full resize-none rounded-lg px-2.5 py-2 font-mono text-xs placeholder:text-[#525b6e]"
+                          className="input-obsidian w-full resize-none rounded-lg px-2.5 py-2 font-mono text-xs placeholder:text-[#8e95a2]"
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[#646e82]">
+                          <span className="text-[11px] text-[#8e95a2]">
                             复制英语提示词时自动注入
                           </span>
                           <button
@@ -451,14 +451,14 @@ export function PillarGrid({
                                   {v.word}
                                 </span>
                                 {v.note && (
-                                  <span className="truncate text-[10px] text-[#646e82]">
+                                  <span className="truncate text-[10px] text-[#8e95a2]">
                                     {v.note}
                                   </span>
                                 )}
                               </span>
                             ))}
                             {pendingVocab.length > 8 && (
-                              <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#646e82]">
+                              <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#8e95a2]">
                                 +{pendingVocab.length - 8}
                               </span>
                             )}

@@ -174,7 +174,7 @@ export function VocabImportModal({
             <h2 className="truncate text-sm font-semibold text-[#f7f8fb] sm:text-[15px]">
               导入词库卡片
             </h2>
-            <p className="truncate text-[11px] text-[#646e82]">
+            <p className="truncate text-[11px] text-[#8e95a2]">
               支持 word - 释义、CSV 或纯词表，自动去重
             </p>
           </div>
@@ -211,7 +211,7 @@ export function VocabImportModal({
                       onClick={() => setDeck(key)}
                       className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-[0.98] ${
                         active
-                          ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 font-semibold text-[#f7f8fb]'
+                          ? 'border-[#d99b43]/50 bg-[#d99b43]/18 font-semibold text-[#f2f3f5]'
                           : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                       }`}
                     >
@@ -234,7 +234,7 @@ export function VocabImportModal({
                 className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition ${
                   mode === 'bulk'
                     ? 'bg-white/[0.1] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#646e82] hover:text-[#e2e6f0]'
+                    : 'text-[#8e95a2] hover:text-[#e2e6f0]'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export function VocabImportModal({
                 className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition ${
                   mode === 'single'
                     ? 'bg-white/[0.1] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#646e82] hover:text-[#e2e6f0]'
+                    : 'text-[#8e95a2] hover:text-[#e2e6f0]'
                 }`}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export function VocabImportModal({
                       'idempotent, 幂等的, Retries must be idempotent.',
                       'resilient /rɪˈzɪl.jənt/ 有韧性的 | Stay resilient.',
                     ].join('\n')}
-                    className="input-obsidian w-full resize-y rounded-xl px-3 py-2.5 font-mono text-xs leading-relaxed placeholder:text-[#646e82]"
+                    className="input-obsidian w-full resize-y rounded-xl px-3 py-2.5 font-mono text-xs leading-relaxed placeholder:text-[#8e95a2]"
                   />
                 </div>
 
@@ -310,13 +310,13 @@ export function VocabImportModal({
                 <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3">
                   <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-[#9aa3b5]">实时解析预览</span>
-                    <span className="font-medium tabular-nums text-[#8ba0ff]">
+                    <span className="font-medium tabular-nums text-[#e5b15c]">
                       已解析 {parsedPreview.length} 词
                     </span>
                   </div>
 
                   {parsedPreview.length === 0 ? (
-                    <p className="py-2 text-center text-[11px] text-[#646e82]">
+                    <p className="py-2 text-center text-[11px] text-[#8e95a2]">
                       粘贴词表后在此展示结构化预览
                     </p>
                   ) : (
@@ -331,7 +331,7 @@ export function VocabImportModal({
                               {item.word}
                             </span>
                             {item.phonetic && (
-                              <span className="font-mono text-[11px] text-[#646e82]">
+                              <span className="font-mono text-[11px] text-[#8e95a2]">
                                 {item.phonetic}
                               </span>
                             )}
@@ -341,13 +341,13 @@ export function VocabImportModal({
                               {item.meaning || '纯词条'}
                             </span>
                             {item.example && (
-                              <span className="ml-1.5 text-[#646e82]">· 含例句</span>
+                              <span className="ml-1.5 text-[#8e95a2]">· 含例句</span>
                             )}
                           </div>
                         </div>
                       ))}
                       {parsedPreview.length > 40 && (
-                        <div className="py-2 text-center text-[11px] text-[#646e82]">
+                        <div className="py-2 text-center text-[11px] text-[#8e95a2]">
                           还有 {parsedPreview.length - 40} 个词条待入库…
                         </div>
                       )}
@@ -363,7 +363,7 @@ export function VocabImportModal({
                       htmlFor="single-word"
                       className="mb-1 block text-xs font-medium text-[#9aa3b5]"
                     >
-                      单词 / 表达 <span className="text-[#8ba0ff]">*</span>
+                      单词 / 表达 <span className="text-[#e5b15c]">*</span>
                     </label>
                     <input
                       id="single-word"
@@ -374,7 +374,7 @@ export function VocabImportModal({
                         if (error) setError(null);
                       }}
                       placeholder="例如：idempotent 或 ship fast"
-                      className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
+                      className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]"
                     />
                   </div>
                   <div>
@@ -390,7 +390,7 @@ export function VocabImportModal({
                       value={singlePhonetic}
                       onChange={(e) => setSinglePhonetic(e.target.value)}
                       placeholder="例如：/ˌaɪ.dɛmˈpoʊ.tənt/"
-                      className="input-obsidian h-10 w-full rounded-xl px-3 font-mono text-xs placeholder:text-[#646e82]"
+                      className="input-obsidian h-10 w-full rounded-xl px-3 font-mono text-xs placeholder:text-[#8e95a2]"
                     />
                   </div>
                 </div>
@@ -408,7 +408,7 @@ export function VocabImportModal({
                     value={singleMeaning}
                     onChange={(e) => setSingleMeaning(e.target.value)}
                     placeholder="例如：adj. 幂等的"
-                    className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
+                    className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#8e95a2]"
                   />
                 </div>
 
@@ -425,7 +425,7 @@ export function VocabImportModal({
                     value={singleExample}
                     onChange={(e) => setSingleExample(e.target.value)}
                     placeholder="例如：Payment retry endpoints must be idempotent."
-                    className="input-obsidian w-full resize-none rounded-xl px-3 py-2 text-sm placeholder:text-[#646e82]"
+                    className="input-obsidian w-full resize-none rounded-xl px-3 py-2 text-sm placeholder:text-[#8e95a2]"
                   />
                 </div>
               </div>

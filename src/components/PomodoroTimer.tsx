@@ -456,8 +456,8 @@ export function PomodoroTimer({
         {/* Top bar */}
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[#f7f8fb]">专注番茄钟</h2>
-            <p className="text-[11px] text-[#646e82]">
+            <h2 className="text-sm font-semibold text-[#f2f3f5]">专注番茄钟</h2>
+            <p className="text-[11px] text-[#8e95a2]">
               时间戳持久化 · 切屏与锁屏零漂移
             </p>
           </div>
@@ -467,19 +467,21 @@ export function PomodoroTimer({
               type="button"
               onClick={onToggleMute}
               title={state.muted ? '取消静音' : '静音提示音'}
-              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+              aria-label={state.muted ? '取消静音' : '静音提示音'}
+              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
             >
               {state.muted ? (
-                <VolumeX className="h-4 w-4 text-[#646e82]" />
+                <VolumeX className="h-4 w-4 text-[#8e95a2]" />
               ) : (
-                <Volume2 className="h-4 w-4 text-[#e2e6f0]" />
+                <Volume2 className="h-4 w-4 text-[#e6e8ec]" />
               )}
             </button>
             <button
               type="button"
               onClick={onClose}
+              title="收起番茄钟"
               aria-label="收起番茄钟"
-              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
             >
               <X className="h-4 w-4" />
             </button>
@@ -500,8 +502,8 @@ export function PomodoroTimer({
                   onClick={() => onChangePillar(p)}
                   className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition disabled:opacity-50 ${
                     selected
-                      ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 font-semibold text-[#f7f8fb]'
-                      : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
+                      ? 'border-[#d99b43]/50 bg-[#d99b43]/16 font-semibold text-[#f2f3f5]'
+                      : 'border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
                   }`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
@@ -522,8 +524,8 @@ export function PomodoroTimer({
             >
               <defs>
                 <linearGradient id="pomo-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#5e72eb" />
-                  <stop offset="100%" stopColor="#7dd3fc" />
+                  <stop offset="0%" stopColor="#c98a32" />
+                  <stop offset="100%" stopColor="#e5b15c" />
                 </linearGradient>
               </defs>
               <circle
@@ -553,14 +555,14 @@ export function PomodoroTimer({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9aa3b5]">
+              <span className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9aa0ad]">
                 <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
                 {meta.shortLabel}
               </span>
-              <span className="text-[42px] font-semibold leading-none tracking-tight tabular-nums text-[#f7f8fb]">
+              <span className="text-[42px] font-semibold leading-none tracking-tight tabular-nums text-[#f2f3f5]">
                 {formatClockMs(state.remainingMs)}
               </span>
-              <span className="mt-1.5 text-[11px] text-[#646e82]">
+              <span className="mt-1.5 text-[11px] text-[#8e95a2]">
                 {state.status === 'running'
                   ? '专注进行中'
                   : state.status === 'paused'
@@ -588,7 +590,7 @@ export function PomodoroTimer({
                   className={`h-8 rounded-lg px-3 text-xs font-semibold tabular-nums transition ${
                     state.durationMinutes === mins
                       ? 'bg-white/[0.1] text-[#f7f8fb]'
-                      : 'text-[#646e82] hover:text-[#e2e6f0]'
+                      : 'text-[#8e95a2] hover:text-[#f2f3f5]'
                   }`}
                 >
                   {mins}m
@@ -626,22 +628,22 @@ export function PomodoroTimer({
 
         {/* Completion Settlement Banner */}
         {state.status === 'completed' && (
-          <div className="mb-4 rounded-xl border border-[#5e72eb]/25 bg-[#5e72eb]/[0.08] p-3.5">
+          <div className="mb-4 rounded-xl border border-[#d99b43]/30 bg-[#d99b43]/[0.08] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {settling ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#8ba0ff]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#e5b15c]" />
                 ) : (
                   <CheckCircle2 className="h-4 w-4 text-[#34d399]" />
                 )}
-                <span className="text-xs font-medium text-[#f7f8fb]">
+                <span className="text-xs font-medium text-[#f2f3f5]">
                   {settling
                     ? '正在结算专注时长…'
                     : `已完成 ${state.durationMinutes}m 专注并入库`}
                 </span>
               </div>
               {lastSettled && (
-                <span className="text-xs font-semibold tabular-nums text-[#8ba0ff]">
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#e5b15c]">
                   +{lastSettled.xpEarned} XP
                 </span>
               )}
