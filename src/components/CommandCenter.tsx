@@ -336,24 +336,15 @@ export function CommandCenter() {
 
       {/* Loading Skeleton */}
       {loading && !dashboard && !requiresPin && (
-        <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="h-24 animate-pulse rounded-xl bg-[#141518]" />
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+        <div className="mx-auto max-w-[1160px] space-y-6 px-4 py-8 sm:px-6 lg:px-10">
+          <div className="surface-glass h-24 animate-pulse rounded-2xl" />
+          <div className="surface-glass h-28 animate-pulse rounded-2xl" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)]">
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-40 animate-pulse rounded-xl bg-[#141518]"
-                  />
-                ))}
-              </div>
-              <div className="h-14 animate-pulse rounded-xl bg-[#141518]" />
+              <div className="surface-glass h-56 animate-pulse rounded-2xl" />
+              <div className="surface-glass h-40 animate-pulse rounded-2xl" />
             </div>
-            <div className="space-y-4">
-              <div className="h-60 animate-pulse rounded-xl bg-[#141518]" />
-              <div className="h-44 animate-pulse rounded-xl bg-[#141518]" />
-            </div>
+            <div className="surface-glass h-80 animate-pulse rounded-2xl" />
           </div>
         </div>
       )}
@@ -361,14 +352,14 @@ export function CommandCenter() {
       {/* Error Fallback */}
       {!loading && !dashboard && !requiresPin && fetchError && (
         <div className="flex min-h-screen items-center justify-center px-4">
-          <div className="surface-elevated w-full max-w-sm rounded-xl p-6 text-center ring-1 ring-white/[0.06]">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-[#1c1e22] text-[#d97777]">
+          <div className="surface-elevated w-full max-w-sm rounded-2xl p-6 text-center">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[#f87171]/25 bg-[#f87171]/12 text-[#fca5a5]">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-sm font-semibold text-[#f2f3f5]">
+            <h1 className="text-sm font-semibold text-[#f7f8fb]">
               工作台初始化受阻
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9aa3b5]">
               {fetchError}
             </p>
             <button
@@ -377,7 +368,7 @@ export function CommandCenter() {
                 setLoading(true);
                 void refreshAll();
               }}
-              className="mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white"
+              className="btn-primary mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-medium transition"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>重新加载</span>
@@ -447,20 +438,20 @@ export function CommandCenter() {
 
           {/* Mobile Persistent Bottom Floating Dock */}
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-safe pt-2 lg:hidden">
-            <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-xl bg-[#141518]/95 p-1.5 shadow-2xl shadow-black/85 ring-1 ring-white/[0.08] backdrop-blur-md">
+            <div className="surface-elevated pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-xl p-1.5">
               <button
                 type="button"
                 onClick={() => setPomodoroOpen(true)}
                 className={`flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-lg px-3 text-left transition active:scale-[0.98] ${
                   isTimerActive
-                    ? 'bg-[#d99b43]/14 text-[#e5b363]'
-                    : 'bg-[#1c1e22] text-[#d4d7de] hover:bg-[#252830]'
+                    ? 'border border-[#6e85ff]/35 bg-[#5e72eb]/16 text-[#c7d2fe]'
+                    : 'bg-white/[0.04] text-[#dce1ec] hover:bg-white/[0.08]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Timer
                     className={`h-4 w-4 shrink-0 ${
-                      isTimerActive ? 'text-[#d99b43]' : 'text-[#8a8f98]'
+                      isTimerActive ? 'text-[#8ba0ff]' : 'text-[#8e97aa]'
                     }`}
                   />
                   <div className="min-w-0">
@@ -469,7 +460,7 @@ export function CommandCenter() {
                         ? `${PILLAR_META[pomodoro.state.pillar].shortLabel}专注`
                         : '番茄钟'}
                     </p>
-                    <p className="truncate text-[10px] text-[#6c727f]">
+                    <p className="truncate text-[10px] text-[#646e82]">
                       {isTimerActive
                         ? pomodoro.state.status === 'running'
                           ? '点击展开'
@@ -479,7 +470,7 @@ export function CommandCenter() {
                   </div>
                 </div>
 
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-[#d99b43]">
+                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#8ba0ff]">
                   {isTimerActive ? (
                     formatClockMs(pomodoro.state.remainingMs)
                   ) : (
@@ -491,7 +482,7 @@ export function CommandCenter() {
               <button
                 type="button"
                 onClick={() => handleOpenCheckout('fitness', 'quick_loot')}
-                className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98]"
+                className="btn-primary flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition active:scale-[0.98]"
               >
                 <Plus className="h-4 w-4 stroke-[2.4]" />
                 <span>结账 / 快记</span>

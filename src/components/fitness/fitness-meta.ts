@@ -99,7 +99,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '器械夹胸',
       '龙门架绳索夹胸',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   back: {
     id: 'back',
@@ -113,7 +113,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '坐姿器械划船',
       '直臂下压',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   legs: {
     id: 'legs',
@@ -127,7 +127,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '倒蹬腿举',
       '坐姿腿屈伸',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   shoulders_arms: {
     id: 'shoulders_arms',
@@ -141,7 +141,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '杠铃弯举',
       '绳索下压',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   push: {
     id: 'push',
@@ -155,7 +155,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '双杠臂屈伸',
       '绳索下压',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   pull: {
     id: 'pull',
@@ -169,7 +169,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '绳索面拉',
       '哑铃弯举',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
   full: {
     id: 'full',
@@ -183,7 +183,7 @@ export const SPLIT_META: Record<WorkoutSplitType, SplitMeta> = {
       '引体向上',
       '站姿推举',
     ],
-    badgeClass: 'bg-[#1c1e22] text-[#a1a6b0]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
 };
 

@@ -1,6 +1,19 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   applicationName: 'CompoundOS',
@@ -32,7 +45,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0c0d0f',
+  themeColor: '#07080b',
 };
 
 export default function RootLayout({
@@ -41,8 +54,11 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className="dark">
-      <body className="cockpit-bg min-h-screen text-[#f2f3f5] antialiased selection:bg-[#d99b43]/25 selection:text-[#f9ebd2]">
+    <html
+      lang="zh-CN"
+      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="cockpit-bg min-h-screen text-[#f7f8fb] antialiased selection:bg-[#5e72eb]/35 selection:text-white">
         {children}
       </body>
     </html>

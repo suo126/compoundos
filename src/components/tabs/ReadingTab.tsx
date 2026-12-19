@@ -243,28 +243,27 @@ export function ReadingTab({
   }
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-7">
       {/* ================================================================== */}
-      {/* 1. 顶部极速操作区：主角按钮（闪记 / 添书 / 结账） + 轻量化专注计时入口 */}
+      {/* 1. Open Editorial Header: Primary Capture CTA + Quick Stats        */}
       {/* ================================================================== */}
-      <section
+      <header
         aria-label="阅读与思维极速操作区"
-        className="surface-card rounded-xl p-5 sm:p-6"
+        className="border-b border-white/[0.06] pb-6"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           {/* Left Identity */}
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: '#d99b43' }}
+                className="h-2 w-2 shrink-0 rounded-full bg-[#38bdf8]"
                 aria-hidden="true"
               />
-              <h1 className="text-lg font-semibold tracking-tight text-[#f2f3f5]">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#f7f8fb] sm:text-[26px]">
                 阅读与思维
               </h1>
             </div>
-            <p className="mt-1 text-xs text-[#8a8f98]">
+            <p className="mt-1.5 text-[13px] text-[#9aa3b5]">
               2 秒推进书架进度 · 10 秒捕获金句推文 · 沉淀可复用思维模型
             </p>
           </div>
@@ -275,11 +274,11 @@ export function ReadingTab({
               type="button"
               onClick={() => onStartFocus('reading', 25)}
               title="可选：开启 25 分钟深度阅读计时器"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1c1e22] px-2.5 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+              className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
             >
-              <Timer className="h-3.5 w-3.5 text-[#8a8f98]" />
+              <Timer className="h-3.5 w-3.5 text-[#9aa3b5]" />
               <span>专注计时</span>
-              <span className="hidden text-[11px] tabular-nums text-[#6c727f] sm:inline">
+              <span className="hidden text-[11px] tabular-nums text-[#646e82] sm:inline">
                 · {focusedMinutes}/{targetMinutes}m
               </span>
             </button>
@@ -290,7 +289,7 @@ export function ReadingTab({
               onClick={() => void handleManualRefresh()}
               aria-label="刷新阅读与思维数据"
               title="刷新数据"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5] disabled:opacity-50"
+              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -299,14 +298,14 @@ export function ReadingTab({
           </div>
         </div>
 
-        {/* Hero Action Buttons */}
+        {/* Hero Action Buttons + Inline Asset Summary */}
         <div className="mt-5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <button
             type="button"
             onClick={handleJumpToQuickInbox}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98]"
+            className="btn-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98]"
           >
-            <Zap className="h-3.5 w-3.5 fill-[#0c0d0f]" />
+            <Zap className="h-3.5 w-3.5 fill-white" />
             <span>+ 10 秒闪记</span>
           </button>
 
@@ -315,45 +314,45 @@ export function ReadingTab({
             onClick={() =>
               setBookModalState({ open: true, editingBook: null })
             }
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
+            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
           >
-            <BookPlus className="h-3.5 w-3.5 text-[#8a8f98]" />
+            <BookPlus className="h-3.5 w-3.5 text-[#9aa3b5]" />
             <span>+ 添加在读书</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenCheckout('reading')}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
+            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
           >
-            <ReceiptText className="h-3.5 w-3.5 text-[#8a8f98]" />
+            <ReceiptText className="h-3.5 w-3.5 text-[#9aa3b5]" />
             <span>阅读 / 推文结账</span>
           </button>
 
           {/* Subtle Inline Asset Summary */}
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5 text-xs text-[#6c727f] sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">
+          <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5 text-xs text-[#646e82] sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">
             <span className="tabular-nums">
-              在读 <strong className="font-semibold text-[#f2f3f5]">{readingBooks.length}</strong> 本
+              在读 <strong className="font-semibold text-[#f7f8fb]">{readingBooks.length}</strong> 本
             </span>
             <span className="text-white/15">·</span>
             <span className="tabular-nums">
-              待挖闪记 <strong className="font-semibold text-[#f2f3f5]">{inbox.length}</strong> 条
+              待挖闪记 <strong className="font-semibold text-[#f7f8fb]">{inbox.length}</strong> 条
             </span>
             <span className="text-white/15">·</span>
             <span className="tabular-nums">
-              思维模型 <strong className="font-semibold text-[#d99b43]">{models.length}</strong> 枚
+              思维模型 <strong className="font-semibold text-[#8ba0ff]">{models.length}</strong> 枚
             </span>
           </div>
         </div>
-      </section>
+      </header>
 
       {/* Warning / Error Banner */}
       {(warning || error) && (
         <div
-          className={`flex items-start gap-2.5 rounded-xl px-4 py-3 text-xs leading-relaxed ${
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
             error
-              ? 'bg-[#d97777]/12 text-[#e29797]'
-              : 'bg-[#d99b43]/12 text-[#d99b43]'
+              ? 'border-[#f87171]/25 bg-[#f87171]/[0.08] text-[#fca5a5]'
+              : 'border-[#5e72eb]/25 bg-[#5e72eb]/[0.08] text-[#b4c4ff]'
           }`}
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -364,7 +363,7 @@ export function ReadingTab({
             <button
               type="button"
               onClick={() => void fetchOverview()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#d97777]/20 px-2.5 py-1 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#d97777]/30"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#f87171]/25 bg-[#f87171]/15 px-2.5 py-1 text-[11px] font-medium text-[#f7f8fb] transition hover:bg-[#f87171]/25"
             >
               <RefreshCw className="h-3 w-3" />
               <span>重试</span>

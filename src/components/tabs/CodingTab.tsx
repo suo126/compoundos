@@ -537,38 +537,37 @@ export function CodingTab({
   const isAllCleared = summary.total > 0 && summary.done === summary.total;
 
   return (
-    <section className="min-w-0 space-y-5">
+    <section className="min-w-0 space-y-6">
       {/* ================================================================== */}
-      {/* 1. 顶部通关状态栏（总进度条 + 快捷作战按钮）                         */}
+      {/* 1. OPEN EDITORIAL HEADER (NO BOX WRAPPER)                          */}
       {/* ================================================================== */}
-      <div className="surface-card min-w-0 rounded-xl p-5 sm:p-6">
+      <div className="border-b border-white/[0.06] pb-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: '#9b8bc2' }}
+                className="h-2 w-2 shrink-0 rounded-full bg-[#818cf8]"
                 aria-hidden="true"
               />
-              <h1 className="text-lg font-semibold tracking-tight text-[#f2f3f5]">
+              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#f7f8fb]">
                 硬核编程
               </h1>
               {isAllCleared && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#d99b43]/15 px-2 py-0.5 text-[11px] font-medium text-[#d99b43]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#5e72eb]/16 px-2 py-0.5 text-[11px] font-medium text-[#a5b4fc]">
                   <Crown className="h-3 w-3" />
                   全部通关
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-[#8a8f98]">
+            <p className="mt-1 text-xs text-[#7b859a]">
               可视化通关路线图 · 历史课程批量补录 · 代码踩坑博物馆随时秒查
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg bg-[#1c1e22] px-2.5 py-1.5 text-xs font-medium tabular-nums text-[#a1a6b0]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5 font-mono text-xs font-medium tabular-nums text-[#8e97aa]">
               今日{' '}
-              <span className="font-semibold text-[#f2f3f5]">
+              <span className="font-semibold text-[#f7f8fb]">
                 {progress?.focused_minutes ?? 0}
               </span>{' '}
               / {progress?.target_minutes ?? 60}m
@@ -581,7 +580,7 @@ export function CodingTab({
               }}
               aria-label="刷新编程工作台"
               title="刷新数据"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg transition"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -592,35 +591,35 @@ export function CodingTab({
           </div>
         </div>
 
-        {/* Overall Roadmap Progress Bar */}
-        <div className="mt-5 rounded-xl bg-[#0c0d0f] p-4">
+        {/* Open Roadmap Progress Readout */}
+        <div className="mt-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2.5">
-              <span className="text-xl font-semibold tracking-tight tabular-nums text-[#f2f3f5]">
+              <span className="text-2xl font-semibold tracking-tight tabular-nums text-[#f7f8fb]">
                 {summary.done}
-                <span className="text-sm font-normal text-[#6c727f]">
+                <span className="text-sm font-normal text-[#646e82]">
                   {' '}
                   / {summary.total} 课
                 </span>
               </span>
-              <span className="text-xs font-medium tabular-nums text-[#d99b43]">
+              <span className="font-mono text-xs font-semibold tabular-nums text-[#8ba0ff]">
                 {clampedPct}%
               </span>
               {summary.in_progress > 0 && (
-                <span className="text-xs text-[#8a8f98]">
+                <span className="text-xs text-[#8e97aa]">
                   · {summary.in_progress} 课进行中
                 </span>
               )}
             </div>
 
-            <span className="text-xs tabular-nums text-[#6c727f]">
+            <span className="font-mono text-xs tabular-nums text-[#646e82]">
               踩坑知识库 {totalCardsCount} 张
             </span>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.06]">
             <div
-              className="h-full rounded-full bg-[#d99b43] transition-all duration-500 ease-out"
+              className="progress-fill h-full rounded-full transition-all duration-500 ease-out"
               style={{ width: `${clampedPct}%` }}
             />
           </div>
@@ -631,9 +630,9 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => onStartFocus('coding', 45)}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-3.5 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98]"
+            className="btn-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition active:scale-[0.98]"
           >
-            <Play className="h-3.5 w-3.5 shrink-0 fill-[#0c0d0f]" />
+            <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
             <span className="truncate">开始 45m 编码专注</span>
           </button>
 
@@ -642,14 +641,14 @@ export function CodingTab({
             onClick={() => void handleCopyStrictMentorPrompt()}
             className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] ${
               copiedMentorPrompt
-                ? 'bg-[#d99b43]/15 text-[#d99b43]'
-                : 'bg-[#1c1e22] text-[#d1d5db] hover:bg-[#252830] hover:text-[#f2f3f5]'
+                ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
+                : 'btn-secondary'
             }`}
           >
             {copiedMentorPrompt ? (
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#d99b43]" />
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
             ) : (
-              <Copy className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+              <Copy className="h-3.5 w-3.5 shrink-0 text-[#8e97aa]" />
             )}
             <span className="truncate">
               {copiedMentorPrompt ? '已复制导师提示词' : '复制严厉导师提示词'}
@@ -659,27 +658,27 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
+            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
           >
-            <History className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+            <History className="h-3.5 w-3.5 shrink-0 text-[#8e97aa]" />
             <span className="truncate">批量补录历史课程</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
+            className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98]"
           >
-            <Plus className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+            <Plus className="h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
             <span className="truncate">新增里程碑</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenCheckout('coding')}
-            className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] sm:col-span-1"
+            className="btn-secondary col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition sm:col-span-1"
           >
-            <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+            <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
             <span>单课结账入库</span>
           </button>
         </div>
@@ -687,7 +686,7 @@ export function CodingTab({
 
       {/* Fetch Error Banner */}
       {fetchError && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#d97777]/12 px-4 py-3 text-xs text-[#e29797]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f87171]/25 bg-[#f87171]/10 px-4 py-3 text-xs text-[#fca5a5]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{fetchError}</span>
@@ -695,7 +694,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => void fetchRoadmapData()}
-            className="rounded-lg bg-[#d97777]/20 px-2.5 py-1 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#d97777]/30"
+            className="rounded-lg bg-[#f87171]/20 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[#f87171]/30"
           >
             重试加载
           </button>
@@ -704,7 +703,7 @@ export function CodingTab({
 
       {/* Compact Section View Filter Pills */}
       <div className="min-w-0 overflow-x-auto pb-0.5">
-        <div className="inline-flex w-max items-center gap-1 rounded-lg bg-[#141518] p-1">
+        <div className="inline-flex w-max items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] p-1">
           {(
             [
               { key: 'all', label: '全景视图', icon: Layers },
@@ -729,13 +728,13 @@ export function CodingTab({
                 onClick={() => setSectionView(item.key)}
                 className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium tabular-nums transition ${
                   active
-                    ? 'bg-[#252830] text-[#f2f3f5]'
-                    : 'text-[#8a8f98] hover:text-[#d1d5db]'
+                    ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[#8e97aa] hover:text-[#e2e6f0]'
                 }`}
               >
                 <Icon
                   className={`h-3.5 w-3.5 ${
-                    active ? 'text-[#f2f3f5]' : 'text-[#6c727f]'
+                    active ? 'text-[#8ba0ff]' : 'text-[#646e82]'
                   }`}
                 />
                 <span>{item.label}</span>

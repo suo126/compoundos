@@ -26,24 +26,24 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
         const tone = toast.tone ?? 'success';
         const dotClass =
           tone === 'error'
-            ? 'bg-[#d97777]'
+            ? 'bg-[#f87171]'
             : tone === 'info'
-              ? 'bg-[#8a8f98]'
-              : 'bg-[#d99b43]';
+              ? 'bg-[#9aa3b5]'
+              : 'bg-[#8ba0ff]';
 
         return (
           <div
             key={toast.id}
-            className="animate-toast-enter pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-lg bg-[#1c1e22]/95 px-3.5 py-2.5 shadow-2xl shadow-black/80 ring-1 ring-white/[0.08] backdrop-blur-md"
+            className="surface-elevated animate-toast-enter pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-xl px-3.5 py-2.5"
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
 
-            <span className="text-xs font-medium leading-snug text-[#f2f3f5]">
+            <span className="text-xs font-medium leading-snug text-[#f7f8fb]">
               {toast.message}
             </span>
 
             {typeof toast.xp === 'number' && toast.xp > 0 && (
-              <span className="shrink-0 text-xs font-semibold tabular-nums text-[#d99b43]">
+              <span className="shrink-0 text-xs font-semibold tabular-nums text-[#8ba0ff]">
                 +{toast.xp} XP
               </span>
             )}
@@ -52,7 +52,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               type="button"
               onClick={() => onDismiss(toast.id)}
               aria-label="关闭通知"
-              className="ml-0.5 rounded p-0.5 text-[#6c727f] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+              className="ml-0.5 rounded p-0.5 text-[#646e82] transition hover:bg-white/[0.08] hover:text-[#f7f8fb]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -182,10 +182,10 @@ export function HistoryImportModal({
     const hasLink = ch.ref ? isValidHttpUrl(ch.ref) : false;
 
     const pillClass = isOk
-      ? 'bg-[#d99b43]/15 text-[#d99b43]'
+      ? 'border border-[#6e85ff]/30 bg-[#5e72eb]/15 text-[#b4c4ff]'
       : isErr
-        ? 'bg-[#d97777]/15 text-[#e29797]'
-        : 'bg-[#1c1e22] text-[#6c727f]';
+        ? 'border border-[#f87171]/25 bg-[#f87171]/12 text-[#fca5a5]'
+        : 'border border-white/[0.06] bg-white/[0.03] text-[#646e82]';
 
     const content = (
       <span
@@ -225,23 +225,23 @@ export function HistoryImportModal({
       role="dialog"
       aria-modal="true"
       aria-label="历史编程课程批量补录弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl ring-1 ring-white/[0.08] sm:rounded-xl">
+      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa3b5]">
               <History className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-[#f2f3f5] sm:text-base">
+              <h2 className="truncate text-sm font-semibold text-[#f7f8fb] sm:text-base">
                 历史编程课程批量补录
               </h2>
-              <p className="truncate text-[11px] text-[#8a8f98]">
+              <p className="truncate text-[11px] text-[#9aa3b5]">
                 两步将旧 Gemini 编程记录提纯入库 · 同步 Notion / Sheets / Docs 与路线图
               </p>
             </div>
@@ -252,7 +252,7 @@ export function HistoryImportModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="关闭弹窗"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5] disabled:opacity-40"
+            className="btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#9aa3b5] transition disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -263,48 +263,48 @@ export function HistoryImportModal({
           {result ? (
             /* Batch Import Result View */
             <div className="space-y-4">
-              <div className="rounded-xl bg-[#0c0d0f] p-4">
+              <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#d99b43]" />
-                    <span className="text-sm font-semibold text-[#f2f3f5]">
+                    <CheckCircle2 className="h-4 w-4 text-[#34d399]" />
+                    <span className="text-sm font-semibold text-[#f7f8fb]">
                       历史课程批量同步完成
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#d99b43]/15 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#d99b43]">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#6e85ff]/30 bg-[#5e72eb]/18 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#b4c4ff]">
                     <Sparkles className="h-3.5 w-3.5" />+{result.xp_earned} XP
                   </span>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-[#141518] px-2 py-2.5">
-                    <div className="text-lg font-semibold tabular-nums text-[#f2f3f5]">
+                  <div className="rounded-lg border border-white/[0.05] bg-white/[0.03] px-2 py-2.5">
+                    <div className="text-lg font-semibold tabular-nums text-[#f7f8fb]">
                       {result.importedCount}
                     </div>
-                    <div className="text-[11px] text-[#6c727f]">成功入库</div>
+                    <div className="text-[11px] text-[#646e82]">成功入库</div>
                   </div>
-                  <div className="rounded-lg bg-[#141518] px-2 py-2.5">
+                  <div className="rounded-lg border border-white/[0.05] bg-white/[0.03] px-2 py-2.5">
                     <div
                       className={`text-lg font-semibold tabular-nums ${
-                        result.failedCount > 0 ? 'text-[#e29797]' : 'text-[#8a8f98]'
+                        result.failedCount > 0 ? 'text-[#fca5a5]' : 'text-[#9aa3b5]'
                       }`}
                     >
                       {result.failedCount}
                     </div>
-                    <div className="text-[11px] text-[#6c727f]">单条失败</div>
+                    <div className="text-[11px] text-[#646e82]">单条失败</div>
                   </div>
-                  <div className="rounded-lg bg-[#141518] px-2 py-2.5">
-                    <div className="text-lg font-semibold tabular-nums text-[#d99b43]">
+                  <div className="rounded-lg border border-white/[0.05] bg-white/[0.03] px-2 py-2.5">
+                    <div className="text-lg font-semibold tabular-nums text-[#8ba0ff]">
                       {result.roadmap_synced_count}
                     </div>
-                    <div className="text-[11px] text-[#6c727f]">路线图点亮</div>
+                    <div className="text-[11px] text-[#646e82]">路线图点亮</div>
                   </div>
                 </div>
               </div>
 
               {/* Channel Aggregate Summary */}
               <div>
-                <p className="mb-2 text-xs font-medium text-[#8a8f98]">
+                <p className="mb-2 text-xs font-medium text-[#9aa3b5]">
                   各通道汇总状态
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -313,20 +313,20 @@ export function HistoryImportModal({
                     return (
                       <div
                         key={key}
-                        className="rounded-lg bg-[#0c0d0f] px-2.5 py-2 text-center"
+                        className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-2.5 py-2 text-center"
                       >
-                        <div className="text-[11px] font-medium text-[#d1d5db]">
+                        <div className="text-[11px] font-medium text-[#e2e6f0]">
                           {CHANNEL_LABELS[key]}
                         </div>
-                        <div className="mt-1 text-[11px] tabular-nums text-[#6c727f]">
+                        <div className="mt-1 text-[11px] tabular-nums text-[#646e82]">
                           {stats.ok > 0 && (
-                            <span className="text-[#d99b43]">✓{stats.ok} </span>
+                            <span className="text-[#8ba0ff]">✓{stats.ok} </span>
                           )}
                           {stats.skipped > 0 && (
-                            <span className="text-[#6c727f]">-{stats.skipped} </span>
+                            <span className="text-[#646e82]">-{stats.skipped} </span>
                           )}
                           {stats.error > 0 && (
-                            <span className="text-[#e29797]">✗{stats.error}</span>
+                            <span className="text-[#fca5a5]">✗{stats.error}</span>
                           )}
                         </div>
                       </div>
@@ -337,32 +337,34 @@ export function HistoryImportModal({
 
               {/* Per-Item Breakdown */}
               <div>
-                <p className="mb-2 text-xs font-medium text-[#8a8f98]">
+                <p className="mb-2 text-xs font-medium text-[#9aa3b5]">
                   逐条入库详情（共 {result.results.length} 条）
                 </p>
                 <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                   {result.results.map((item, idx) => (
                     <div
                       key={`${item.lesson_title}-${idx}`}
-                      className={`rounded-xl p-3 ${
-                        item.ok ? 'bg-[#0c0d0f]' : 'bg-[#d97777]/10'
+                      className={`rounded-xl border p-3 ${
+                        item.ok
+                          ? 'border-white/[0.06] bg-[#080a0f]/75'
+                          : 'border-[#f87171]/25 bg-[#f87171]/[0.08]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           {item.ok ? (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d99b43]" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#8ba0ff]" />
                           ) : (
-                            <AlertCircle className="h-4 w-4 shrink-0 text-[#e29797]" />
+                            <AlertCircle className="h-4 w-4 shrink-0 text-[#fca5a5]" />
                           )}
-                          <span className="break-words text-xs font-semibold text-[#f2f3f5]">
+                          <span className="break-words text-xs font-semibold text-[#f7f8fb]">
                             {idx + 1}. {item.lesson_title}
                           </span>
                         </div>
                       </div>
 
                       {item.error && (
-                        <p className="mt-1.5 text-[11px] text-[#e29797]">
+                        <p className="mt-1.5 text-[11px] text-[#fca5a5]">
                           错误：{item.error}
                         </p>
                       )}
@@ -381,14 +383,14 @@ export function HistoryImportModal({
                 <button
                   type="button"
                   onClick={resetWizard}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#1c1e22] text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                  className="btn-secondary flex h-10 flex-1 items-center justify-center rounded-xl text-xs font-medium transition"
                 >
                   继续导入另一段旧聊天
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#f2f3f5] text-xs font-semibold text-[#0c0d0f] transition hover:bg-white"
+                  className="btn-primary flex h-10 flex-1 items-center justify-center rounded-xl text-xs font-medium transition"
                 >
                   完成并查看知识库
                 </button>
@@ -398,29 +400,29 @@ export function HistoryImportModal({
             /* Two-Step Import Wizard */
             <div className="space-y-5">
               {/* STEP 1 */}
-              <div className="rounded-xl bg-[#0c0d0f] p-4">
+              <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#d99b43]">
+                      <span className="inline-flex items-center rounded border border-[#6e85ff]/30 bg-[#5e72eb]/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#8ba0ff]">
                         01
                       </span>
-                      <h3 className="text-xs font-semibold text-[#f2f3f5] sm:text-sm">
+                      <h3 className="text-xs font-semibold text-[#f7f8fb] sm:text-sm">
                         复制历史课程提纯提示词
                       </h3>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
-                      发到之前的<span className="text-[#d1d5db]">旧 Gemini 聊天</span>里，让 AI 一次性把学过的多节课拆成标准 JSON 数组卡片。
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#9aa3b5]">
+                      发到之前的<span className="text-[#e2e6f0]">旧 Gemini 聊天</span>里，让 AI 一次性把学过的多节课拆成标准 JSON 数组卡片。
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => void handleCopyPrompt()}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition ${
                       copiedPrompt
-                        ? 'bg-[#d99b43] text-[#0c0d0f]'
-                        : 'bg-[#f2f3f5] text-[#0c0d0f] hover:bg-white'
+                        ? 'btn-secondary border-[#6e85ff]/40 text-[#b4c4ff]'
+                        : 'btn-primary'
                     }`}
                   >
                     {copiedPrompt ? (
@@ -441,7 +443,7 @@ export function HistoryImportModal({
                   <button
                     type="button"
                     onClick={() => setShowPromptPreview((prev) => !prev)}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#8a8f98] transition hover:text-[#f2f3f5]"
+                    className="inline-flex items-center gap-1 text-[11px] text-[#9aa3b5] transition hover:text-[#f7f8fb]"
                   >
                     {showPromptPreview ? (
                       <ChevronUp className="h-3.5 w-3.5" />
@@ -454,7 +456,7 @@ export function HistoryImportModal({
                   </button>
 
                   {showPromptPreview && (
-                    <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#141518] p-3 font-mono text-[11px] leading-relaxed text-[#a1a6b0]">
+                    <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/[0.06] bg-white/[0.03] p-3 font-mono text-[11px] leading-relaxed text-[#9aa3b5]">
                       {HISTORICAL_CODING_EXTRACT_PROMPT}
                     </pre>
                   )}
@@ -465,10 +467,10 @@ export function HistoryImportModal({
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#d99b43]">
+                    <span className="inline-flex items-center rounded border border-[#6e85ff]/30 bg-[#5e72eb]/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#8ba0ff]">
                       02
                     </span>
-                    <h3 className="text-xs font-semibold text-[#f2f3f5] sm:text-sm">
+                    <h3 className="text-xs font-semibold text-[#f7f8fb] sm:text-sm">
                       粘贴 AI 吐出的 JSON（支持数组或单条对象）
                     </h3>
                   </div>
@@ -478,7 +480,7 @@ export function HistoryImportModal({
                       <button
                         type="button"
                         onClick={() => handleRawTextChange('')}
-                        className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1c1e22] px-2 text-[11px] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                        className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-[#9aa3b5] transition"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>清空</span>
@@ -487,9 +489,9 @@ export function HistoryImportModal({
                     <button
                       type="button"
                       onClick={() => void handlePasteClipboard()}
-                      className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1c1e22] px-2.5 text-[11px] font-medium text-[#e4e6eb] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                      className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition"
                     >
-                      <ClipboardPaste className="h-3 w-3 text-[#8a8f98]" />
+                      <ClipboardPaste className="h-3 w-3 text-[#9aa3b5]" />
                       <span>一键粘贴</span>
                     </button>
                   </div>
@@ -502,36 +504,36 @@ export function HistoryImportModal({
                   placeholder={
                     '把旧 Gemini 对话输出的 ```json [ { "lesson_title": "...", ... } ] ``` 整段粘贴到这里，系统会自动剥离围栏并实时预览每条知识点'
                   }
-                  className="w-full rounded-xl bg-[#0c0d0f] p-3 font-mono text-xs leading-relaxed text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+                  className="input-obsidian w-full rounded-xl p-3 font-mono text-xs leading-relaxed placeholder:text-[#646e82]"
                 />
 
                 {/* Real-time Parse Feedback */}
                 {parsedPreview && !parsedPreview.ok && (
-                  <div className="flex items-start gap-2 rounded-xl bg-[#d97777]/12 px-3 py-2.5 text-xs text-[#e29797]">
+                  <div className="flex items-start gap-2 rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2.5 text-xs text-[#fca5a5]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{parsedPreview.error}</span>
                   </div>
                 )}
 
                 {parsedPreview && parsedPreview.ok && (
-                  <div className="space-y-2.5 rounded-xl bg-[#0c0d0f] p-3.5">
+                  <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#f2f3f5]">
-                        <CheckCircle2 className="h-4 w-4 text-[#d99b43]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#f7f8fb]">
+                        <CheckCircle2 className="h-4 w-4 text-[#8ba0ff]" />
                         已解析出 {parsedPreview.items.length} 条课程知识点
                         {excludedIndices.size > 0 && (
-                          <span className="font-normal text-[#8a8f98]">
+                          <span className="font-normal text-[#9aa3b5]">
                             （本次将同步 {activeItems.length} 条）
                           </span>
                         )}
                       </span>
-                      <span className="text-xs font-medium tabular-nums text-[#d99b43]">
+                      <span className="text-xs font-medium tabular-nums text-[#8ba0ff]">
                         预计 +{activeItems.length * 15} XP
                       </span>
                     </div>
 
                     {parsedPreview.invalidItems.length > 0 && (
-                      <div className="rounded-lg bg-[#d99b43]/12 px-2.5 py-1.5 text-[11px] text-[#d99b43]">
+                      <div className="rounded-lg border border-[#5e72eb]/25 bg-[#5e72eb]/[0.1] px-2.5 py-1.5 text-[11px] text-[#b4c4ff]">
                         注意：有 {parsedPreview.invalidItems.length} 条记录格式不完整已自动略过（
                         {parsedPreview.invalidItems[0]?.error}）。
                       </div>
@@ -544,31 +546,31 @@ export function HistoryImportModal({
                         return (
                           <div
                             key={`${item.lesson_title}-${idx}`}
-                            className={`rounded-lg bg-[#141518] p-2.5 transition ${
+                            className={`rounded-xl border border-white/[0.05] bg-white/[0.03] p-2.5 transition ${
                               excluded ? 'opacity-45' : ''
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-semibold tabular-nums text-[#6c727f]">
+                                  <span className="text-[10px] font-semibold tabular-nums text-[#646e82]">
                                     #{idx + 1}
                                   </span>
-                                  <p className="truncate text-xs font-semibold text-[#f2f3f5]">
+                                  <p className="truncate text-xs font-semibold text-[#f7f8fb]">
                                     {item.lesson_title}
                                   </p>
                                 </div>
-                                <p className="mt-1 line-clamp-1 text-[11px] text-[#8a8f98]">
+                                <p className="mt-1 line-clamp-1 text-[11px] text-[#9aa3b5]">
                                   {item.loot_summary}
                                 </p>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                                  <span className="rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#a1a6b0]">
+                                  <span className="rounded border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-[10px] tabular-nums text-[#9aa3b5]">
                                     {item.takeaways.length} 条结论
                                   </span>
                                   {item.tags.slice(0, 4).map((tag) => (
                                     <span
                                       key={tag}
-                                      className="rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] text-[#8a8f98]"
+                                      className="rounded border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#9aa3b5]"
                                     >
                                       #{tag}
                                     </span>
@@ -579,7 +581,7 @@ export function HistoryImportModal({
                               <button
                                 type="button"
                                 onClick={() => toggleExcludeItem(idx)}
-                                className="shrink-0 rounded-md bg-[#1c1e22] px-2 py-1 text-[10px] text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                                className="btn-secondary shrink-0 rounded-md px-2 py-1 text-[10px] transition"
                               >
                                 {excluded ? '恢复' : '移除'}
                               </button>
@@ -592,19 +594,19 @@ export function HistoryImportModal({
                 )}
 
                 {/* Sync to Roadmap Option */}
-                <div className="rounded-xl bg-[#0c0d0f] p-3.5">
+                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3.5">
                   <label className="flex cursor-pointer items-start gap-2.5">
                     <input
                       type="checkbox"
                       checked={syncToRoadmap}
                       onChange={(e) => setSyncToRoadmap(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded accent-[#d99b43]"
+                      className="mt-0.5 h-4 w-4 rounded accent-[#5e72eb]"
                     />
                     <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-[#f2f3f5]">
+                      <span className="block text-xs font-semibold text-[#f7f8fb]">
                         同步生成路线图已完成节点
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-[#8a8f98]">
+                      <span className="mt-0.5 block text-[11px] text-[#9aa3b5]">
                         勾选后将在「可视化通关路线图」中自动插入或点亮对应的已通关节点，补齐历史学习进度。
                       </span>
                     </div>
@@ -612,7 +614,7 @@ export function HistoryImportModal({
 
                   {syncToRoadmap && (
                     <div className="mt-2.5 pl-6">
-                      <label className="mb-1 block text-[11px] text-[#6c727f]">
+                      <label className="mb-1 block text-[11px] text-[#646e82]">
                         归入路线图阶段名称（同名现有节点会自动点亮不重复创建）
                       </label>
                       <input
@@ -620,14 +622,14 @@ export function HistoryImportModal({
                         value={roadmapPhase}
                         onChange={(e) => setRoadmapPhase(e.target.value)}
                         placeholder="历史补录 · 已掌握"
-                        className="h-8 w-full rounded-lg bg-[#141518] px-2.5 text-xs text-[#f2f3f5] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none sm:max-w-xs"
+                        className="input-obsidian h-8 w-full rounded-lg px-2.5 text-xs sm:max-w-xs"
                       />
                     </div>
                   )}
                 </div>
 
                 {submitError && (
-                  <div className="rounded-xl bg-[#d97777]/12 px-3 py-2 text-xs text-[#e29797]">
+                  <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
                     {submitError}
                   </div>
                 )}
@@ -637,7 +639,7 @@ export function HistoryImportModal({
                   type="button"
                   disabled={submitting || activeItems.length === 0}
                   onClick={() => void handleSyncSubmit()}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#f2f3f5] text-sm font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting ? (
                     <>

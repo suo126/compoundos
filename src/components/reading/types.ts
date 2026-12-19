@@ -92,15 +92,15 @@ export const BOOK_STATUS_META: Record<
 > = {
   reading: {
     label: '在读',
-    badgeClass: 'bg-[#d99b43]/14 text-[#e3b162]',
+    badgeClass: 'bg-[#5e72eb]/16 text-[#a5b4fc]',
   },
   finished: {
     label: '已完读',
-    badgeClass: 'bg-[#1c1e22] text-[#84be9b]',
+    badgeClass: 'bg-[#34d399]/14 text-[#6ee7b7]',
   },
   wishlist: {
     label: '想读',
-    badgeClass: 'bg-[#1c1e22] text-[#8a8f98]',
+    badgeClass: 'bg-white/[0.06] text-[#9aa3b5]',
   },
 };
 
@@ -116,20 +116,20 @@ export const INBOX_SOURCE_META: Record<
   book: {
     label: '书籍',
     placeholderTitle: '选填书名（如：思考，快与慢）',
-    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
-    badgeClass: 'bg-[#1c1e22] text-[#dfb068]',
+    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeClass: 'bg-white/[0.06] text-[#7dd3fc]',
   },
   tweet: {
     label: '推文',
     placeholderTitle: '选填作者或主题（如：@naval / 复利）',
-    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
-    badgeClass: 'bg-[#1c1e22] text-[#8cb0cf]',
+    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeClass: 'bg-white/[0.06] text-[#93c5fd]',
   },
   idea: {
     label: '灵感',
     placeholderTitle: '选填灵感主题（如：决策偏误）',
-    pillActiveClass: 'bg-[#1c1e22] text-[#f2f3f5]',
-    badgeClass: 'bg-[#1c1e22] text-[#c9959e]',
+    pillActiveClass: 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeClass: 'bg-white/[0.06] text-[#c4b5fd]',
   },
 };
 

@@ -447,45 +447,46 @@ export function FitnessTab({
   return (
     <div className="min-w-0 space-y-4">
       {/* ================================================================== */}
-      {/* TOP BAR: Today Split Selector + 7-Day Split Strip                  */}
+      {/* ================================================================== */}
+      {/* OPEN EDITORIAL HEADER: Split Selector + Compact 7-Day Rotation     */}
       {/* ================================================================== */}
       <section
         aria-label="今日训练分化选择"
-        className="surface-card rounded-xl p-4 sm:p-5"
+        className="border-b border-white/[0.06] pb-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[#6fb38a]" />
-              <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5] sm:text-lg">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399]" />
+              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#f7f8fb]">
                 体能健身
               </h1>
               {isFitnessLit ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#d99b43]">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8ba0ff]">
                   <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                   {todayTotalSets > 0 ? `${todayTotalSets} 组 · 已完成` : '今日已完成'}
                 </span>
               ) : (
-                <span className="text-xs text-[#6c727f]">记 1 组即达标</span>
+                <span className="text-xs text-[#646e82]">记 1 组即达标</span>
               )}
               {todayPrCount > 0 && (
-                <span className="rounded bg-[#d99b43]/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#e3b162]">
+                <span className="rounded bg-[#5e72eb]/18 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#a5b4fc]">
                   {todayPrCount} PR
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {/* Scheme Switch */}
-            <div className="inline-flex rounded-lg bg-[#0c0d0f] p-0.5">
+            <div className="inline-flex rounded-lg border border-white/[0.07] bg-white/[0.03] p-0.5">
               <button
                 type="button"
                 onClick={() => setSplitScheme('bro4')}
                 className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
                   splitScheme === 'bro4'
-                    ? 'bg-[#1c1e22] text-[#f2f3f5]'
-                    : 'text-[#6c727f] hover:text-[#d4d7de]'
+                    ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[#7b859a] hover:text-[#e2e6f0]'
                 }`}
               >
                 四分化
@@ -495,8 +496,8 @@ export function FitnessTab({
                 onClick={() => setSplitScheme('ppl')}
                 className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
                   splitScheme === 'ppl'
-                    ? 'bg-[#1c1e22] text-[#f2f3f5]'
-                    : 'text-[#6c727f] hover:text-[#d4d7de]'
+                    ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[#7b859a] hover:text-[#e2e6f0]'
                 }`}
               >
                 推拉腿
@@ -508,7 +509,7 @@ export function FitnessTab({
               onClick={() => onOpenCheckout('fitness')}
               title="10 秒健身快记"
               aria-label="10 秒健身快记"
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-95"
+              className="btn-secondary flex h-9 w-9 items-center justify-center rounded-lg transition active:scale-95"
             >
               <ReceiptText className="h-4 w-4" />
             </button>
@@ -522,7 +523,7 @@ export function FitnessTab({
               disabled={refreshing}
               title="刷新健身数据"
               aria-label="刷新健身数据"
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-95 disabled:opacity-50"
+              className="btn-secondary flex h-9 w-9 items-center justify-center rounded-lg transition active:scale-95 disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}
@@ -531,8 +532,8 @@ export function FitnessTab({
           </div>
         </div>
 
-        {/* 4 Split Selector Tiles */}
-        <div className="mt-3.5 grid grid-cols-4 gap-2">
+        {/* Unified 4-Split Glass Segmented Bar */}
+        <div className="surface-glass mt-4 grid grid-cols-4 gap-1.5 rounded-xl p-1.5">
           {activeSchemeSplits.map((splitKey) => {
             const meta = SPLIT_META[splitKey];
             const isSelected = selectedSplit === splitKey;
@@ -543,10 +544,10 @@ export function FitnessTab({
                 disabled={savingSplit}
                 onClick={() => void handleSelectSplit(splitKey)}
                 aria-pressed={isSelected}
-                className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-2 transition active:scale-[0.98] ${
+                className={`flex min-h-[46px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition active:scale-[0.98] ${
                   isSelected
-                    ? 'bg-[#252830] text-[#f2f3f5] ring-1 ring-[#d99b43]/50'
-                    : 'bg-[#1c1e22] text-[#8a8f98] hover:bg-[#24272e] hover:text-[#f2f3f5]'
+                    ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'border border-transparent text-[#8e97aa] hover:bg-white/[0.04] hover:text-[#f7f8fb]'
                 }`}
               >
                 <span className="text-sm font-semibold tracking-tight">
@@ -554,7 +555,7 @@ export function FitnessTab({
                 </span>
                 <span
                   className={`mt-0.5 hidden truncate text-[10px] sm:block ${
-                    isSelected ? 'text-[#a1a6b0]' : 'text-[#6c727f]'
+                    isSelected ? 'text-[#a5b4fc]' : 'text-[#646e82]'
                   }`}
                 >
                   {meta.exercises[0]}
@@ -564,12 +565,12 @@ export function FitnessTab({
           })}
         </div>
 
-        {/* 7-Day Split Rotation Strip */}
+        {/* Compact Inline 7-Day Split Rotation Strip */}
         {overview && overview.recent_splits_7d.length > 0 && (
-          <div className="mt-3.5 border-t border-white/[0.06] pt-3">
+          <div className="mt-4">
             <div className="mb-2 flex items-center justify-between text-[11px]">
-              <span className="text-[#8a8f98]">近 7 天分化轮换</span>
-              <span className="text-[#5c616b]">避免连练同肌群</span>
+              <span className="text-[#8e97aa]">近 7 天分化轮换</span>
+              <span className="text-[#525b6e]">避免连练同肌群</span>
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {overview.recent_splits_7d.map((day) => {
@@ -589,22 +590,22 @@ export function FitnessTab({
                     }`}
                     className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-center ${
                       isToday
-                        ? 'bg-[#1c1e22] ring-1 ring-[#d99b43]/50'
+                        ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/12'
                         : hasSplit
-                          ? 'bg-[#1c1e22]/75'
-                          : 'bg-[#0c0d0f]/60'
+                          ? 'border border-white/[0.06] bg-white/[0.03]'
+                          : 'border border-white/[0.04] bg-white/[0.015]'
                     }`}
                   >
-                    <span className="text-[10px] text-[#6c727f]">
+                    <span className="text-[10px] text-[#646e82]">
                       {isToday ? '今' : formatShortWeekday(day.date)}
                     </span>
                     <span
                       className={`mt-0.5 text-xs font-semibold ${
                         hasSplit
                           ? isToday
-                            ? 'text-[#f2f3f5]'
-                            : 'text-[#d4d7de]'
-                          : 'text-[#5c616b]'
+                            ? 'text-[#f7f8fb]'
+                            : 'text-[#dce1ec]'
+                          : 'text-[#525b6e]'
                       }`}
                     >
                       {splitLabel}
@@ -612,7 +613,7 @@ export function FitnessTab({
                     {day.has_pr && (
                       <span
                         aria-label="当日破 PR"
-                        className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d99b43]"
+                        className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#8ba0ff] shadow-[0_0_6px_rgba(139,160,255,0.75)]"
                       />
                     )}
                   </div>
@@ -625,14 +626,14 @@ export function FitnessTab({
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl bg-[#d99b43]/10 px-4 py-3 text-xs text-[#e3b162]">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#6e85ff]/25 bg-[#5e72eb]/10 px-4 py-3 text-xs text-[#c7d2fe]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#8ba0ff]" />
           <span>{overview.warning}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#d97777]/10 px-4 py-3 text-xs text-[#e29797]">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#f87171]/25 bg-[#f87171]/10 px-4 py-3 text-xs text-[#fca5a5]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -640,19 +641,17 @@ export function FitnessTab({
           <button
             type="button"
             onClick={() => void fetchOverview(false)}
-            className="h-8 shrink-0 rounded-lg bg-[#d97777]/20 px-3 font-medium text-[#f2f3f5]"
+            className="h-8 shrink-0 rounded-lg bg-[#f87171]/20 px-3 font-medium text-white"
           >
             重试
           </button>
         </div>
       )}
 
-      {/* Main Balanced 2-Column Cockpit:
-          Mobile order: 1. RestTimer -> 2. LiftPRLogger -> 3. BodyAndSupps
-          Desktop (lg+): Row 1 is max-content (RestTimer hugs exact height) and Row 2 is 1fr
-          (BodyAndSupps sits cleanly 16px directly beneath RestTimer — ZERO empty void!). */}
+      {/* Main Balanced 2-Column Studio:
+          Desktop (lg+): Row 1 max-content (RestTimer) + Row 2 1fr (BodyAndSupps) beside LiftPRLogger */}
       {loading && !overview ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
           <div ref={restSectionRef} className="lg:col-span-5">
             <RestTimerCard
               externalTrigger={restTrigger}
@@ -662,12 +661,12 @@ export function FitnessTab({
             />
           </div>
           <div className="space-y-4 lg:col-span-7">
-            <div className="h-72 animate-pulse rounded-xl bg-[#141518]" />
-            <div className="h-44 animate-pulse rounded-xl bg-[#141518]" />
+            <div className="h-72 animate-pulse rounded-2xl bg-white/[0.04]" />
+            <div className="h-44 animate-pulse rounded-2xl bg-white/[0.03]" />
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start">
           <div
             ref={restSectionRef}
             className="lg:col-span-5 lg:col-start-1 lg:row-start-1"

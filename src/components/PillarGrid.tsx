@@ -217,7 +217,7 @@ export function PillarGrid({
     <section aria-label="四大复利支柱">
       {/* Section Header + Prompt Shortcuts */}
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5] sm:text-[15px]">
+        <h2 className="text-sm font-semibold tracking-tight text-[#f7f8fb] sm:text-[15px]">
           四大核心支柱
         </h2>
 
@@ -225,12 +225,12 @@ export function PillarGrid({
           <button
             type="button"
             onClick={() => void handleCopyStandalonePrompt('tweet')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#141518] px-2.5 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#1c1e22] hover:text-[#f2f3f5]"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
           >
             {copiedKey === 'tweet' ? (
-              <Check className="h-3.5 w-3.5 text-[#d99b43]" />
+              <Check className="h-3.5 w-3.5 text-[#8ba0ff]" />
             ) : (
-              <Wand2 className="h-3.5 w-3.5 text-[#6c727f]" />
+              <Wand2 className="h-3.5 w-3.5 text-[#7b859a]" />
             )}
             <span>推文提纯词</span>
           </button>
@@ -238,12 +238,12 @@ export function PillarGrid({
           <button
             type="button"
             onClick={() => void handleCopyStandalonePrompt('checkout_only')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#141518] px-2.5 text-xs font-medium text-[#a1a6b0] transition hover:bg-[#1c1e22] hover:text-[#f2f3f5]"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition"
           >
             {copiedKey === 'checkout_only' ? (
-              <Check className="h-3.5 w-3.5 text-[#d99b43]" />
+              <Check className="h-3.5 w-3.5 text-[#8ba0ff]" />
             ) : (
-              <Copy className="h-3.5 w-3.5 text-[#6c727f]" />
+              <Copy className="h-3.5 w-3.5 text-[#7b859a]" />
             )}
             <span>独立结账指令</span>
           </button>
@@ -251,7 +251,7 @@ export function PillarGrid({
       </div>
 
       {/* 4 Pillar Cards Grid */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         {CORE_PILLAR_ORDER.map((pillarKey) => {
           const meta = PILLAR_META[pillarKey];
           const progress = dashboard.pillars[pillarKey];
@@ -266,8 +266,8 @@ export function PillarGrid({
           return (
             <article
               key={pillarKey}
-              className={`surface-card relative flex flex-col justify-between rounded-xl p-4 transition-colors sm:p-5 ${
-                isActiveFocus ? 'ring-1 ring-[#d99b43]/45' : ''
+              className={`surface-glass relative flex flex-col justify-between rounded-2xl p-4 transition sm:p-5 ${
+                isActiveFocus ? 'ring-1 ring-[#6e85ff]/45' : ''
               }`}
             >
               {/* Card Header */}
@@ -278,22 +278,22 @@ export function PillarGrid({
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
                       />
-                      <h3 className="truncate text-sm font-semibold text-[#f2f3f5]">
+                      <h3 className="truncate text-sm font-semibold text-[#f7f8fb]">
                         {meta.label}
                       </h3>
                       {metric.completed && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#d99b43]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#8ba0ff]">
                           <Check className="h-3 w-3 stroke-[2.5]" />
                           已达成
                         </span>
                       )}
                       {isActiveFocus && !metric.completed && (
-                        <span className="text-[11px] font-medium text-[#d99b43]">
+                        <span className="text-[11px] font-medium text-[#7dd3fc]">
                           专注中
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 truncate text-[11px] text-[#6c727f]">
+                    <p className="mt-1 truncate text-[11px] text-[#646e82]">
                       {meta.description}
                     </p>
                   </div>
@@ -307,7 +307,7 @@ export function PillarGrid({
                           ? `打开背单词网站：${dashboard.english_site_url}`
                           : '点击前往设置配置背单词网站 URL'
                       }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#1c1e22] px-2 py-1 text-[11px] font-medium text-[#a1a6b0] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                      className="btn-secondary inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition"
                     >
                       <span>刷词</span>
                       <ExternalLink className="h-3 w-3" />
@@ -315,27 +315,27 @@ export function PillarGrid({
                   )}
                 </div>
 
-                {/* Core Metric + Slim Single-Accent Progress Bar */}
+                {/* Core Metric + Slim Indigo-Sky Progress Bar */}
                 <div className="mt-4">
                   <div className="mb-2 flex items-baseline justify-between gap-2 tabular-nums">
                     <div>
-                      <span className="text-2xl font-semibold tracking-tight text-[#f2f3f5]">
+                      <span className="text-2xl font-semibold tracking-tight text-[#f7f8fb]">
                         {metric.primaryValue}
                       </span>
                       {metric.primaryUnit && (
-                        <span className="ml-0.5 text-xs text-[#6c727f]">
+                        <span className="ml-0.5 text-xs text-[#646e82]">
                           {metric.primaryUnit}
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-[#8a8f98]">
+                    <span className="text-xs text-[#8e97aa]">
                       {metric.secondaryText}
                     </span>
                   </div>
 
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#1c1e22]">
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
                     <div
-                      className="h-full rounded-full bg-[#d99b43] transition-all duration-500"
+                      className="progress-fill h-full rounded-full transition-all duration-500"
                       style={{ width: `${metric.barPercent}%` }}
                     />
                   </div>
@@ -347,7 +347,7 @@ export function PillarGrid({
                 <button
                   type="button"
                   onClick={() => onStartFocus(pillarKey)}
-                  className="flex h-9 items-center justify-center gap-1 rounded-lg bg-[#f2f3f5] px-2 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98]"
+                  className="btn-primary flex h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition active:scale-[0.98]"
                 >
                   <Play className="h-3 w-3 shrink-0 fill-current" />
                   <span className="truncate">专注</span>
@@ -358,14 +358,14 @@ export function PillarGrid({
                   disabled={pillarKey === 'english' && copyingEnglish}
                   onClick={() => void handleCopyPillarPrompt(pillarKey)}
                   title={meta.promptActionLabel}
-                  className="flex h-9 items-center justify-center gap-1 rounded-lg bg-[#1c1e22] px-2 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98] disabled:opacity-50"
+                  className="btn-secondary flex h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50"
                 >
                   {pillarKey === 'english' && copyingEnglish ? (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                   ) : isCopied ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#d99b43]" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#8ba0ff]" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+                    <Copy className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
                   )}
                   <span className="truncate">{isCopied ? '已复制' : '提示词'}</span>
                 </button>
@@ -378,9 +378,9 @@ export function PillarGrid({
                       pillarKey === 'fitness' ? 'quick_loot' : 'gemini_json',
                     )
                   }
-                  className="flex h-9 items-center justify-center gap-1 rounded-lg bg-[#1c1e22] px-2 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98]"
+                  className="btn-secondary flex h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium transition active:scale-[0.98]"
                 >
-                  <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+                  <ReceiptText className="h-3.5 w-3.5 shrink-0 text-[#7b859a]" />
                   <span className="truncate">结账</span>
                 </button>
               </div>
@@ -391,24 +391,24 @@ export function PillarGrid({
                   <button
                     type="button"
                     onClick={() => setVocabPanelOpen((v) => !v)}
-                    className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs text-[#8a8f98] transition hover:text-[#f2f3f5]"
+                    className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs text-[#8e97aa] transition hover:text-[#f7f8fb]"
                   >
                     <span className="flex items-center gap-2">
-                      <Upload className="h-3.5 w-3.5 text-[#6c727f]" />
+                      <Upload className="h-3.5 w-3.5 text-[#646e82]" />
                       <span>快速导入生词</span>
-                      <span className="text-[11px] tabular-nums text-[#6c727f]">
+                      <span className="font-mono text-[11px] tabular-nums text-[#646e82]">
                         待练 {dashboard.pending_vocab_count}
                       </span>
                     </span>
                     {vocabPanelOpen ? (
-                      <ChevronUp className="h-3.5 w-3.5 text-[#6c727f]" />
+                      <ChevronUp className="h-3.5 w-3.5 text-[#646e82]" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5 text-[#6c727f]" />
+                      <ChevronDown className="h-3.5 w-3.5 text-[#646e82]" />
                     )}
                   </button>
 
                   {vocabPanelOpen && (
-                    <div className="mt-2 space-y-2.5 rounded-lg bg-[#0c0d0f]/75 p-3">
+                    <div className="mt-2 space-y-2.5 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3">
                       <form onSubmit={handleImportVocab} className="space-y-2">
                         <textarea
                           rows={3}
@@ -417,16 +417,16 @@ export function PillarGrid({
                           placeholder={
                             '每行一个生词或 CSV，例如：\nubiquitous - 无处不在的\nleverage'
                           }
-                          className="w-full resize-none rounded-lg bg-[#141518] px-2.5 py-2 font-mono text-xs text-[#f2f3f5] placeholder:text-[#5c616b] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
+                          className="input-obsidian w-full resize-none rounded-lg px-2.5 py-2 font-mono text-xs placeholder:text-[#525b6e]"
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[#6c727f]">
+                          <span className="text-[11px] text-[#646e82]">
                             复制英语提示词时自动注入
                           </span>
                           <button
                             type="submit"
                             disabled={importingVocab || !vocabInput.trim()}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#f2f3f5] px-3 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                            className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {importingVocab ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -445,20 +445,20 @@ export function PillarGrid({
                               <span
                                 key={v.id}
                                 title={v.note ?? undefined}
-                                className="inline-flex max-w-full items-center gap-1 rounded-md bg-[#1c1e22] px-2 py-0.5 text-[11px] text-[#d4d7de]"
+                                className="inline-flex max-w-full items-center gap-1 rounded-md bg-white/[0.05] px-2 py-0.5 text-[11px] text-[#dce1ec]"
                               >
                                 <span className="truncate font-medium">
                                   {v.word}
                                 </span>
                                 {v.note && (
-                                  <span className="truncate text-[10px] text-[#6c727f]">
+                                  <span className="truncate text-[10px] text-[#646e82]">
                                     {v.note}
                                   </span>
                                 )}
                               </span>
                             ))}
                             {pendingVocab.length > 8 && (
-                              <span className="rounded-md bg-[#1c1e22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#6c727f]">
+                              <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#646e82]">
                                 +{pendingVocab.length - 8}
                               </span>
                             )}

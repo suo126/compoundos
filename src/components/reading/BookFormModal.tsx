@@ -209,23 +209,23 @@ export function BookFormModal({
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? '编辑书籍信息' : '添加在读书籍'}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl ring-1 ring-white/[0.08] sm:rounded-xl">
+      <div className="surface-elevated flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#a1a6b0]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa3b5]">
               <BookPlus className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-base">
+              <h2 className="text-sm font-semibold text-[#f7f8fb] sm:text-base">
                 {isEdit ? '编辑书籍信息' : '添加在读书'}
               </h2>
-              <p className="text-[11px] text-[#8a8f98]">
+              <p className="text-[11px] text-[#9aa3b5]">
                 {isEdit
                   ? '调整书名、总页数或书架状态'
                   : '加入书架后，随时拖动进度条 2 秒打卡'}
@@ -237,7 +237,7 @@ export function BookFormModal({
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1c1e22] text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -251,9 +251,9 @@ export function BookFormModal({
           <div>
             <label
               htmlFor="book-title-input"
-              className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
+              className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
             >
-              书名 <span className="text-[#d99b43]">*</span>
+              书名 <span className="text-[#8ba0ff]">*</span>
             </label>
             <input
               id="book-title-input"
@@ -263,7 +263,7 @@ export function BookFormModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例如：穷查理宝典 / 思考，快与慢"
-              className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-sm text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+              className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
             />
           </div>
 
@@ -271,7 +271,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-author-input"
-                className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
+                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
               >
                 作者（选填）
               </label>
@@ -281,14 +281,14 @@ export function BookFormModal({
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="例如：查理·芒格"
-                className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-sm text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="book-category-input"
-                className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
+                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
               >
                 领域分类（选填）
               </label>
@@ -298,7 +298,7 @@ export function BookFormModal({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="例如：心理学 / 投资学"
-                className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-sm text-[#f2f3f5] placeholder:text-[#6c727f] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm placeholder:text-[#646e82]"
               />
             </div>
           </div>
@@ -312,10 +312,10 @@ export function BookFormModal({
                   key={preset}
                   type="button"
                   onClick={() => setCategory(active ? '' : preset)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
                     active
-                      ? 'bg-[#f2f3f5] text-[#0c0d0f]'
-                      : 'bg-[#1c1e22] text-[#8a8f98] hover:bg-[#252830] hover:text-[#f2f3f5]'
+                      ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 text-[#f7f8fb]'
+                      : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                   }`}
                 >
                   {preset}
@@ -330,11 +330,11 @@ export function BookFormModal({
               <div className="mb-1.5 flex items-center justify-between">
                 <label
                   htmlFor="book-total-pages-input"
-                  className="text-xs font-medium text-[#d1d5db]"
+                  className="text-xs font-medium text-[#e2e6f0]"
                 >
                   总页数
                 </label>
-                <span className="text-[10px] text-[#6c727f]">
+                <span className="text-[10px] text-[#646e82]">
                   电子书可填 100
                 </span>
               </div>
@@ -345,7 +345,7 @@ export function BookFormModal({
                 max={20000}
                 value={totalPages}
                 onChange={(e) => setTotalPages(e.target.value)}
-                className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-sm tabular-nums text-[#f2f3f5] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm tabular-nums"
               />
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {TOTAL_PAGE_PRESETS.map((p) => (
@@ -353,7 +353,7 @@ export function BookFormModal({
                     key={p}
                     type="button"
                     onClick={() => setTotalPages(String(p))}
-                    className="rounded bg-[#1c1e22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#8a8f98] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                    className="btn-secondary rounded px-1.5 py-0.5 text-[10px] tabular-nums text-[#9aa3b5] transition"
                   >
                     {p}页
                   </button>
@@ -364,7 +364,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-current-page-input"
-                className="mb-1.5 block text-xs font-medium text-[#d1d5db]"
+                className="mb-1.5 block text-xs font-medium text-[#e2e6f0]"
               >
                 当前已读页数
               </label>
@@ -375,14 +375,14 @@ export function BookFormModal({
                 max={20000}
                 value={currentPage}
                 onChange={(e) => setCurrentPage(e.target.value)}
-                className="h-10 w-full rounded-lg bg-[#0c0d0f] px-3 text-sm tabular-nums text-[#f2f3f5] ring-1 ring-white/[0.06] focus:ring-[#d99b43]/50 focus:outline-none"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-sm tabular-nums"
               />
             </div>
           </div>
 
           {/* Shelf Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#d1d5db]">
+            <label className="mb-1.5 block text-xs font-medium text-[#e2e6f0]">
               书架状态
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -393,10 +393,10 @@ export function BookFormModal({
                     key={s}
                     type="button"
                     onClick={() => setStatus(s)}
-                    className={`flex h-9 items-center justify-center rounded-lg text-xs font-medium transition ${
+                    className={`flex h-9 items-center justify-center rounded-lg border text-xs font-medium transition ${
                       active
-                        ? 'bg-[#f2f3f5] text-[#0c0d0f]'
-                        : 'bg-[#0c0d0f] text-[#8a8f98] hover:bg-[#1c1e22] hover:text-[#f2f3f5]'
+                        ? 'border-[#6e85ff]/50 bg-[#5e72eb]/20 text-[#f7f8fb]'
+                        : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:bg-white/[0.06] hover:text-[#f7f8fb]'
                     }`}
                   >
                     {BOOK_STATUS_META[s].label}
@@ -407,7 +407,7 @@ export function BookFormModal({
           </div>
 
           {error && (
-            <div className="rounded-lg bg-[#d97777]/12 px-3 py-2 text-xs text-[#e29797]">
+            <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
               {error}
             </div>
           )}
@@ -419,10 +419,10 @@ export function BookFormModal({
                 type="button"
                 disabled={deleting || submitting}
                 onClick={() => void handleDelete()}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition disabled:opacity-50 ${
+                className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-50 ${
                   confirmDelete
-                    ? 'bg-[#d97777] text-[#0c0d0f]'
-                    : 'bg-[#1c1e22] text-[#8a8f98] hover:bg-[#d97777]/15 hover:text-[#e29797]'
+                    ? 'bg-[#ef4444] text-white'
+                    : 'btn-secondary text-[#9aa3b5] hover:border-[#f87171]/35 hover:bg-[#f87171]/15 hover:text-[#fca5a5]'
                 }`}
               >
                 {deleting ? (
@@ -440,14 +440,14 @@ export function BookFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#1c1e22] px-4 text-xs font-medium text-[#d1d5db] transition hover:bg-[#252830] hover:text-[#f2f3f5]"
+                className="btn-secondary inline-flex h-10 items-center justify-center rounded-xl px-4 text-xs font-medium transition"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={submitting || deleting}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#f2f3f5] px-5 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.98] disabled:opacity-50"
+                className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{isEdit ? '保存修改' : '加入书架'}</span>

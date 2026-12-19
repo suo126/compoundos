@@ -177,36 +177,36 @@ export function MultiDeckPromptBuilder({
   return (
     <section
       aria-label="跨词库实战提示词拼装器"
-      className="surface-card rounded-xl p-4 sm:p-5"
+      className="surface-glass rounded-2xl p-5"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div>
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-sm font-semibold text-[#f2f3f5]">
+            <h2 className="text-sm font-semibold text-[#f7f8fb]">
               跨词库造句提示词
             </h2>
-            <span className="text-xs tabular-nums text-[#6c727f]">
+            <span className="font-mono text-xs tabular-nums text-[#646e82]">
               {selectedDecks.length} 词库 · 抽 {drawnWords.length} 词
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-[#6c727f]">
+          <p className="mt-0.5 text-xs text-[#646e82]">
             优先抽取今日待复习词条，复制发给 Gemini 造句纠偏
           </p>
         </div>
 
         {/* Count + Due Filter Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center rounded-lg bg-[#0c0d0f] p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.07] bg-white/[0.025] p-0.5">
             {TARGET_COUNT_OPTIONS.map((num) => (
               <button
                 key={num}
                 type="button"
                 onClick={() => setTargetCount(num)}
-                className={`h-8 min-w-[40px] rounded-md px-2 text-xs font-medium tabular-nums transition ${
+                className={`h-8 min-w-[40px] rounded-md px-2 font-mono text-xs font-medium tabular-nums transition ${
                   targetCount === num
-                    ? 'bg-[#1c1e22] text-[#f2f3f5]'
-                    : 'text-[#6c727f] hover:text-[#d4d7de]'
+                    ? 'bg-white/[0.09] text-[#f7f8fb] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[#646e82] hover:text-[#e2e6f0]'
                 }`}
               >
                 {num}词
@@ -219,8 +219,8 @@ export function MultiDeckPromptBuilder({
             onClick={() => setDueOnly((v) => !v)}
             className={`h-9 rounded-lg px-3 text-xs font-medium transition ${
               dueOnly
-                ? 'bg-[#d99b43]/16 text-[#e5b363]'
-                : 'bg-[#1c1e22] text-[#a1a6b0] hover:text-[#f2f3f5]'
+                ? 'border border-[#6e85ff]/40 bg-[#5e72eb]/16 text-[#c7d2fe]'
+                : 'btn-secondary text-[#9aa3b5]'
             }`}
           >
             {dueOnly ? '仅今日待复习' : '优先待复习'}
@@ -241,18 +241,18 @@ export function MultiDeckPromptBuilder({
               role="checkbox"
               aria-checked={checked}
               onClick={() => toggleDeck(key)}
-              className={`flex h-10 items-center justify-between gap-2 rounded-lg px-3 text-left transition active:scale-[0.98] ${
+              className={`flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left transition active:scale-[0.98] ${
                 checked
-                  ? 'bg-[#1c1e22] text-[#f2f3f5]'
-                  : 'bg-[#0c0d0f]/60 text-[#6c727f] hover:bg-[#1c1e22]/60 hover:text-[#a1a6b0]'
+                  ? 'border-white/[0.1] bg-white/[0.05] text-[#f7f8fb]'
+                  : 'border-white/[0.05] bg-white/[0.015] text-[#646e82] hover:bg-white/[0.04] hover:text-[#9aa3b5]'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded transition ${
                     checked
-                      ? 'bg-[#f2f3f5] text-[#0c0d0f]'
-                      : 'bg-[#141518] ring-1 ring-white/[0.12]'
+                      ? 'bg-[#5e72eb] text-white'
+                      : 'border border-white/[0.14] bg-[#080a0f]'
                   }`}
                 >
                   {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -260,8 +260,8 @@ export function MultiDeckPromptBuilder({
                 <span className="truncate text-xs font-medium">{meta.name}</span>
               </span>
               <span
-                className={`shrink-0 text-[11px] tabular-nums ${
-                  stat.due > 0 ? 'text-[#d99b43]' : 'text-[#6c727f]'
+                className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                  stat.due > 0 ? 'text-[#8ba0ff]' : 'text-[#646e82]'
                 }`}
               >
                 {stat.due > 0 ? `${stat.due}待` : stat.total}
@@ -272,9 +272,9 @@ export function MultiDeckPromptBuilder({
       </div>
 
       {/* Drawn Words Strip */}
-      <div className="mt-3 rounded-lg bg-[#0c0d0f]/75 p-3">
+      <div className="mt-3 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-[#8a8f98]">
+          <span className="text-[11px] text-[#8e97aa]">
             本次抽取（{drawnWords.length} 词
             {dueDrawnCount > 0 ? ` · ${dueDrawnCount} 待复习` : ''}）
           </span>
@@ -282,15 +282,15 @@ export function MultiDeckPromptBuilder({
             type="button"
             disabled={cards.length === 0}
             onClick={() => setShuffleSeed((s) => s + 1)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#1c1e22] px-2.5 text-[11px] font-medium text-[#d4d7de] transition hover:bg-[#252830] active:scale-95 disabled:opacity-35"
+            className="btn-secondary inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition active:scale-95 disabled:opacity-35"
           >
-            <Shuffle className="h-3 w-3 text-[#8a8f98]" />
+            <Shuffle className="h-3 w-3 text-[#8ba0ff]" />
             <span>换一批</span>
           </button>
         </div>
 
         {drawnWords.length === 0 ? (
-          <p className="py-1.5 text-xs text-[#6c727f]">
+          <p className="py-1.5 text-xs text-[#646e82]">
             所选词库暂无可抽取词条，导入后自动抽词。
           </p>
         ) : (
@@ -301,14 +301,14 @@ export function MultiDeckPromptBuilder({
                 <span
                   key={card.id}
                   title={card.meaning ?? undefined}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-[#1c1e22] px-2.5 py-1 text-xs"
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.04] px-2.5 py-1 text-xs"
                 >
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`} />
-                  <span className="truncate font-medium text-[#f2f3f5]">
+                  <span className="truncate font-medium text-[#f7f8fb]">
                     {card.word}
                   </span>
                   {card.meaning && (
-                    <span className="max-w-[140px] truncate text-[11px] text-[#6c727f]">
+                    <span className="max-w-[140px] truncate text-[11px] text-[#7b859a]">
                       {card.meaning}
                     </span>
                   )}
@@ -325,16 +325,16 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => void handleCopyPrompt()}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#22252b] px-4 text-xs font-medium text-[#f2f3f5] ring-1 ring-white/[0.08] transition hover:bg-[#2b2f37] active:scale-[0.98] sm:w-auto"
+            className="btn-secondary inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-4 text-xs font-medium transition active:scale-[0.98] sm:w-auto"
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                <Check className="h-3.5 w-3.5 stroke-[2.5] text-[#8ba0ff]" />
                 <span>已复制，去 Gemini 造句</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5 text-[#8ba0ff]" />
                 <span>复制多词库造句提示词</span>
               </>
             )}
@@ -343,9 +343,9 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => onOpenCheckout('english')}
-            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#1c1e22] px-3.5 text-xs font-medium text-[#d4d7de] transition hover:bg-[#252830] hover:text-[#f2f3f5] active:scale-[0.98] sm:w-auto"
+            className="btn-secondary inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-[#9aa3b5] transition active:scale-[0.98] sm:w-auto"
           >
-            <ReceiptText className="h-3.5 w-3.5 text-[#8a8f98]" />
+            <ReceiptText className="h-3.5 w-3.5" />
             <span>练完结账</span>
           </button>
         </div>
@@ -353,7 +353,7 @@ export function MultiDeckPromptBuilder({
         <button
           type="button"
           onClick={() => setPreviewOpen((v) => !v)}
-          className="inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[#8a8f98] transition hover:bg-[#1c1e22] hover:text-[#f2f3f5] sm:justify-end"
+          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[#8e97aa] transition hover:bg-white/[0.05] hover:text-[#f7f8fb] sm:justify-end"
         >
           <span>{previewOpen ? '收起预览' : '预览提示词'}</span>
           {previewOpen ? (
@@ -365,7 +365,7 @@ export function MultiDeckPromptBuilder({
       </div>
 
       {previewOpen && (
-        <pre className="mt-3 max-h-60 overflow-auto rounded-lg bg-[#0c0d0f] p-3.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-[#a1a6b0]">
+        <pre className="mt-3 max-h-60 overflow-auto rounded-xl border border-white/[0.06] bg-[#080a0f] p-3.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-[#9aa3b5]">
           {builtPrompt}
         </pre>
       )}

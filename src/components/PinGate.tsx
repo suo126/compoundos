@@ -57,21 +57,21 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0d0f]/95 px-4 backdrop-blur-md">
+    <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center px-4">
       <div
         key={shakeKey}
-        className={`surface-elevated relative w-full max-w-sm rounded-xl p-6 ring-1 ring-white/[0.08] sm:p-7 ${
+        className={`surface-elevated relative w-full max-w-sm rounded-2xl p-6 sm:p-7 ${
           error ? 'animate-pin-shake' : ''
         }`}
       >
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-lg bg-[#1c1e22] text-[#d4d7de]">
+          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-[#5e72eb]/15 text-[#8ba0ff]">
             <KeyRound className="h-4 w-4" />
           </div>
-          <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5]">
+          <h1 className="text-base font-semibold tracking-tight text-[#f7f8fb]">
             解锁 CompoundOS
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#8a8f98]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#9aa3b5]">
             输入个人访问口令进入工作台
           </p>
         </div>
@@ -94,13 +94,13 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                   if (error) setError(null);
                 }}
                 placeholder="输入访问口令"
-                className="h-11 w-full rounded-lg bg-[#0c0d0f] pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] text-[#f2f3f5] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#5c616b] focus:outline-none focus:ring-1 focus:ring-[#d99b43]/50"
+                className="input-obsidian h-11 w-full rounded-xl pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#646e82]"
               />
               <button
                 type="button"
                 onClick={() => setShowPin((s) => !s)}
                 aria-label={showPin ? '隐藏口令' : '显示口令'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#6c727f] transition hover:bg-[#1c1e22] hover:text-[#d4d7de]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#646e82] transition hover:bg-white/[0.06] hover:text-[#e2e6f0]"
               >
                 {showPin ? (
                   <EyeOff className="h-4 w-4" />
@@ -111,14 +111,14 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             </div>
 
             {error && (
-              <p className="mt-2 text-xs text-[#e29797]">{error}</p>
+              <p className="mt-2 text-xs text-[#fca5a5]">{error}</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={submitting || pin.trim().length === 0}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#f2f3f5] px-4 text-xs font-semibold text-[#0c0d0f] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
+            className="btn-primary flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
           >
             {submitting ? (
               <>
