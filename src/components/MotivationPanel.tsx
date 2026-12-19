@@ -5,6 +5,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  ChevronDown,
   ExternalLink,
   Plus,
   Receipt,
@@ -28,6 +29,8 @@ import {
 interface MotivationPanelProps {
   dashboard: DashboardResponse;
   onOpenQuickLoot: () => void;
+  /** 手机端默认折叠 90 天热力图与 7 日分布，避免首屏过长；桌面端始终展开 */
+  collapsibleAnalyticsOnMobile?: boolean;
 }
 
 const HEATMAP_LEVEL_CLASSES: Record<HeatmapDay['level'], string> = {
@@ -57,7 +60,9 @@ const PILLAR_BAR_COLORS: Record<Pillar, string> = {
 export function MotivationPanel({
   dashboard,
   onOpenQuickLoot,
+  collapsibleAnalyticsOnMobile = false,
 }: MotivationPanelProps) {
+  const [mobileAnalyticsOpen, setMobileAnalyticsOpen] = useState(false);
   const {
     date,
     today_loot,
@@ -304,6 +309,40 @@ export function MotivationPanel({
         <div className="receipt-serrated-bottom h-1.5 w-full opacity-90" />
       </section>
 
+      {/* Mobile Collapsible Analytics Trigger (V2 Today Slim Mode) */}
+      {collapsibleAnalyticsOnMobile && (
+        <button
+          type="button"
+          onClick={() => setMobileAnalyticsOpen((open) => !open)}
+          aria-expanded={mobileAnalyticsOpen}
+          className="surface-card flex items-center justify-between gap-3 rounded-2xl border border-zinc-800/90 px-4 py-3 text-left transition hover:border-zinc-700 lg:hidden"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Activity className="h-4 w-4 shrink-0 text-emerald-400" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-zinc-200">
+                90 天复利热力图与 7 日投入
+              </p>
+              <p className="font-mono text-[10px] text-zinc-500">
+                活跃 {activeDays90}d · 全满贯 {perfectDays90}d · 近 7 日 {total7dMinutes}m
+              </p>
+            </div>
+          </div>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
+              mobileAnalyticsOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      )}
+
+      <div
+        className={
+          collapsibleAnalyticsOnMobile
+            ? `${mobileAnalyticsOpen ? 'flex' : 'hidden'} flex-col gap-4 lg:flex`
+            : 'flex flex-col gap-4'
+        }
+      >
       {/* ================================================================== */}
       {/* ENGINE 2A: 90-Day GitHub-Style Compound Heatmap                    */}
       {/* ================================================================== */}
@@ -544,6 +583,7 @@ export function MotivationPanel({
           ))}
         </div>
       </section>
+      </div>
     </aside>
   );
 }

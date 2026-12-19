@@ -42,6 +42,7 @@ interface CheckoutModalProps {
   open: boolean;
   initialTab: CheckoutTab;
   initialPillar: Pillar;
+  initialPresetText?: string;
   fromPomodoro?: boolean;
   pendingVocab: VocabQueueRecord[];
   onClose: () => void;
@@ -67,6 +68,7 @@ export function CheckoutModal({
   open,
   initialTab,
   initialPillar,
+  initialPresetText,
   fromPomodoro = false,
   pendingVocab,
   onClose,
@@ -74,18 +76,32 @@ export function CheckoutModal({
   onUnauthorized,
   onNotify,
 }: CheckoutModalProps) {
+  const trimmedPreset = initialPresetText?.trim() ?? '';
+  const initialGeminiParse =
+    initialTab === 'gemini_json' && trimmedPreset
+      ? parseGeminiCheckoutJson(trimmedPreset, initialPillar)
+      : null;
+
   const [tab, setTab] = useState<CheckoutTab>(initialTab);
 
   // Tab 1: Gemini JSON state
-  const [rawJson, setRawJson] = useState('');
-  const [parseError, setParseError] = useState<string | null>(null);
-  const [draftPayload, setDraftPayload] = useState<CheckoutPayload | null>(null);
+  const [rawJson, setRawJson] = useState(
+    initialTab === 'gemini_json' ? trimmedPreset : '',
+  );
+  const [parseError, setParseError] = useState<string | null>(
+    initialGeminiParse && !initialGeminiParse.ok ? initialGeminiParse.error : null,
+  );
+  const [draftPayload, setDraftPayload] = useState<CheckoutPayload | null>(
+    initialGeminiParse && initialGeminiParse.ok ? initialGeminiParse.payload : null,
+  );
   const [geminiDuration, setGeminiDuration] = useState('');
   const [selectedVocabIds, setSelectedVocabIds] = useState<string[]>([]);
 
   // Tab 2: Quick Loot state
   const [quickPillar, setQuickPillar] = useState<Pillar>(initialPillar);
-  const [quickSummary, setQuickSummary] = useState('');
+  const [quickSummary, setQuickSummary] = useState(
+    initialTab === 'quick_loot' ? trimmedPreset : '',
+  );
   const [quickTitle, setQuickTitle] = useState('');
   const [quickNotes, setQuickNotes] = useState('');
   const [quickDuration, setQuickDuration] = useState('');

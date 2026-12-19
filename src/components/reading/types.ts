@@ -1,0 +1,322 @@
+import type {
+  BookItem,
+  BookStatus,
+  DailyLogRecord,
+  Pillar,
+  ReadingInboxItem,
+  ReadingInboxSourceType,
+} from '@/types/compound';
+
+// ============================================================================
+// Reading & Thinking V2.0 Shared Domain Types (Within Allowed Boundary)
+// ============================================================================
+
+export interface MentalModelCard {
+  id: string;
+  log_date: string;
+  pillar: Extract<Pillar, 'reading' | 'thinking'>;
+  title: string;
+  /** 一句核心精髓（优先 loot_summary，兜底第一条 takeaway） */
+  essence: string;
+  takeaways: string[];
+  action_scenario: string;
+  /** 从 full_notes 提炼的反例与适用边界片段（若存在） */
+  counterexample: string | null;
+  review_question: string;
+  tags: string[];
+  source_type: string;
+  full_notes: string;
+  xp_earned: number;
+  notion_url: string | null;
+  doc_ref: string | null;
+  created_at: string;
+}
+
+export interface ReadingOverviewResponse {
+  ok: true;
+  books: BookItem[];
+  inbox: ReadingInboxItem[];
+  unprocessed_inbox_count: number;
+  processed_inbox_count: number;
+  models: MentalModelCard[];
+  configured?: boolean;
+  warning?: string | null;
+}
+
+export interface PatchBookExtendedResponse {
+  ok: true;
+  book: BookItem;
+  xp_earned?: number;
+  total_xp?: number;
+  delta_pages: number;
+  progress_percent: number;
+  just_finished: boolean;
+  grand_slam_triggered?: boolean;
+}
+
+export interface CreateReadingInboxExtendedResponse {
+  ok: true;
+  item: ReadingInboxItem;
+  xp_earned: number;
+  total_xp?: number;
+}
+
+export interface GetReadingInboxExtendedResponse {
+  ok: true;
+  items: ReadingInboxItem[];
+  unprocessed_count: number;
+  processed_count: number;
+}
+
+// ============================================================================
+// Constants & Pure Domain Helpers
+// ============================================================================
+
+export const BOOK_CATEGORY_PRESETS = [
+  '心理学',
+  '经济学',
+  '投资学',
+  '商业传记',
+  '哲学思维',
+  '技术架构',
+  '历史社科',
+  '文学经典',
+] as const;
+
+export const BOOK_STATUS_META: Record<
+  BookStatus,
+  {
+    label: string;
+    badgeClass: string;
+  }
+> = {
+  reading: {
+    label: '在读',
+    badgeClass: 'border-amber-500/30 bg-amber-500/12 text-amber-300',
+  },
+  finished: {
+    label: '已完读',
+    badgeClass: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300',
+  },
+  wishlist: {
+    label: '想读',
+    badgeClass: 'border-zinc-700 bg-zinc-800/80 text-zinc-400',
+  },
+};
+
+export const INBOX_SOURCE_META: Record<
+  ReadingInboxSourceType,
+  {
+    label: string;
+    placeholderTitle: string;
+    pillActiveClass: string;
+    badgeClass: string;
+  }
+> = {
+  book: {
+    label: '书籍',
+    placeholderTitle: '选填书名（如：思考，快与慢）',
+    pillActiveClass:
+      'border-amber-400/50 bg-amber-500/15 text-amber-200 shadow-sm',
+    badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  },
+  tweet: {
+    label: '推文',
+    placeholderTitle: '选填作者或主题（如：@naval / 复利）',
+    pillActiveClass:
+      'border-sky-400/50 bg-sky-500/15 text-sky-200 shadow-sm',
+    badgeClass: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  },
+  idea: {
+    label: '灵感',
+    placeholderTitle: '选填灵感主题（如：决策偏误）',
+    pillActiveClass:
+      'border-rose-400/50 bg-rose-500/15 text-rose-200 shadow-sm',
+    badgeClass: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  },
+};
+
+export const BOOK_PROGRESS_XP = 20;
+export const BOOK_FINISHED_BONUS_XP = 50;
+export const INBOX_CAPTURE_XP = 5;
+
+const INTERNAL_MICRO_LOG_SOURCES = new Set([
+  'book_progress',
+  'book_finished',
+  'reading_inbox_capture',
+]);
+
+/**
+ * 计算书籍阅读进度百分比：
+ * - 0 页为 0%
+ * - 达到 totalPages 为 100%
+ * - 中间页数严格落在 1%~99%，避免 499/500 误判为 100% 完读
+ */
+export function computeBookProgressPercent(
+  currentPage: number,
+  totalPages: number,
+): number {
+  const safeTotal = Math.max(1, Math.round(totalPages));
+  const safeCurrent = Math.max(0, Math.min(safeTotal, Math.round(currentPage)));
+  if (safeCurrent === 0) return 0;
+  if (safeCurrent >= safeTotal) return 100;
+  const raw = Math.round((safeCurrent / safeTotal) * 100);
+  return Math.max(1, Math.min(99, raw));
+}
+
+/**
+ * 书架排序：在读置顶 -> 想读 -> 已完读，同组内按 updated_at 倒序
+ */
+export function sortBookshelf(books: BookItem[]): BookItem[] {
+  const rank: Record<BookStatus, number> = {
+    reading: 0,
+    wishlist: 1,
+    finished: 2,
+  };
+  return [...books].sort((a, b) => {
+    const rankDiff = (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+    if (rankDiff !== 0) return rankDiff;
+    const timeA = Date.parse(a.updated_at) || 0;
+    const timeB = Date.parse(b.updated_at) || 0;
+    return timeB - timeA;
+  });
+}
+
+/**
+ * 判断一条 daily_logs 是否为系统内部微打卡（如书架推进进度日志），
+ * 以避免污染「思维模型陈列墙」。
+ */
+export function isInternalReadingMicroLog(log: DailyLogRecord): boolean {
+  if (!log.raw_payload || typeof log.raw_payload !== 'object') {
+    return false;
+  }
+  const source = (log.raw_payload as Record<string, unknown>).source;
+  return typeof source === 'string' && INTERNAL_MICRO_LOG_SOURCES.has(source);
+}
+
+/**
+ * 从 Markdown full_notes 中智能提取「反例 / 失效条件 / 适用边界」段落
+ */
+function extractCounterexampleFromNotes(fullNotes: string): string | null {
+  const trimmed = fullNotes.trim();
+  if (!trimmed) return null;
+
+  const lines = trimmed.split(/\r?\n/);
+  const headingPattern =
+    /^(?:#{1,4}\s*|\*{2}\s*|[-*•]\s*)(?:.*?(?:反例|边界|失效|局限|误区|前提|反面)).*$/;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]?.trim() ?? '';
+    if (!line) continue;
+
+    if (headingPattern.test(line)) {
+      // 如果同一行冒号后面已经有正文，直接收集同行 + 后续相关行
+      const inlineColonMatch = line.match(/[：:]\s*(.+)$/);
+      const collected: string[] = [];
+      if (inlineColonMatch && inlineColonMatch[1]) {
+        const cleanedInline = inlineColonMatch[1].replace(/\*{2}/g, '').trim();
+        if (cleanedInline.length > 4) {
+          collected.push(cleanedInline);
+        }
+      }
+
+      for (let j = i + 1; j < lines.length && collected.length < 4; j += 1) {
+        const nextLine = lines[j]?.trim() ?? '';
+        if (!nextLine) {
+          if (collected.length > 0) break;
+          continue;
+        }
+        // 遇到下一个 Markdown 标题即停止
+        if (/^#{1,4}\s+/.test(nextLine)) break;
+        collected.push(nextLine.replace(/^[-*•]\s*/, '').replace(/\*{2}/g, ''));
+      }
+
+      if (collected.length > 0) {
+        return collected.join('\n').slice(0, 420);
+      }
+    }
+  }
+
+  return null;
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean);
+}
+
+/**
+ * 将 daily_logs 记录标准化为思维模型卡片数据结构
+ */
+export function extractMentalModelFromLog(log: DailyLogRecord): MentalModelCard {
+  const raw =
+    log.raw_payload && typeof log.raw_payload === 'object'
+      ? (log.raw_payload as Record<string, unknown>)
+      : {};
+
+  const takeaways = asStringArray(raw.takeaways);
+  const actionScenario = asString(raw.action_scenario);
+  const reviewQuestion = asString(raw.review_question);
+  const fullNotes = asString(raw.full_notes);
+  const sourceType =
+    asString(raw.source_type) ||
+    (log.pillar === 'thinking' ? 'tweet' : 'reading');
+
+  const rawTags = asStringArray(raw.tags).filter(
+    (tag) => tag.toLowerCase() !== 'quick_loot',
+  );
+  const dedupedTags = [...new Set(rawTags)].slice(0, 6);
+
+  const cleanSummary = log.loot_summary?.trim() || '';
+  const essence = cleanSummary || takeaways[0] || log.title;
+  const finalTakeaways =
+    takeaways.length > 0
+      ? takeaways
+      : cleanSummary
+        ? [cleanSummary]
+        : [];
+
+  const counterexample = extractCounterexampleFromNotes(fullNotes);
+
+  return {
+    id: log.id,
+    log_date: log.log_date,
+    pillar: log.pillar === 'thinking' ? 'thinking' : 'reading',
+    title: log.title?.trim() || '未命名思维模型',
+    essence,
+    takeaways: finalTakeaways,
+    action_scenario: actionScenario,
+    counterexample,
+    review_question: reviewQuestion,
+    tags: dedupedTags,
+    source_type: sourceType,
+    full_notes: fullNotes,
+    xp_earned: log.xp_earned ?? 0,
+    notion_url: log.notion_url ?? null,
+    doc_ref: log.doc_ref ?? null,
+    created_at: log.created_at,
+  };
+}
+
+export function formatCompactTimestamp(isoStr: string): string {
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return '';
+  const now = new Date();
+  const sameDay =
+    dt.getFullYear() === now.getFullYear() &&
+    dt.getMonth() === now.getMonth() &&
+    dt.getDate() === now.getDate();
+
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  if (sameDay) {
+    return `今天 ${hh}:${mm}`;
+  }
+  return `${dt.getMonth() + 1}/${dt.getDate()} ${hh}:${mm}`;
+}

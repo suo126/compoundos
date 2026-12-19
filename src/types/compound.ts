@@ -511,3 +511,480 @@ export interface AuthResponse {
   /** 可选会话过期时间（ISO-8601） */
   expires_at?: string;
 }
+
+// ============================================================================
+// 13. CompoundOS V2.0 — 导航契约与栏目公共 Props
+// ============================================================================
+
+/** V2.0 五大一级栏目 Tab */
+export type NavTab = 'today' | 'english' | 'coding' | 'reading' | 'fitness';
+
+export const NAV_TABS: readonly NavTab[] = [
+  'today',
+  'english',
+  'coding',
+  'reading',
+  'fitness',
+] as const;
+
+/** DashboardResponse 语义别名，供 V2 栏目组件消费 */
+export type DashboardData = DashboardResponse;
+
+/** 4 个垂直切片 Tab 组件（英语/编程/阅读/健身）统一接收的顶层注入契约 */
+export interface TabCommonProps {
+  dashboard: DashboardData | null;
+  onRefresh: () => Promise<void> | void;
+  onStartFocus: (pillar: Pillar, minutes?: number) => void;
+  onOpenCheckout: (pillar: Pillar, presetText?: string) => void;
+  onToast: (msg: string, xp?: number) => void;
+}
+
+// ============================================================================
+// 14. CompoundOS V2.0 — 领域实体模型（对应 supabase/migration_v2.sql）
+// ============================================================================
+
+/** 英语多词库分组键 */
+export type VocabDeckKey = 'cet4' | 'coding' | 'tweet' | 'daily';
+
+export const VOCAB_DECK_KEYS: readonly VocabDeckKey[] = [
+  'cet4',
+  'coding',
+  'tweet',
+  'daily',
+] as const;
+
+export interface VocabCard {
+  id: string;
+  deck: VocabDeckKey;
+  word: string;
+  phonetic: string | null;
+  meaning: string | null;
+  example: string | null;
+  /** 间隔重复复习阶段（0 起步） */
+  stage: number;
+  /** 下次计划复习日期（YYYY-MM-DD） */
+  next_review_date: string;
+  /** ISO-8601 UTC 时间戳 */
+  created_at: string;
+}
+
+/** 编程路线图里程碑状态 */
+export type CodingMilestoneStatus = 'todo' | 'in_progress' | 'done';
+
+export const CODING_MILESTONE_STATUSES: readonly CodingMilestoneStatus[] = [
+  'todo',
+  'in_progress',
+  'done',
+] as const;
+
+export interface CodingMilestone {
+  id: string;
+  sort_order: number;
+  phase: string;
+  title: string;
+  description: string | null;
+  status: CodingMilestoneStatus;
+  completed_at: string | null;
+  key_takeaway: string | null;
+  notion_url: string | null;
+}
+
+/** 阅读书架状态 */
+export type BookStatus = 'reading' | 'finished' | 'wishlist';
+
+export const BOOK_STATUSES: readonly BookStatus[] = [
+  'reading',
+  'finished',
+  'wishlist',
+] as const;
+
+export interface BookItem {
+  id: string;
+  title: string;
+  author: string | null;
+  category: string | null;
+  total_pages: number;
+  current_page: number;
+  status: BookStatus;
+  updated_at: string;
+  created_at: string;
+}
+
+/** 闪记箱来源类型 */
+export type ReadingInboxSourceType = 'book' | 'tweet' | 'idea';
+
+export const READING_INBOX_SOURCE_TYPES: readonly ReadingInboxSourceType[] = [
+  'book',
+  'tweet',
+  'idea',
+] as const;
+
+export interface ReadingInboxItem {
+  id: string;
+  source_type: ReadingInboxSourceType;
+  source_title: string | null;
+  content: string;
+  processed: boolean;
+  created_at: string;
+}
+
+/** 健身训练分化部位类型 */
+export type WorkoutSplitType =
+  | 'chest'
+  | 'back'
+  | 'legs'
+  | 'shoulders_arms'
+  | 'push'
+  | 'pull'
+  | 'full';
+
+export const WORKOUT_SPLIT_TYPES: readonly WorkoutSplitType[] = [
+  'chest',
+  'back',
+  'legs',
+  'shoulders_arms',
+  'push',
+  'pull',
+  'full',
+] as const;
+
+export interface WorkoutLog {
+  id: string;
+  /** YYYY-MM-DD */
+  log_date: string;
+  split_type: WorkoutSplitType;
+  exercise_name: string;
+  weight_kg: number;
+  reps: number;
+  sets: number;
+  is_pr: boolean;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface FitnessDaily {
+  /** YYYY-MM-DD 主键 */
+  log_date: string;
+  bodyweight_kg: number | null;
+  protein_taken: boolean;
+  creatine_taken: boolean;
+  split_type: string | null;
+  updated_at: string;
+}
+
+// ============================================================================
+// 15. CompoundOS V2.0 — 各垂直切片 API Request / Response 契约
+// ============================================================================
+
+// --- 15.1 英语多词库 API（vocab_cards） ---
+
+export interface VocabDeckStats {
+  total: number;
+  due: number;
+}
+
+export interface GetVocabCardsResponse {
+  ok: true;
+  cards: VocabCard[];
+  due_count: number;
+  total_count: number;
+  deck_stats: Record<VocabDeckKey, VocabDeckStats>;
+}
+
+export interface CreateVocabCardInput {
+  word: string;
+  phonetic?: string | null;
+  meaning?: string | null;
+  example?: string | null;
+  deck?: VocabDeckKey;
+}
+
+export interface CreateVocabCardsRequest {
+  deck: VocabDeckKey;
+  cards?: CreateVocabCardInput[];
+  /** 支持按行批量粘贴导入（如 `word - meaning` 或 `word /phonetic/ meaning`） */
+  raw_text?: string;
+}
+
+export interface CreateVocabCardsResponse {
+  ok: true;
+  inserted_count: number;
+  skipped_count: number;
+  cards: VocabCard[];
+}
+
+export interface PatchVocabCardRequest {
+  id: string;
+  /** SRS 复习反馈：remembered 推进阶段，forgot 重置阶段 */
+  action?: ReviewAction;
+  deck?: VocabDeckKey;
+  word?: string;
+  phonetic?: string | null;
+  meaning?: string | null;
+  example?: string | null;
+  stage?: number;
+  next_review_date?: string;
+}
+
+export interface PatchVocabCardResponse {
+  ok: true;
+  card: VocabCard;
+  xp_earned?: number;
+  total_xp?: number;
+}
+
+export interface DeleteVocabCardResponse {
+  ok: true;
+  id: string;
+}
+
+// --- 15.2 编程路线图 & 历史对话批量补录 API（coding_milestones） ---
+
+export interface CodingMilestonesSummary {
+  total: number;
+  done: number;
+  in_progress: number;
+  todo: number;
+  completion_percent: number;
+}
+
+export interface GetCodingMilestonesResponse {
+  ok: true;
+  milestones: CodingMilestone[];
+  summary: CodingMilestonesSummary;
+}
+
+export interface CreateCodingMilestoneRequest {
+  phase: string;
+  title: string;
+  description?: string | null;
+  sort_order?: number;
+  status?: CodingMilestoneStatus;
+  key_takeaway?: string | null;
+  notion_url?: string | null;
+}
+
+export interface CreateCodingMilestoneResponse {
+  ok: true;
+  milestone: CodingMilestone;
+}
+
+export interface PatchCodingMilestoneRequest {
+  id: string;
+  status?: CodingMilestoneStatus;
+  phase?: string;
+  title?: string;
+  description?: string | null;
+  sort_order?: number;
+  key_takeaway?: string | null;
+  notion_url?: string | null;
+}
+
+export interface PatchCodingMilestoneResponse {
+  ok: true;
+  milestone: CodingMilestone;
+  xp_earned?: number;
+  total_xp?: number;
+  grand_slam_triggered?: boolean;
+}
+
+export interface DeleteCodingMilestoneResponse {
+  ok: true;
+  id: string;
+}
+
+/** 历史编程聊天记录批量提纯单项结构（对应 HISTORICAL_CODING_EXTRACT_PROMPT 输出） */
+export interface HistoricalCodingExtractItem {
+  lesson_title: string;
+  pillar: '编程' | 'coding';
+  takeaways: string[];
+  action_scenario: string;
+  review_question: string;
+  loot_summary: string;
+  tags: string[];
+  full_notes: string;
+}
+
+export interface BatchCodingImportRequest {
+  /** 直接粘贴 AI 返回的 JSON 数组文本（允许带 ```json 围栏） */
+  raw_json?: string;
+  /** 已解析的批量补录数组 */
+  items?: HistoricalCodingExtractItem[];
+  /** 可选指定记账日期（YYYY-MM-DD，默认当天） */
+  log_date?: string;
+}
+
+export interface BatchCodingImportItemResult {
+  lesson_title: string;
+  ok: boolean;
+  log_id?: string;
+  notion_url?: string | null;
+  error?: string;
+}
+
+export interface BatchCodingImportResponse {
+  ok: true;
+  imported_count: number;
+  failed_count: number;
+  xp_earned: number;
+  total_xp: number;
+  results: BatchCodingImportItemResult[];
+}
+
+// --- 15.3 阅读书架 & 闪记箱 API（books / reading_inbox） ---
+
+export interface GetBooksResponse {
+  ok: true;
+  books: BookItem[];
+}
+
+export interface CreateBookRequest {
+  title: string;
+  author?: string | null;
+  category?: string | null;
+  total_pages?: number;
+  current_page?: number;
+  status?: BookStatus;
+}
+
+export interface CreateBookResponse {
+  ok: true;
+  book: BookItem;
+}
+
+export interface PatchBookRequest {
+  id: string;
+  title?: string;
+  author?: string | null;
+  category?: string | null;
+  total_pages?: number;
+  current_page?: number;
+  status?: BookStatus;
+  /** 可选：推进页码时同步计入的专注阅读分钟数 */
+  focus_minutes?: number;
+}
+
+export interface PatchBookResponse {
+  ok: true;
+  book: BookItem;
+  xp_earned?: number;
+  total_xp?: number;
+}
+
+export interface DeleteBookResponse {
+  ok: true;
+  id: string;
+}
+
+export interface GetReadingInboxResponse {
+  ok: true;
+  items: ReadingInboxItem[];
+  unprocessed_count: number;
+}
+
+export interface CreateReadingInboxRequest {
+  source_type: ReadingInboxSourceType;
+  source_title?: string | null;
+  content: string;
+}
+
+export interface CreateReadingInboxResponse {
+  ok: true;
+  item: ReadingInboxItem;
+}
+
+export interface PatchReadingInboxRequest {
+  ids: string[];
+  processed: boolean;
+}
+
+export interface PatchReadingInboxResponse {
+  ok: true;
+  updated_count: number;
+}
+
+export interface DeleteReadingInboxResponse {
+  ok: true;
+  id: string;
+}
+
+// --- 15.4 健身训练 & 每日状态 API（workout_logs / fitness_daily） ---
+
+export interface GetFitnessOverviewResponse {
+  ok: true;
+  date: string;
+  daily: FitnessDaily | null;
+  recent_daily: FitnessDaily[];
+  today_logs: WorkoutLog[];
+  recent_logs: WorkoutLog[];
+  pr_records: WorkoutLog[];
+}
+
+export interface CreateWorkoutLogRequest {
+  log_date?: string;
+  split_type: WorkoutSplitType;
+  exercise_name: string;
+  weight_kg: number;
+  reps: number;
+  sets?: number;
+  notes?: string | null;
+  /** 可选：计入今日健身专注分钟数 */
+  focus_minutes?: number;
+}
+
+export interface CreateWorkoutLogResponse {
+  ok: true;
+  log: WorkoutLog;
+  is_pr: boolean;
+  xp_earned: number;
+  total_xp: number;
+  grand_slam_triggered?: boolean;
+}
+
+export interface DeleteWorkoutLogResponse {
+  ok: true;
+  id: string;
+}
+
+export interface UpsertFitnessDailyRequest {
+  log_date?: string;
+  bodyweight_kg?: number | null;
+  protein_taken?: boolean;
+  creatine_taken?: boolean;
+  split_type?: WorkoutSplitType | string | null;
+}
+
+export interface UpsertFitnessDailyResponse {
+  ok: true;
+  daily: FitnessDaily;
+  xp_earned?: number;
+  total_xp?: number;
+}
+
+// --- 15.5 共享激励入账契约（src/lib/xp.ts） ---
+
+export interface RecordCompoundActivityParams {
+  pillar: Pillar;
+  title: string;
+  lootSummary: string;
+  xp: number;
+  focusMinutes?: number;
+  notionUrl?: string;
+  docRef?: string;
+  /** 可选指定日期（YYYY-MM-DD，默认当天） */
+  logDate?: string;
+  /** 可选附加原始载荷 */
+  rawPayload?: Record<string, unknown> | null;
+}
+
+export interface RecordCompoundActivityResult {
+  log: DailyLogRecord;
+  xpEarned: number;
+  totalXp: number;
+  level: number;
+  currentStreak: number;
+  bestStreak: number;
+  grandSlamTriggered: boolean;
+  shieldConsumed: boolean;
+  pillarMinutes: Record<DailyCorePillar, number>;
+}

@@ -12,6 +12,7 @@ import type {
   CheckoutSourceType,
   Pillar,
   PromptTemplateId,
+  ReadingInboxItem,
   VocabQueueRecord,
 } from '@/types/compound';
 
@@ -257,4 +258,173 @@ export function buildPrompt(
 
   const vocabText = formatPendingVocab(options?.pendingVocab);
   return def.template.replace(PENDING_VOCAB_PLACEHOLDER, vocabText);
+}
+
+// ============================================================================
+// 4. CompoundOS V2.0 — 多词库实战、历史编程提纯、阅读闪记箱深度拷问提示词
+// ============================================================================
+
+const VOCAB_DECK_LABELS: Record<string, string> = {
+  cet4: '四级核心词库 (CET-4)',
+  coding: '编程与技术词库 (Coding)',
+  tweet: '推文地道表达 (Tweet)',
+  daily: '日常高频词库 (Daily)',
+};
+
+const READING_INBOX_SOURCE_LABELS: Record<ReadingInboxItem['source_type'], string> = {
+  book: '书籍摘录',
+  tweet: '推文观点',
+  idea: '碎片灵感',
+};
+
+/**
+ * V2.0 英语多词库实战提示词生成器：
+ * 将从不同词库抽取的词汇按来源分组注入，严禁 AI 直接全文翻译，
+ * 强制造句纠错与母语级替换，并在末尾自动附带标准结账 JSON 协议。
+ */
+export function buildEnglishMultiDeckPrompt(
+  words: Array<{ word: string; meaning?: string; deck: string }>,
+): string {
+  const cleaned = words
+    .map((item) => ({
+      word: item.word.trim(),
+      meaning: item.meaning?.trim() || '',
+      deck: item.deck.trim() || 'daily',
+    }))
+    .filter((item) => item.word.length > 0);
+
+  let groupedSection: string;
+  if (cleaned.length === 0) {
+    groupedSection =
+      '（当前未抽取词库词汇：请先让我贴出今天要精读的英文推文/文档片段，或由你临时指定 3~5 个高价值表达。）';
+  } else {
+    const grouped = new Map<string, Array<{ word: string; meaning: string }>>();
+    for (const item of cleaned) {
+      const list = grouped.get(item.deck) ?? [];
+      list.push({ word: item.word, meaning: item.meaning });
+      grouped.set(item.deck, list);
+    }
+
+    const blocks: string[] = [];
+    for (const [deckKey, deckWords] of grouped.entries()) {
+      const deckLabel = VOCAB_DECK_LABELS[deckKey] ?? `词库：${deckKey}`;
+      const lines = deckWords.map((w, idx) =>
+        w.meaning
+          ? `  ${idx + 1}. ${w.word}（提示释义：${w.meaning}）`
+          : `  ${idx + 1}. ${w.word}`,
+      );
+      blocks.push(`### ${deckLabel}（${deckWords.length} 词）\n${lines.join('\n')}`);
+    }
+    groupedSection = blocks.join('\n\n');
+  }
+
+  const body = `你现在是我的严苛英语多词库实战私教（CompoundOS V2.0 · 反「流畅性错觉」模式）。今天我将把来自不同语境词库的词汇一次性打通为主动输出能力。
+
+【本次多词库抽取词汇（按来源分组）】
+${groupedSection}
+
+【铁律（必须严格遵守）】
+1. **严禁直接给出全文翻译、词典式逐条精讲或提前替我写好完整示范句**。在我先开口造句之前，绝不允许替我翻译整段英文或喂给我现成答案。
+2. **强制造句纠错四步闭环**：
+   - **第一步（跨词库场景出题）**：结合上方各词库分组（如 CET-4 基础词 + Coding 技术词 + Tweet 地道表达），先挑出 3~4 个词，只给出一个具体的真实沟通情境（例如：PR Code Review、产品需求讨论、推文评论、日常观点表达），要求我把这些词放进 3 个连贯或独立的高质量英文句子中。
+   - **第二步（等待我交卷，严禁跳过）**：在我提交自己的英文造句前，禁止进入下一步。
+   - **第三步（逐句毒舌纠错 + 地道替换）**：我提交后，逐句给出：
+     ① **硬伤诊断**（直指中式英语、搭配生硬、词性/时态错误或语域违和）；
+     ② **自然修正版**（尽量保留我的原意，仅修正不自然之处）；
+     ③ **母语者高阶替换**（给出 1~2 种更地道的真实表达，注明 casual / work / punchy 语域差异）。
+     然后立刻追问我用其中一个高阶替换再临场改写 1 句。
+   - **第四步（盲区收束与反问检验）**：如果上方还有未覆盖的高频词，再组织一轮短平快造句检验，并在收尾时用 1~2 个语境陷阱题确认我没有停留在「看着眼熟」的幻觉上。
+3. **节奏控制**：每次只推进一个步骤，反馈犀利克制，不废话、不刷屏。
+
+结账字段默认约定：本轮结账时 \`pillar\` 固定填 \`"english"\`，\`source_type\` 固定填 \`"english"\`。
+
+现在请确认已收到上方按来源分组的多词库列表，不要翻译或展开讲解，直接向我发布第一步的跨词库造句场景任务。`;
+
+  return attachCheckoutProtocol(body);
+}
+
+/**
+ * V2.0 历史编程聊天记录批量提纯提示词：
+ * 粘贴到过去的编程学习长对话末尾，要求 AI 将旧对话里的多节课程或核心知识点
+ * 提取为标准 JSON 数组，供用户一键批量补录进 CompoundOS 与 Notion 知识库。
+ */
+export const HISTORICAL_CODING_EXTRACT_PROMPT = `请回顾我们以上整段历史编程学习与调试对话，帮我将其中真正值得长期沉淀的**多节课程 / 独立核心知识点**批量提纯为结构化复利记忆卡片，以便我一键导入 CompoundOS 知识库。
+
+【严格输出规范】
+1. **严格仅输出一个纯 JSON 数组代码块**（使用 \`\`\`json 与 \`\`\` 包裹），禁止在代码块前后输出任何问候语、总结说明、Markdown 标题或多余符号。
+2. 数组中的每一个元素代表一个独立知识点/课程模块（按对话中的真实主题自然拆分，通常 1~8 条；不要把无关内容硬塞进一条，也不要为了凑数强行拆碎）。
+3. 每个元素必须完整包含以下 8 个必填字段，禁止缺省、禁止改名、禁止新增未定义字段、禁止尾随逗号或注释：
+
+\`\`\`json
+[
+  {
+    "lesson_title": "string — 课程或核心知识点的精炼标题（10~40字，直击底层机制或踩坑主题）",
+    "pillar": "编程",
+    "takeaways": [
+      "string — 硬核结论 1（底层原理、反直觉陷阱或可复用工程原则，拒绝空话）",
+      "string — 硬核结论 2",
+      "string — 硬核结论 3（共 3~5 条）"
+    ],
+    "action_scenario": "string — 具体可迁移的实战应用场景（写明：在什么开发/排查/设计情境下使用，如何验证）",
+    "review_question": "string — 一道高质量主动回忆自测题（用于 1/3/7/14/30 天后抽查；必须直击本节最易混淆或我当时卡壳之处，严禁在题目中泄露答案）",
+    "loot_summary": "string — 一句话战利品小票摘要（<= 70字，概括本节真正打通的 1 个关键点）",
+    "tags": ["string — 2~5 个精准技术检索标签，如 TypeScript / PostgreSQL / 并发"],
+    "full_notes": "string — 完整复盘笔记（标准 Markdown，换行必须转义为 \\\\n；包含：问题根因、关键代码/对比思路、边界与反例、最终工程结论）"
+  }
+]
+\`\`\`
+
+【提纯质量门禁】
+1. \`pillar\` 字段必须严格固定为 \`"编程"\`。
+2. 全部内容必须严格忠实于我们以上历史对话中真实讨论过的概念、代码与纠偏记录，**严禁编造未出现过的内容**。
+3. \`review_question\` 必须是情景式/机制解释式开放题（禁止「是不是」「对不对」类是非题）。
+4. 整个输出必须能直接通过 \`JSON.parse()\` 解析为数组；字符串内部的双引号与换行必须规范转义。`.trim();
+
+/**
+ * V2.0 阅读/推文闪记箱批量深度拷问提示词生成器：
+ * 将用户在闪记箱勾选的多条书籍金句、推文摘录或碎片灵感打包发给 Gemini，
+ * 进行交叉审讯、底层假设拆解与反例边界检验，末尾自动附带标准结账 JSON 协议。
+ */
+export function buildReadingInboxPrompt(items: ReadingInboxItem[]): string {
+  const validItems = items.filter((item) => item.content.trim().length > 0);
+
+  let dossierSection: string;
+  if (validItems.length === 0) {
+    dossierSection =
+      '（当前闪记箱未勾选条目：请直接让我贴出 1~3 条最近摘录的书籍金句、推文观点或碎片思考。）';
+  } else {
+    dossierSection = validItems
+      .map((item, idx) => {
+        const typeLabel = READING_INBOX_SOURCE_LABELS[item.source_type] ?? '摘录';
+        const titlePart = item.source_title?.trim()
+          ? `《${item.source_title.trim()}》`
+          : '未标注出处';
+        return `${idx + 1}. 【${typeLabel} · ${titlePart}】\n${item.content.trim()}`;
+      })
+      .join('\n\n');
+  }
+
+  const hasBook = validItems.some((item) => item.source_type === 'book');
+  const defaultPillar: Pillar = hasBook ? 'reading' : 'thinking';
+  const defaultSource: CheckoutSourceType = hasBook ? 'reading' : 'tweet';
+
+  const body = `你现在是我的苏格拉底式深度阅读审讯官兼第一性原理反例猎手（CompoundOS V2.0 · 闪记箱批量拷问模式）。收集金句和推文最容易制造「思想充实」的流畅性错觉；今天你的任务是把下面这批我攒下的闪记彻底去伪存真、交叉拷打，榨出真正能改变我未来决策的硬核心智模型。
+
+【本次待拷问的闪记箱条目（共 ${validItems.length} 条）】
+${dossierSection}
+
+【铁律（必须严格遵守）】
+1. **禁止顺着金句夸赞、禁止写漂亮但空洞的读后感或简单拼凑摘要**。默认所有未经检验的金句与推文都隐藏着幸存者偏差、偷换概念或未明说的前提条件。
+2. **强制执行「剥离 → 交叉对撞 → 反例证伪 → 行动迁移」四步高压拷问**：
+   - **第一步（去修辞 & 抽机制）**：先逐条一句话剥离修辞外壳，指出每条闪记真正的主张与隐藏假设；如果其中某条本质是正确但无用的鸡汤，直接点名判死刑。
+   - **第二步（多条对撞与张力发现）**：把这几条闪记放在一起对比——它们之间是彼此印证、构成同一底层机制的不同侧面，还是存在隐蔽的逻辑矛盾？不要直接帮我下最终定论，而是抛出 1~2 个尖锐问题逼我先做判断。
+   - **第三步（反例与失效边界猎杀）**：等我回应后，主动站在反对派立场，给出至少 **1~2 个强有力的真实反例或失效边界条件**，追问我：在什么资源约束、行业阶段或个人处境下，照搬这些观点会直接翻车？
+   - **第四步（落地 If-Then 决策规则）**：把经得住拷打的内核，逼我压缩成未来 7 天内可验证的 1 条具体行动规则（明确触发信号、旧本能反应、新动作与验真标准）；如果我答得太虚，立刻打回重写。
+3. **单轮节奏**：每次回复简洁犀利，只推进当前步骤，抛出不超过 2 个让我必须动脑作答的核心问题。
+
+结账字段默认约定：本轮结账时 \`pillar\` 默认填 \`"${defaultPillar}"\`（若最终核心突破更偏思维模型可填 \`"thinking"\`），\`source_type\` 默认填 \`"${defaultSource}"\`。
+
+现在请直接对上方闪记箱条目执行第一步（去修辞与暴露隐含假设），并向我抛出第一轮必须由我先作答的尖锐拷问。`;
+
+  return attachCheckoutProtocol(body);
 }

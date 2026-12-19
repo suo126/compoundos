@@ -149,7 +149,29 @@
   background-color: rgba(161, 161, 170, 0.5);
 }
 
-/* Safe area helper for iOS PWA bottom dock */
+/* Safe area helpers for iOS PWA top header, bottom nav bar & floating timer capsule */
+:root {
+  --mobile-tabbar-height: 64px;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Positioned exactly 12px above the fixed mobile bottom navigation bar */
+.mobile-floating-capsule {
+  bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+/* Reserve bottom scroll clearance on mobile so content clears bottom nav + floating capsule */
+.pb-mobile-shell {
+  padding-bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 5.25rem);
 }

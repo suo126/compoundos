@@ -1,5 +1,5 @@
-import { CommandCenter } from '@/components/CommandCenter';
+import { AppShell } from '@/components/AppShell';
 
 export default function HomePage() {
-  return <CommandCenter />;
+  return <AppShell />;
 }
