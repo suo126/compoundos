@@ -80,8 +80,8 @@ export function BodyAndSuppsCard({
     const points = bodyweightTrend30d;
     const width = 320;
     const height = 96;
-    const padLeft = 10;
-    const padRight = 10;
+    const padLeft = 14;
+    const padRight = 14;
     const padTop = 14;
     const padBottom = 18;
     const innerW = width - padLeft - padRight;
@@ -192,34 +192,34 @@ export function BodyAndSuppsCard({
         </span>
       </div>
 
-      {/* Two Big Supplement Toggle Switches (Height >= 64px) */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
+      {/* Two Big Supplement Toggle Switches (Height >= 64px, crisp fit at 375px) */}
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">
         <button
           type="button"
           role="switch"
           aria-checked={proteinTaken}
           disabled={savingSupps}
           onClick={() => void onToggleSupplement('protein_taken')}
-          className={`flex min-h-[68px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition active:scale-[0.98] disabled:opacity-70 ${
+          className={`flex min-h-[64px] items-center justify-between gap-1.5 rounded-2xl border px-2.5 py-2.5 text-left transition active:scale-[0.98] disabled:opacity-70 sm:min-h-[68px] sm:gap-2 sm:px-3.5 sm:py-3 ${
             proteinTaken
-              ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100 shadow-[0_0_20px_-6px_rgba(16,185,129,0.45)]'
+              ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
               : 'border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${
                 proteinTaken
-                  ? 'border-emerald-400/50 bg-emerald-500/25 text-emerald-300'
+                  ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-300'
                   : 'border-zinc-800 bg-zinc-950 text-zinc-500'
               }`}
             >
-              <FlaskConical className="h-5 w-5" />
+              <FlaskConical className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">蛋白粉</p>
+              <p className="truncate text-xs font-bold sm:text-sm">蛋白粉</p>
               <p
-                className={`text-[11px] font-medium ${
+                className={`truncate text-[10px] font-medium sm:text-[11px] ${
                   proteinTaken ? 'text-emerald-300' : 'text-zinc-500'
                 }`}
               >
@@ -229,13 +229,13 @@ export function BodyAndSuppsCard({
           </div>
 
           <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition sm:h-7 sm:w-7 ${
               proteinTaken
                 ? 'border-emerald-300 bg-emerald-400 text-zinc-950'
                 : 'border-zinc-700 bg-zinc-950 text-transparent'
             }`}
           >
-            <Check className="h-4 w-4 stroke-[3]" />
+            <Check className="h-3.5 w-3.5 stroke-[3] sm:h-4 sm:w-4" />
           </span>
         </button>
 
@@ -245,27 +245,27 @@ export function BodyAndSuppsCard({
           aria-checked={creatineTaken}
           disabled={savingSupps}
           onClick={() => void onToggleSupplement('creatine_taken')}
-          className={`flex min-h-[68px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition active:scale-[0.98] disabled:opacity-70 ${
+          className={`flex min-h-[64px] items-center justify-between gap-1.5 rounded-2xl border px-2.5 py-2.5 text-left transition active:scale-[0.98] disabled:opacity-70 sm:min-h-[68px] sm:gap-2 sm:px-3.5 sm:py-3 ${
             creatineTaken
-              ? 'border-teal-400/70 bg-teal-500/18 text-teal-100 shadow-[0_0_20px_-6px_rgba(20,184,166,0.45)]'
+              ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
               : 'border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${
                 creatineTaken
-                  ? 'border-teal-400/50 bg-teal-500/25 text-teal-300'
+                  ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-300'
                   : 'border-zinc-800 bg-zinc-950 text-zinc-500'
               }`}
             >
-              <Zap className="h-5 w-5" />
+              <Zap className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">肌酸</p>
+              <p className="truncate text-xs font-bold sm:text-sm">肌酸</p>
               <p
-                className={`text-[11px] font-medium ${
-                  creatineTaken ? 'text-teal-300' : 'text-zinc-500'
+                className={`truncate text-[10px] font-medium sm:text-[11px] ${
+                  creatineTaken ? 'text-emerald-300' : 'text-zinc-500'
                 }`}
               >
                 {creatineTaken ? '今日已服' : '点击打卡'}
@@ -274,13 +274,13 @@ export function BodyAndSuppsCard({
           </div>
 
           <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition sm:h-7 sm:w-7 ${
               creatineTaken
-                ? 'border-teal-300 bg-teal-400 text-zinc-950'
+                ? 'border-emerald-300 bg-emerald-400 text-zinc-950'
                 : 'border-zinc-700 bg-zinc-950 text-transparent'
             }`}
           >
-            <Check className="h-4 w-4 stroke-[3]" />
+            <Check className="h-3.5 w-3.5 stroke-[3] sm:h-4 sm:w-4" />
           </span>
         </button>
       </div>
@@ -350,7 +350,7 @@ export function BodyAndSuppsCard({
       </form>
 
       {/* Pure SVG 30-Day Bodyweight Trend Sparkline */}
-      <div className="mt-4 rounded-xl border border-zinc-800/85 bg-zinc-950/80 p-3">
+      <div className="mt-4 rounded-xl bg-zinc-950/65 p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold text-zinc-300">
@@ -395,7 +395,7 @@ export function BodyAndSuppsCard({
           <div>
             <svg
               viewBox={`0 0 ${chartGeometry.width} ${chartGeometry.height}`}
-              className="h-24 w-full overflow-visible"
+              className="h-24 w-full overflow-hidden"
               role="img"
               aria-label="近 30 天体重变化迷你折线图"
             >

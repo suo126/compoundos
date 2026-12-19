@@ -292,7 +292,7 @@ export function ReviewBlindBox({
           {(() => {
             const pMeta = PILLAR_META[currentCard.pillar] ?? PILLAR_META.thinking;
             return (
-              <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/85 p-4 sm:p-5">
+              <div className="rounded-xl bg-zinc-950/65 p-4 sm:p-5">
                 {/* Card Top Meta */}
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -349,7 +349,7 @@ export function ReviewBlindBox({
                 ) : (
                   <div className="mt-3.5 space-y-3.5">
                     {/* Core Takeaways */}
-                    <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3.5">
+                    <div className="rounded-xl border-l-2 border-emerald-400/70 bg-zinc-900/70 p-3.5">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold tracking-wide text-emerald-400">
                           核心结论（{currentCard.takeaways.length} 条）
@@ -385,7 +385,7 @@ export function ReviewBlindBox({
 
                     {/* Action Scenario */}
                     {currentCard.action_scenario && (
-                      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
+                      <div className="rounded-xl bg-zinc-900/65 p-3">
                         <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
                           <Target className="h-3.5 w-3.5" />
                           <span>适用与迁移场景</span>
@@ -416,7 +416,7 @@ export function ReviewBlindBox({
                         type="button"
                         disabled={submittingAction !== null}
                         onClick={() => void handleAction('remembered')}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 shadow-[0_6px_18px_-4px_rgba(16,185,129,0.45)] transition hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
                       >
                         {submittingAction === 'remembered' ? (
                           <Loader2 className="h-4 w-4 animate-spin" />

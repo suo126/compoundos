@@ -405,12 +405,12 @@ export function RestTimerCard({
       aria-label="组间休息倒计时"
       className={`surface-card relative overflow-hidden rounded-2xl border p-4 transition-colors sm:p-5 ${
         isDone
-          ? 'border-emerald-400/70 bg-emerald-500/[0.08] shadow-[0_0_28px_-8px_rgba(16,185,129,0.45)]'
+          ? 'border-emerald-400/65 bg-emerald-500/[0.06]'
           : isFinalTenSeconds
-            ? 'border-amber-400/70 bg-amber-500/[0.06] shadow-[0_0_24px_-8px_rgba(245,158,11,0.4)]'
+            ? 'border-amber-400/65 bg-amber-500/[0.05]'
             : isRunning
               ? 'border-emerald-500/45'
-              : 'border-zinc-800/90'
+              : 'border-zinc-800/85'
       }`}
     >
       {/* Header */}
@@ -487,7 +487,7 @@ export function RestTimerCard({
       </div>
 
       {/* High-Contrast Clock Display */}
-      <div className="mt-4 rounded-2xl border border-zinc-800/85 bg-zinc-950/80 px-4 py-4">
+      <div className="mt-4 rounded-2xl bg-zinc-950/70 px-4 py-4">
         <div className="flex items-baseline justify-between gap-2">
           <span
             className={`font-mono text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${
@@ -548,8 +548,8 @@ export function RestTimerCard({
               onClick={() => startCountdown(sec, true)}
               className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border font-mono text-sm font-bold tabular-nums transition active:scale-95 ${
                 isSelectedPreset
-                  ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_-4px_rgba(16,185,129,0.45)]'
-                  : 'border-zinc-700/80 bg-zinc-900/90 text-zinc-100 hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-200'
+                  ? 'border-emerald-400/65 bg-emerald-500/16 text-emerald-200'
+                  : 'border-zinc-800 bg-zinc-900/90 text-zinc-100 hover:border-zinc-700 hover:bg-zinc-800'
               }`}
             >
               <span>{sec}s</span>
@@ -575,9 +575,9 @@ export function RestTimerCard({
           type="button"
           onClick={() => handleAdjustSeconds(15)}
           aria-label="增加 15 秒"
-          className="inline-flex min-h-[46px] items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/12 font-mono text-xs font-bold text-amber-200 transition hover:bg-amber-500/20 active:scale-95"
+          className="inline-flex min-h-[46px] items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 font-mono text-xs font-bold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 active:scale-95"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-3.5 w-3.5 text-emerald-400" />
           <span>15s</span>
         </button>
 
@@ -587,7 +587,7 @@ export function RestTimerCard({
           className={`inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
             isRunning
               ? 'border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
-              : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
+              : 'bg-zinc-100 text-zinc-950 hover:bg-white'
           }`}
         >
           {isRunning ? (

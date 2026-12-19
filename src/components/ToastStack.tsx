@@ -49,7 +49,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             </span>
 
             {typeof toast.xp === 'number' && toast.xp > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.22)]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-amber-300">
                 <Sparkles className="h-3 w-3 text-amber-400" />+{toast.xp} XP
               </span>
             )}

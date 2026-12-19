@@ -33,7 +33,14 @@ function toAttemptSnapshot(log: WorkoutLog): ExerciseAttemptSnapshot {
   };
 }
 
-function buildEmptyOverview(today: string): FitnessOverviewData {
+function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === '42P01' || error.code === 'PGRST205') return true;
+  const msg = (error.message ?? '').toLowerCase();
+  return msg.includes('does not exist') || msg.includes('could not find the table');
+}
+
+function buildEmptyOverview(today: string, warning?: string): FitnessOverviewData {
   const dates7 = getDateRangeStrings(today, 7);
   return {
     ok: true,
@@ -57,7 +64,9 @@ function buildEmptyOverview(today: string): FitnessOverviewData {
     latest_bodyweight_kg: null,
     bodyweight_delta_30d: null,
     configured: false,
-    warning: 'Supabase 环境变量尚未配置，当前处于本地演示模式（组间倒计时仍可正常使用）。',
+    warning:
+      warning ??
+      'Supabase 环境变量尚未配置，当前处于本地演示模式（组间倒计时仍可正常使用）。',
   };
 }
 
@@ -96,11 +105,30 @@ export async function GET(request: NextRequest) {
         .limit(2000),
     ]);
 
+    const missingWarnings: string[] = [];
     if (dailyRes.error) {
-      throw new Error(`查询 fitness_daily 失败: ${dailyRes.error.message}`);
+      if (isMissingTableError(dailyRes.error)) {
+        missingWarnings.push('fitness_daily 表尚未初始化');
+      } else {
+        throw new Error(`查询 fitness_daily 失败: ${dailyRes.error.message}`);
+      }
     }
     if (logsRes.error) {
-      throw new Error(`查询 workout_logs 失败: ${logsRes.error.message}`);
+      if (isMissingTableError(logsRes.error)) {
+        missingWarnings.push('workout_logs 表尚未初始化');
+      } else {
+        throw new Error(`查询 workout_logs 失败: ${logsRes.error.message}`);
+      }
+    }
+
+    if (missingWarnings.length > 0) {
+      return NextResponse.json<FitnessOverviewData>({
+        ...buildEmptyOverview(
+          today,
+          `${missingWarnings.join('、')}，请先在 Supabase SQL Editor 执行 supabase/migration_v2.sql（组间倒计时仍可正常使用）。`,
+        ),
+        configured: true,
+      });
     }
 
     const recentDailyAsc: FitnessDaily[] = (dailyRes.data ?? []).map((row) =>

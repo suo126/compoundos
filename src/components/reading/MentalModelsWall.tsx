@@ -48,12 +48,12 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
 
   return (
     <article
-      className={`surface-card group flex flex-col rounded-2xl border transition-all ${
+      className={`surface-card group flex flex-col rounded-2xl border transition-colors ${
         expanded
           ? isThinking
-            ? 'border-rose-400/40 bg-zinc-950/90 shadow-[0_10px_32px_-16px_rgba(244,63,94,0.35)]'
-            : 'border-amber-400/40 bg-zinc-950/90 shadow-[0_10px_32px_-16px_rgba(245,158,11,0.35)]'
-          : 'border-zinc-800/90 hover:border-zinc-700/90'
+            ? 'border-rose-400/40 bg-zinc-950/90'
+            : 'border-amber-400/40 bg-zinc-950/90'
+          : 'border-zinc-800/85 hover:border-zinc-700/90'
       }`}
     >
       {/* Clickable Summary Face: Only Title, Tags & One-Sentence Core Essence */}
@@ -133,7 +133,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
         <div className="space-y-3 border-t border-zinc-800/80 px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5">
           {/* Core Takeaways (3~5 points) */}
           {card.takeaways.length > 0 && (
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3.5">
+            <div className="rounded-xl border-l-2 border-emerald-400/70 bg-zinc-900/65 p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[11px] font-semibold tracking-wide text-emerald-400">
                   核心结论（{card.takeaways.length} 条）
@@ -157,7 +157,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
 
           {/* Counterexample / Failure Boundary (If Extracted from Notes) */}
           {card.counterexample && (
-            <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-3">
+            <div className="rounded-xl border-l-2 border-rose-400/70 bg-zinc-900/65 p-3">
               <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-rose-300">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>反例与失效边界</span>
@@ -170,7 +170,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
 
           {/* Action / Transfer Scenario */}
           {card.action_scenario && (
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.05] p-3">
+            <div className="rounded-xl border-l-2 border-amber-400/70 bg-zinc-900/65 p-3">
               <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
                 <Target className="h-3.5 w-3.5 shrink-0" />
                 <span>反例检验 / 迁移应用场景</span>
@@ -183,7 +183,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
 
           {/* Active Recall Question */}
           {card.review_question && (
-            <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/60 p-3">
+            <div className="rounded-xl bg-zinc-900/60 p-3">
               <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
                 <HelpCircle className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                 <span>主动回忆自测题</span>

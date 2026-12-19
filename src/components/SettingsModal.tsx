@@ -318,7 +318,7 @@ export function SettingsModal({
                 </button>
               </div>
               <p className="mt-2 text-[11px] text-zinc-500">
-                保存后，点击英语支柱卡右上角「去背单词 ↗」将直接在新标签页打开该地址。
+                保存后，点击英语工作台「去四级网站刷词 ↗」将直接在新标签页打开该地址。
               </p>
             </div>
 

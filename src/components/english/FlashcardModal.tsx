@@ -98,53 +98,54 @@ export function FlashcardModal({
   }, []);
 
   const settleCompletedSession = useCallback(
-    async (stats: {
-      reviewed: number;
-      know: number;
-      fuzzy: number;
-      forgot: number;
-      earnedCardXp: number;
-    }) => {
-      if (sessionSettledRef.current) return;
+    async (
+      stats: {
+        reviewed: number;
+        know: number;
+        fuzzy: number;
+        forgot: number;
+        earnedCardXp: number;
+      },
+      options?: { silent?: boolean },
+    ) => {
+      if (sessionSettledRef.current || stats.reviewed <= 0) return;
       sessionSettledRef.current = true;
 
       let awardedBonus = 0;
-      if (stats.reviewed >= 3) {
-        setSettlingSession(true);
-        try {
-          const startedAt = startedAtRef.current ?? Date.now();
-          const durationSeconds = Math.max(
-            1,
-            Math.round((Date.now() - startedAt) / 1000),
-          );
-          const res = await fetch('/api/vocab/review', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              deck: deckKey,
-              reviewed_count: stats.reviewed,
-              know_count: stats.know,
-              fuzzy_count: stats.fuzzy,
-              forgot_count: stats.forgot,
-              duration_seconds: durationSeconds,
-            }),
-          });
-          const data = (await res.json().catch(() => null)) as
-            | PostVocabReviewSessionResponse
-            | ApiErrorResponse
-            | null;
-          if (res.ok && data && data.ok) {
-            awardedBonus = data.xp_earned;
-            setBonusXp(awardedBonus);
-          }
-        } catch {
-          // Non-blocking: per-card XP has already been persisted
-        } finally {
-          setSettlingSession(false);
+      setSettlingSession(true);
+      try {
+        const startedAt = startedAtRef.current ?? Date.now();
+        const durationSeconds = Math.max(
+          1,
+          Math.round((Date.now() - startedAt) / 1000),
+        );
+        const res = await fetch('/api/vocab/review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deck: deckKey,
+            reviewed_count: stats.reviewed,
+            know_count: stats.know,
+            fuzzy_count: stats.fuzzy,
+            forgot_count: stats.forgot,
+            duration_seconds: durationSeconds,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as
+          | PostVocabReviewSessionResponse
+          | ApiErrorResponse
+          | null;
+        if (res.ok && data && data.ok) {
+          awardedBonus = data.xp_earned;
+          setBonusXp(awardedBonus);
         }
+      } catch {
+        // Non-blocking: per-card XP has already been persisted
+      } finally {
+        setSettlingSession(false);
       }
 
-      if (stats.reviewed > 0) {
+      if (!options?.silent && stats.reviewed > 0) {
         onToast(
           `滑卡完成：${stats.reviewed} 词已更新遗忘间隔`,
           stats.earnedCardXp + awardedBonus,
@@ -163,6 +164,31 @@ export function FlashcardModal({
     },
     [deckKey, onSessionComplete, onToast],
   );
+
+  const handleRequestClose = useCallback(() => {
+    const hadReviews = reviewedCount > 0;
+    if (hadReviews && !sessionSettledRef.current) {
+      void settleCompletedSession(
+        {
+          reviewed: reviewedCount,
+          know: knowCount,
+          fuzzy: fuzzyCount,
+          forgot: forgotCount,
+          earnedCardXp: cardXp,
+        },
+        { silent: false },
+      );
+    }
+    onClose(hadReviews);
+  }, [
+    cardXp,
+    forgotCount,
+    fuzzyCount,
+    knowCount,
+    onClose,
+    reviewedCount,
+    settleCompletedSession,
+  ]);
 
   const handleRate = useCallback(
     async (rating: VocabReviewRating) => {
@@ -259,7 +285,7 @@ export function FlashcardModal({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose(reviewedCount > 0);
+        handleRequestClose();
         return;
       }
 
@@ -282,7 +308,7 @@ export function FlashcardModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentCard, handleRate, onClose, open, reviewedCount, submitting]);
+  }, [currentCard, handleRate, handleRequestClose, open, submitting]);
 
   if (!open) return null;
 
@@ -304,7 +330,7 @@ export function FlashcardModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/82 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose(reviewedCount > 0);
+          handleRequestClose();
         }
       }}
     >
@@ -342,7 +368,7 @@ export function FlashcardModal({
             )}
             <button
               type="button"
-              onClick={() => onClose(reviewedCount > 0)}
+              onClick={handleRequestClose}
               aria-label="关闭滑卡弹窗"
               className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
             >

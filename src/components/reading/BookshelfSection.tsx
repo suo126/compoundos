@@ -202,8 +202,15 @@ function BookProgressSlider({
   const gainLeft = savedPct;
   const gainWidth = deltaPages > 0 ? Math.max(0, draftPct - savedPct) : 0;
 
+  const bubbleAlignClass =
+    draftPct <= 14
+      ? 'left-0 translate-x-0'
+      : draftPct >= 86
+        ? 'right-0 left-auto translate-x-0'
+        : 'left-1/2 -translate-x-1/2';
+
   return (
-    <div className="relative py-1">
+    <div className="relative px-2.5 py-1">
       <div
         ref={trackRef}
         role="slider"
@@ -240,9 +247,7 @@ function BookProgressSlider({
               className={`absolute inset-y-0 rounded-r-full transition-[width] ${
                 dragging ? 'duration-0' : 'duration-150'
               } ${
-                isComplete
-                  ? 'bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.65)]'
-                  : 'bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.65)]'
+                isComplete ? 'bg-emerald-300' : 'bg-amber-300'
               }`}
               style={{
                 left: `${gainLeft}%`,
@@ -261,7 +266,9 @@ function BookProgressSlider({
         >
           {/* Floating Dragging Bubble */}
           {dragging && (
-            <div className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-amber-400/40 bg-zinc-950/95 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-200 shadow-lg">
+            <div
+              className={`absolute -top-9 whitespace-nowrap rounded-lg border border-amber-400/40 bg-zinc-950/95 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-200 shadow-lg ${bubbleAlignClass}`}
+            >
               {draftPct}% · {draftPage}页
               {deltaPages > 0 ? ` (+${deltaPages})` : ''}
             </div>
@@ -468,11 +475,11 @@ function BookRowCard({
       className={`surface-card rounded-2xl border p-4 transition-colors sm:p-5 ${
         hasChanges
           ? willFinish
-            ? 'border-emerald-400/45 shadow-[0_0_24px_-12px_rgba(16,185,129,0.45)]'
-            : 'border-amber-400/45 shadow-[0_0_24px_-12px_rgba(245,158,11,0.4)]'
+            ? 'border-emerald-400/50'
+            : 'border-amber-400/50'
           : book.status === 'finished'
-            ? 'border-emerald-500/20'
-            : 'border-zinc-800/90 hover:border-zinc-700/90'
+            ? 'border-emerald-500/25'
+            : 'border-zinc-800/85 hover:border-zinc-700/90'
       }`}
     >
       {/* Top Row: Book Info + Large Percentage Readout */}
@@ -663,9 +670,9 @@ function BookRowCard({
                 onClick={() => void handleSaveProgress()}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
                   willFinish
-                    ? 'bg-gradient-to-r from-emerald-400 to-amber-300 text-zinc-950 shadow-[0_6px_20px_-4px_rgba(16,185,129,0.55)] hover:brightness-105'
+                    ? 'bg-emerald-400 text-zinc-950 hover:bg-emerald-300'
                     : deltaPages > 0
-                      ? 'bg-amber-500 text-zinc-950 shadow-[0_6px_18px_-4px_rgba(245,158,11,0.5)] hover:bg-amber-400'
+                      ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
                       : 'border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
                 }`}
               >

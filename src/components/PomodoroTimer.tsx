@@ -683,7 +683,7 @@ export function PomodoroTimer({
             <button
               type="button"
               onClick={() => onStart()}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-sm font-semibold text-zinc-950 shadow-[0_8px_24px_-6px_rgba(245,158,11,0.45)] transition hover:brightness-105 active:scale-[0.99]"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.99]"
             >
               <Play className="h-4 w-4 fill-zinc-950" />
               <span>

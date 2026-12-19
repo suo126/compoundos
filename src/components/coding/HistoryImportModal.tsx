@@ -648,7 +648,7 @@ export function HistoryImportModal({
                   type="button"
                   disabled={submitting || activeItems.length === 0}
                   onClick={() => void handleSyncSubmit()}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 via-violet-400 to-emerald-400 text-sm font-semibold text-zinc-950 shadow-[0_8px_24px_-6px_rgba(139,92,246,0.45)] transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 text-sm font-semibold text-zinc-950 transition hover:bg-violet-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting ? (
                     <>

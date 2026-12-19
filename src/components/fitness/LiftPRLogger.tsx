@@ -338,7 +338,7 @@ export function LiftPRLogger({
       {prCelebration && (
         <div
           role="status"
-          className="animate-toast-enter mt-4 rounded-2xl border border-amber-400/60 bg-gradient-to-r from-amber-500/22 via-amber-400/12 to-orange-500/15 p-3.5 shadow-[0_0_28px_-8px_rgba(245,158,11,0.45)]"
+          className="animate-toast-enter mt-4 rounded-2xl border border-amber-400/50 bg-amber-500/12 p-3.5"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
@@ -407,7 +407,7 @@ export function LiftPRLogger({
                 onClick={() => handleSelectQuickExercise(name)}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition active:scale-95 ${
                   isSelected
-                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200 shadow-[0_0_14px_-4px_rgba(16,185,129,0.45)]'
+                    ? 'border-emerald-400/60 bg-emerald-500/16 text-emerald-200'
                     : 'border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
                 }`}
               >
@@ -529,7 +529,7 @@ export function LiftPRLogger({
         {/* Weight (+/- 2.5kg) & Reps (+/- 1) Large One-Handed Steppers */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* Weight Stepper */}
-          <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/70 p-2.5">
+          <div className="rounded-xl bg-zinc-950/65 p-2.5">
             <div className="mb-1.5 flex items-center justify-between px-1">
               <label
                 htmlFor="fitness-weight-kg"
@@ -573,7 +573,7 @@ export function LiftPRLogger({
           </div>
 
           {/* Reps Stepper */}
-          <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/70 p-2.5">
+          <div className="rounded-xl bg-zinc-950/65 p-2.5">
             <div className="mb-1.5 flex items-center justify-between px-1">
               <label
                 htmlFor="fitness-reps"
@@ -673,8 +673,8 @@ export function LiftPRLogger({
             disabled={submitting}
             className={`flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition active:scale-[0.99] disabled:opacity-60 ${
               willBreakPR
-                ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 text-zinc-950 shadow-[0_8px_24px_-6px_rgba(245,158,11,0.55)] hover:brightness-105'
-                : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-zinc-950 shadow-[0_8px_24px_-6px_rgba(16,185,129,0.45)] hover:brightness-105'
+                ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
+                : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
             }`}
           >
             {submitting ? (

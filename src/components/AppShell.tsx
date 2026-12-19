@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -557,12 +564,34 @@ export function AppShell() {
   const defaultCheckoutPillar: Pillar =
     activeTab === 'today' ? 'english' : activeTab;
 
+  const handleSelectTab = useCallback(
+    (tab: NavTab) => {
+      setActiveTab(tab);
+      if (tab === 'today') {
+        void fetchDashboard();
+      }
+      if (typeof window !== 'undefined' && window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    },
+    [fetchDashboard],
+  );
+
+  const shellStyle = useMemo(
+    () =>
+      ({
+        '--floating-capsule-offset': showFloatingCapsule ? '72px' : '0px',
+        '--desktop-capsule-offset': showFloatingCapsule ? '84px' : '0px',
+      }) as CSSProperties,
+    [showFloatingCapsule],
+  );
+
   // ==========================================================================
   // Render
   // ==========================================================================
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden">
+    <div style={shellStyle} className="min-h-screen w-full overflow-x-clip">
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {requiresPin && <PinGate onUnlocked={handleUnlocked} />}
@@ -658,11 +687,11 @@ export function AppShell() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => handleSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
                     className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${
                       isActive
-                        ? `${item.activeBorder} ${item.activeBg} ${item.activeText} shadow-sm`
+                        ? `${item.activeBorder} ${item.activeBg} ${item.activeText}`
                         : 'border-transparent text-zinc-400 hover:bg-zinc-900/80 hover:text-zinc-100'
                     }`}
                   >
@@ -697,7 +726,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-400 text-xs font-semibold text-zinc-950 shadow-[0_6px_18px_-6px_rgba(245,158,11,0.45)] transition hover:brightness-105 active:scale-[0.98]"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-500 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98]"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
                   <span>结账 / 快记</span>
@@ -731,7 +760,7 @@ export function AppShell() {
 
             {/* Sidebar Bottom: Level / Streak Status + Settings */}
             <div className="border-t border-zinc-800/80 p-3">
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-2.5">
+              <div className="rounded-xl bg-zinc-900/75 p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300 ring-1 ring-inset ring-amber-400/25">
                     LV.{dashboard.stats.level}
@@ -827,7 +856,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-amber-500 px-2.5 text-xs font-bold text-zinc-950 shadow-[0_4px_14px_-4px_rgba(245,158,11,0.5)] transition active:scale-95"
+                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-amber-500 px-2.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-400 active:scale-95"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
                   <span>结账</span>
@@ -857,7 +886,7 @@ export function AppShell() {
           {/* ============================================================== */}
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
-          <main className="pb-mobile-shell min-h-[calc(100vh-52px)] w-full lg:min-h-screen lg:pb-12 lg:pl-[220px]">
+          <main className="pb-28 pb-mobile-shell min-h-[calc(100vh-52px)] w-full lg:min-h-screen lg:pb-12 lg:pl-[220px]">
             <div className="mx-auto max-w-[1280px] px-3.5 py-4 sm:px-6 lg:px-8 lg:py-6">
               {activeTab === 'today' && (
                 <div className="space-y-4 lg:space-y-5">
@@ -910,17 +939,15 @@ export function AppShell() {
                     </div>
 
                     <div
-                      className={`relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full border bg-zinc-900 ${
-                        isPerfect
-                          ? 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.3)]'
-                          : 'border-zinc-800/90'
+                      className={`relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-900 ${
+                        isPerfect ? 'ring-1 ring-amber-400/50' : ''
                       }`}
                     >
                       <div
                         className={`relative h-full rounded-full transition-all duration-700 ease-out ${
                           isPerfect
-                            ? 'progress-shimmer bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-300'
-                            : 'bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400'
+                            ? 'progress-shimmer bg-gradient-to-r from-emerald-400 to-amber-400'
+                            : 'bg-amber-400'
                         }`}
                         style={{ width: `${clampedProgress}%` }}
                       />
@@ -952,19 +979,19 @@ export function AppShell() {
                                 key={pillarKey}
                                 role="button"
                                 tabIndex={0}
-                                onClick={() => setActiveTab(pillarKey)}
+                                onClick={() => handleSelectTab(pillarKey)}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter' || e.key === ' ') {
                                     e.preventDefault();
-                                    setActiveTab(pillarKey);
+                                    handleSelectTab(pillarKey);
                                   }
                                 }}
-                                className={`surface-card group relative cursor-pointer rounded-2xl border p-3.5 transition hover:border-zinc-700 active:scale-[0.99] sm:p-4 ${
+                                className={`surface-card group relative min-w-0 cursor-pointer rounded-2xl border p-3.5 transition hover:border-zinc-700 active:scale-[0.99] sm:p-4 ${
                                   completed
                                     ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
                                     : isThisTimerActive
                                       ? `${meta.accentBorder} ring-1 ${meta.ringColor}`
-                                      : 'border-zinc-800/90'
+                                      : 'border-zinc-800/85'
                                 }`}
                               >
                                 {/* Top row: Pillar Name + Status Light */}
@@ -973,7 +1000,7 @@ export function AppShell() {
                                     <span
                                       className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                                         completed
-                                          ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]'
+                                          ? 'bg-emerald-400'
                                           : meta.dotColor
                                       }`}
                                     />
@@ -986,6 +1013,7 @@ export function AppShell() {
                                     {completed ? (
                                       <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                                         <CheckCircle2 className="h-3 w-3" />
+                                        <span className="sm:hidden">已亮</span>
                                         <span className="hidden sm:inline">已点亮</span>
                                       </span>
                                     ) : (
@@ -1014,7 +1042,13 @@ export function AppShell() {
                                       {meta.targetSuffix}
                                     </span>
                                   </span>
-                                  <span className="text-[10px] text-zinc-500">
+                                  <span
+                                    className={`text-[10px] ${
+                                      logsCount > 0
+                                        ? 'font-medium text-emerald-300'
+                                        : 'text-zinc-500'
+                                    }`}
+                                  >
                                     {logsCount} 战果
                                   </span>
                                 </div>
@@ -1069,7 +1103,7 @@ export function AppShell() {
           {/* ============================================================== */}
           {showFloatingCapsule && (
             <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:px-0">
-              <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-zinc-950/94 px-3 py-2 shadow-[0_12px_36px_-8px_rgba(0,0,0,0.92),0_0_24px_rgba(245,158,11,0.18)] backdrop-blur-xl lg:min-w-[248px]">
+              <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-zinc-950/95 px-3 py-2 shadow-xl shadow-black/75 backdrop-blur-xl lg:min-w-[248px]">
                 <button
                   type="button"
                   onClick={() => setPomodoroOpen(true)}
@@ -1162,9 +1196,9 @@ export function AppShell() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => handleSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex h-full flex-col items-center justify-center gap-1 rounded-xl transition active:scale-95 ${
+                    className={`relative flex h-full touch-manipulation flex-col items-center justify-center gap-1 rounded-xl transition active:scale-95 ${
                       isActive ? item.activeText : 'text-zinc-500 hover:text-zinc-300'
                     }`}
                   >

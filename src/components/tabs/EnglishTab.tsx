@@ -448,13 +448,13 @@ export function EnglishTab({
   // ==========================================================================
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="min-w-0 space-y-4 lg:space-y-5">
       {/* ==================================================================== */}
       {/* 1. 顶部英语指挥条                                                     */}
       {/* ==================================================================== */}
       <section
         aria-label="英语实战指挥条"
-        className="surface-card rounded-2xl border border-sky-500/25 p-4 sm:p-5"
+        className="surface-card rounded-2xl border border-zinc-800/85 p-4 sm:p-5"
       >
         {/* Top Row: Identity + Focus Progress Pill */}
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -529,7 +529,7 @@ export function EnglishTab({
             onClick={handleOpenEnglishSite}
             className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition active:scale-[0.98] sm:w-auto ${
               hasEnglishUrl
-                ? 'bg-sky-500 text-zinc-950 shadow-[0_8px_22px_-8px_rgba(14,165,233,0.6)] hover:bg-sky-400'
+                ? 'bg-sky-500 text-zinc-950 hover:bg-sky-400'
                 : 'border border-amber-500/35 bg-amber-500/12 text-amber-200 hover:bg-amber-500/18'
             }`}
           >
@@ -546,7 +546,7 @@ export function EnglishTab({
             <button
               type="button"
               onClick={() => onStartFocus('english', 25)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-amber-500/14 px-3.5 text-xs font-semibold text-amber-200 ring-1 ring-inset ring-amber-500/30 transition hover:bg-amber-500/22 active:scale-[0.98]"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 active:scale-[0.98]"
             >
               <Play className="h-3.5 w-3.5 shrink-0 fill-amber-400/50 text-amber-400" />
               <span className="truncate">开始 25m 英语专注</span>
@@ -555,7 +555,7 @@ export function EnglishTab({
             <button
               type="button"
               onClick={() => onOpenCheckout('english')}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-100 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 active:scale-[0.98]"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 active:scale-[0.98]"
             >
               <ReceiptText className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
               <span className="truncate">英语结账</span>
@@ -951,12 +951,12 @@ export function EnglishTab({
                       </div>
 
                       {card.meaning && (
-                        <p className="text-xs leading-relaxed text-zinc-300">
+                        <p className="break-words text-xs leading-relaxed text-zinc-300">
                           {card.meaning}
                         </p>
                       )}
                       {card.example && (
-                        <p className="text-[11px] leading-relaxed text-zinc-500">
+                        <p className="break-words text-[11px] leading-relaxed text-zinc-500">
                           例句：{card.example}
                         </p>
                       )}

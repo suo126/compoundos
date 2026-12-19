@@ -144,25 +144,32 @@ export async function GET(request: NextRequest) {
     // 给 focus_sessions 查询多留 1 天缓冲以兼容 UTC 与本地时区偏移
     const sessionsSinceIso = `${addDaysToDateString(startDate90, -1)}T00:00:00.000Z`;
 
-    const [settings, userStats, sessionsRes, logsRes, pendingVocabRes] = await Promise.all([
-      getAppSettings(supabase),
-      getOrInitUserStats(supabase, today),
-      supabase
-        .from('focus_sessions')
-        .select('pillar, duration_minutes, xp_earned, created_at')
-        .gte('created_at', sessionsSinceIso),
-      supabase
-        .from('daily_logs')
-        .select(
-          'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
-        )
-        .gte('log_date', startDate90)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('vocab_queue')
-        .select('id', { count: 'exact', head: true })
-        .eq('practiced', false),
-    ]);
+    const [settings, userStats, sessionsRes, logsRes, pendingVocabRes, dueCardsRes] =
+      await Promise.all([
+        getAppSettings(supabase),
+        getOrInitUserStats(supabase, today),
+        supabase
+          .from('focus_sessions')
+          .select('pillar, duration_minutes, xp_earned, created_at')
+          .gte('created_at', sessionsSinceIso)
+          .range(0, 4999),
+        supabase
+          .from('daily_logs')
+          .select(
+            'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
+          )
+          .gte('log_date', startDate90)
+          .order('created_at', { ascending: false })
+          .range(0, 4999),
+        supabase
+          .from('vocab_queue')
+          .select('id', { count: 'exact', head: true })
+          .eq('practiced', false),
+        supabase
+          .from('vocab_cards')
+          .select('id', { count: 'exact', head: true })
+          .lte('next_review_date', today),
+      ]);
 
     if (sessionsRes.error) {
       throw new Error(`查询 focus_sessions 失败: ${sessionsRes.error.message}`);
@@ -277,6 +284,9 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const v1PendingVocab = pendingVocabRes.error ? 0 : (pendingVocabRes.count ?? 0);
+    const v2DueVocabCards = dueCardsRes.error ? 0 : (dueCardsRes.count ?? 0);
+
     const response: DashboardResponse = {
       ok: true,
       date: today,
@@ -288,7 +298,7 @@ export async function GET(request: NextRequest) {
       weekly_pillar_distribution: weeklyDistribution,
       weekly_pillar_totals: weeklyTotals,
       english_site_url: settings.english_site_url,
-      pending_vocab_count: pendingVocabRes.count ?? 0,
+      pending_vocab_count: Math.max(v2DueVocabCards, v1PendingVocab),
     };
 
     return NextResponse.json(response);

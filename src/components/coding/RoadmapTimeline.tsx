@@ -274,7 +274,7 @@ export function RoadmapTimeline({
       </div>
 
       {/* Friendly Onboarding Tip Banner */}
-      <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-violet-500/25 bg-gradient-to-r from-violet-500/[0.09] via-zinc-900/80 to-emerald-500/[0.07] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl bg-zinc-950/65 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-2.5">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
           <p className="text-xs leading-relaxed text-zinc-200">
@@ -414,9 +414,9 @@ export function RoadmapTimeline({
                             }
                             className={`relative z-10 mt-2.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-all active:scale-90 disabled:cursor-wait ${
                               isDone
-                                ? 'border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_rgba(16,185,129,0.45)]'
+                                ? 'border-emerald-400 bg-emerald-500 text-zinc-950'
                                 : isInProgress
-                                  ? 'border-violet-400 bg-violet-500/20 text-violet-300 shadow-[0_0_12px_rgba(139,92,246,0.35)]'
+                                  ? 'border-violet-400 bg-violet-500/20 text-violet-300'
                                   : 'border-zinc-700 bg-zinc-950 text-zinc-600 hover:border-violet-400/70 hover:text-violet-300'
                             }`}
                           >
@@ -698,7 +698,7 @@ export function RoadmapTimeline({
                                   )}
 
                                   {/* Core Takeaway Box */}
-                                  <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-3">
+                                  <div className="rounded-xl bg-zinc-900/65 p-3">
                                     <div className="flex items-center justify-between gap-2">
                                       <span className="text-[11px] font-semibold text-violet-300">
                                         核心收获与关键笔记

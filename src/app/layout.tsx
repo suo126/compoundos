@@ -5,7 +5,7 @@ import './globals.css';
 export const metadata: Metadata = {
   applicationName: 'CompoundOS',
   title: 'CompoundOS · 个人复利学习指挥舱',
-  description: '个人主力学习与复利知识平台 V1.0 MVP — 英语 / 编程 / 阅读 / 健身 / 思维复利',
+  description: '个人主力学习与复利知识平台 V2.0 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
   manifest: '/manifest.json',
   icons: {
     icon: [

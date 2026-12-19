@@ -38,7 +38,7 @@ const HEATMAP_LEVEL_CLASSES: Record<HeatmapDay['level'], string> = {
   1: 'bg-emerald-950 border-emerald-800/70',
   2: 'bg-emerald-800/80 border-emerald-600/60',
   3: 'bg-emerald-500/85 border-emerald-400/70',
-  4: 'bg-emerald-400 border-amber-400 ring-1 ring-amber-400/70 shadow-[0_0_8px_rgba(245,158,11,0.38)]',
+  4: 'bg-emerald-400 border-amber-400 ring-1 ring-amber-400/70',
 };
 
 const PILLAR_STACK_ORDER: readonly Pillar[] = [
@@ -166,7 +166,7 @@ export function MotivationPanel({
       {/* ================================================================== */}
       {/* ENGINE 1: Today's Loot Receipt (Thermal Receipt / Mission Clear)   */}
       {/* ================================================================== */}
-      <section className="relative overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#101013] shadow-[0_14px_40px_-16px_rgba(0,0,0,0.85)]">
+      <section className="surface-card relative overflow-hidden rounded-2xl border border-zinc-800/85">
         {/* Subtle perforated receipt top */}
         <div className="receipt-serrated-top h-1.5 w-full opacity-90" />
 
@@ -212,7 +212,7 @@ export function MotivationPanel({
                 return (
                   <li
                     key={item.id}
-                    className="group rounded-xl border border-zinc-800/70 bg-zinc-950/70 p-2.5 transition hover:border-zinc-700/80"
+                    className="group rounded-xl bg-zinc-950/65 p-2.5 transition hover:bg-zinc-950/90"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -278,7 +278,7 @@ export function MotivationPanel({
             </div>
 
             {/* Grand Slam Stamp */}
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-950/75 px-3 py-2">
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-950/65 px-3 py-2">
               {isGrandSlam ? (
                 <>
                   <div className="flex items-center gap-2">
@@ -287,7 +287,7 @@ export function MotivationPanel({
                       今日全满贯已盖章
                     </span>
                   </div>
-                  <span className="-rotate-3 rounded-md border-2 border-amber-400/70 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.3)]">
+                  <span className="-rotate-3 rounded-md border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-amber-300">
                     GRAND SLAM
                   </span>
                 </>
@@ -401,7 +401,7 @@ export function MotivationPanel({
         </div>
 
         {/* Interactive Inspected Day Telemetry Readout */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/75 px-3 py-2 text-[11px]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-950/65 px-3 py-2 text-[11px]">
           {activeHeatmapDay ? (
             <>
               <div className="flex items-center gap-1.5 font-mono">
@@ -539,7 +539,7 @@ export function MotivationPanel({
 
         {/* Selected Day Breakdown */}
         {activeWeekDay && (
-          <div className="mt-3 rounded-xl border border-zinc-800/80 bg-zinc-950/75 px-3 py-2">
+          <div className="mt-3 rounded-xl bg-zinc-950/65 px-3 py-2">
             <div className="mb-1.5 flex items-center justify-between font-mono text-[11px]">
               <span className="text-zinc-300">{activeWeekDay.date} 明细</span>
               <span className="tabular-nums text-zinc-400">
@@ -568,7 +568,7 @@ export function MotivationPanel({
           {PILLAR_STACK_ORDER.map((p) => (
             <div
               key={p}
-              className="flex items-center justify-between rounded-lg border border-zinc-800/70 bg-zinc-900/50 px-2 py-1 text-[11px]"
+              className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-2 py-1 text-[11px]"
             >
               <span className="flex items-center gap-1.5 text-zinc-400">
                 <span

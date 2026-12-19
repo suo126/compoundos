@@ -239,10 +239,12 @@ export interface DailyPillarMetrics {
 }
 
 /**
- * 判定四大核心支柱当日进度：
- * - 防自欺规则：英语(english)、编程(coding)、阅读(reading) 达标必须同时满足：
- *   累计专注分钟 >= 目标时长，且当日至少有 1 条结账记录或至少 1 次番茄钟结算。
- * - 健身(fitness)：累计运动分钟 >= 目标时长，或当日有至少 1 条极速打卡/结账记录即达标。
+ * 判定四大核心支柱当日进度（V2.0 全栏目联动口径）：
+ * - 任一核心支柱只要满足以下条件之一即点亮达标：
+ *   1) 当日至少有 1 条真实复利战果记录（logsCount >= 1：英语刷词/结账、编程通关里程碑/补录历史/结账、
+ *      阅读推进书架/结账、健身记一组或 PR）；或
+ *   2) 当日通过番茄钟累计专注时长达到目标时长（focusedMinutes >= targetMinutes 且 sessionsCount >= 1）。
+ * - 未达标时按累计专注分钟占比（focusedMinutes / targetMinutes）平滑推进进度条。
  */
 export function evaluateDailyPillars(
   targets: DailyTargets,
@@ -262,13 +264,9 @@ export function evaluateDailyPillars(
     const logsCount = Math.max(0, metrics.logsCountByPillar[pillar] ?? 0);
     const sessionsCount = Math.max(0, metrics.sessionsCountByPillar[pillar] ?? 0);
 
-    let completed: boolean;
-    if (pillar === 'fitness') {
-      completed = focusedMinutes >= targetMinutes || logsCount >= 1;
-    } else {
-      const hasAntiCheatProof = logsCount >= 1 || sessionsCount >= 1;
-      completed = focusedMinutes >= targetMinutes && hasAntiCheatProof;
-    }
+    const hasFocusCompletion =
+      focusedMinutes >= targetMinutes && (sessionsCount >= 1 || pillar === 'fitness');
+    const completed = logsCount >= 1 || hasFocusCompletion;
 
     const rawPercent = Math.min(100, Math.round((focusedMinutes / targetMinutes) * 100));
     const completionPercent = completed ? 100 : rawPercent;

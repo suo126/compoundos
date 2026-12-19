@@ -245,10 +245,13 @@ export async function POST(request: NextRequest) {
   const { deck, reviewed_count, know_count, fuzzy_count, forgot_count, duration_seconds } =
     parsed.data;
   const deckName = deck === 'all' ? '全词库联合' : VOCAB_DECK_META[deck].name;
-  const batchBonusXp = reviewed_count >= 3 ? V2_XP_REWARDS.VOCAB_DECK_BATCH : 0;
+  const batchBonusXp =
+    reviewed_count >= 3
+      ? V2_XP_REWARDS.VOCAB_DECK_BATCH
+      : V2_XP_REWARDS.VOCAB_CARD_REVIEW;
   const focusMinutes =
-    typeof duration_seconds === 'number' && duration_seconds >= 60
-      ? Math.min(30, Math.round(duration_seconds / 60))
+    typeof duration_seconds === 'number' && duration_seconds >= 30
+      ? Math.min(30, Math.max(1, Math.round(duration_seconds / 60)))
       : undefined;
 
   try {

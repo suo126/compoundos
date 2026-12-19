@@ -334,7 +334,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => void handleCopyPrompt()}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-sky-400 px-5 text-xs font-bold text-zinc-950 shadow-[0_8px_22px_-8px_rgba(245,158,11,0.5)] transition hover:brightness-105 active:scale-[0.98] sm:w-auto"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-zinc-100 px-5 text-xs font-bold text-zinc-950 transition hover:bg-white active:scale-[0.98] sm:w-auto"
           >
             {copied ? (
               <>
@@ -376,7 +376,7 @@ export function MultiDeckPromptBuilder({
 
       {/* Collapsible Prompt Preview */}
       {previewOpen && (
-        <pre className="mt-3 max-h-60 overflow-auto rounded-xl bg-zinc-950/90 p-3.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-zinc-300">
+        <pre className="mt-3 max-h-60 overflow-auto rounded-xl bg-zinc-950/90 p-3.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-zinc-300">
           {builtPrompt}
         </pre>
       )}

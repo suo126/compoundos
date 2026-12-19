@@ -488,6 +488,17 @@ export async function POST(request: NextRequest) {
       xpEarned = xpResult.totalXpAwarded;
       totalXp = xpResult.stats.total_xp;
       grandSlamTriggered = xpResult.grandSlamTriggered;
+
+      // 若本次批量补录触发今日全满贯，将 +50 XP 回填至本批最后一条战利品小票以便汇总口径一致
+      if (grandSlamTriggered && xpEarned > batchBaseXp) {
+        const lastOkResult = [...results].reverse().find((r) => r.ok && r.log_id);
+        if (lastOkResult?.log_id) {
+          await supabase
+            .from('daily_logs')
+            .update({ xp_earned: itemXp + (xpEarned - batchBaseXp) })
+            .eq('id', lastOkResult.log_id);
+        }
+      }
     } else {
       const stats = await getOrInitUserStats(supabase, logDate);
       totalXp = stats.total_xp;

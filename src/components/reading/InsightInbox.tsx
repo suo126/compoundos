@@ -413,7 +413,7 @@ export function InsightInbox({
           <button
             type="submit"
             disabled={submitting || !content.trim()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 shadow-[0_6px_18px_-6px_rgba(245,158,11,0.5)] transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -467,8 +467,8 @@ export function InsightInbox({
                 }}
                 className={`group relative cursor-pointer rounded-2xl border p-3.5 text-left transition sm:p-4 ${
                   selected
-                    ? 'border-amber-400/55 bg-amber-500/[0.07] shadow-[0_0_20px_-12px_rgba(245,158,11,0.5)]'
-                    : 'surface-card border-zinc-800/90 hover:border-zinc-700'
+                    ? 'border-amber-400/55 bg-amber-500/[0.06]'
+                    : 'surface-card border-zinc-800/85 hover:border-zinc-700'
                 }`}
               >
                 {/* Top Meta Row */}
@@ -532,10 +532,10 @@ export function InsightInbox({
         </div>
       )}
 
-      {/* Contextual Batch Action Bar (Appears when >= 1 item selected) */}
+      {/* Contextual Batch Action Bar (Automatically lifts above active Pomodoro capsule) */}
       {activeSelectedIds.length > 0 && (
-        <div className="sticky bottom-[calc(var(--mobile-tabbar-height)+env(safe-area-inset-bottom,0px)+12px)] z-20 lg:bottom-4">
-          <div className="surface-elevated flex flex-col gap-2.5 rounded-2xl border border-amber-500/35 px-4 py-3 shadow-[0_14px_38px_-10px_rgba(0,0,0,0.85)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="sticky bottom-[calc(var(--mobile-tabbar-height)+env(safe-area-inset-bottom,0px)+var(--floating-capsule-offset,0px)+12px)] z-30 lg:bottom-[calc(1rem+var(--desktop-capsule-offset,0px))]">
+          <div className="surface-elevated flex flex-col gap-2.5 rounded-2xl border border-amber-500/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center justify-between gap-2 sm:justify-start">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
                 <span className="flex h-5 min-w-[20px] items-center justify-center rounded-md bg-amber-500/20 px-1.5 font-mono text-[11px] font-bold tabular-nums text-amber-300">
@@ -556,7 +556,7 @@ export function InsightInbox({
               <button
                 type="button"
                 onClick={() => void handleCopyGeminiPrompt()}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 text-xs font-semibold text-zinc-950 shadow-[0_6px_18px_-4px_rgba(245,158,11,0.5)] transition hover:brightness-105 active:scale-[0.98] sm:flex-none"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.98] sm:flex-none"
               >
                 {copiedPrompt ? (
                   <Check className="h-3.5 w-3.5 stroke-[2.5]" />

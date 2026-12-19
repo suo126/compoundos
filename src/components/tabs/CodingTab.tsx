@@ -541,7 +541,7 @@ export function CodingTab({
       {/* ================================================================== */}
       {/* 1. 顶部通关状态栏（总进度条 + 快捷作战按钮）                         */}
       {/* ================================================================== */}
-      <div className="surface-card min-w-0 rounded-2xl border border-violet-500/25 p-4 sm:p-6">
+      <div className="surface-card min-w-0 rounded-2xl border border-zinc-800/85 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/35 bg-violet-500/15 text-violet-300">
@@ -589,7 +589,7 @@ export function CodingTab({
         </div>
 
         {/* Prominent Overall Roadmap Progress Bar */}
-        <div className="mt-4 rounded-xl border border-zinc-800/85 bg-zinc-950/75 p-3.5 sm:p-4">
+        <div className="mt-4 rounded-xl bg-zinc-950/65 p-3.5 sm:p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm font-bold tabular-nums text-zinc-100 sm:text-base">
@@ -608,17 +608,15 @@ export function CodingTab({
           </div>
 
           <div
-            className={`relative mt-2.5 h-3 w-full overflow-hidden rounded-full border bg-zinc-900 ${
-              isAllCleared
-                ? 'border-emerald-400/50 shadow-[0_0_20px_rgba(16,185,129,0.28)]'
-                : 'border-zinc-800'
+            className={`relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-900 ${
+              isAllCleared ? 'ring-1 ring-emerald-400/45' : ''
             }`}
           >
             <div
               className={`relative h-full rounded-full transition-all duration-700 ease-out ${
                 isAllCleared
-                  ? 'progress-shimmer bg-gradient-to-r from-emerald-500 via-teal-300 to-emerald-400'
-                  : 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-emerald-400'
+                  ? 'progress-shimmer bg-emerald-400'
+                  : 'bg-violet-500'
               }`}
               style={{ width: `${clampedPct}%` }}
             />
@@ -630,7 +628,7 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => onStartFocus('coding', 45)}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-violet-500 px-3.5 text-xs font-semibold text-zinc-950 shadow-[0_6px_18px_-6px_rgba(139,92,246,0.55)] transition hover:bg-violet-400 active:scale-[0.98]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-violet-500 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-violet-400 active:scale-[0.98]"
           >
             <Play className="h-3.5 w-3.5 shrink-0 fill-zinc-950" />
             <span className="truncate">开始 45m 编码专注</span>
@@ -642,7 +640,7 @@ export function CodingTab({
             className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition active:scale-[0.98] ${
               copiedMentorPrompt
                 ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                : 'border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-violet-500/40 hover:bg-zinc-800'
+                : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800'
             }`}
           >
             {copiedMentorPrompt ? (
@@ -658,27 +656,27 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/12 px-3.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20 active:scale-[0.98]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 active:scale-[0.98]"
           >
-            <History className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <History className="h-3.5 w-3.5 shrink-0 text-amber-400" />
             <span className="truncate">批量补录历史课程</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 active:scale-[0.98]"
           >
-            <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+            <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             <span className="truncate">新增里程碑</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenCheckout('coding')}
-            className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 sm:col-span-1"
+            className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 sm:col-span-1"
           >
-            <ReceiptText className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <ReceiptText className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
             <span>单课结账入库</span>
           </button>
         </div>

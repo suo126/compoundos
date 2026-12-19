@@ -1,4 +1,32 @@
-# CompoundOS V1.0 MVP — 保姆级上线与四端配置指南
+# CompoundOS V2.0 — 保姆级上线、无损升级与四端配置指南
+
+## 《V2.0 升级操作指引》（已上线 V1.0 用户必看）
+
+如果你已经在 Vercel + Supabase 跑通了 CompoundOS V1.0，**升级到 V2.0 仅需 1 分钟，全程无损、零重建**：
+
+1. **只需在 Supabase SQL Editor 中执行一次 `supabase/migration_v2.sql` 即可无损升级**：
+   - 打开你的现有 Supabase 项目 → 左侧菜单 **SQL Editor** → **New query**。
+   - 完整复制本仓库的 [`supabase/migration_v2.sql`](supabase/migration_v2.sql) 全部内容并粘贴，点击 **Run**（脚本严格幂等，可安全重复执行，**绝不清空或破坏任何 V1 历史数据**）。
+   - 执行后将增量创建 6 张 V2 专属表并自动写入 10 条可编辑编程路线图初始节点：
+     - `vocab_cards`（英语四分池 SRS 词库：四级错词 / 编程专业 / 推文表达 / 日常高频）
+     - `coding_milestones`（可视化编程通关路线图，表为空时自动预置 10 条实战节点）
+     - `books`（在读书架与页码进度）
+     - `reading_inbox`（10 秒金句与推文闪记箱）
+     - `workout_logs`（力量训练与 Epley 1RM PR 突破记录）
+     - `fitness_daily`（每日训练分化、体重趋势与蛋白粉/肌酸补剂打卡）
+2. **无需重建项目，也无需改动任何现有密钥**：
+   - **无需**重建 Supabase 或 Vercel 项目；
+   - **无需**修改已配置的 `SUPABASE_*`、`APP_ACCESS_PIN`、`NOTION_TOKEN`、`NOTION_DATABASE_ID`、`GOOGLE_*` 或 `N8N_WEBHOOK_URL` 环境变量。
+3. **推送代码触发 Vercel 自动更新并冒烟验收**：
+   - 将最新 `main` 分支推送到 GitHub 后，Vercel 会自动构建部署 V2.0。
+   - 部署完成后可运行升级版冒烟脚本一键核验 V1 + V2 全部 11 项核心链路：
+     ```bash
+     BASE_URL=https://你的域名.vercel.app APP_ACCESS_PIN=你的PIN码 node scripts/smoke-test.mjs --strict
+     ```
+
+> **全新部署用户提示**：如果是首次从零部署，请在下方 **第 1 步** 的 Supabase SQL Editor 中**先执行 `supabase/schema.sql`，再执行一次 `supabase/migration_v2.sql`** 即可一次性完成 V2.0 全量建表。
+
+---
 
 本指南带你从零完成 **Supabase 数据库 → Notion 知识库 → Google Sheets/Docs 冷存档 → Vercel 一键上线 → 手机 PWA 桌面安装 → n8n 进阶自动化** 全流程配置。
 

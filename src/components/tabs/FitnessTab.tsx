@@ -455,13 +455,13 @@ export function FitnessTab({
   const todayPrCount = todayLogs.filter((l) => l.is_pr).length;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* ================================================================== */}
       {/* TOP BAR: One-Tap Today Split Selector + 7-Day Split History Strip  */}
       {/* ================================================================== */}
       <section
         aria-label="今日训练分化选择"
-        className="surface-card rounded-2xl border border-emerald-500/25 p-4 sm:p-5"
+        className="surface-card rounded-2xl border border-zinc-800/85 p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
@@ -565,7 +565,7 @@ export function FitnessTab({
                 aria-pressed={isSelected}
                 className={`flex min-h-[52px] flex-col items-center justify-center rounded-2xl border px-2 py-2 transition active:scale-95 ${
                   isSelected
-                    ? 'border-emerald-400/75 bg-emerald-500/20 text-emerald-100 shadow-[0_0_20px_-6px_rgba(16,185,129,0.55)]'
+                    ? 'border-emerald-400/65 bg-emerald-500/16 text-emerald-100'
                     : 'border-zinc-800 bg-zinc-900/85 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
                 }`}
               >

@@ -74,7 +74,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             <KeyRound className="h-5 w-5" />
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-2.5 py-0.5 font-mono text-[11px] tracking-wider text-zinc-400">
-            COMPOUNDOS · V1.0
+            COMPOUNDOS · V2.0
           </div>
           <h1 className="mt-3 text-xl font-semibold tracking-tight text-zinc-100">
             解锁复利指挥舱

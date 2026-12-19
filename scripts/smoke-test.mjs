@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * CompoundOS V1.0 MVP — 本地 / 预发端到端冒烟测试脚本
+ * CompoundOS V2.0 — 本地 / 预发端到端冒烟测试脚本
  *
  * 用法：
  *   node scripts/smoke-test.mjs
  *   BASE_URL=http://localhost:3000 APP_ACCESS_PIN=123456 node scripts/smoke-test.mjs
- *   node scripts/smoke-test.mjs --strict   # 严格模式：要求 Supabase 已配置且写接口必须返回 200
+ *   node scripts/smoke-test.mjs --strict   # 严格模式：要求 Supabase 与 V2 表已就绪且写接口返回 200
  */
 
 import fs from 'node:fs';
@@ -124,6 +124,16 @@ function isGracefulUnconfigured(res) {
   );
 }
 
+function isGracefulMigrationPending(res) {
+  return (
+    !strictMode &&
+    res.status === 503 &&
+    res.data &&
+    res.data.ok === false &&
+    res.data.code === 'MIGRATION_REQUIRED'
+  );
+}
+
 const results = [];
 
 async function runCheck(name, endpoint, fn) {
@@ -154,9 +164,9 @@ async function runCheck(name, endpoint, fn) {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  console.log(`\nCompoundOS V1.0 MVP 端到端冒烟测试`);
+  console.log(`\nCompoundOS V2.0 端到端冒烟测试（含四大 V2 垂直栏目核心接口）`);
   console.log(`Target : ${BASE_URL}`);
-  console.log(`Mode   : ${strictMode ? 'STRICT (要求真实 Supabase 可写)' : 'STANDARD (兼容未配置 Supabase 优雅降级)'}`);
+  console.log(`Mode   : ${strictMode ? 'STRICT (要求真实 Supabase + V2 迁移表全部就绪)' : 'STANDARD (兼容未配置 Supabase / 未执行迁移优雅降级)'}`);
   console.log('');
 
   // 0) 鉴权检查与自动解锁
@@ -440,11 +450,191 @@ async function main() {
     };
   });
 
+  // 7) V2: GET /api/vocab/decks（英语多词库 SRS 概览）
+  await runCheck('V2 Vocab Decks API', 'GET /api/vocab/decks', async () => {
+    const res = await apiRequest('/api/vocab/decks');
+    if (isGracefulMigrationPending(res)) {
+      return {
+        pass: true,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: '优雅提示（MIGRATION_REQUIRED，请先执行 supabase/migration_v2.sql）',
+      };
+    }
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      Array.isArray(d.decks) &&
+      d.decks.length === 4 &&
+      d.deck_stats &&
+      Array.isArray(d.cards) &&
+      typeof d.due_count === 'number' &&
+      typeof d.total_count === 'number';
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'GetVocabDecksResponse 契约字段不完整',
+      };
+    }
+    if (strictMode && d.configured === false) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: '严格模式下 Supabase 未配置（configured=false）',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅返回 4 个空词库）'
+          : `契约通过 · 4 词库共 ${d.total_count} 词 · 今日待刷 ${d.due_count} 词`,
+    };
+  });
+
+  // 8) V2: GET /api/coding/roadmap（编程路线图 & 踩坑博物馆）
+  await runCheck('V2 Coding Roadmap API', 'GET /api/coding/roadmap', async () => {
+    const res = await apiRequest('/api/coding/roadmap');
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      Array.isArray(d.milestones) &&
+      d.summary &&
+      typeof d.summary.total === 'number' &&
+      typeof d.summary.done === 'number' &&
+      typeof d.summary.completion_percent === 'number' &&
+      Array.isArray(d.knowledge_cards) &&
+      Array.isArray(d.available_tags);
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'GetCodingRoadmapResponse 契约字段不完整',
+      };
+    }
+    if (strictMode && (d.configured === false || (typeof d.warning === 'string' && d.warning.includes('migration_v2.sql')))) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d.warning || '严格模式下 Supabase / coding_milestones 未就绪',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅降级返回空路线图）'
+          : d.warning
+            ? `契约通过（提示：${d.warning}）`
+            : `契约通过 · 里程碑 ${d.summary.done}/${d.summary.total} (${d.summary.completion_percent}%) · 踩坑卡 ${d.total_cards_count} 张`,
+    };
+  });
+
+  // 9) V2: GET /api/reading/overview（书架 + 闪记箱 + 思维模型墙）
+  await runCheck('V2 Reading Overview API', 'GET /api/reading/overview', async () => {
+    const res = await apiRequest('/api/reading/overview');
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      Array.isArray(d.books) &&
+      Array.isArray(d.inbox) &&
+      typeof d.unprocessed_inbox_count === 'number' &&
+      Array.isArray(d.models);
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'ReadingOverviewResponse 契约字段不完整',
+      };
+    }
+    if (strictMode && (d.configured === false || (typeof d.warning === 'string' && d.warning.includes('migration_v2.sql')))) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d.warning || '严格模式下 Supabase / books / reading_inbox 未就绪',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅降级返回空书架/闪记箱）'
+          : d.warning
+            ? `契约通过（提示：${d.warning}）`
+            : `契约通过 · 书籍 ${d.books.length} 本 · 待挖闪记 ${d.unprocessed_inbox_count} 条 · 模型 ${d.models.length} 枚`,
+    };
+  });
+
+  // 10) V2: GET /api/fitness/overview（训练分化 + PR + 30日体重趋势）
+  await runCheck('V2 Fitness Overview API', 'GET /api/fitness/overview', async () => {
+    const res = await apiRequest('/api/fitness/overview');
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      typeof d.date === 'string' &&
+      Array.isArray(d.today_logs) &&
+      Array.isArray(d.recent_logs) &&
+      Array.isArray(d.pr_records) &&
+      d.exerciseHistoryMap &&
+      typeof d.exerciseHistoryMap === 'object' &&
+      Array.isArray(d.bodyweight_trend_30d) &&
+      Array.isArray(d.recent_splits_7d) &&
+      d.recent_splits_7d.length === 7;
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'FitnessOverviewData 契约字段不完整',
+      };
+    }
+    if (strictMode && (d.configured === false || (typeof d.warning === 'string' && d.warning.includes('migration_v2.sql')))) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d.warning || '严格模式下 Supabase / workout_logs / fitness_daily 未就绪',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅降级返回 7 日分化空结构）'
+          : d.warning
+            ? `契约通过（提示：${d.warning}）`
+            : `契约通过 · 今日 ${d.today_logs.length} 组 · 历史 PR ${d.pr_records.length} 项 · 30d 体重 ${d.bodyweight_trend_30d.length} 点`,
+    };
+  });
+
   // ---------------------------------------------------------------------------
   // 5. 打印清晰 PASS/FAIL 汇总表
   // ---------------------------------------------------------------------------
 
-  const col1 = 22;
+  const col1 = 24;
   const col2 = 27;
   const col3 = 8;
   const col4 = 8;
