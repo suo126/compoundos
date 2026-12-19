@@ -15,21 +15,17 @@ import {
   Check,
   Code2,
   Dumbbell,
-  Flame,
   LayoutDashboard,
   Pause,
   Play,
   Plus,
   RefreshCw,
   Settings,
-  Shield,
-  Timer,
 } from 'lucide-react';
 import {
   DEFAULT_DAILY_TARGETS,
   type ApiErrorResponse,
   type CheckoutResponse,
-  type DailyCorePillar,
   type DailyTargets,
   type DashboardData,
   type GetVocabResponse,
@@ -57,12 +53,18 @@ import {
   formatClockMs,
   formatDateHeader,
   getPillarMetricDisplay,
-  getSidebarPillarStatText,
   getTodaySGT,
   getTodayXpSummary,
   parseGeminiCheckoutJson,
   primeAudioContext,
 } from './ui-meta';
+import { DesktopSidebar, type SidebarNavItem } from './sidebar/DesktopSidebar';
+import {
+  savePersistedSyncStatus,
+  usePersistedSyncStatus,
+  useSidebarCollapsed,
+  useSidebarContext,
+} from './sidebar/useSidebarContext';
 import { CodingTab } from './tabs/CodingTab';
 import { EnglishTab } from './tabs/EnglishTab';
 import { FitnessTab } from './tabs/FitnessTab';
@@ -72,15 +74,7 @@ import { ReadingTab } from './tabs/ReadingTab';
 // Navigation Registry (Desktop Sidebar + Mobile 5-Slot Native Tab Bar)
 // ============================================================================
 
-interface NavItemConfig {
-  id: NavTab;
-  label: string;
-  title: string;
-  pillar?: DailyCorePillar;
-  icon: typeof LayoutDashboard;
-}
-
-const NAV_ITEMS: readonly NavItemConfig[] = [
+const NAV_ITEMS: readonly SidebarNavItem[] = [
   {
     id: 'today',
     label: '今日',
@@ -137,6 +131,13 @@ export function AppShell() {
 
   const [lastSyncStatus, setLastSyncStatus] = useState<SyncStatus | null>(null);
   const [reviewsRefreshSignal, setReviewsRefreshSignal] = useState(0);
+  const [sidebarRefreshSignal, setSidebarRefreshSignal] = useState(0);
+  const [focusBlindBoxSeq, setFocusBlindBoxSeq] = useState(0);
+  const [blindBoxHighlighted, setBlindBoxHighlighted] = useState(false);
+
+  const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } =
+    useSidebarCollapsed();
+  const persistedSyncStatus = usePersistedSyncStatus();
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -250,8 +251,16 @@ export function AppShell() {
   }, []);
 
   const refreshAll = useCallback(async () => {
+    setSidebarRefreshSignal((n) => n + 1);
     await Promise.all([fetchDashboard(), fetchPendingVocab()]);
   }, [fetchDashboard, fetchPendingVocab]);
+
+  const sidebarContext = useSidebarContext({
+    enabled: Boolean(dashboard),
+    refreshSignal: sidebarRefreshSignal,
+    deferReviewsFetch: activeTab === 'today',
+    onUnauthorized: handleUnauthorized,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -423,6 +432,7 @@ export function AppShell() {
   const handleCheckoutSuccess = useCallback(
     async (res: CheckoutResponse) => {
       setLastSyncStatus(res.sync_status);
+      savePersistedSyncStatus(res.sync_status);
       await refreshAll();
       setReviewsRefreshSignal((n) => n + 1);
       pushToast({
@@ -535,11 +545,12 @@ export function AppShell() {
         )
       : 0;
 
-  const syncHasError = lastSyncStatus
-    ? Object.values(lastSyncStatus).some((ch) => ch.status === 'error')
+  const effectiveSyncStatus = lastSyncStatus ?? persistedSyncStatus;
+  const syncHasError = effectiveSyncStatus
+    ? Object.values(effectiveSyncStatus).some((ch) => ch.status === 'error')
     : false;
-  const syncHasOk = lastSyncStatus
-    ? Object.values(lastSyncStatus).some((ch) => ch.status === 'ok')
+  const syncHasOk = effectiveSyncStatus
+    ? Object.values(effectiveSyncStatus).some((ch) => ch.status === 'ok')
     : false;
 
   const dateHeader = formatDateHeader(dashboard?.date ?? getTodaySGT());
@@ -567,6 +578,33 @@ export function AppShell() {
     },
     [fetchDashboard],
   );
+
+  const handleOpenBlindBox = useCallback(() => {
+    setActiveTab('today');
+    void fetchDashboard();
+    setFocusBlindBoxSeq((n) => n + 1);
+  }, [fetchDashboard]);
+
+  useEffect(() => {
+    if (focusBlindBoxSeq === 0 || activeTab !== 'today') return;
+    let highlightTimer: number | undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      const el = document.getElementById('review-blind-box');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setBlindBoxHighlighted(true);
+      highlightTimer = window.setTimeout(() => {
+        setBlindBoxHighlighted(false);
+      }, 1200);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (highlightTimer !== undefined) {
+        window.clearTimeout(highlightTimer);
+      }
+    };
+  }, [focusBlindBoxSeq, activeTab]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -600,7 +638,11 @@ export function AppShell() {
 
       {/* Initial Loading Skeleton */}
       {loading && !dashboard && !requiresPin && (
-        <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-8 sm:px-8 lg:pl-[268px] lg:pr-10">
+        <div
+          className={`mx-auto max-w-[1440px] space-y-6 px-4 py-8 sm:px-8 lg:pr-10 ${
+            sidebarCollapsed ? 'lg:pl-[96px]' : 'lg:pl-[276px]'
+          }`}
+        >
           <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
           <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
@@ -642,254 +684,32 @@ export function AppShell() {
       {dashboard && (
         <>
           {/* ============================================================== */}
-          {/* DESKTOP LEFT FIXED SIDEBAR (236px, lg+)                        */}
+          {/* DESKTOP PRECISION INSTRUMENT SIDEBAR (Voxwell × Quire, lg+)    */}
           {/* ============================================================== */}
-          <aside
-            aria-label="主导航侧边栏"
-            className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col border-r border-white/[0.07] bg-[#0f1014] lg:flex"
-          >
-            {/* Brand Lockup */}
-            <div className="px-4 pb-3 pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.14] bg-[#f2f3f5] text-[#0d0e11] shadow-[0_1px_2px_rgba(0,0,0,0.4)]"
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.85"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M8 2.2 13.4 5.3 8 8.4 2.6 5.3 8 2.2Z" />
-                      <path d="M2.6 8.3 8 11.4 13.4 8.3" opacity="0.72" />
-                      <path d="M2.6 11.1 8 14.2 13.4 11.1" opacity="0.42" />
-                    </svg>
-                  </span>
-                  <span className="text-[14px] font-semibold tracking-tight text-[#f2f3f5]">
-                    CompoundOS
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
-                  {dateHeader.monthDay}
-                </span>
-              </div>
-            </div>
-
-            {/* Raycast-Style Quick Command Trigger */}
-            <div className="px-3 pb-2 pt-1">
-              <button
-                type="button"
-                onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                title="打开结账与快记弹窗 (⌘K)"
-                className="btn-secondary flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-medium transition active:scale-[0.98]"
-              >
-                <span className="flex items-center gap-2">
-                  <Plus className="h-3.5 w-3.5 stroke-[2.2] text-[#e5b15c]" />
-                  <span>结账 / 快记</span>
-                </span>
-                <kbd className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#9aa0ad]">
-                  ⌘K
-                </kbd>
-              </button>
-            </div>
-
-            {/* Navigation */}
-            <nav className="flex-1 overflow-y-auto px-3 py-2">
-              <div className="space-y-0.5">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  const pillarProgress = item.pillar
-                    ? dashboard.pillars[item.pillar]
-                    : null;
-                  const isCompleted = Boolean(pillarProgress?.completed);
-                  const pillarMeta = item.pillar ? PILLAR_META[item.pillar] : null;
-                  const sidebarStat = item.pillar
-                    ? getSidebarPillarStatText(
-                        item.pillar,
-                        pillarProgress ?? undefined,
-                        dashboard.today_loot,
-                      )
-                    : null;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectTab(item.id)}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-                        isActive
-                          ? 'bg-white/[0.08] font-medium text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                          : 'text-[#9aa0ad] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <Icon
-                          className={`h-4 w-4 shrink-0 ${
-                            isActive
-                              ? 'text-[#f2f3f5]'
-                              : 'text-[#8e95a2] group-hover:text-[#bcc2ce]'
-                          }`}
-                        />
-                        <span className="truncate">{item.label}</span>
-                        {pillarMeta && (
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillarMeta.dotColor} ${
-                              isActive ? 'opacity-100' : 'opacity-70'
-                            }`}
-                          />
-                        )}
-                      </span>
-
-                      {item.id === 'today' ? (
-                        <span
-                          title={`4 大支柱达成 ${clampedProgress}%`}
-                          className={`font-mono text-[11px] font-medium tabular-nums ${
-                            isPerfect
-                              ? 'text-[#34d399]'
-                              : isActive
-                                ? 'text-[#e5b15c]'
-                                : 'text-[#8e95a2]'
-                          }`}
-                        >
-                          {clampedProgress}%
-                        </span>
-                      ) : isCompleted && sidebarStat ? (
-                        <span
-                          title={`今日已达标 · ${sidebarStat}`}
-                          className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-[#9aa0ad]"
-                        >
-                          <span>{sidebarStat}</span>
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[#34d399]" />
-                        </span>
-                      ) : sidebarStat ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#8e95a2]">
-                          {sidebarStat}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Focus Timer Compact Row */}
-              <div className="mt-4 border-t border-white/[0.07] pt-3">
-                <button
-                  type="button"
-                  onClick={() => setPomodoroOpen(true)}
-                  title="打开全局专注番茄钟"
-                  className={`flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-xs font-medium transition ${
-                    isTimerActive
-                      ? 'border border-[#d99b43]/35 bg-[#d99b43]/12 text-[#f7dca8]'
-                      : 'text-[#9aa0ad] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <Timer
-                      className={`h-3.5 w-3.5 ${
-                        isTimerActive ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
-                      }`}
-                    />
-                    <span>
-                      {isTimerActive
-                        ? PILLAR_META[pomodoro.state.pillar].shortLabel
-                        : '番茄钟'}
-                    </span>
-                  </span>
-                  <span
-                    className={`font-mono tabular-nums ${
-                      isTimerActive
-                        ? 'font-semibold text-[#f7dca8]'
-                        : 'text-[#8e95a2]'
-                    }`}
-                  >
-                    {isTimerActive
-                      ? formatClockMs(pomodoro.state.remainingMs)
-                      : `${pomodoro.state.durationMinutes}m`}
-                  </span>
-                </button>
-              </div>
-            </nav>
-
-            {/* Unboxed Rail Footer: Level / Today & Total XP / Streak + Settings */}
-            <div className="border-t border-white/[0.07] px-4 py-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-semibold tabular-nums text-[#f2f3f5]">
-                  Lv.{dashboard.stats.level}
-                </span>
-                <span
-                  title={`今日总 XP（战果 +${todayXp.lootXp}${
-                    todayXp.focusXp > 0 ? ` + 专注 +${todayXp.focusXp}` : ''
-                  }）`}
-                  className="font-mono text-[11px] font-medium tabular-nums text-[#e5b15c]"
-                >
-                  今日 +{todayXp.totalTodayXp} XP
-                </span>
-              </div>
-
-              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                <div
-                  className="progress-fill h-full rounded-full transition-all duration-500"
-                  style={{ width: `${xpPercent}%` }}
-                />
-              </div>
-
-              <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono tabular-nums text-[#8e95a2]">
-                <span>累计 {dashboard.stats.total_xp.toLocaleString()} XP</span>
-                <span>{xpPercent}%</span>
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px]">
-                <div
-                  title={`当前连胜 ${dashboard.stats.current_streak} 天 · 最佳 ${dashboard.stats.best_streak} 天 · 护盾 ${dashboard.stats.shield_remaining}`}
-                  className="flex items-center gap-2.5 tabular-nums text-[#9aa0ad]"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <Flame
-                      className={`h-3.5 w-3.5 ${
-                        dashboard.stats.current_streak > 0
-                          ? 'text-[#e5b15c]'
-                          : 'text-[#8e95a2]'
-                      }`}
-                    />
-                    <span className="text-[#e6e8ec]">
-                      {dashboard.stats.current_streak}天
-                    </span>
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-[#8e95a2]">
-                    <Shield className="h-3 w-3" />
-                    <span>{dashboard.stats.shield_remaining}</span>
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSettingsState({ open: true, focusEnglishUrl: false })
-                  }
-                  aria-label="打开设置与同步状态"
-                  title="系统设置与外部同步状态"
-                  className="btn-tertiary relative inline-flex h-7 items-center gap-1 px-2 text-[11px] font-medium transition"
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                  <span>设置</span>
-                  {(syncHasError || syncHasOk) && (
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        syncHasError ? 'bg-[#f87171]' : 'bg-[#34d399]'
-                      }`}
-                    />
-                  )}
-                </button>
-              </div>
-            </div>
-          </aside>
+          <DesktopSidebar
+            navItems={NAV_ITEMS}
+            activeTab={activeTab}
+            dashboard={dashboard}
+            clampedProgress={clampedProgress}
+            isPerfect={isPerfect}
+            xpPercent={xpPercent}
+            todayXp={todayXp}
+            collapsed={sidebarCollapsed}
+            onToggleCollapsed={toggleSidebarCollapsed}
+            onSelectTab={handleSelectTab}
+            onOpenCheckout={() => openCheckoutModal(defaultCheckoutPillar)}
+            onOpenBlindBox={handleOpenBlindBox}
+            onOpenSettings={() =>
+              setSettingsState({ open: true, focusEnglishUrl: false })
+            }
+            context={sidebarContext}
+            sessionSyncStatus={lastSyncStatus}
+            persistedSyncStatus={persistedSyncStatus}
+            pomodoroState={pomodoro.state}
+            onPomodoroPlay={() => pomodoro.start()}
+            onPomodoroPause={pomodoro.pause}
+            onOpenPomodoroModal={() => setPomodoroOpen(true)}
+          />
 
           {/* ============================================================== */}
           {/* MOBILE MINIMAL STICKY TOP BAR (< lg)                           */}
@@ -967,7 +787,11 @@ export function AppShell() {
           {/* ============================================================== */}
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
-          <main className="pb-24 pb-mobile-shell min-h-[calc(100vh-48px)] w-full lg:min-h-screen lg:pb-12 lg:pl-[236px]">
+          <main
+            className={`pb-24 pb-mobile-shell min-h-[calc(100vh-48px)] w-full transition-[padding-left] duration-200 ease-out lg:min-h-screen lg:pb-12 ${
+              sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
+            }`}
+          >
             <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
               {activeTab === 'today' && (() => {
                 const ringRadius = 29;
@@ -1214,8 +1038,11 @@ export function AppShell() {
                     {/* 3. COLLAPSIBLE 1-LINE REVIEW BLIND BOX RIBBON          */}
                     {/* ====================================================== */}
                     <ReviewBlindBox
+                      sectionId="review-blind-box"
+                      highlighted={blindBoxHighlighted}
                       refreshSignal={reviewsRefreshSignal}
                       onReviewed={handleReviewDone}
+                      onSummaryChange={sidebarContext.applyLiveReviewSummary}
                       onUnauthorized={handleUnauthorized}
                       onOpenSettings={() =>
                         setSettingsState({ open: true, focusEnglishUrl: false })
@@ -1270,10 +1097,11 @@ export function AppShell() {
           </main>
 
           {/* ============================================================== */}
-          {/* CROSS-TAB FLOATING POMODORO CAPSULE                            */}
+          {/* MOBILE CROSS-TAB FLOATING POMODORO CAPSULE (< lg)              */}
+          {/* (Desktop uses the docked mini focus player inside the sidebar) */}
           {/* ============================================================== */}
           {showFloatingCapsule && (
-            <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:inset-x-auto lg:bottom-5 lg:right-5 lg:px-0">
+            <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
               <div className="surface-elevated pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 lg:min-w-[240px]">
                 <button
                   type="button"
@@ -1440,7 +1268,7 @@ export function AppShell() {
               focusEnglishUrl={settingsState.focusEnglishUrl}
               initialEnglishUrl={dashboard.english_site_url}
               initialTargets={currentTargets}
-              lastSyncStatus={lastSyncStatus}
+              lastSyncStatus={effectiveSyncStatus}
               onClose={() =>
                 setSettingsState({ open: false, focusEnglishUrl: false })
               }

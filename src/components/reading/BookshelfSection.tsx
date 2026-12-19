@@ -693,8 +693,8 @@ function BookRowCard({
                 {chapterInfo.chapter}
               </span>
             ) : hasRealPageProgress ? (
-              <span className="inline-flex items-center rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[#bcc2ce]">
-                第 ? 章 · {book.current_page}/{safeTotal} 页 · 页码选填
+              <span className="inline-flex items-center rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 tabular-nums text-[#bcc2ce]">
+                未记章节 · {book.current_page}/{safeTotal} 页
               </span>
             ) : (
               <span className="text-[#8e95a2]">未记章节 · 页码选填</span>
