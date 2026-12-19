@@ -154,6 +154,17 @@ export function SidebarFocusPlayer({
               <Play className="h-3 w-3 translate-x-[0.5px] fill-current" />
             )}
           </button>
+
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-0 top-0 h-1.5 w-1.5 rounded-full ${
+              isRunning
+                ? 'live-pulse-dot bg-[#e5b15c] text-[#d99b43]'
+                : isCompleted
+                  ? 'bg-[#34d399]'
+                  : 'bg-[#8e95a2]/45'
+            }`}
+          />
         </div>
 
         <button
@@ -224,7 +235,14 @@ export function SidebarFocusPlayer({
           >
             <span className="flex items-center gap-1.5 text-[10.5px] leading-tight">
               <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillarMeta.dotColor}`}
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  isRunning
+                    ? 'live-pulse-dot bg-[#e5b15c] text-[#d99b43]'
+                    : isCompleted
+                      ? 'bg-[#34d399]'
+                      : pillarMeta.dotColor
+                }`}
               />
               <span
                 className={`truncate transition-colors ${

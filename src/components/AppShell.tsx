@@ -147,6 +147,8 @@ export function AppShell() {
     focusEnglishUrl: boolean;
   }>({ open: false, focusEnglishUrl: false });
 
+  const [checkoutSyncing, setCheckoutSyncing] = useState(false);
+
   const [checkoutState, setCheckoutState] = useState<CheckoutModalState>({
     open: false,
     initialTab: 'gemini_json',
@@ -705,6 +707,7 @@ export function AppShell() {
             context={sidebarContext}
             sessionSyncStatus={lastSyncStatus}
             persistedSyncStatus={persistedSyncStatus}
+            syncing={checkoutSyncing}
             pomodoroState={pomodoro.state}
             onPomodoroPlay={() => pomodoro.start()}
             onPomodoroPause={pomodoro.pause}
@@ -1257,6 +1260,7 @@ export function AppShell() {
                 }))
               }
               onCheckoutSuccess={handleCheckoutSuccess}
+              onSyncingChange={setCheckoutSyncing}
               onUnauthorized={handleUnauthorized}
               onNotify={pushToast}
             />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   Check,
@@ -28,7 +28,7 @@ import {
   type Pillar,
   type VocabQueueRecord,
 } from '@/types/compound';
-import { SyncStatusBadges } from './SyncStatusBadges';
+import { SyncStatusBadges, SyncThinkingLoader } from './SyncStatusBadges';
 import {
   PILLAR_META,
   copyTextToClipboard,
@@ -46,6 +46,7 @@ interface CheckoutModalProps {
   pendingVocab: VocabQueueRecord[];
   onClose: () => void;
   onCheckoutSuccess: (res: CheckoutResponse) => Promise<void>;
+  onSyncingChange?: (syncing: boolean) => void;
   onUnauthorized: () => void;
   onNotify: (payload: {
     message: string;
@@ -75,6 +76,7 @@ export function CheckoutModal({
   pendingVocab,
   onClose,
   onCheckoutSuccess,
+  onSyncingChange,
   onUnauthorized,
   onNotify,
 }: CheckoutModalProps) {
@@ -119,9 +121,33 @@ export function CheckoutModal({
 
   // Shared submit/result state
   const [submitting, setSubmitting] = useState(false);
+  const [submitStartedAt, setSubmitStartedAt] = useState<number | undefined>(
+    undefined,
+  );
+  const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckoutResponse | null>(null);
   const [copiedCheckoutPrompt, setCopiedCheckoutPrompt] = useState(false);
+  const progressPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      onSyncingChange?.(false);
+    };
+  }, [onSyncingChange]);
+
+  useEffect(() => {
+    if (!submitting) return;
+    const el = progressPanelRef.current;
+    if (!el) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      block: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [submitting]);
 
   if (!open) return null;
 
@@ -315,8 +341,12 @@ export function CheckoutModal({
   }
 
   async function submitCheckout(body: CheckoutRequest) {
+    const startedAt = Date.now();
+    setSubmitStartedAt(startedAt);
+    setLastElapsedMs(null);
     setSubmitting(true);
     setSubmitError(null);
+    onSyncingChange?.(true);
 
     try {
       const res = await fetch('/api/checkout', {
@@ -344,12 +374,14 @@ export function CheckoutModal({
         return;
       }
 
+      setLastElapsedMs(Math.max(1, Date.now() - startedAt));
       setResult(data);
       await onCheckoutSuccess(data);
     } catch {
       setSubmitError('网络异常，未能连接到结账服务');
     } finally {
       setSubmitting(false);
+      onSyncingChange?.(false);
     }
   }
 
@@ -360,7 +392,7 @@ export function CheckoutModal({
       aria-label="结账与快记弹窗"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
       <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
@@ -390,42 +422,47 @@ export function CheckoutModal({
         <div className="flex-1 overflow-y-auto px-5 py-4 pb-safe">
           {result ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
+              <div className="rounded-xl border border-white/[0.08] bg-[#141518] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-[#34d399]" />
-                    <span className="text-sm font-semibold text-[#f7f8fb]">
+                    <span className="text-sm font-semibold text-[#f2f3f5]">
                       已入库并完成结算
                     </span>
                   </div>
-                  <span className="text-xs font-semibold tabular-nums text-[#e5b15c]">
-                    +{result.xp_earned} XP
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <SyncThinkingLoader
+                      running={false}
+                      elapsedMs={lastElapsedMs}
+                      settled
+                    />
+                    <span className="text-xs font-semibold tabular-nums text-[#e5b15c]">
+                      +{result.xp_earned} XP
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-2 text-sm font-medium text-[#f7f8fb]">
+                <p className="mt-2.5 text-sm font-medium text-[#f2f3f5]">
                   {result.payload.title}
                 </p>
-                <p className="mt-1 text-xs text-[#9aa3b5]">
+                <p className="mt-1 text-xs text-[#9aa0ad]">
                   {result.payload.loot_summary}
                 </p>
               </div>
 
-              <div>
-                <p className="mb-2 text-xs font-medium text-[#9aa0ad]">
-                  知识库通道同步结果
-                </p>
-                <SyncStatusBadges
-                  syncStatus={result.sync_status}
-                  includeN8n
-                  variant="detailed"
-                />
-              </div>
+              <SyncStatusBadges
+                syncStatus={result.sync_status}
+                durationMs={lastElapsedMs}
+                includeN8n
+                variant="detailed"
+              />
 
               <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setResult(null);
+                    setSubmitStartedAt(undefined);
+                    setLastElapsedMs(null);
                     setRawJson('');
                     setParseError(null);
                     setDraftPayload(null);
@@ -457,11 +494,12 @@ export function CheckoutModal({
               <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-[#0e1014] p-1">
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => {
                     setTab('gemini_json');
                     setSubmitError(null);
                   }}
-                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition ${
+                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     tab === 'gemini_json'
                       ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                       : 'text-[#8e95a2] hover:text-[#e6e8ec]'
@@ -472,11 +510,12 @@ export function CheckoutModal({
                 </button>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => {
                     setTab('quick_loot');
                     setSubmitError(null);
                   }}
-                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition ${
+                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     tab === 'quick_loot'
                       ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                       : 'text-[#8e95a2] hover:text-[#e6e8ec]'
@@ -766,6 +805,24 @@ export function CheckoutModal({
                     </div>
                   )}
 
+                  {submitting && (
+                    <div
+                      ref={progressPanelRef}
+                      className="sync-stage-enter space-y-2.5"
+                    >
+                      <SyncThinkingLoader
+                        running
+                        startedAt={submitStartedAt}
+                      />
+                      <SyncStatusBadges
+                        isRunning
+                        startedAt={submitStartedAt}
+                        includeN8n
+                        variant="detailed"
+                      />
+                    </div>
+                  )}
+
                   {submitError && (
                     <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
                       {submitError}
@@ -779,8 +836,8 @@ export function CheckoutModal({
                   >
                     {submitting ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>入库并同步 Notion · Sheets · Docs…</span>
+                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                        <span>正在入库并并发同步外部通道…</span>
                       </>
                     ) : (
                       <span>一键入库并同步知识库（Notion · Sheets · Docs）</span>
@@ -916,6 +973,24 @@ export function CheckoutModal({
                     />
                   </div>
 
+                  {submitting && (
+                    <div
+                      ref={progressPanelRef}
+                      className="sync-stage-enter space-y-2.5"
+                    >
+                      <SyncThinkingLoader
+                        running
+                        startedAt={submitStartedAt}
+                      />
+                      <SyncStatusBadges
+                        isRunning
+                        startedAt={submitStartedAt}
+                        includeN8n
+                        variant="detailed"
+                      />
+                    </div>
+                  )}
+
                   {submitError && (
                     <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
                       {submitError}
@@ -929,8 +1004,8 @@ export function CheckoutModal({
                   >
                     {submitting ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>入库中…</span>
+                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                        <span>正在入库并并发同步外部通道…</span>
                       </>
                     ) : (
                       <span>完成入库与打卡</span>

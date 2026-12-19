@@ -52,6 +52,8 @@ interface DesktopSidebarProps {
   context: SidebarContextData;
   sessionSyncStatus: SyncStatus | null;
   persistedSyncStatus: SyncStatus | null;
+  /** True while a checkout sync request is actively in flight */
+  syncing?: boolean;
   pomodoroState: PomodoroState;
   onPomodoroPlay: () => void;
   onPomodoroPause: () => void;
@@ -65,7 +67,8 @@ type SyncIndicatorTone =
   | 'error'
   | 'unconfigured'
   | 'pending'
-  | 'checking';
+  | 'checking'
+  | 'syncing';
 
 interface ResolvedSyncRow {
   id: 'notion' | 'sheets' | 'docs';
@@ -112,8 +115,36 @@ function resolveSyncRows(params: {
   persistedSyncStatus: SyncStatus | null;
   context: SidebarContextData;
   dashboard: DashboardData;
+  syncing?: boolean;
 }): ResolvedSyncRow[] {
-  const { sessionSyncStatus, persistedSyncStatus, context, dashboard } = params;
+  const { sessionSyncStatus, persistedSyncStatus, context, dashboard, syncing } =
+    params;
+
+  if (syncing) {
+    return [
+      {
+        id: 'notion',
+        name: 'Notion',
+        label: '同步中',
+        tone: 'syncing',
+        tooltip: 'Notion 知识卡片正在并发同步…',
+      },
+      {
+        id: 'sheets',
+        name: 'Google Sheets',
+        label: '同步中',
+        tone: 'syncing',
+        tooltip: 'Google Sheets 流水账正在并发同步…',
+      },
+      {
+        id: 'docs',
+        name: 'Google Docs',
+        label: '同步中',
+        tone: 'syncing',
+        tooltip: 'Google Docs 月度复盘正在并发同步…',
+      },
+    ];
+  }
 
   const hasTodayNotionUrl = dashboard.today_loot.some((item) =>
     Boolean(item.notion_url),
@@ -257,8 +288,9 @@ function getSyncDotClass(tone: SyncIndicatorTone): string {
       return 'bg-[#e5b15c]';
     case 'error':
       return 'bg-[#f87171]';
+    case 'syncing':
     case 'checking':
-      return 'bg-[#8e95a2]/50 animate-pulse';
+      return 'live-pulse-dot bg-[#d99b43] text-[#d99b43]';
     case 'unconfigured':
     case 'pending':
     default:
@@ -271,6 +303,9 @@ function getSyncTextClass(tone: SyncIndicatorTone): string {
     case 'online':
     case 'connected':
       return 'text-[#9aa0ad]';
+    case 'syncing':
+    case 'checking':
+      return 'text-[#e5b15c]';
     case 'warning':
       return 'text-[#e5b15c]';
     case 'error':
@@ -297,6 +332,7 @@ export function DesktopSidebar({
   context,
   sessionSyncStatus,
   persistedSyncStatus,
+  syncing = false,
   pomodoroState,
   onPomodoroPlay,
   onPomodoroPause,
@@ -307,9 +343,16 @@ export function DesktopSidebar({
     persistedSyncStatus,
     context,
     dashboard,
+    syncing,
   });
 
   const syncHasError = syncRows.some((row) => row.tone === 'error');
+  const syncHasOnline = syncRows.some(
+    (row) => row.tone === 'online' || row.tone === 'connected',
+  );
+  const syncIsActive =
+    syncing ||
+    syncRows.some((row) => row.tone === 'syncing' || row.tone === 'checking');
 
   // Tiny circular XP ring geometry (footer)
   const xpRingRadius = 7.5;
@@ -727,8 +770,27 @@ export function DesktopSidebar({
             aria-label="知识库同步状态"
             className="mt-4 border-t border-white/[0.06] pt-3"
           >
-            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8e95a2]">
-              SYNC
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-1">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8e95a2]">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    syncIsActive
+                      ? 'live-pulse-dot bg-[#d99b43] text-[#d99b43]'
+                      : syncHasError
+                        ? 'bg-[#f87171]'
+                        : syncHasOnline
+                          ? 'bg-[#34d399]/80'
+                          : 'bg-[#8e95a2]/45'
+                  }`}
+                />
+                <span>SYNC</span>
+              </span>
+              {syncIsActive && (
+                <span className="font-mono text-[10px] font-medium text-[#e5b15c]">
+                  {syncing ? '同步中' : '检测中'}
+                </span>
+              )}
             </div>
 
             <div className="space-y-0.5">
@@ -825,12 +887,17 @@ export function DesktopSidebar({
             className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
           >
             <Settings className="h-3.5 w-3.5" />
-            {syncHasError && (
+            {syncIsActive ? (
+              <span
+                aria-hidden="true"
+                className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d99b43] text-[#d99b43]"
+              />
+            ) : syncHasError ? (
               <span
                 aria-hidden="true"
                 className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#f87171]"
               />
-            )}
+            ) : null}
           </button>
         </div>
       ) : (
@@ -884,12 +951,17 @@ export function DesktopSidebar({
             className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
           >
             <Settings className="h-3.5 w-3.5" />
-            {syncHasError && (
+            {syncIsActive ? (
+              <span
+                aria-hidden="true"
+                className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d99b43] text-[#d99b43]"
+              />
+            ) : syncHasError ? (
               <span
                 aria-hidden="true"
                 className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#f87171]"
               />
-            )}
+            ) : null}
           </button>
         </div>
       )}
