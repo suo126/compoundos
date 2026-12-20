@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   AlertCircle,
   ArrowUpRight,
-  BookCheck,
   Check,
   ClipboardPaste,
+  Clock3,
   Download,
   Loader2,
+  Minus,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
@@ -28,6 +30,7 @@ import type {
   VocabDeckKey,
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
+import { PillarEmblemSvg, VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { FlashcardModal } from '@/components/english/FlashcardModal';
 import { MultiDeckPromptBuilder } from '@/components/english/MultiDeckPromptBuilder';
@@ -49,6 +52,13 @@ function extractHostname(rawUrl: string): string | null {
     return null;
   }
 }
+
+const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
+  cet4: 'border-[#ffb627]/55',
+  coding: 'border-[#4da6ff]/55',
+  tweet: 'border-[#ff5c5c]/55',
+  daily: 'border-[#2dd4a8]/55',
+};
 
 export function EnglishTab({
   dashboard,
@@ -95,7 +105,7 @@ export function EnglishTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // 「不背单词」1-line quick-log & forced-output state
+  // 「不背单词」3-second capsule bar state
   const [bbdcWords, setBbdcWords] = useState<string>('30');
   const [bbdcMinutes, setBbdcMinutes] = useState<string>('20');
   const [submittingBbdc, setSubmittingBbdc] = useState<boolean>(false);
@@ -259,6 +269,19 @@ export function EnglishTab({
     }));
   }
 
+  function stepNumericField(
+    currentRaw: string,
+    delta: number,
+    min: number,
+    max: number,
+    fallback: number,
+  ): string {
+    const parsed = Number(currentRaw);
+    const base = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : fallback;
+    const next = Math.max(min, Math.min(max, base + delta));
+    return String(next);
+  }
+
   function handleStartFlashcards(deckKey: VocabDeckKey | 'all') {
     const pool =
       deckKey === 'all'
@@ -289,7 +312,6 @@ export function EnglishTab({
         isPracticeAhead: false,
       }));
     } else {
-      // Allow immediate practice-ahead with up to 15 lowest-stage cards
       const practiceCards = [...pool]
         .sort((a, b) => a.stage - b.stage)
         .slice(0, 15);
@@ -304,68 +326,65 @@ export function EnglishTab({
   }
 
   const handleCardReviewed = useCallback((updatedCard: VocabCard) => {
-      // Optimistically update local decks state for instant feedback
-      setDecksData((prev) => {
-        if (!prev) return prev;
-        const nextCards = prev.cards.map((c) =>
-          c.id === updatedCard.id ? updatedCard : c,
-        );
+    setDecksData((prev) => {
+      if (!prev) return prev;
+      const nextCards = prev.cards.map((c) =>
+        c.id === updatedCard.id ? updatedCard : c,
+      );
 
-        const counters: Record<
-          VocabDeckKey,
-          { total: number; due: number; mastered: number; learning: number }
-        > = {
-          cet4: { total: 0, due: 0, mastered: 0, learning: 0 },
-          coding: { total: 0, due: 0, mastered: 0, learning: 0 },
-          tweet: { total: 0, due: 0, mastered: 0, learning: 0 },
-          daily: { total: 0, due: 0, mastered: 0, learning: 0 },
-        };
+      const counters: Record<
+        VocabDeckKey,
+        { total: number; due: number; mastered: number; learning: number }
+      > = {
+        cet4: { total: 0, due: 0, mastered: 0, learning: 0 },
+        coding: { total: 0, due: 0, mastered: 0, learning: 0 },
+        tweet: { total: 0, due: 0, mastered: 0, learning: 0 },
+        daily: { total: 0, due: 0, mastered: 0, learning: 0 },
+      };
 
-        let globalDue = 0;
-        let globalMastered = 0;
+      let globalDue = 0;
+      let globalMastered = 0;
 
-        for (const card of nextCards) {
-          const stat = counters[card.deck];
-          stat.total += 1;
-          if (!card.next_review_date || card.next_review_date <= prev.today) {
-            stat.due += 1;
-            globalDue += 1;
-          }
-          if (card.stage >= MASTERED_STAGE_THRESHOLD) {
-            stat.mastered += 1;
-            globalMastered += 1;
-          } else if (card.stage > 0) {
-            stat.learning += 1;
-          }
+      for (const card of nextCards) {
+        const stat = counters[card.deck];
+        stat.total += 1;
+        if (!card.next_review_date || card.next_review_date <= prev.today) {
+          stat.due += 1;
+          globalDue += 1;
         }
+        if (card.stage >= MASTERED_STAGE_THRESHOLD) {
+          stat.mastered += 1;
+          globalMastered += 1;
+        } else if (card.stage > 0) {
+          stat.learning += 1;
+        }
+      }
 
-        const nextDecks = prev.decks.map((d) => {
-          const c = counters[d.key];
-          return {
-            ...d,
-            total: c.total,
-            due: c.due,
-            mastered: c.mastered,
-            learning: c.learning,
-            mastery_percent:
-              c.total > 0 ? Math.round((c.mastered / c.total) * 100) : 0,
-          };
-        });
-
+      const nextDecks = prev.decks.map((d) => {
+        const c = counters[d.key];
         return {
-          ...prev,
-          decks: nextDecks,
-          deck_stats: counters,
-          cards: nextCards,
-          due_count: globalDue,
-          total_count: nextCards.length,
-          mastered_count: globalMastered,
-          filtered_count: nextCards.length,
+          ...d,
+          total: c.total,
+          due: c.due,
+          mastered: c.mastered,
+          learning: c.learning,
+          mastery_percent:
+            c.total > 0 ? Math.round((c.mastered / c.total) * 100) : 0,
         };
       });
-    },
-    [],
-  );
+
+      return {
+        ...prev,
+        decks: nextDecks,
+        deck_stats: counters,
+        cards: nextCards,
+        due_count: globalDue,
+        total_count: nextCards.length,
+        mastered_count: globalMastered,
+        filtered_count: nextCards.length,
+      };
+    });
+  }, []);
 
   const handleSessionComplete = useCallback(() => {
     void Promise.all([fetchDecks(true), onRefresh()]);
@@ -546,43 +565,113 @@ export function EnglishTab({
   return (
     <div className="min-w-0 space-y-5">
       {/* ==================================================================== */}
-      {/* 1. OPEN EDITORIAL HEADER — STRICT 3-TIER + SINGLE IMPORT ACTION      */}
+      {/* 1. COMPACT TACTILE COMMAND HEADER                                    */}
       {/* ==================================================================== */}
-      <section
+      <header
         aria-label="英语实战指挥条"
-        className="border-b border-white/[0.08] pb-5"
+        className="space-y-3 border-b border-white/[0.08] pb-4"
       >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[#60a5fa]" />
-              <h1 className="text-xl font-semibold tracking-[-0.025em] text-[#f2f3f5] sm:text-2xl">
-                英语实战
-              </h1>
-              {focusCompleted && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#34d399]">
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                  今日已达标
-                </span>
-              )}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left: Emblem + Title + Live Stats Pill */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+            <PillarEmblemSvg pillar="english" className="h-10 w-10" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-extrabold tracking-[-0.025em] text-[#f7f8fc] sm:text-2xl">
+                  英语实战
+                </h1>
+                {focusCompleted && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-bold text-[#74edd0]">
+                    <Check className="h-3 w-3 stroke-[2.8]" />
+                    <span>今日已达标</span>
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#aeb6cc]">
+                今日{' '}
+                <strong className="font-bold text-[#f7f8fc]">
+                  {focusedMinutes}
+                </strong>
+                /{targetMinutes}m · 共{' '}
+                <strong className="font-bold text-[#f7f8fc]">
+                  {totalVocabCount}
+                </strong>{' '}
+                词 · 待复习{' '}
+                <strong
+                  className={`font-bold ${
+                    totalDueCount > 0 ? 'text-[#ff9494]' : 'text-[#2dd4a8]'
+                  }`}
+                >
+                  {totalDueCount}
+                </strong>{' '}
+                词
+              </p>
             </div>
-            <p className="mt-1 text-xs text-[#9aa0ad]">
-              外部 App 快记打卡 · 分池词库 SRS · 1 分钟滑卡 · 造句结账
-            </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="text-right tabular-nums">
-              <div className="font-mono text-lg font-semibold leading-none text-[#f2f3f5] sm:text-xl">
-                {focusedMinutes}
-                <span className="ml-0.5 text-xs font-normal text-[#8e95a2]">
-                  /{targetMinutes}m
+          {/* Right: Tactile Action Keycaps */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenEnglishSite}
+              className="btn-sky inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
+            >
+              <span>去四级网站刷词</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              {englishSiteHost && (
+                <span className="hidden rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#081626] xl:inline">
+                  {englishSiteHost}
                 </span>
-              </div>
-              <div className="mt-1 text-[11px] text-[#8e95a2]">
-                今日专注 {focusPercent}%
-              </div>
-            </div>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onStartFocus('english', 25)}
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+            >
+              <Play className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              <span>25m 专注</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck)
+              }
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+            >
+              <Upload className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+              <span>导入词条</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyEnglishInterrogationPrompt()}
+              title="背完词立刻用 Gemini 拷问用法与地道搭配，结束后发送「结账」粘贴入库"
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9 ${
+                copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
+              }`}
+            >
+              {copiedInterrogationPrompt ? (
+                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              )}
+              <span>
+                {copiedInterrogationPrompt ? '已复制拷问词' : 'Gemini 拷问'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('english')}
+              title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+              <span>粘贴 JSON</span>
+            </button>
 
             <button
               type="button"
@@ -593,393 +682,367 @@ export function EnglishTab({
               disabled={loading}
               aria-label="刷新英语工作台"
               title="刷新英语词库与专注数据"
-              className="btn-tertiary inline-flex h-10 items-center justify-center gap-1.5 px-2.5 text-xs font-medium transition active:scale-95 disabled:opacity-50 sm:h-8"
+              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-2 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">刷新</span>
             </button>
           </div>
         </div>
 
-        {/* Slim Warm-Amber Progress Hairline */}
-        <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07]">
+        {/* Sleek Sky Focus Progress Bar */}
+        <div
+          role="progressbar"
+          aria-label="今日英语专注进度"
+          aria-valuenow={focusPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="tactile-well h-1.5 w-full overflow-hidden rounded-full"
+        >
           <div
-            className="progress-fill h-full rounded-full transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-all duration-500"
             style={{ width: `${focusPercent}%` }}
           />
         </div>
 
-        {/* Strict 3-Tier Command Bar with ONE Unified Import CTA */}
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <button
-            type="button"
-            onClick={handleOpenEnglishSite}
-            className="btn-primary inline-flex h-10 w-full items-center justify-center gap-2 px-4 text-xs font-semibold transition active:scale-[0.98] sm:h-9 sm:w-auto"
-          >
-            <span>去四级网站刷词</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            {englishSiteHost && (
-              <span className="hidden rounded bg-black/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#22252c] sm:inline">
-                {englishSiteHost}
-              </span>
-            )}
-          </button>
-
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <button
-              type="button"
-              onClick={() => onStartFocus('english', 25)}
-              className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
-            >
-              <Play className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-              <span className="truncate">25m 英语专注</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck)
-              }
-              className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9"
-            >
-              <Upload className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
-              <span className="truncate">导入词条</span>
-            </button>
-          </div>
-        </div>
-
         {!hasEnglishUrl && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#141518] px-3 py-2 text-[11px] text-[#bcc2ce]">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-            <span>
-              尚未配置四级刷词网站链接，请在「设置」中填入网址。
-            </span>
+          <div className="flex items-center gap-2 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-3 py-2 text-[11.5px] text-[#ffe09e]">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+            <span>尚未配置四级刷词网站链接，请在「设置」中填入网址。</span>
           </div>
         )}
-      </section>
+      </header>
 
       {/* ==================================================================== */}
-      {/* 1.5 FRICTIONLESS 「不背单词」今日快记 + 强制输出闭环                    */}
+      {/* 2. 3-SECOND 「不背单词」 TACTILE CAPSULE BAR                          */}
       {/* ==================================================================== */}
       <div className="space-y-2.5">
         <form
           onSubmit={(e) => void handleQuickLogBbdc(e)}
           aria-label="不背单词今日快记"
-          className="surface-glass flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="tactile-card flex flex-col gap-3 rounded-2xl p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BookCheck className="h-4 w-4 shrink-0 text-[#e5b15c]" />
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/30 border-b-[2.5px] border-b-black/55 bg-gradient-to-b from-[#332744] to-[#231a30]"
+            >
+              <Clock3 className="h-4 w-4 text-[#ffb627]" />
+            </span>
             <div className="min-w-0">
-              <span className="text-xs font-semibold text-[#f2f3f5]">
-                「不背单词」今日快记
-              </span>
-              <span className="ml-2 hidden text-xs text-[#9aa0ad] md:inline">
-                外部刷词 App 完赛后 3 秒记入英语支柱并同步三路知识库
-              </span>
+              <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                不背单词 · 3秒速记打卡
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-[#aeb6cc]">
+                外部刷词 App 完赛后直接记入英语支柱并同步知识库
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
-              <span className="text-[#8e95a2]">词数</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={5000}
-                value={bbdcWords}
-                onChange={(e) => setBbdcWords(e.target.value)}
-                aria-label="不背单词今日背词数"
-                className="w-12 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
-              />
-              <span className="text-[11px] text-[#8e95a2]">词</span>
-            </label>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              {/* Words Stepper Capsule */}
+              <div
+                role="group"
+                aria-label="背词数量调整"
+                className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1 sm:gap-1"
+              >
+                <button
+                  type="button"
+                  aria-label="减少词数"
+                  onClick={() =>
+                    setBbdcWords((v) => stepNumericField(v, -5, 5, 5000, 30))
+                  }
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <label className="inline-flex items-center gap-0.5 px-0.5">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={5000}
+                    value={bbdcWords}
+                    onChange={(e) => setBbdcWords(e.target.value)}
+                    aria-label="不背单词今日背词数"
+                    className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0"
+                  />
+                  <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">词</span>
+                </label>
+                <button
+                  type="button"
+                  aria-label="增加词数"
+                  onClick={() =>
+                    setBbdcWords((v) => stepNumericField(v, 5, 5, 5000, 30))
+                  }
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
 
-            <label className="input-obsidian inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:h-8">
-              <span className="text-[#8e95a2]">时长</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={300}
-                value={bbdcMinutes}
-                onChange={(e) => setBbdcMinutes(e.target.value)}
-                aria-label="不背单词学习分钟数"
-                className="w-11 bg-transparent text-right font-mono font-semibold tabular-nums text-[#f2f3f5] focus:outline-none"
-              />
-              <span className="text-[11px] text-[#8e95a2]">分</span>
-            </label>
+              {/* Minutes Stepper Capsule */}
+              <div
+                role="group"
+                aria-label="学习分钟调整"
+                className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1 sm:gap-1"
+              >
+                <button
+                  type="button"
+                  aria-label="减少分钟"
+                  onClick={() =>
+                    setBbdcMinutes((v) => stepNumericField(v, -5, 5, 300, 20))
+                  }
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <label className="inline-flex items-center gap-0.5 px-0.5">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={300}
+                    value={bbdcMinutes}
+                    onChange={(e) => setBbdcMinutes(e.target.value)}
+                    aria-label="不背单词学习分钟数"
+                    className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
+                  />
+                  <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">分</span>
+                </label>
+                <button
+                  type="button"
+                  aria-label="增加分钟"
+                  onClick={() =>
+                    setBbdcMinutes((v) => stepNumericField(v, 5, 5, 300, 20))
+                  }
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
 
+            {/* Juicy Coral Primary Keycap CTA */}
             <button
               type="submit"
               disabled={submittingBbdc}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#d99b43]/45 bg-[#d99b43]/16 px-3.5 text-xs font-semibold text-[#f7dca8] transition hover:bg-[#d99b43]/26 active:scale-[0.98] disabled:opacity-50 sm:h-8"
+              className="btn-primary inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 px-4 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9 sm:w-auto"
             >
               {submittingBbdc ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
               )}
               <span>打卡入账</span>
             </button>
           </div>
         </form>
 
+        {/* Preserved SyncStatusBadges Receipt */}
         {bbdcSyncStatus && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2">
-            <span className="text-[11px] text-[#9aa0ad]">
+          <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+            <span className="text-[11.5px] font-semibold text-[#aeb6cc]">
               「不背单词」同步回执
             </span>
             <SyncStatusBadges syncStatus={bbdcSyncStatus} variant="compact" />
           </div>
         )}
-
-        {/* Forced-Output Loop Ribbon: Copy Gemini Interrogation Prompt -> Paste JSON & Sync */}
-        <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[#f2f3f5]">
-              强制输出闭环 · 背完词立刻用 Gemini 拷问用法与搭配
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
-              造句纠偏 + 地道替换 → 粘贴 JSON 一键同步 Notion · Sheets · Docs
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleCopyEnglishInterrogationPrompt()}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
-                copiedInterrogationPrompt
-                  ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
-                  : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
-              }`}
-            >
-              {copiedInterrogationPrompt ? (
-                <Check className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-              )}
-              <span>
-                {copiedInterrogationPrompt
-                  ? '已复制拷问提示词'
-                  : '复制 Gemini 拷问提示词'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('english')}
-              className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
-            >
-              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
-              <span>粘贴 JSON 入库并同步</span>
-            </button>
-          </div>
-        </div>
       </div>
 
       {(loadError || decksData?.warning) && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.09] bg-[#141518] px-4 py-3 text-xs text-[#bcc2ce]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#e5b15c]" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-4 py-3 text-xs text-[#ffe09e]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627]" />
           <p className="leading-relaxed">{loadError || decksData?.warning}</p>
         </div>
       )}
 
       {/* ==================================================================== */}
-      {/* 2. UNIFIED 2×2 VOCAB DECKS MATRIX (ZERO DUPLICATE IMPORT BUTTONS)    */}
+      {/* 3. 4 主题卡包词库 (2×2 TACTILE DECK GRID)                             */}
       {/* ==================================================================== */}
-      <section aria-label="分池词库网络" className="space-y-3">
+      <section aria-label="4 主题卡包词库" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2.5">
-            <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
-              分池词库
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+              4 主题卡包词库
             </h2>
-            {totalVocabCount > 0 ? (
-              <span className="font-mono text-xs tabular-nums text-[#8e95a2]">
-                共 {totalVocabCount} 词 · 掌握 {totalMasteredCount}
-              </span>
-            ) : (
-              <span className="text-xs text-[#8e95a2]">
-                点击任意词库或顶部「导入词条」开始积累
-              </span>
-            )}
+            <span className="font-mono text-xs tabular-nums text-[#aeb6cc]">
+              总词量 <strong className="font-bold text-[#f7f8fc]">{totalVocabCount}</strong> ·
+              掌握 <strong className="font-bold text-[#2dd4a8]">{totalMasteredCount}</strong>
+            </span>
           </div>
 
           {totalDueCount > 0 && (
             <button
               type="button"
               onClick={() => handleStartFlashcards('all')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#d99b43]/40 bg-[#d99b43]/14 px-3 text-xs font-medium text-[#f7dca8] transition hover:bg-[#d99b43]/22 active:scale-[0.98] sm:h-8"
+              className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs tabular-nums sm:min-h-0 sm:h-8"
             >
-              <Zap className="h-3.5 w-3.5 text-[#e5b15c]" />
+              <Zap className="h-3.5 w-3.5 fill-current" />
               <span>全库联刷 ({totalDueCount})</span>
             </button>
           )}
         </div>
 
-        <div className="surface-glass overflow-hidden rounded-2xl">
-          <div className="grid grid-cols-2">
-            {deckSummaries.map((deck, idx) => {
-              const meta = VOCAB_DECK_META[deck.key];
-              const isExporting = exportingDeck === deck.key;
-              const hasDue = deck.due > 0;
-              const learningPct =
-                deck.total > 0
-                  ? Math.min(
-                      100 - deck.mastery_percent,
-                      Math.round((deck.learning / deck.total) * 100),
-                    )
-                  : 0;
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          {deckSummaries.map((deck) => {
+            const meta = VOCAB_DECK_META[deck.key];
+            const isExporting = exportingDeck === deck.key;
+            const hasDue = deck.due > 0;
+            const isFiltered = activeListDeck === deck.key;
+            const learningPct =
+              deck.total > 0
+                ? Math.min(
+                    100 - deck.mastery_percent,
+                    Math.round((deck.learning / deck.total) * 100),
+                  )
+                : 0;
 
-              const borderClass = [
-                idx >= 2 ? 'border-t border-white/[0.07]' : '',
-                idx % 2 === 1 ? 'border-l border-white/[0.07]' : '',
-              ].join(' ');
-
-              return (
-                <article
-                  key={deck.key}
-                  className={`flex min-w-0 flex-col justify-between p-3.5 transition-colors hover:bg-white/[0.025] sm:p-5 ${borderClass}`}
+            return (
+              <article
+                key={deck.key}
+                className={`tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl p-4 transition-colors ${
+                  isFiltered
+                    ? `${DECK_SELECTED_BORDER[deck.key]} bg-[#222638]`
+                    : 'hover:border-white/[0.16]'
+                }`}
+              >
+                {/* Deck Identity + Stats + Smooth Colorful Mastery Track */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    deck.total > 0
+                      ? setActiveListDeck((prev) =>
+                          prev === deck.key ? 'all' : deck.key,
+                        )
+                      : openImportModal(deck.key)
+                  }
+                  title={
+                    deck.total > 0
+                      ? `在下方词表筛选「${deck.name}」`
+                      : `点击导入词条至「${deck.name}」`
+                  }
+                  className="group flex w-full min-w-0 items-start gap-3 text-left"
                 >
-                  <div>
+                  <VocabDeckEmblemSvg deckKey={deck.key} className="h-12 w-12" />
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="truncate text-[14px] font-extrabold text-[#f7f8fc] group-hover:text-white">
+                        {deck.name}
+                      </h3>
+
+                      {hasDue ? (
+                        <span className="shrink-0 rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ff9999]">
+                          {deck.due} 待刷
+                        </span>
+                      ) : deck.total > 0 ? (
+                        <span className="shrink-0 rounded-full border border-[#2dd4a8]/32 bg-[#2dd4a8]/15 px-2 py-0.5 text-[11px] font-extrabold text-[#7df0d0]">
+                          已清空
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-white/[0.09] bg-[#131621] px-2 py-0.5 text-[10.5px] font-semibold text-[#98a2be]">
+                          空卡包
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums text-[#aeb6cc]">
+                      <span>
+                        <strong className="font-extrabold text-[#f7f8fc]">
+                          {deck.total}
+                        </strong>{' '}
+                        词 · 掌握 {deck.mastered}
+                      </span>
+                      <span className="font-mono text-[11.5px] font-bold text-[#c4cbe0]">
+                        {deck.mastery_percent}%
+                      </span>
+                    </div>
+
+                    {/* Smooth Rounded Mastery Track */}
+                    <div
+                      role="progressbar"
+                      aria-label={`${deck.name}掌握度`}
+                      aria-valuenow={deck.mastery_percent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      title={`已掌握 ${deck.mastered} 词 · 巩固中 ${deck.learning} 词 · 总计 ${deck.total} 词`}
+                      className="tactile-well mt-2 flex h-2 w-full overflow-hidden rounded-full"
+                    >
+                      {deck.mastery_percent > 0 && (
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${meta.barColor}`}
+                          style={{ width: `${deck.mastery_percent}%` }}
+                        />
+                      )}
+                      {learningPct > 0 && (
+                        <div
+                          className="h-full bg-white/20 transition-all duration-500"
+                          style={{ width: `${learningPct}%` }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </button>
+
+                {/* Clean Non-Duplicated Deck Actions */}
+                {deck.total === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => openImportModal(deck.key)}
+                    className="btn-secondary flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />
+                    <span>导入词条</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        deck.total > 0
-                          ? setActiveListDeck(deck.key)
-                          : openImportModal(deck.key)
-                      }
-                      title={
-                        deck.total > 0
-                          ? `在下方词表筛选「${deck.name}」`
-                          : `点击导入词条至「${deck.name}」`
-                      }
-                      className="group w-full text-left"
+                      onClick={() => handleStartFlashcards(deck.key)}
+                      className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9 ${
+                        hasDue ? 'btn-mint' : 'btn-secondary'
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
-                          />
-                          <h3 className="truncate text-[13px] font-semibold text-[#f2f3f5] sm:text-sm">
-                            {deck.name}
-                          </h3>
-                        </div>
+                      <Zap className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {hasDue ? '开刷闪卡' : '提前刷卡'}
+                      </span>
+                    </button>
 
-                        {hasDue ? (
-                          <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[#e5b15c]">
-                            {deck.due} 待刷
-                          </span>
-                        ) : deck.total > 0 ? (
-                          <span className="shrink-0 text-[11px] text-[#34d399]">
-                            已清
-                          </span>
-                        ) : (
-                          <span className="shrink-0 text-[11px] text-[#8e95a2] transition group-hover:text-[#f2f3f5]">
-                            空库
-                          </span>
-                        )}
-                      </div>
+                    <button
+                      type="button"
+                      onClick={() => openImportModal(deck.key)}
+                      className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:h-9"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-[#aeb6cc]" />
+                      <span>导入</span>
+                    </button>
 
-                      <p className="mt-1 hidden truncate text-xs text-[#8e95a2] sm:block">
-                        {deck.description}
-                      </p>
-
-                      {deck.total > 0 ? (
-                        <div className="mt-3 sm:mt-3.5">
-                          <div className="flex items-baseline justify-between gap-1 tabular-nums">
-                            <div>
-                              <strong className="text-xl font-semibold tracking-tight text-[#f2f3f5] sm:text-2xl">
-                                {deck.total}
-                              </strong>
-                              <span className="ml-1 text-xs text-[#8e95a2]">
-                                词
-                              </span>
-                            </div>
-                            <span className="shrink-0 font-mono text-[11px] text-[#9aa0ad]">
-                              <span className="hidden sm:inline">掌握 {deck.mastered} (</span>
-                              {deck.mastery_percent}%
-                              <span className="hidden sm:inline">)</span>
-                            </span>
-                          </div>
-
-                          <div
-                            title={`已掌握 ${deck.mastered} 词 · 巩固中 ${deck.learning} 词 · 总计 ${deck.total} 词`}
-                            className="mt-2 flex h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07] sm:mt-2.5"
-                          >
-                            {deck.mastery_percent > 0 && (
-                              <div
-                                className="progress-fill h-full transition-all duration-500"
-                                style={{ width: `${deck.mastery_percent}%` }}
-                              />
-                            )}
-                            {learningPct > 0 && (
-                              <div
-                                className="h-full bg-[#d99b43]/35 transition-all duration-500"
-                                style={{ width: `${learningPct}%` }}
-                              />
-                            )}
-                          </div>
-                        </div>
+                    <button
+                      type="button"
+                      disabled={isExporting}
+                      onClick={() => void handleExportAnki(deck.key)}
+                      title={`导出「${deck.name}」为 Anki CSV`}
+                      aria-label={`导出${deck.name}为 Anki CSV`}
+                      className="btn-tertiary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9"
+                    >
+                      {isExporting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <div className="mt-2.5 flex items-baseline justify-between gap-2 text-xs text-[#8e95a2]">
-                          <span className="font-mono tabular-nums">0 词</span>
-                          <span className="text-[11px] text-[#8e95a2] opacity-80 transition group-hover:text-[#e5b15c] group-hover:opacity-100">
-                            点击录入 →
-                          </span>
-                        </div>
+                        <Download className="h-3.5 w-3.5" />
                       )}
                     </button>
                   </div>
-
-                  {/* Only show action buttons on populated decks — eliminates 4 duplicate import buttons! */}
-                  {deck.total > 0 && (
-                    <div className="mt-3 flex items-center gap-1.5 sm:mt-4 sm:gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleStartFlashcards(deck.key)}
-                        className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition active:scale-[0.98] sm:h-9 sm:px-3 ${
-                          hasDue
-                            ? 'btn-secondary text-[#f2f3f5]'
-                            : 'btn-tertiary border border-white/[0.07] text-[#9aa0ad] hover:text-[#f2f3f5]'
-                        }`}
-                      >
-                        <Zap
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            hasDue ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
-                          }`}
-                        />
-                        <span className="truncate">
-                          {hasDue ? '开始刷卡' : '提前刷卡'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isExporting}
-                        onClick={() => void handleExportAnki(deck.key)}
-                        title={`导出「${deck.name}」为 Anki CSV`}
-                        className="btn-tertiary hidden h-9 items-center justify-center gap-1 px-2 text-[11px] font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex"
-                      >
-                        {isExporting ? (
-                          <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                        ) : (
-                          <Download className="h-3 w-3 shrink-0" />
-                        )}
-                        <span>导出</span>
-                      </button>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
 
       {/* ==================================================================== */}
-      {/* 3. 跨词库实战提示词拼装器                                             */}
+      {/* 4. 跨词库抽词造句机                                                   */}
       {/* ==================================================================== */}
       <MultiDeckPromptBuilder
         cards={allCards}
@@ -989,20 +1052,20 @@ export function EnglishTab({
       />
 
       {/* ==================================================================== */}
-      {/* 4. OPEN CANVAS VOCAB TABLE (COLLAPSED QUIETLY WHEN EMPTY)             */}
+      {/* 5. WORD EXPLORER TABLE                                               */}
       {/* ==================================================================== */}
       <section
         aria-label="词库词表明细"
-        className="border-t border-white/[0.08] pt-6"
+        className="tactile-card rounded-2xl p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="text-sm font-semibold text-[#f2f3f5]">
+            <h2 className="text-[15px] font-extrabold text-[#f7f8fc]">
               词表管理
             </h2>
             {totalVocabCount > 0 && (
-              <p className="mt-0.5 text-xs text-[#9aa0ad]">
-                按词库或到期状态筛选，清理误录词条或全量导出 Anki
+              <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                按卡包或到期状态秒查词条，清理误录词或一键导出 Anki CSV
               </p>
             )}
           </div>
@@ -1013,29 +1076,29 @@ export function EnglishTab({
               disabled={exportingDeck === 'all'}
               onClick={() => void handleExportAnki('all')}
               title="导出全部词库为 Anki CSV (UTF-8 BOM)"
-              className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:cursor-not-allowed sm:min-h-0 sm:h-8"
             >
               {exportingDeck === 'all' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 text-[#4da6ff]" />
               )}
-              <span>导出全库</span>
+              <span>导出全库 Anki</span>
             </button>
           )}
         </div>
 
-        {/* Hide dead search & deck filter controls when deck is empty */}
+        {/* Search & Filter Controls */}
         {totalVocabCount > 0 && (
-          <div className="mt-4 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mt-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveListDeck('all')}
-                className={`h-10 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
+                className={`min-h-[40px] rounded-full border border-b-[2.5px] px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
                   activeListDeck === 'all'
-                    ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f2f3f5]'
-                    : 'border border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+                    ? 'border-[#ffe6a8]/45 border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[#16120a]'
+                    : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:text-[#f7f8fc]'
                 }`}
               >
                 全部 ({totalVocabCount})
@@ -1050,15 +1113,15 @@ export function EnglishTab({
                       key={d.key}
                       type="button"
                       onClick={() => setActiveListDeck(d.key)}
-                      className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-b-[2.5px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
                         isActive
-                          ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f2f3f5]'
-                          : 'border border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+                          ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText} border-b-black/50`
+                          : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:text-[#f7f8fc]'
                       }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
+                      <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
                       <span>{d.name}</span>
-                      <span className="font-mono text-[10px] tabular-nums opacity-75">
+                      <span className="font-mono text-[10px] tabular-nums opacity-80">
                         {d.total}
                       </span>
                     </button>
@@ -1068,23 +1131,21 @@ export function EnglishTab({
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8e95a2]" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="搜索单词、释义或例句…"
-                  className="input-obsidian h-10 w-full rounded-lg pl-8 pr-3 text-xs sm:h-9"
+                  className="input-obsidian h-10 w-full rounded-full pl-9 pr-3 text-xs sm:h-9"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={() => setListDueOnly((v) => !v)}
-                className={`inline-flex h-10 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-medium transition sm:h-9 ${
-                  listDueOnly
-                    ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f7dca8]'
-                    : 'btn-secondary text-[#9aa0ad]'
+                className={`inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[11px] px-3.5 text-xs font-bold transition sm:min-h-0 sm:h-9 ${
+                  listDueOnly ? 'btn-mango' : 'btn-secondary text-[#c4cbe0]'
                 }`}
               >
                 仅看今日待复习
@@ -1093,21 +1154,21 @@ export function EnglishTab({
           </div>
         )}
 
-        {/* Word Rows */}
-        <div className="mt-3">
+        {/* Word Rows inside Tactile Well */}
+        <div className="mt-3.5">
           {loading && !decksData ? (
-            <div className="flex min-h-[72px] items-center justify-center gap-2 text-xs text-[#8e95a2]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#e5b15c]" />
+            <div className="tactile-well flex min-h-[76px] items-center justify-center gap-2 rounded-xl text-xs text-[#98a2be]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#ffb627]" />
               <span>正在加载词库…</span>
             </div>
           ) : visibleListCards.length === 0 ? (
-            <div className="rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-3.5 text-xs text-[#9aa0ad]">
+            <div className="tactile-well rounded-xl px-4 py-4 text-xs text-[#aeb6cc]">
               {totalVocabCount === 0
-                ? '词表为空 — 点击顶部「导入词条」粘贴词表或 CSV 后，即可在此检索、管理与导出 Anki。'
+                ? '词表为空 — 点击顶部「导入词条」或任意卡包粘贴词表 / CSV 后，即可在此检索、管理与导出 Anki。'
                 : '当前筛选条件下没有匹配词条。'}
             </div>
           ) : (
-            <div className="max-h-[420px] divide-y divide-white/[0.05] overflow-y-auto border-y border-white/[0.07] pr-1">
+            <div className="tactile-well max-h-[420px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl px-3.5">
               {visibleListCards.slice(0, 120).map((card) => {
                 const meta = VOCAB_DECK_META[card.deck];
                 const isDue = !card.next_review_date || card.next_review_date <= today;
@@ -1117,55 +1178,55 @@ export function EnglishTab({
                 return (
                   <div
                     key={card.id}
-                    className="flex items-start justify-between gap-3 py-3 transition-colors hover:bg-white/[0.02]"
+                    className="flex items-start justify-between gap-3 py-3 transition-colors"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="inline-flex items-center gap-2">
-                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
-                          <span className="break-words text-[13.5px] font-semibold text-[#f2f3f5]">
+                          <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                          <span className="break-words text-[13.5px] font-extrabold text-[#f7f8fc]">
                             {card.word}
                           </span>
                         </span>
                         {card.phonetic && (
-                          <span className="font-mono text-[11px] text-[#8e95a2]">
+                          <span className="font-mono text-[11px] text-[#8ac6ff]">
                             {card.phonetic}
                           </span>
                         )}
-                        <span className="text-[11px] text-[#8e95a2]">
+                        <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#aeb6cc]">
                           {getVocabStageLabel(card.stage)}
                         </span>
                         {isDue ? (
-                          <span className="text-[11px] font-medium text-[#e5b15c]">
+                          <span className="rounded-full bg-[#ff5c5c]/16 px-2 py-0.5 text-[10.5px] font-bold text-[#ff9999]">
                             待复习
                           </span>
                         ) : (
-                          <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
+                          <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
                             {card.next_review_date}
                           </span>
                         )}
                       </div>
 
                       {card.meaning && (
-                        <p className="break-words pl-3.5 text-xs text-[#bcc2ce]">
+                        <p className="break-words pl-4 text-xs text-[#c4cbe0]">
                           {card.meaning}
                         </p>
                       )}
                       {card.example && (
-                        <p className="break-words pl-3.5 text-[11px] text-[#8e95a2]">
+                        <p className="break-words pl-4 text-[11px] text-[#98a2be]">
                           {card.example}
                         </p>
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {isConfirming ? (
                         <>
                           <button
                             type="button"
                             disabled={isDeleting}
                             onClick={() => void handleDeleteCard(card)}
-                            className="inline-flex h-10 items-center rounded-lg bg-[#ef4444] px-3 text-xs font-semibold text-white transition hover:bg-[#f87171] disabled:opacity-50 sm:h-7 sm:rounded-md sm:px-2.5 sm:text-[11px]"
+                            className="btn-primary inline-flex min-h-[40px] items-center rounded-lg px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
                           >
                             {isDeleting ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -1177,7 +1238,7 @@ export function EnglishTab({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="btn-secondary inline-flex h-10 items-center rounded-lg px-3 text-xs sm:h-7 sm:rounded-md sm:px-2 sm:text-[11px]"
+                            className="btn-secondary inline-flex min-h-[40px] items-center rounded-lg px-3 text-xs sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
                           >
                             取消
                           </button>
@@ -1188,7 +1249,7 @@ export function EnglishTab({
                           onClick={() => setConfirmDeleteId(card.id)}
                           aria-label={`删除 ${card.word}`}
                           title="删除误录词条"
-                          className="flex h-10 w-10 items-center justify-center rounded-lg text-[#8e95a2] transition hover:bg-[#f87171]/15 hover:text-[#fca5a5] sm:h-8 sm:w-8 sm:rounded-md"
+                          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/15 hover:text-[#ff9494] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1199,7 +1260,7 @@ export function EnglishTab({
               })}
 
               {visibleListCards.length > 120 && (
-                <div className="py-3 text-center font-mono text-[11px] tabular-nums text-[#8e95a2]">
+                <div className="py-3 text-center font-mono text-[11px] tabular-nums text-[#98a2be]">
                   展示前 120 词，共 {visibleListCards.length} 词
                 </div>
               )}

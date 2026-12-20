@@ -6,11 +6,9 @@ import {
   BookPlus,
   Check,
   ClipboardPaste,
-  Layers,
   RefreshCw,
   Sparkles,
   Timer,
-  Zap,
 } from 'lucide-react';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
@@ -20,6 +18,7 @@ import type {
   ReadingInboxItem,
   TabCommonProps,
 } from '@/types/compound';
+import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard } from '@/components/ui-meta';
 import { BookFormModal } from '@/components/reading/BookFormModal';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
@@ -189,16 +188,6 @@ export function ReadingTab({
   const focusedMinutes = progress?.focused_minutes ?? 0;
   const targetMinutes = progress?.target_minutes ?? 60;
 
-  function handleJumpToQuickInbox() {
-    inboxSectionRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
-    });
-    window.setTimeout(() => {
-      composerTextareaRef.current?.focus();
-    }, 220);
-  }
-
   function handleBookUpdated(res: PatchBookExtendedResponse) {
     setBooks((prev) =>
       sortBookshelf(
@@ -305,163 +294,133 @@ export function ReadingTab({
   return (
     <div className="min-w-0 space-y-6">
       {/* ================================================================== */}
-      {/* 1. Open Editorial Header: Reading Progress First (Readwise × Booko)*/}
+      {/* 1. Compact Tactile Header (Tactile Dopamine Studio)                */}
       {/* ================================================================== */}
       <header
         aria-label="阅读与思维极速操作区"
-        className="border-b border-white/[0.08] pb-5"
+        className="flex flex-col gap-4 border-b border-white/[0.09] pb-5 lg:flex-row lg:items-center lg:justify-between"
       >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          {/* Left Identity */}
+        {/* Left Identity + Inline Counters */}
+        <div className="flex min-w-0 items-center gap-3">
+          <PillarEmblemSvg pillar="reading" className="h-11 w-11" />
           <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full bg-[#38bdf8]"
-                aria-hidden="true"
-              />
-              <h1 className="text-2xl font-semibold tracking-tight text-[#f2f3f5] sm:text-[26px]">
-                阅读与思维
-              </h1>
-            </div>
-            <p className="mt-1 text-xs text-[#9aa0ad]">
-              章节与核心收获优先 · 随手闪记金句 · Gemini 拷问沉淀思维模型
-            </p>
-          </div>
-
-          {/* Right Explicit 25m Timer & Refresh */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onStartFocus('reading', 25)}
-              title="开启 25 分钟深度阅读番茄钟"
-              className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition sm:h-8 sm:px-2.5"
-            >
-              <Timer className="h-3.5 w-3.5 text-[#e5b15c]" />
-              <span>专注 25m</span>
-              <span className="hidden font-mono text-[11px] tabular-nums text-[#8e95a2] sm:inline">
-                · {focusedMinutes}/{targetMinutes}m
+            <h1 className="text-xl font-bold tracking-tight text-[#f7f8fc] sm:text-2xl">
+              阅读与思维
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#98a2be]">
+              <span className="tabular-nums">
+                在读{' '}
+                <strong className="font-semibold text-[#f7f8fc]">
+                  {readingBooks.length}
+                </strong>{' '}
+                本
               </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={() => void handleManualRefresh()}
-              aria-label="刷新阅读与思维数据"
-              title="刷新书架、闪记箱与思维模型"
-              className="btn-tertiary inline-flex h-10 items-center justify-center gap-1.5 px-2.5 text-xs font-medium transition disabled:opacity-50 sm:h-8"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-              />
-              <span className="hidden sm:inline">刷新</span>
-            </button>
+              <span className="text-white/25" aria-hidden="true">
+                ·
+              </span>
+              <span className="tabular-nums">
+                待挖闪记{' '}
+                <strong className="font-semibold text-[#6eb8ff]">
+                  {inbox.length}
+                </strong>{' '}
+                条
+              </span>
+              <span className="text-white/25" aria-hidden="true">
+                ·
+              </span>
+              <span className="tabular-nums">
+                思维模型{' '}
+                <strong className="font-semibold text-[#ffd275]">
+                  {distilledModelsCount}
+                </strong>{' '}
+                枚
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Strict 3-Tier Action Hierarchy: Primary -> Secondary -> Tertiary */}
-        <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+        {/* Right Tactile Keycap Action Strip */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() =>
               setBookModalState({ open: true, editingBook: null })
             }
-            className="btn-primary inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 text-xs font-semibold transition active:scale-[0.98] sm:h-9 sm:w-auto"
+            className="btn-primary inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
           >
             <BookPlus className="h-3.5 w-3.5 shrink-0" />
             <span>+ 添书 / 记进度</span>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={handleJumpToQuickInbox}
-              className="btn-secondary inline-flex h-10 flex-1 items-center justify-center gap-1.5 px-3.5 text-xs font-medium transition active:scale-[0.98] sm:h-9 sm:flex-none"
-            >
-              <Zap className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-              <span>闪记金句</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('thinking')}
-              title="粘贴 Gemini 拆解 JSON，将阅读或推文洞察沉淀为思维模型卡片"
-              className="btn-tertiary inline-flex h-10 flex-1 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-9 sm:flex-none"
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span>沉淀思维模型</span>
-            </button>
-          </div>
-
-          {/* Subtle Inline Asset Summary */}
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5 text-xs text-[#8e95a2] sm:ml-auto sm:mt-0 sm:border-t-0 sm:pt-0">
-            <span className="tabular-nums">
-              在读 <strong className="font-semibold text-[#f2f3f5]">{readingBooks.length}</strong> 本
+          <button
+            type="button"
+            onClick={() => onStartFocus('reading', 25)}
+            title={`开启 25 分钟深度阅读番茄钟（今日已专注 ${focusedMinutes}/${targetMinutes}m）`}
+            className="btn-secondary inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+          >
+            <Timer className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+            <span>专注 25m</span>
+            <span className="hidden font-mono text-[11px] font-medium tabular-nums text-[#98a2be] xl:inline">
+              · {focusedMinutes}/{targetMinutes}m
             </span>
-            <span className="text-white/20">·</span>
-            <span className="tabular-nums">
-              待挖闪记 <strong className="font-semibold text-[#f2f3f5]">{inbox.length}</strong> 条
-            </span>
-            <span className="text-white/20">·</span>
-            <span className="tabular-nums">
-              思维模型 <strong className="font-semibold text-[#e5b15c]">{distilledModelsCount}</strong> 枚
-            </span>
-          </div>
-        </div>
+          </button>
 
-        {/* Forced-Output Loop Ribbon: Copy Gemini Interrogation Prompt -> Paste JSON & Sync */}
-        <div className="mt-4 flex flex-col gap-2.5 rounded-xl border border-white/[0.08] bg-[#141518] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[#f2f3f5]">
-              强制输出闭环 · 读完一章就找 Gemini 拷问
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
-              章节机制拷问 + 反例边界 + 7 天应用 → 粘贴 JSON 一键同步 Notion · Sheets · Docs
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => void handleCopyReadingInterrogationPrompt()}
+            title="复制本章 Gemini 拷问提示词，拷问后发送「结账」粘贴入库"
+            className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9 ${
+              copiedPrompt ? 'btn-mint' : 'btn-secondary'
+            }`}
+          >
+            {copiedPrompt ? (
+              <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+            )}
+            <span>{copiedPrompt ? '已复制拷问' : '复制 Gemini 拷问'}</span>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleCopyReadingInterrogationPrompt()}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
-                copiedPrompt
-                  ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
-                  : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
-              }`}
-            >
-              {copiedPrompt ? (
-                <Check className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-              )}
-              <span>
-                {copiedPrompt ? '已复制拷问提示词' : '复制 Gemini 拷问提示词'}
-              </span>
-            </button>
+          <button
+            type="button"
+            onClick={() => onOpenCheckout('reading')}
+            title="粘贴 Gemini 结账 JSON 一键入库并同步 Notion · Sheets · Docs"
+            className="btn-secondary inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+            <span>粘贴 JSON</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('reading')}
-              className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
-            >
-              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
-              <span>粘贴 JSON 入库并同步</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => void handleManualRefresh()}
+            aria-label="刷新阅读与思维数据"
+            title="刷新书架、闪记箱与思维模型"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            />
+            <span className="hidden sm:inline">刷新</span>
+          </button>
         </div>
       </header>
 
       {/* Warning / Error Banner */}
       {(warning || error) && (
         <div
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+          className={`tactile-card flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs leading-relaxed ${
             error
-              ? 'border-[#f87171]/25 bg-[#f87171]/[0.08] text-[#fca5a5]'
-              : 'border-white/[0.09] bg-[#141518] text-[#bcc2ce]'
+              ? 'border-[#ff5c5c]/40 bg-[#2c171d] text-[#ffc2c2]'
+              : 'border-[#ffb627]/30 text-[#c4cbe0]'
           }`}
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e5b15c]" />
+          <AlertTriangle
+            className={`mt-0.5 h-4 w-4 shrink-0 ${
+              error ? 'text-[#ff5c5c]' : 'text-[#ffb627]'
+            }`}
+          />
           <div className="min-w-0 flex-1">
             <p>{error ?? warning}</p>
           </div>
@@ -469,7 +428,7 @@ export function ReadingTab({
             <button
               type="button"
               onClick={() => void fetchOverview()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#f87171]/25 bg-[#f87171]/15 px-2.5 py-1 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#f87171]/25"
+              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-7"
             >
               <RefreshCw className="h-3 w-3" />
               <span>重试</span>

@@ -23,10 +23,19 @@ interface MultiDeckPromptBuilderProps {
 
 const TARGET_COUNT_OPTIONS = [4, 6, 8] as const;
 
+const TOKEN_SELECTED_STYLES: Record<VocabDeckKey, string> = {
+  cet4: 'border-[#ffb627]/44 border-b-black/55 bg-gradient-to-b from-[#3d311c] to-[#2c2314] text-[#ffe09e]',
+  coding:
+    'border-[#4da6ff]/44 border-b-black/55 bg-gradient-to-b from-[#1f3352] to-[#17253d] text-[#a8d6ff]',
+  tweet:
+    'border-[#ff5c5c]/44 border-b-black/55 bg-gradient-to-b from-[#42222c] to-[#2e171f] text-[#ffaaaa]',
+  daily:
+    'border-[#2dd4a8]/44 border-b-black/55 bg-gradient-to-b from-[#1b3d38] to-[#132b28] text-[#93f5da]',
+};
+
 function seededOffset<T>(list: readonly T[], seed: number): T[] {
   if (list.length <= 1 || seed === 0) return [...list];
   const copy = [...list];
-  // Deterministic Fisher-Yates shuffle driven by seed
   let s = (seed * 1664525 + 1013904223) >>> 0;
   for (let i = copy.length - 1; i > 0; i -= 1) {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -53,6 +62,7 @@ export function MultiDeckPromptBuilder({
   const [targetCount, setTargetCount] = useState<number>(6);
   const [dueOnly, setDueOnly] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
+  const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState<boolean>(false);
   const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
@@ -91,7 +101,6 @@ export function MultiDeckPromptBuilder({
     const picked: VocabCard[] = [];
     const pickedIds = new Set<string>();
 
-    // Phase 1: Round-robin from today's due words across selected decks
     let progress = true;
     while (picked.length < targetCount && progress) {
       progress = false;
@@ -111,7 +120,6 @@ export function MultiDeckPromptBuilder({
 
     const dueCount = picked.length;
 
-    // Phase 2: If fewer than targetCount due today (and dueOnly is off), round-robin top up
     if (!dueOnly && picked.length < targetCount) {
       progress = true;
       while (picked.length < targetCount && progress) {
@@ -134,16 +142,21 @@ export function MultiDeckPromptBuilder({
     return { drawnWords: picked, dueDrawnCount: dueCount };
   }, [cards, dueOnly, selectedDecks, shuffleSeed, targetCount, today]);
 
+  const activeWords = useMemo(
+    () => drawnWords.filter((card) => !deselectedIds.has(card.id)),
+    [deselectedIds, drawnWords],
+  );
+
   const builtPrompt = useMemo(
     () =>
       buildEnglishMultiDeckPrompt(
-        drawnWords.map((card) => ({
+        activeWords.map((card) => ({
           word: card.word,
           meaning: card.meaning ?? undefined,
           deck: card.deck,
         })),
       ),
-    [drawnWords],
+    [activeWords],
   );
 
   function toggleDeck(deckKey: VocabDeckKey) {
@@ -157,17 +170,29 @@ export function MultiDeckPromptBuilder({
       }
       return [...prev, deckKey];
     });
+    setDeselectedIds(new Set());
+  }
+
+  function toggleWordToken(cardId: string) {
+    setDeselectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+      } else {
+        next.add(cardId);
+      }
+      return next;
+    });
   }
 
   async function handleCopyPrompt() {
+    if (activeWords.length === 0) return;
     const ok = await copyTextToClipboard(builtPrompt);
     if (ok) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 1800);
       onToast(
-        drawnWords.length > 0
-          ? `已复制跨词库造句提示词（注入 ${drawnWords.length} 词），直接发给 Gemini 开练`
-          : '已复制英语造句提示词（当前词库为空，已启用自由输入模式）',
+        `已复制跨词库造句提示词（注入 ${activeWords.length} 词），直接发给 Gemini 开练`,
       );
     } else {
       onToast('剪贴板写入失败，请检查浏览器权限');
@@ -177,77 +202,103 @@ export function MultiDeckPromptBuilder({
   if (cards.length === 0) {
     return (
       <section
-        aria-label="跨词库实战提示词拼装器"
-        className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+        aria-label="跨词库抽词造句机"
+        className="tactile-card flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
       >
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold text-[#f2f3f5]">
-            跨词库造句提示词
-          </h2>
-          <p className="mt-0.5 text-xs text-[#9aa0ad]">
-            导入词条后自动解锁 4/6/8 词抽签与 Gemini 造句纠偏提示词拼装。
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-extrabold text-[#f7f8fc]">
+              跨词库抽词造句机
+            </h2>
+            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
+              4词 / 6词 / 8词
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-[#aeb6cc]">
+            导入词条后自动解锁跨卡包混抽词块与 Gemini 造句纠偏提示词拼装。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenCheckout('english')}
-          className="btn-tertiary inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium"
-        >
-          <ReceiptText className="h-3.5 w-3.5" />
-          <span>练完结账</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            disabled
+            className="btn-sky inline-flex min-h-[40px] cursor-not-allowed items-center gap-1.5 px-3.5 text-xs opacity-45 sm:min-h-0 sm:h-9"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>复制 Gemini 造句词</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenCheckout('english')}
+            className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+          >
+            <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+            <span>练完结账</span>
+          </button>
+        </div>
       </section>
     );
   }
 
   return (
     <section
-      aria-label="跨词库实战提示词拼装器"
-      className="surface-glass rounded-2xl p-5"
+      aria-label="跨词库抽词造句机"
+      className="tactile-card rounded-2xl p-4 sm:p-5"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5">
-        <div>
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-sm font-semibold text-[#f2f3f5]">
-              跨词库造句提示词
+      {/* Header + 4/6/8 Count Pill Switcher */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+              跨词库抽词造句机
             </h2>
-            <span className="font-mono text-xs tabular-nums text-[#8e95a2]">
-              {selectedDecks.length} 词库 · 抽 {drawnWords.length} 词
+            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#8ac6ff]">
+              已选 {activeWords.length}/{drawnWords.length} 词
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-[#9aa0ad]">
-            优先抽取今日待复习词条，复制发给 Gemini 造句纠偏
+          <p className="mt-1 text-xs text-[#aeb6cc]">
+            优先抽取今日待复习词条，点击下方词块可按需增减后一键复制发给 Gemini
           </p>
         </div>
 
-        {/* Count + Due Filter Controls (Dimmed when drawn pool is empty) */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0e1014] p-0.5">
-            {TARGET_COUNT_OPTIONS.map((num) => (
-              <button
-                key={num}
-                type="button"
-                disabled={drawnWords.length === 0}
-                onClick={() => setTargetCount(num)}
-                className={`h-10 min-w-[42px] rounded-md px-2 font-mono text-xs font-medium tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:min-w-[40px] ${
-                  targetCount === num
-                    ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#8e95a2] hover:text-[#f2f3f5]'
-                }`}
-              >
-                {num}词
-              </button>
-            ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="抽词数量"
+            className="tactile-well inline-flex items-center gap-1 rounded-full p-1"
+          >
+            {TARGET_COUNT_OPTIONS.map((num) => {
+              const active = targetCount === num;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={drawnWords.length === 0}
+                  onClick={() => {
+                    setTargetCount(num);
+                    setDeselectedIds(new Set());
+                  }}
+                  className={`min-h-[40px] min-w-[44px] rounded-full px-2.5 font-mono text-xs font-bold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-7 sm:min-w-[42px] ${
+                    active
+                      ? 'bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+                      : 'text-[#aeb6cc] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  {num}词
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
-            onClick={() => setDueOnly((v) => !v)}
-            className={`h-10 rounded-lg px-3 text-xs font-medium transition sm:h-9 ${
-              dueOnly
-                ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f7dca8]'
-                : 'btn-secondary text-[#9aa0ad]'
+            onClick={() => {
+              setDueOnly((v) => !v);
+              setDeselectedIds(new Set());
+            }}
+            className={`min-h-[40px] rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-9 ${
+              dueOnly ? 'btn-mango' : 'btn-secondary text-[#c4cbe0]'
             }`}
           >
             {dueOnly ? '仅今日待复习' : '优先待复习'}
@@ -255,7 +306,7 @@ export function MultiDeckPromptBuilder({
         </div>
       </div>
 
-      {/* 1~4 Deck Checkboxes */}
+      {/* 1~4 Deck Filter Toggles */}
       <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {VOCAB_DECK_ORDER.map((key) => {
           const meta = VOCAB_DECK_META[key];
@@ -268,27 +319,27 @@ export function MultiDeckPromptBuilder({
               role="checkbox"
               aria-checked={checked}
               onClick={() => toggleDeck(key)}
-              className={`flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left transition active:scale-[0.98] ${
+              className={`flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-b-[2.5px] px-3 text-left transition active:translate-y-[1px] sm:h-9 ${
                 checked
-                  ? 'border-white/[0.12] bg-white/[0.05] text-[#f2f3f5]'
-                  : 'border-white/[0.06] bg-white/[0.02] text-[#8e95a2] hover:bg-white/[0.04] hover:text-[#bcc2ce]'
+                  ? `${meta.accentBorder} ${meta.accentBg} border-b-black/45 text-[#f7f8fc]`
+                  : 'border-white/[0.08] border-b-black/35 bg-[#191c29] text-[#98a2be] hover:bg-[#222638] hover:text-[#c4cbe0]'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded transition ${
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md transition ${
                     checked
-                      ? 'bg-[#e5b15c] text-[#0d0e11]'
-                      : 'border border-white/[0.18] bg-[#0e1014]'
+                      ? `${meta.dotColor} text-[#0b1019]`
+                      : 'border border-white/[0.18] bg-[#131621]'
                   }`}
                 >
-                  {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                  {checked && <Check className="h-2.5 w-2.5 stroke-[3.2]" />}
                 </span>
-                <span className="truncate text-xs font-medium">{meta.name}</span>
+                <span className="truncate text-xs font-bold">{meta.name}</span>
               </span>
               <span
-                className={`shrink-0 font-mono text-[11px] tabular-nums ${
-                  stat.due > 0 ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
+                className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
+                  stat.due > 0 ? 'text-[#ff9494]' : 'text-[#98a2be]'
                 }`}
               >
                 {stat.due > 0 ? `${stat.due}待` : stat.total}
@@ -298,105 +349,142 @@ export function MultiDeckPromptBuilder({
         })}
       </div>
 
-      {/* Drawn Words Strip */}
-      <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0e1014] p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-[#9aa0ad]">
-            本次抽取（{drawnWords.length} 词
+      {/* Recessed Tactile Word Token Tray (Selectable Deck-Coded Tokens) */}
+      <div className="tactile-well mt-3.5 rounded-xl p-3">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11.5px] font-semibold tabular-nums text-[#aeb6cc]">
+            点击词块切换选中（共 {drawnWords.length} 词
             {dueDrawnCount > 0 ? ` · ${dueDrawnCount} 待复习` : ''}）
           </span>
-          <button
-            type="button"
-            disabled={drawnWords.length === 0}
-            onClick={() => setShuffleSeed((s) => s + 1)}
-            className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition active:scale-95 disabled:cursor-not-allowed sm:h-7 sm:rounded-md sm:px-2.5 sm:text-[11px]"
-          >
-            <Shuffle className="h-3 w-3 text-[#e5b15c]" />
-            <span>换一批</span>
-          </button>
+          <span className="text-[11px] font-bold text-[#8ac6ff]">
+            {selectedDecks.length} 池混抽
+          </span>
         </div>
 
         {drawnWords.length === 0 ? (
-          <p className="py-1.5 text-xs text-[#8e95a2]">
+          <p className="py-2 text-xs text-[#98a2be]">
             所选词库当前无待抽取词条，可切换词库或关闭「仅今日待复习」。
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="抽出的英语词块">
             {drawnWords.map((card) => {
               const meta = VOCAB_DECK_META[card.deck];
+              const isSelected = !deselectedIds.has(card.id);
               return (
-                <span
+                <button
                   key={card.id}
-                  title={card.meaning ?? undefined}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs"
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleWordToken(card.id)}
+                  title={card.meaning ? `${card.word} · ${card.meaning}` : card.word}
+                  className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                    isSelected
+                      ? `${TOKEN_SELECTED_STYLES[card.deck]} border-b-[2.5px]`
+                      : 'border-white/[0.07] border-b border-b-black/40 bg-[#1a1d2a] text-[#98a2be] opacity-65 hover:opacity-90'
+                  }`}
                 >
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`} />
-                  <span className="truncate font-medium text-[#f2f3f5]">
-                    {card.word}
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
+                  />
+                  <span className="truncate">{card.word}</span>
                   {card.meaning && (
-                    <span className="max-w-[140px] truncate text-[11px] text-[#9aa0ad]">
+                    <span className="hidden max-w-[120px] truncate text-[10.5px] font-medium opacity-80 sm:inline">
                       {card.meaning}
                     </span>
                   )}
-                </span>
+                </button>
               );
             })}
           </div>
         )}
       </div>
 
-      {/* Primary Action Row */}
+      {/* Live Compact Prompt Preview Strip */}
+      <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#171a27] px-3.5 py-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <p className="line-clamp-2 min-w-0 flex-1 text-xs leading-relaxed text-[#aeb6cc]">
+            {activeWords.length > 0 ? (
+              <>
+                <strong className="font-bold text-[#f7f8fc]">Gemini 预览：</strong>
+                用 {activeWords.map((c) => c.word).join('、')} 进行跨词库串联造句、母语地道替换与纠偏追问。
+              </>
+            ) : (
+              <>
+                <strong className="font-bold text-[#f7f8fc]">提示：</strong>
+                至少点选 1 个词块即可解锁 Gemini 造句指令复制。
+              </>
+            )}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen((v) => !v)}
+            className="btn-tertiary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2 text-[11px] sm:min-h-0 sm:h-7"
+          >
+            <span>{previewOpen ? '收起原文' : '完整提示词'}</span>
+            {previewOpen ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+
+        {previewOpen && (
+          <pre className="tactile-well mt-2.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+            {builtPrompt}
+          </pre>
+        )}
+      </div>
+
+      {/* Tactile Action Row: Reroll + Copy Sky CTA + Checkout */}
       <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
             type="button"
             disabled={drawnWords.length === 0}
-            onClick={() => void handleCopyPrompt()}
-            className="btn-secondary inline-flex h-10 w-full items-center justify-center gap-2 px-4 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:h-9 sm:w-auto"
+            onClick={() => {
+              setShuffleSeed((s) => s + 1);
+              setDeselectedIds(new Set());
+            }}
+            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
           >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 stroke-[2.5] text-[#34d399]" />
-                <span>已复制，去 Gemini 造句</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-[#e5b15c]" />
-                <span>复制多词库造句提示词</span>
-              </>
-            )}
+            <Shuffle className="h-3.5 w-3.5 text-[#ffb627]" />
+            <span>换一批</span>
           </button>
 
           <button
             type="button"
-            onClick={() => onOpenCheckout('english')}
-            className="btn-tertiary inline-flex h-10 w-full items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-9 sm:w-auto"
+            disabled={activeWords.length === 0}
+            onClick={() => void handleCopyPrompt()}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-9 ${
+              copied ? 'btn-mint' : 'btn-sky'
+            }`}
           >
-            <ReceiptText className="h-3.5 w-3.5" />
-            <span>练完结账</span>
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                <span>已复制（{activeWords.length}词）</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                <span>复制 Gemini 造句词</span>
+              </>
+            )}
           </button>
         </div>
 
         <button
           type="button"
-          onClick={() => setPreviewOpen((v) => !v)}
-          className="btn-tertiary inline-flex h-10 items-center justify-center gap-1 px-2.5 text-xs font-medium sm:h-8 sm:justify-end sm:text-[11px]"
+          onClick={() => onOpenCheckout('english')}
+          className="btn-tertiary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
         >
-          <span>{previewOpen ? '收起预览' : '预览提示词'}</span>
-          {previewOpen ? (
-            <ChevronUp className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" />
-          )}
+          <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+          <span>练完结账入库</span>
         </button>
       </div>
-
-      {previewOpen && (
-        <pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/[0.08] bg-[#0e1014] p-3.5 font-mono text-[11px] leading-relaxed text-[#bcc2ce]">
-          {builtPrompt}
-        </pre>
-      )}
     </section>
   );
 }

@@ -1,12 +1,22 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Delete,
+  Eye,
+  EyeOff,
+  Loader2,
+  RotateCcw,
+} from 'lucide-react';
 import type { ApiErrorResponse, AuthRequest, AuthResponse } from '@/types/compound';
+import { CompoundBrandGlyph } from './TactileIcons';
 
 interface PinGateProps {
   onUnlocked: () => void;
 }
+
+const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 export function PinGate({ onUnlocked }: PinGateProps) {
   const [pin, setPin] = useState('');
@@ -56,27 +66,43 @@ export function PinGate({ onUnlocked }: PinGateProps) {
     }
   }
 
+  function appendDigit(digit: string) {
+    if (submitting) return;
+    setPin((prev) => `${prev}${digit}`);
+    if (error) setError(null);
+  }
+
+  function handleBackspace() {
+    if (submitting) return;
+    setPin((prev) => prev.slice(0, -1));
+    if (error) setError(null);
+  }
+
+  function handleClear() {
+    if (submitting) return;
+    setPin('');
+    if (error) setError(null);
+  }
+
   return (
-    <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center px-4">
+    <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-6">
       <div
         key={shakeKey}
-        className={`surface-elevated relative w-full max-w-sm rounded-2xl p-6 sm:p-7 ${
-          error ? 'animate-pin-shake' : ''
+        className={`surface-elevated relative w-full max-w-sm rounded-3xl p-6 sm:p-7 ${
+          error ? 'animate-pin-shake border-[#ff5c5c]/50' : ''
         }`}
       >
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-[#e5b15c]">
-            <KeyRound className="h-4 w-4" />
-          </div>
-          <h1 className="text-base font-semibold tracking-tight text-[#f2f3f5]">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <CompoundBrandGlyph className="mb-3.5 h-12 w-12" />
+          <h1 className="text-lg font-bold tracking-tight text-[#f7f8fc]">
             解锁 CompoundOS
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#9aa0ad]">
+          <p className="mt-1 text-xs leading-relaxed text-[#98a2be]">
             输入个人访问口令进入工作台
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="compound-pin-input" className="sr-only">
               访问口令 PIN
@@ -94,14 +120,16 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                   if (error) setError(null);
                 }}
                 placeholder="输入访问口令"
-                className="input-obsidian h-11 w-full rounded-xl pl-3.5 pr-10 font-mono text-sm tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#7c8492]"
+                className={`input-obsidian h-12 w-full rounded-xl pl-4 pr-12 font-mono text-sm tracking-[0.22em] placeholder:font-sans placeholder:tracking-normal ${
+                  error ? 'border-[#ff5c5c]/55' : ''
+                }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPin((s) => !s)}
                 title={showPin ? '隐藏口令' : '显示口令'}
                 aria-label={showPin ? '隐藏口令' : '显示口令'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#8e95a2] transition hover:bg-white/[0.06] hover:text-[#f2f3f5]"
+                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.06] hover:text-[#f7f8fc]"
               >
                 {showPin ? (
                   <EyeOff className="h-4 w-4" />
@@ -112,14 +140,68 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             </div>
 
             {error && (
-              <p className="mt-2 text-xs text-[#fca5a5]">{error}</p>
+              <p
+                role="alert"
+                className="mt-2 rounded-lg border border-[#ff5c5c]/30 bg-[#ff5c5c]/12 px-3 py-1.5 text-xs font-medium text-[#ffb3b3]"
+              >
+                {error}
+              </p>
             )}
+          </div>
+
+          {/* Tactile 3D-Lip Quick PIN Keypad (optional alongside direct keyboard input) */}
+          <div
+            aria-label="快捷数字键盘"
+            className="tactile-well grid grid-cols-3 gap-2 rounded-2xl p-2.5"
+          >
+            {KEYPAD_DIGITS.map((digit) => (
+              <button
+                key={digit}
+                type="button"
+                disabled={submitting}
+                onClick={() => appendDigit(digit)}
+                className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-[#f7f8fc]"
+              >
+                {digit}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              disabled={submitting || pin.length === 0}
+              onClick={handleClear}
+              aria-label="清空口令"
+              title="清空口令"
+              className="btn-secondary flex h-11 items-center justify-center text-[#98a2be]"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => appendDigit('0')}
+              className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-[#f7f8fc]"
+            >
+              0
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting || pin.length === 0}
+              onClick={handleBackspace}
+              aria-label="退格"
+              title="退格"
+              className="btn-secondary flex h-11 items-center justify-center text-[#ffb627]"
+            >
+              <Delete className="h-4 w-4" />
+            </button>
           </div>
 
           <button
             type="submit"
             disabled={submitting || pin.trim().length === 0}
-            className="btn-primary flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
+            className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
           >
             {submitting ? (
               <>
@@ -129,7 +211,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             ) : (
               <>
                 <span>进入工作台</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>

@@ -89,40 +89,38 @@ export function SidebarFocusPlayer({
 
   // Collapsed w-16 Icon-Rail Mini Player
   if (collapsed) {
-    const ringRadius = 16;
+    const ringRadius = 17;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringOffset = ringCircumference * (1 - progressPercent / 100);
 
     return (
-      <div className="flex flex-col items-center gap-1 px-2 py-2.5">
-        <div className="relative flex h-9 w-9 items-center justify-center">
+      <div className="flex flex-col items-center gap-1.5 px-2 py-2.5">
+        <div className="relative flex h-10 w-10 items-center justify-center">
           <svg
-            viewBox="0 0 36 36"
+            viewBox="0 0 40 40"
             className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
             aria-hidden="true"
           >
             <circle
-              cx="18"
-              cy="18"
+              cx="20"
+              cy="20"
               r={ringRadius}
               fill="none"
-              stroke="rgba(255,255,255,0.09)"
-              strokeWidth="2"
+              stroke="rgba(255,255,255,0.1)"
+              strokeWidth="2.4"
             />
             {progressPercent > 0 && (
               <circle
-                cx="18"
-                cy="18"
+                cx="20"
+                cy="20"
                 r={ringRadius}
                 fill="none"
                 stroke={
-                  isCompleted
-                    ? '#34d399'
-                    : isRunning
-                      ? '#e5b15c'
-                      : 'rgba(154,160,173,0.7)'
+                  isRunning || isCompleted
+                    ? '#2dd4a8'
+                    : '#ffb627'
                 }
-                strokeWidth="2"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
@@ -140,12 +138,12 @@ export function SidebarFocusPlayer({
                 ? `暂停专注（${pillarMeta.shortLabel} ${clockText}）`
                 : `开始专注（${pillarMeta.shortLabel} ${clockText}）`
             }
-            className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:scale-95 ${
+            className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:translate-y-[1px] ${
               isRunning
-                ? 'bg-[#e5b15c] text-[#0d0e11] hover:bg-[#efc274]'
+                ? 'border border-[#beffee]/45 border-b-2 border-b-[#12785d] bg-gradient-to-b from-[#3de0b6] to-[#22bd94] text-[#081e18] hover:brightness-105'
                 : isCompleted
-                  ? 'bg-[#34d399]/20 text-[#6ee7b7] hover:bg-[#34d399]/30'
-                  : 'bg-white/[0.07] text-[#f2f3f5] hover:bg-white/[0.14]'
+                  ? 'border border-[#2dd4a8]/40 border-b-2 border-b-[#0d4a3a] bg-[#173b33] text-[#3de0b6] hover:bg-[#1e4b41]'
+                  : 'border border-[#ffaeb2]/35 border-b-2 border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white hover:brightness-105'
             }`}
           >
             {isRunning ? (
@@ -157,12 +155,14 @@ export function SidebarFocusPlayer({
 
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute right-0 top-0 h-1.5 w-1.5 rounded-full ${
+            className={`pointer-events-none absolute right-0 top-0 h-2 w-2 rounded-full ring-2 ring-[#11131b] ${
               isRunning
-                ? 'live-pulse-dot bg-[#e5b15c] text-[#d99b43]'
+                ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
                 : isCompleted
-                  ? 'bg-[#34d399]'
-                  : 'bg-[#8e95a2]/45'
+                  ? 'bg-[#2dd4a8]'
+                  : isPaused
+                    ? 'bg-[#ffb627]'
+                    : 'bg-[#98a2be]/50'
             }`}
           />
         </div>
@@ -172,12 +172,12 @@ export function SidebarFocusPlayer({
           onClick={onOpenModal}
           aria-label="打开完整番茄钟面板"
           title={`${statusLabel} · ${clockText}（点击打开番茄钟）`}
-          className={`rounded px-1 py-0.5 font-mono text-[10px] font-medium leading-none tabular-nums transition hover:bg-white/[0.06] ${
-            isRunning
-              ? 'text-[#f7dca8]'
-              : isCompleted
-                ? 'text-[#6ee7b7]'
-                : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums transition hover:bg-white/[0.07] ${
+            isRunning || isCompleted
+              ? 'text-[#3de0b6]'
+              : isPaused
+                ? 'text-[#ffc44d]'
+                : 'text-[#c4cbe0] hover:text-[#f7f8fc]'
           }`}
         >
           {clockText}
@@ -186,20 +186,22 @@ export function SidebarFocusPlayer({
     );
   }
 
-  // Expanded Embedded Mini Focus Player Card (Voxwell Bottom Player Style)
+  // Expanded Tactile Sculpted Focus Player Module
   return (
-    <div className="px-3 pb-2.5 pt-2">
+    <div className="px-3 pb-2.5 pt-2.5">
       <div
-        className={`rounded-xl border p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors ${
+        className={`rounded-2xl border border-b-[3px] border-b-black/55 bg-[#1d202e] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] transition-colors ${
           isRunning
-            ? 'border-[#d99b43]/30 bg-[#161411]'
+            ? 'border-[#2dd4a8]/35'
             : isCompleted
-              ? 'border-[#34d399]/30 bg-[#111714]'
-              : 'border-white/[0.07] bg-[#141518] hover:border-white/[0.11]'
+              ? 'border-[#2dd4a8]/40'
+              : isPaused
+                ? 'border-[#ffb627]/35'
+                : 'border-white/[0.1] hover:border-white/[0.15]'
         }`}
       >
         <div className="flex items-center gap-2.5">
-          {/* Play / Pause Round Control */}
+          {/* 3D-Lip Play / Pause Keycap (Coral when idle/paused, Mint when running) */}
           <button
             type="button"
             onClick={handleTogglePlay}
@@ -211,12 +213,12 @@ export function SidebarFocusPlayer({
                   ? '继续当前专注'
                   : `开始 ${state.durationMinutes} 分钟「${pillarMeta.shortLabel}」专注`
             }
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:translate-y-[1.5px] active:border-b ${
               isRunning
-                ? 'bg-[#e5b15c] text-[#0d0e11] shadow-[0_1px_4px_rgba(217,155,67,0.32)] hover:bg-[#efc274]'
+                ? 'border border-[#beffee]/45 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#3de0b6] to-[#22bd94] text-[#081e18] shadow-[inset_0_1px_0_rgba(255,255,255,0.36),0_4px_10px_-3px_rgba(45,212,168,0.38)] hover:brightness-105'
                 : isCompleted
-                  ? 'border border-[#34d399]/35 bg-[#34d399]/16 text-[#6ee7b7] hover:bg-[#34d399]/24'
-                  : 'border border-white/[0.12] bg-white/[0.07] text-[#f2f3f5] hover:border-white/[0.2] hover:bg-white/[0.13]'
+                  ? 'border border-[#2dd4a8]/40 border-b-[3px] border-b-[#0d4a3a] bg-[#173b33] text-[#3de0b6] hover:bg-[#1e4b41]'
+                  : 'border border-[#ffaeb2]/35 border-b-[3px] border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white shadow-[inset_0_1px_0_rgba(255,218,220,0.28),0_4px_10px_-3px_rgba(215,49,60,0.38)] hover:brightness-107'
             }`}
           >
             {isRunning ? (
@@ -233,24 +235,26 @@ export function SidebarFocusPlayer({
             title="点击展开完整专注番茄钟（切换支柱 / 自定义时长）"
             className="group/body flex min-w-0 flex-1 flex-col rounded-md py-0.5 text-left transition"
           >
-            <span className="flex items-center gap-1.5 text-[10.5px] leading-tight">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium leading-tight">
               <span
                 aria-hidden="true"
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   isRunning
-                    ? 'live-pulse-dot bg-[#e5b15c] text-[#d99b43]'
+                    ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
                     : isCompleted
-                      ? 'bg-[#34d399]'
-                      : pillarMeta.dotColor
+                      ? 'bg-[#2dd4a8]'
+                      : isPaused
+                        ? 'bg-[#ffb627]'
+                        : pillarMeta.dotColor
                 }`}
               />
               <span
                 className={`truncate transition-colors ${
-                  isRunning
-                    ? 'text-[#e5b15c]'
-                    : isCompleted
-                      ? 'text-[#6ee7b7]'
-                      : 'text-[#9aa0ad] group-hover/body:text-[#e6e8ec]'
+                  isRunning || isCompleted
+                    ? 'text-[#3de0b6]'
+                    : isPaused
+                      ? 'text-[#ffc44d]'
+                      : 'text-[#c4cbe0] group-hover/body:text-[#f7f8fc]'
                 }`}
               >
                 {statusLabel}
@@ -259,18 +263,18 @@ export function SidebarFocusPlayer({
 
             <span className="mt-1 flex items-baseline gap-1.5">
               <span
-                className={`font-mono text-[15px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
-                  isRunning
-                    ? 'text-[#f7dca8]'
-                    : isCompleted
-                      ? 'text-[#6ee7b7]'
-                      : 'text-[#f2f3f5]'
+                className={`font-mono text-[16px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
+                  isRunning || isCompleted
+                    ? 'text-[#3de0b6]'
+                    : isPaused
+                      ? 'text-[#ffc44d]'
+                      : 'text-[#f7f8fc]'
                 }`}
               >
                 {clockText}
               </span>
               {!isIdle && !isCompleted && (
-                <span className="font-mono text-[10px] leading-none tabular-nums text-[#8e95a2]">
+                <span className="font-mono text-[10.5px] leading-none tabular-nums text-[#98a2be]">
                   /{state.durationMinutes}m
                 </span>
               )}
@@ -289,8 +293,8 @@ export function SidebarFocusPlayer({
             }
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
               chimeFeedback
-                ? 'bg-[#d99b43]/16 text-[#e5b15c]'
-                : 'text-[#8e95a2] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+                ? 'bg-[#ffb627]/18 text-[#ffc44d]'
+                : 'text-[#98a2be] hover:bg-white/[0.07] hover:text-[#f7f8fc]'
             }`}
           >
             {state.muted ? (
@@ -301,7 +305,7 @@ export function SidebarFocusPlayer({
           </button>
         </div>
 
-        {/* Thin Horizontal Amber / Neutral Progress Track */}
+        {/* Smooth Pill Progress Bar */}
         <button
           type="button"
           onClick={onOpenModal}
@@ -309,14 +313,14 @@ export function SidebarFocusPlayer({
           title="点击打开专注番茄钟面板"
           className="mt-2.5 block w-full py-0.5 text-left"
         >
-          <span className="block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
             <span
               className={`block h-full rounded-full transition-[width] duration-300 ease-linear ${
-                isCompleted
-                  ? 'bg-[#34d399]'
-                  : isRunning
+                isRunning || isCompleted
+                  ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                  : isPaused
                     ? 'progress-fill'
-                    : 'bg-[#9aa0ad]/75'
+                    : 'bg-[#98a2be]/50'
               }`}
               style={{ width: `${progressPercent}%` }}
             />

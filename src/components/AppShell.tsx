@@ -26,6 +26,7 @@ import {
   DEFAULT_DAILY_TARGETS,
   type ApiErrorResponse,
   type CheckoutResponse,
+  type DailyCorePillar,
   type DailyTargets,
   type DashboardData,
   type GetVocabResponse,
@@ -46,6 +47,11 @@ import {
 } from './PomodoroTimer';
 import { ReviewBlindBox } from './ReviewBlindBox';
 import { SettingsModal } from './SettingsModal';
+import {
+  CompoundBrandGlyph,
+  FlameStreakSvg,
+  PillarEmblemSvg,
+} from './TactileIcons';
 import { ToastStack, type ToastItem } from './ToastStack';
 import {
   CORE_PILLAR_ORDER,
@@ -110,6 +116,47 @@ const NAV_ITEMS: readonly SidebarNavItem[] = [
     icon: Dumbbell,
   },
 ] as const;
+
+// 4-Pillar Concentric Compound Ring Geometry (outer -> inner)
+const CONCENTRIC_RINGS: ReadonlyArray<{
+  pillar: DailyCorePillar;
+  radius: number;
+  stroke: string;
+  track: string;
+}> = [
+  {
+    pillar: 'english',
+    radius: 50,
+    stroke: '#4da6ff',
+    track: 'rgba(77, 166, 255, 0.16)',
+  },
+  {
+    pillar: 'coding',
+    radius: 43,
+    stroke: '#a78bfa',
+    track: 'rgba(167, 139, 250, 0.16)',
+  },
+  {
+    pillar: 'reading',
+    radius: 36,
+    stroke: '#ffb627',
+    track: 'rgba(255, 182, 39, 0.16)',
+  },
+  {
+    pillar: 'fitness',
+    radius: 29,
+    stroke: '#2dd4a8',
+    track: 'rgba(45, 212, 168, 0.16)',
+  },
+];
+
+const MOBILE_TAB_ACTIVE_PILL: Record<NavTab, string> = {
+  today: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
+  english: 'border-[#4da6ff]/35 bg-[#4da6ff]/16 text-[#62b3ff]',
+  coding: 'border-[#a78bfa]/35 bg-[#a78bfa]/16 text-[#b79dff]',
+  reading: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
+  fitness: 'border-[#2dd4a8]/35 bg-[#2dd4a8]/16 text-[#3de0b6]',
+};
 
 interface CheckoutModalState {
   open: boolean;
@@ -645,11 +692,16 @@ export function AppShell() {
             sidebarCollapsed ? 'lg:pl-[96px]' : 'lg:pl-[276px]'
           }`}
         >
-          <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
-          <div className="h-32 animate-pulse rounded-2xl bg-white/[0.04]" />
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
-            <div className="h-64 animate-pulse rounded-2xl bg-white/[0.03]" />
-            <div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
+          <div className="tactile-card h-24 animate-pulse rounded-2xl" />
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="tactile-card h-40 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-40 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-40 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-40 animate-pulse rounded-2xl" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
+            <div className="tactile-card h-64 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-64 animate-pulse rounded-2xl" />
           </div>
         </div>
       )}
@@ -658,13 +710,13 @@ export function AppShell() {
       {!loading && !dashboard && !requiresPin && fetchError && (
         <div className="flex min-h-screen items-center justify-center px-4">
           <div className="surface-elevated w-full max-w-sm rounded-2xl p-6 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#f87171]/12 text-[#f87171]">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#ff5c5c]/30 bg-[#ff5c5c]/14 text-[#ff8080]">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-sm font-semibold text-[#f2f3f5]">
+            <h1 className="text-base font-bold text-[#f7f8fc]">
               工作台初始化受阻
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#9aa0ad]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#c4cbe0]">
               {fetchError}
             </p>
             <button
@@ -673,7 +725,7 @@ export function AppShell() {
                 setLoading(true);
                 void refreshAll();
               }}
-              className="btn-primary mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition active:scale-[0.98]"
+              className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>重新加载</span>
@@ -682,11 +734,11 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Main V2.0 Shell */}
+      {/* Main V4 Tactile Dopamine Studio Shell */}
       {dashboard && (
         <>
           {/* ============================================================== */}
-          {/* DESKTOP PRECISION INSTRUMENT SIDEBAR (Voxwell × Quire, lg+)    */}
+          {/* DESKTOP TACTILE RAIL SIDEBAR (lg+)                             */}
           {/* ============================================================== */}
           <DesktopSidebar
             navItems={NAV_ITEMS}
@@ -715,53 +767,42 @@ export function AppShell() {
           />
 
           {/* ============================================================== */}
-          {/* MOBILE MINIMAL STICKY TOP BAR (< lg)                           */}
+          {/* MOBILE STICKY TOP BAR (< lg)                                   */}
           {/* ============================================================== */}
-          <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0c0e]/92 pt-safe backdrop-blur-md lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/95 pt-safe backdrop-blur-md lg:hidden">
             <div className="flex h-14 items-center justify-between gap-2 px-4">
-              {/* Left: Brand / Tab Title + Progress */}
-              <div className="flex min-w-0 items-center gap-2">
-                {activeTab === 'today' && (
-                  <span
-                    aria-hidden="true"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#f2f3f5] text-[#0d0e11]"
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-3 w-3"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M8 2.2 13.4 5.3 8 8.4 2.6 5.3 8 2.2Z" />
-                      <path d="M2.6 8.6 8 11.7 13.4 8.6" opacity="0.7" />
-                    </svg>
-                  </span>
-                )}
-                <span className="truncate text-[15px] font-semibold tracking-tight text-[#f2f3f5]">
+              {/* Left: Brand / Pillar Emblem + Title + Progress Pill */}
+              <div className="flex min-w-0 items-center gap-2.5">
+                {activeTab === 'today' ? (
+                  <CompoundBrandGlyph className="h-7 w-7" />
+                ) : activeNavMeta.pillar ? (
+                  <PillarEmblemSvg
+                    pillar={activeNavMeta.pillar}
+                    className="h-7 w-7"
+                  />
+                ) : null}
+                <span className="truncate text-[15px] font-bold tracking-tight text-[#f7f8fc]">
                   {activeTab === 'today' ? 'CompoundOS' : activeNavMeta.title}
                 </span>
                 <span
                   title={`4 大支柱达成 ${clampedProgress}%`}
-                  className={`shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
-                    isPerfect ? 'text-[#34d399]' : 'text-[#e5b15c]'
+                  className={`shrink-0 rounded-lg border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                    isPerfect ? 'text-[#3de0b6]' : 'text-[#ffc44d]'
                   }`}
                 >
                   {clampedProgress}%
                 </span>
               </div>
 
-              {/* Right: Restrained Checkout & Settings */}
-              <div className="flex shrink-0 items-center gap-1.5">
+              {/* Right: Juicy Coral + 结账 Keycap & >=40px Settings Icon */}
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
                   title="打开结账与快记"
-                  className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95"
+                  className="btn-primary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[11px] px-3 text-xs font-bold text-white"
                 >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.2] text-[#e5b15c]" />
+                  <Plus className="h-3.5 w-3.5 stroke-[2.5] text-white" />
                   <span>结账</span>
                 </button>
 
@@ -772,13 +813,13 @@ export function AppShell() {
                   }
                   aria-label="打开设置与同步状态"
                   title="系统设置与同步状态"
-                  className="btn-secondary relative flex h-10 w-10 items-center justify-center rounded-lg text-[#9aa0ad] transition hover:text-[#f2f3f5] active:scale-95"
+                  className="btn-secondary relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] text-[#c4cbe0] hover:text-[#f7f8fc]"
                 >
                   <Settings className="h-4 w-4" />
                   {(syncHasError || syncHasOk) && (
                     <span
                       className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
-                        syncHasError ? 'bg-[#f87171]' : 'bg-[#34d399]'
+                        syncHasError ? 'bg-[#ff5c5c]' : 'bg-[#2dd4a8]'
                       }`}
                     />
                   )}
@@ -791,66 +832,99 @@ export function AppShell() {
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-24 pb-mobile-shell min-h-[calc(100vh-48px)] w-full transition-[padding-left] duration-200 ease-out lg:min-h-screen lg:pb-12 ${
+            className={`pb-24 pb-mobile-shell min-h-[calc(100vh-56px)] w-full transition-[padding-left] duration-200 ease-out lg:min-h-screen lg:pb-12 ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
             <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
               {activeTab === 'today' && (() => {
-                const ringRadius = 29;
-                const ringCircumference = 2 * Math.PI * ringRadius;
-                const ringOffset =
-                  ringCircumference * (1 - clampedProgress / 100);
+                const pillarMetrics = CORE_PILLAR_ORDER.map((pillarKey) => {
+                  const prog = dashboard.pillars[pillarKey];
+                  return {
+                    pillarKey,
+                    meta: PILLAR_META[pillarKey],
+                    prog,
+                    metric: getPillarMetricDisplay(
+                      pillarKey,
+                      prog,
+                      dashboard.today_loot,
+                    ),
+                  };
+                });
+
+                const barPercentByPillar: Record<DailyCorePillar, number> = {
+                  english:
+                    pillarMetrics.find((m) => m.pillarKey === 'english')?.metric
+                      .barPercent ?? 0,
+                  coding:
+                    pillarMetrics.find((m) => m.pillarKey === 'coding')?.metric
+                      .barPercent ?? 0,
+                  reading:
+                    pillarMetrics.find((m) => m.pillarKey === 'reading')?.metric
+                      .barPercent ?? 0,
+                  fitness:
+                    pillarMetrics.find((m) => m.pillarKey === 'fitness')?.metric
+                      .barPercent ?? 0,
+                };
 
                 return (
                   <div className="space-y-6 lg:space-y-7">
                     {/* ====================================================== */}
-                    {/* 1. OPEN EDITORIAL HERO WITH SCULPTED PRECISION RING    */}
+                    {/* 1. HOME HERO HEADER + 4-PILLAR CONCENTRIC SVG RING     */}
+                    {/* (Always flex-row so mobile ring stays pinned right)    */}
                     {/* ====================================================== */}
-                    <section className="flex flex-wrap items-center justify-between gap-4 pb-1">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9aa0ad]">
-                          <span className="font-mono tabular-nums">
-                            {dateHeader.weekday} · {dateHeader.monthDay}
-                          </span>
-                          <span className="text-white/20">·</span>
-                          <span
-                            title={`四支柱参考总目标 ${totalTargetMinutes} 分钟`}
-                            className="font-mono tabular-nums text-[#bcc2ce]"
-                          >
-                            <strong className="font-semibold text-[#f2f3f5]">
-                              {totalFocusedMinutes}m
-                            </strong>{' '}
-                            专注
-                          </span>
-                          <span className="text-white/20 lg:hidden">·</span>
-                          <span className="tabular-nums text-[#9aa0ad] lg:hidden">
-                            Lv.{dashboard.stats.level} · {dashboard.stats.current_streak}天连胜
-                          </span>
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
-                          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#f2f3f5] sm:text-[28px]">
+                    <section className="flex flex-row items-center justify-between gap-3 pb-1 sm:gap-6">
+                      {/* Left: Bold Heading First (Zero Eyebrow Above!) + Meta Row */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[#f7f8fc] sm:text-[28px]">
                             今日复利进度
                           </h1>
+                          {isPerfect && (
+                            <span className="inline-flex items-center rounded-lg border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-bold text-[#3de0b6]">
+                              今日全满贯
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
+                          <span className="font-mono text-[11.5px] font-medium tabular-nums text-[#c4cbe0] sm:text-xs">
+                            {dateHeader.monthDay} {dateHeader.weekday}
+                          </span>
+
                           <span
-                            title="4 大支柱达成度为英语、编程、阅读、健身四项达成百分比的均值（达成任一支柱记 100%）"
-                            className="text-xs font-medium tabular-nums text-[#9aa0ad]"
+                            title={`四支柱参考总目标 ${totalTargetMinutes} 分钟`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#c4cbe0]"
                           >
-                            4 大支柱达成{' '}
-                            <strong className="font-mono font-semibold text-[#f2f3f5]">
-                              {clampedProgress}%
+                            <strong className="font-bold text-[#f7f8fc]">
+                              {totalFocusedMinutes}m
                             </strong>
-                            <span className="mx-1.5 text-white/20">·</span>
+                            <span>专注</span>
+                          </span>
+
+                          <span
+                            title={`当前连胜 ${dashboard.stats.current_streak} 天 · 历史最佳 ${dashboard.stats.best_streak} 天`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/28 bg-[#ffb627]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]"
+                          >
+                            <FlameStreakSvg className="h-3.5 w-3.5" />
+                            <span>{dashboard.stats.current_streak}天</span>
+                          </span>
+
+                          <span
+                            title={`当前等级进度 ${xpPercent}% · 总计 ${dashboard.stats.total_xp.toLocaleString()} XP`}
+                            className="inline-flex items-center rounded-lg border border-[#ffb627]/28 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffc44d]"
+                          >
+                            Lv.{dashboard.stats.level}
+                          </span>
+
+                          <span className="hidden font-mono text-[11.5px] tabular-nums text-[#98a2be] sm:inline">
                             {completedPillarsCount}/4 支柱达标
-                            {isPerfect && (
-                              <span className="ml-2 text-[#34d399]">· 今日全满贯</span>
-                            )}
                           </span>
                         </div>
                       </div>
 
-                      {/* Precision SVG Progress Ring + Unified Today Total XP */}
-                      <div className="flex items-center gap-4">
+                      {/* Right: Desktop XP Telemetry + 4-Pillar Concentric Ring */}
+                      <div className="flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:gap-4">
                         <div
                           className="hidden text-right sm:block"
                           title={`战果流水 +${todayXp.lootXp} XP${
@@ -859,186 +933,246 @@ export function AppShell() {
                               : ''
                           }`}
                         >
-                          <div className="text-xs font-medium text-[#9aa0ad]">
+                          <div className="text-xs font-medium text-[#98a2be]">
                             今日总 XP
                           </div>
-                          <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-[#e5b15c]">
+                          <div className="mt-1 inline-flex items-center rounded-lg border border-[#ffb627]/32 bg-[#ffb627]/14 px-2.5 py-1 font-mono text-sm font-bold tabular-nums text-[#ffc44d]">
                             +{todayXp.totalTodayXp} XP
                           </div>
                           {todayXp.focusXp > 0 && (
-                            <div className="mt-0.5 font-mono text-[10px] tabular-nums text-[#8e95a2]">
+                            <div className="mt-1 font-mono text-[10.5px] tabular-nums text-[#98a2be]">
                               战果 {todayXp.lootXp} + 专注 {todayXp.focusXp}
                             </div>
                           )}
                         </div>
 
                         <div
-                          className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center"
+                          className="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center sm:h-[108px] sm:w-[108px]"
                           aria-label={`4 大支柱达成 ${clampedProgress}%`}
                           title={`4 大支柱达成 ${clampedProgress}%（${completedPillarsCount}/4 支柱达标）`}
                         >
                           <svg
-                            viewBox="0 0 70 70"
+                            viewBox="0 0 112 112"
                             className="h-full w-full -rotate-90"
+                            aria-hidden="true"
                           >
-                            <defs>
-                              <linearGradient
-                                id="compoundHeroRingGrad"
-                                x1="0%"
-                                y1="0%"
-                                x2="100%"
-                                y2="100%"
-                              >
-                                <stop offset="0%" stopColor="#c98a32" />
-                                <stop offset="100%" stopColor="#e5b15c" />
-                              </linearGradient>
-                            </defs>
-                            <circle
-                              cx="35"
-                              cy="35"
-                              r={ringRadius}
-                              fill="none"
-                              stroke="rgba(255,255,255,0.08)"
-                              strokeWidth="4.5"
-                            />
-                            <circle
-                              cx="35"
-                              cy="35"
-                              r={ringRadius}
-                              fill="none"
-                              stroke="url(#compoundHeroRingGrad)"
-                              strokeWidth="4.5"
-                              strokeLinecap="round"
-                              strokeDasharray={ringCircumference}
-                              strokeDashoffset={ringOffset}
-                              className="transition-all duration-700 ease-out"
-                            />
+                            {CONCENTRIC_RINGS.map((ring) => {
+                              const circumference = 2 * Math.PI * ring.radius;
+                              const pct = barPercentByPillar[ring.pillar];
+                              const offset = circumference * (1 - pct / 100);
+                              return (
+                                <g key={ring.pillar}>
+                                  <circle
+                                    cx="56"
+                                    cy="56"
+                                    r={ring.radius}
+                                    fill="none"
+                                    stroke={ring.track}
+                                    strokeWidth="4.8"
+                                  />
+                                  {pct > 0 && (
+                                    <circle
+                                      cx="56"
+                                      cy="56"
+                                      r={ring.radius}
+                                      fill="none"
+                                      stroke={ring.stroke}
+                                      strokeWidth="4.8"
+                                      strokeLinecap="round"
+                                      strokeDasharray={circumference}
+                                      strokeDashoffset={offset}
+                                      className="transition-[stroke-dashoffset] duration-700 ease-out"
+                                    />
+                                  )}
+                                </g>
+                              );
+                            })}
                           </svg>
-                          <span className="absolute text-[16px] font-semibold tracking-tight tabular-nums text-[#f2f3f5]">
+
+                          <span className="absolute flex items-baseline justify-center font-mono text-[17px] font-bold leading-none tracking-tight tabular-nums text-[#f7f8fc] sm:text-[21px]">
                             {clampedProgress}
-                            <span className="text-[11px] font-normal text-[#8e95a2]">
+                            <span className="ml-[1px] text-[10px] font-semibold text-[#98a2be] sm:text-[11px]">
                               %
                             </span>
                           </span>
                         </div>
+
+                        {/* Mobile compact Mango +XX XP pill pinned under concentric ring */}
+                        <span
+                          title={`战果流水 +${todayXp.lootXp} XP${
+                            todayXp.focusXp > 0
+                              ? ` · 番茄专注 +${todayXp.focusXp} XP`
+                              : ''
+                          }`}
+                          className="inline-flex items-center rounded-full border border-[#ffb627]/32 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[10.5px] font-bold leading-none tabular-nums text-[#ffc44d] sm:hidden"
+                        >
+                          +{todayXp.totalTodayXp} XP
+                        </span>
                       </div>
                     </section>
 
                     {/* ====================================================== */}
-                    {/* 2. UNIFIED 4-PILLAR METRICS BAR (NO 4 HEAVY BOXES)     */}
+                    {/* 2. 4-PILLAR TACTILE CARD MATRIX                        */}
                     {/* ====================================================== */}
                     <section
                       aria-label="四大支柱快切卡"
-                      className="surface-glass overflow-hidden rounded-2xl"
+                      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
                     >
-                      <div className="grid grid-cols-2 lg:grid-cols-4">
-                        {CORE_PILLAR_ORDER.map((pillarKey, idx) => {
-                          const meta = PILLAR_META[pillarKey];
-                          const prog = dashboard.pillars[pillarKey];
-                          const metric = getPillarMetricDisplay(
-                            pillarKey,
-                            prog,
-                            dashboard.today_loot,
-                          );
-                          const isThisTimerActive =
-                            isTimerActive && pomodoro.state.pillar === pillarKey;
+                      {pillarMetrics.map(({ pillarKey, meta, prog, metric }) => {
+                        const isThisTimerActive =
+                          isTimerActive && pomodoro.state.pillar === pillarKey;
+                        const focused = prog?.focused_minutes ?? 0;
+                        const target = prog?.target_minutes ?? 60;
+                        const remainingMins = Math.max(0, target - focused);
 
-                          const dividerClass = [
-                            idx % 2 === 1 ? 'border-l border-white/[0.07]' : '',
-                            idx >= 2 ? 'border-t border-white/[0.07] lg:border-t-0' : '',
-                            idx > 0 ? 'lg:border-l lg:border-white/[0.07]' : '',
-                          ].join(' ');
+                        let statusBadge: {
+                          label: string;
+                          className: string;
+                          kind: 'done' | 'live' | 'progress' | 'idle';
+                        };
 
-                          return (
-                            <div
-                              key={pillarKey}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleSelectTab(pillarKey)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  handleSelectTab(pillarKey);
-                                }
-                              }}
-                              className={`group relative min-w-0 cursor-pointer p-4 transition-colors hover:bg-white/[0.03] sm:p-5 ${dividerClass} ${
-                                isThisTimerActive ? 'bg-[#d99b43]/[0.07]' : ''
-                              }`}
-                            >
-                              {/* Top Row */}
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span
-                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
-                                  />
-                                  <span className="truncate text-[13px] font-medium text-[#bcc2ce] transition group-hover:text-[#f2f3f5]">
-                                    {meta.shortLabel}
-                                  </span>
-                                </div>
+                        if (metric.completed) {
+                          statusBadge = {
+                            label: '已完成',
+                            className:
+                              'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]',
+                            kind: 'done',
+                          };
+                        } else if (isThisTimerActive) {
+                          statusBadge = {
+                            label: '专注中',
+                            className:
+                              'border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffc44d]',
+                            kind: 'live',
+                          };
+                        } else if (focused > 0 && remainingMins > 0) {
+                          statusBadge = {
+                            label: `差 ${remainingMins}m`,
+                            className: `${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText}`,
+                            kind: 'progress',
+                          };
+                        } else {
+                          statusBadge = {
+                            label: pillarKey === 'fitness' ? '待开练' : '未开始',
+                            className:
+                              'border-white/[0.08] bg-[#131621] text-[#c4cbe0]',
+                            kind: 'idle',
+                          };
+                        }
 
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                  {metric.completed ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#34d399]">
-                                      <Check className="h-3 w-3 stroke-[2.5]" />
-                                      <span className="hidden sm:inline">已达成</span>
-                                    </span>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleStartFocus(pillarKey);
-                                      }}
-                                      title={`开始${meta.shortLabel}专注计时`}
-                                      aria-label={`开始${meta.shortLabel}专注`}
-                                      className="btn-secondary flex h-10 w-10 items-center justify-center gap-1 rounded-lg text-[#bcc2ce] transition hover:text-[#f2f3f5] sm:h-7 sm:w-auto sm:rounded-md sm:px-2 sm:text-[11px]"
-                                    >
-                                      <Play className="h-3 w-3 fill-current sm:h-2.5 sm:w-2.5" />
-                                      <span className="hidden sm:inline">专注</span>
-                                    </button>
-                                  )}
-                                  <ArrowUpRight className="h-3.5 w-3.5 text-[#8e95a2] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#f2f3f5]" />
-                                </div>
-                              </div>
-
-                              {/* Monumental Core Metric */}
-                              <div className="mt-4 flex items-baseline justify-between gap-2">
-                                <div className="min-w-0 truncate tabular-nums">
-                                  <span className="text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#f2f3f5] sm:text-[32px]">
-                                    {metric.primaryValue}
-                                  </span>
-                                  {metric.primaryUnit && (
-                                    <span className="ml-1 text-xs font-normal text-[#8e95a2]">
-                                      {metric.primaryUnit}
-                                    </span>
-                                  )}
-                                </div>
-                                <span
-                                  className={`shrink-0 text-[11px] tabular-nums ${
-                                    metric.completed
-                                      ? 'text-[#bcc2ce]'
-                                      : 'text-[#8e95a2]'
-                                  }`}
-                                >
-                                  {metric.secondaryText}
-                                </span>
-                              </div>
-
-                              {/* Crisp 2.5px Progress Hairline */}
-                              <div className="mt-4 h-[2.5px] w-full overflow-hidden rounded-full bg-white/[0.07]">
-                                <div
-                                  className="progress-fill h-full rounded-full transition-all duration-500"
-                                  style={{ width: `${metric.barPercent}%` }}
+                        return (
+                          <div
+                            key={pillarKey}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleSelectTab(pillarKey)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSelectTab(pillarKey);
+                              }
+                            }}
+                            className={`tactile-card group relative flex min-w-0 cursor-pointer flex-col justify-between rounded-2xl p-4 transition hover:border-white/[0.15] sm:p-5 ${
+                              isThisTimerActive
+                                ? 'ring-1 ring-[#ffb627]/55'
+                                : ''
+                            }`}
+                          >
+                            {/* Top Row: Custom Tactile Emblem + Pillar Label + Status Pill */}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <PillarEmblemSvg
+                                  pillar={pillarKey}
+                                  className="h-9 w-9"
                                 />
+                                <div className="min-w-0">
+                                  <div className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
+                                    {meta.label}
+                                  </div>
+                                </div>
                               </div>
+
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${statusBadge.className}`}
+                              >
+                                {statusBadge.kind === 'done' && (
+                                  <Check className="h-3 w-3 stroke-[2.6]" />
+                                )}
+                                {statusBadge.kind === 'live' && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
+                                  />
+                                )}
+                                <span>{statusBadge.label}</span>
+                              </span>
                             </div>
-                          );
-                        })}
-                      </div>
+
+                            {/* Big Tabular Metric Readout */}
+                            <div className="mt-4 flex items-baseline justify-between gap-2">
+                              <div className="min-w-0 truncate tabular-nums">
+                                <span className="font-mono text-[30px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[32px]">
+                                  {metric.primaryValue}
+                                </span>
+                                {metric.primaryUnit && (
+                                  <span className="ml-1 font-mono text-xs font-medium text-[#98a2be]">
+                                    {metric.primaryUnit}
+                                  </span>
+                                )}
+                              </div>
+                              <span
+                                className={`shrink-0 text-xs font-medium tabular-nums ${
+                                  metric.completed
+                                    ? 'text-[#3de0b6]'
+                                    : 'text-[#98a2be]'
+                                }`}
+                              >
+                                {metric.secondaryText}
+                              </span>
+                            </div>
+
+                            {/* Juicy Rounded Colored Progress Bar */}
+                            <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${meta.barColor}`}
+                                style={{ width: `${metric.barPercent}%` }}
+                              />
+                            </div>
+
+                            {/* Footer Row: Pillar Link Cue + Tactile ▶ 专注 Button */}
+                            <div className="mt-4 flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#98a2be] transition group-hover:text-[#f7f8fc]">
+                                <span>进入专栏</span>
+                                <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleStartFocus(pillarKey);
+                                }}
+                                title={`开始${meta.shortLabel}专注计时`}
+                                aria-label={`开始${meta.shortLabel}专注`}
+                                className={`inline-flex min-h-[40px] h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-3 text-xs font-bold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11.5px] ${
+                                  isThisTimerActive
+                                    ? 'btn-mint'
+                                    : 'btn-secondary text-[#f7f8fc]'
+                                }`}
+                              >
+                                <Play className="h-3 w-3 shrink-0 fill-current" />
+                                <span>
+                                  {isThisTimerActive ? '进行中' : '专注'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </section>
 
                     {/* ====================================================== */}
-                    {/* 3. COLLAPSIBLE 1-LINE REVIEW BLIND BOX RIBBON          */}
+                    {/* 3. REVIEW BLIND BOX RIBBON / ACTIVE CARD               */}
                     {/* ====================================================== */}
                     <ReviewBlindBox
                       sectionId="review-blind-box"
@@ -1054,11 +1188,11 @@ export function AppShell() {
                     />
 
                     {/* ====================================================== */}
-                    {/* 4. OPEN 2-COLUMN WORKSPACE (LEDGER + STUDIO ANALYTICS) */}
+                    {/* 4. 2-COLUMN WORKSPACE (LOOT + 7D CURVE + 90D HEATMAP)  */}
                     {/* ====================================================== */}
-                    <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)] lg:items-start lg:gap-9">
-                      {/* Left Column (Open on Canvas): Today Loot Ledger + 7d Bars */}
-                      <div className="min-w-0 space-y-8">
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)] lg:items-start lg:gap-7">
+                      {/* Left Column: Today Loot Ledger + Near 7-Day Area Curve */}
+                      <div className="min-w-0 space-y-6">
                         <MotivationPanel
                           dashboard={dashboard}
                           sections="loot"
@@ -1067,7 +1201,7 @@ export function AppShell() {
                           }
                         />
 
-                        <div className="hidden border-t border-white/[0.06] pt-6 lg:block">
+                        <div className="hidden lg:block">
                           <MotivationPanel
                             dashboard={dashboard}
                             sections="weekly"
@@ -1078,7 +1212,7 @@ export function AppShell() {
                         </div>
                       </div>
 
-                      {/* Right Column: One Sculpted Glass Studio Panel (90d Heatmap + Breakdown) */}
+                      {/* Right Column: 90-Day Compounding Heatmap Studio Panel */}
                       <MotivationPanel
                         dashboard={dashboard}
                         sections="heatmap_studio"
@@ -1105,24 +1239,24 @@ export function AppShell() {
           {/* ============================================================== */}
           {showFloatingCapsule && (
             <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
-              <div className="surface-elevated pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 lg:min-w-[240px]">
+              <div className="surface-elevated pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2.5 rounded-2xl px-3 py-2">
                 <button
                   type="button"
                   onClick={() => setPomodoroOpen(true)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                       pomodoro.state.status === 'running'
-                        ? 'bg-[#e5b15c]'
+                        ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
                         : pomodoro.state.status === 'completed'
-                          ? 'bg-[#34d399]'
-                          : 'bg-[#8e95a2]'
+                          ? 'bg-[#2dd4a8]'
+                          : 'bg-[#ffb627]'
                     }`}
                   />
 
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-[#f2f3f5]">
+                    <p className="truncate text-xs font-semibold text-[#f7f8fc]">
                       {PILLAR_META[pomodoro.state.pillar].shortLabel}
                       {pomodoro.state.status === 'completed'
                         ? ' · 专注完成'
@@ -1138,7 +1272,12 @@ export function AppShell() {
                     type="button"
                     onClick={() => setPomodoroOpen(true)}
                     title="展开番茄钟面板"
-                    className="font-mono text-sm font-semibold tabular-nums text-[#e5b15c]"
+                    className={`inline-flex min-h-[40px] items-center px-1.5 font-mono text-sm font-bold tabular-nums ${
+                      pomodoro.state.status === 'running' ||
+                      pomodoro.state.status === 'completed'
+                        ? 'text-[#3de0b6]'
+                        : 'text-[#ffc44d]'
+                    }`}
                   >
                     {pomodoro.state.status === 'completed'
                       ? '完成'
@@ -1163,12 +1302,16 @@ export function AppShell() {
                           ? '暂停番茄钟'
                           : '继续番茄钟'
                       }
-                      className="btn-secondary flex h-8 w-8 items-center justify-center rounded-md transition active:scale-95"
+                      className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] ${
+                        pomodoro.state.status === 'running'
+                          ? 'btn-mint'
+                          : 'btn-primary text-white'
+                      }`}
                     >
                       {pomodoro.state.status === 'running' ? (
-                        <Pause className="h-3.5 w-3.5" />
+                        <Pause className="h-4 w-4 fill-current" />
                       ) : (
-                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
                       )}
                     </button>
                   )}
@@ -1178,13 +1321,13 @@ export function AppShell() {
           )}
 
           {/* ============================================================== */}
-          {/* MOBILE FIXED 5-SLOT NATIVE BOTTOM NAVIGATION BAR (< lg)        */}
+          {/* MOBILE FIXED 5-SLOT TACTILE BOTTOM NAVIGATION BAR (< lg)       */}
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0c0e]/94 backdrop-blur-md lg:hidden"
+            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#11131b]/95 backdrop-blur-md lg:hidden"
           >
-            <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1">
+            <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1.5">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -1198,21 +1341,32 @@ export function AppShell() {
                     type="button"
                     onClick={() => handleSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex h-full touch-manipulation flex-col items-center justify-center gap-1 transition active:scale-95 ${
-                      isActive ? 'text-[#f2f3f5]' : 'text-[#8e95a2] hover:text-[#bcc2ce]'
+                    className={`relative flex min-h-[44px] h-full touch-manipulation flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                      isActive
+                        ? 'text-[#f7f8fc]'
+                        : 'text-[#98a2be] hover:text-[#c4cbe0]'
                     }`}
                   >
-                    <span className="relative flex h-6 w-10 items-center justify-center">
+                    <span
+                      className={`relative flex h-7 w-12 items-center justify-center rounded-xl border transition-colors ${
+                        isActive
+                          ? `${MOBILE_TAB_ACTIVE_PILL[item.id]} shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                          : 'border-transparent bg-transparent'
+                      }`}
+                    >
                       <Icon
-                        className={`h-[18px] w-[18px] ${
-                          isActive ? 'text-[#f2f3f5]' : ''
-                        }`}
+                        className="h-[18px] w-[18px]"
+                        strokeWidth={isActive ? 2.2 : 1.8}
                       />
                       {isDone && (
-                        <span className="absolute right-1.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#34d399]" />
+                        <span className="absolute right-2 top-1 h-1.5 w-1.5 rounded-full bg-[#2dd4a8]" />
                       )}
                     </span>
-                    <span className="text-[10px] font-medium leading-none">
+                    <span
+                      className={`text-[10.5px] leading-none ${
+                        isActive ? 'font-bold text-[#f7f8fc]' : 'font-medium'
+                      }`}
+                    >
                       {item.label}
                     </span>
                   </button>

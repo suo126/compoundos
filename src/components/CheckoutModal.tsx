@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   CheckCircle2,
   ClipboardPaste,
   Copy,
   Loader2,
   Plus,
+  ReceiptText,
   Sparkles,
   Trash2,
   X,
@@ -36,6 +38,7 @@ import {
 } from './ui-meta';
 
 export type CheckoutTab = 'gemini_json' | 'quick_loot';
+type ModalTab = CheckoutTab | 'gemini_prompt';
 
 interface CheckoutModalProps {
   open: boolean;
@@ -86,7 +89,7 @@ export function CheckoutModal({
       ? parseGeminiCheckoutJson(trimmedPreset, initialPillar)
       : null;
 
-  const [tab, setTab] = useState<CheckoutTab>(initialTab);
+  const [tab, setTab] = useState<ModalTab>(initialTab);
 
   // Tab 1: Gemini JSON state
   const [rawJson, setRawJson] = useState(
@@ -129,6 +132,17 @@ export function CheckoutModal({
   const [result, setResult] = useState<CheckoutResponse | null>(null);
   const [copiedCheckoutPrompt, setCopiedCheckoutPrompt] = useState(false);
   const progressPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const generatedInterrogationPrompt = useMemo(
+    () =>
+      buildInterrogationPrompt(promptPillar, {
+        vocabWords:
+          promptPillar === 'english'
+            ? pendingVocab.slice(0, 8).map((v) => v.word)
+            : undefined,
+      }),
+    [promptPillar, pendingVocab],
+  );
 
   useEffect(() => {
     return () => {
@@ -173,13 +187,7 @@ export function CheckoutModal({
   }
 
   async function handleCopyInterrogationPrompt() {
-    const prompt = buildInterrogationPrompt(promptPillar, {
-      vocabWords:
-        promptPillar === 'english'
-          ? pendingVocab.slice(0, 8).map((v) => v.word)
-          : undefined,
-    });
-    const ok = await copyTextToClipboard(prompt);
+    const ok = await copyTextToClipboard(generatedInterrogationPrompt);
     if (ok) {
       setCopiedInterrogationPrompt(true);
       onNotify({
@@ -390,21 +398,29 @@ export function CheckoutModal({
       role="dialog"
       aria-modal="true"
       aria-label="结账与快记弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-[15px]">
-              结账 / 快记
-            </h2>
-            <p className="text-[11px] text-[#8e95a2]">
-              入库并自动分发 Notion · Sheets · Docs · n8n
-            </p>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/32 border-b-[3px] border-b-[#543705] bg-gradient-to-b from-[#3d2d14] to-[#291e0e] text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,228,165,0.22)]"
+              aria-hidden="true"
+            >
+              <ReceiptText className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#f7f8fc] sm:text-base">
+                结账 / 快记
+              </h2>
+              <p className="text-[11px] text-[#98a2be]">
+                入库并自动分发 Notion · Sheets · Docs · n8n
+              </p>
+            </div>
           </div>
 
           <button
@@ -412,7 +428,7 @@ export function CheckoutModal({
             onClick={onClose}
             title="关闭结账弹窗"
             aria-label="关闭结账弹窗"
-            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -422,29 +438,29 @@ export function CheckoutModal({
         <div className="flex-1 overflow-y-auto px-5 py-4 pb-safe">
           {result ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-white/[0.08] bg-[#141518] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div className="tactile-card rounded-2xl border-[#2dd4a8]/35 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#34d399]" />
-                    <span className="text-sm font-semibold text-[#f2f3f5]">
+                    <CheckCircle2 className="h-4 w-4 text-[#2dd4a8]" />
+                    <span className="text-sm font-bold text-[#f7f8fc]">
                       已入库并完成结算
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <SyncThinkingLoader
                       running={false}
                       elapsedMs={lastElapsedMs}
                       settled
                     />
-                    <span className="text-xs font-semibold tabular-nums text-[#e5b15c]">
+                    <span className="rounded-lg border border-[#ffb627]/40 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
                       +{result.xp_earned} XP
                     </span>
                   </div>
                 </div>
-                <p className="mt-2.5 text-sm font-medium text-[#f2f3f5]">
+                <p className="mt-3 text-sm font-bold text-[#f7f8fc]">
                   {result.payload.title}
                 </p>
-                <p className="mt-1 text-xs text-[#9aa0ad]">
+                <p className="mt-1 text-xs leading-relaxed text-[#c4cbe0]">
                   {result.payload.loot_summary}
                 </p>
               </div>
@@ -456,7 +472,7 @@ export function CheckoutModal({
                 variant="detailed"
               />
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -475,14 +491,14 @@ export function CheckoutModal({
                     setQuickTagsText('');
                     setSubmitError(null);
                   }}
-                  className="btn-secondary flex h-10 flex-1 items-center justify-center rounded-lg text-xs font-medium transition"
+                  className="btn-secondary flex h-11 flex-1 items-center justify-center text-xs font-bold"
                 >
                   继续记录
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-primary flex h-10 flex-1 items-center justify-center rounded-lg text-xs font-medium transition"
+                  className="btn-primary flex h-11 flex-1 items-center justify-center text-xs font-bold"
                 >
                   返回工作台
                 </button>
@@ -490,8 +506,8 @@ export function CheckoutModal({
             </div>
           ) : (
             <div>
-              {/* Segmented Tabs */}
-              <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-[#0e1014] p-1">
+              {/* Tactile 3-Tab Rocker */}
+              <div className="tactile-well mb-4 grid grid-cols-3 gap-1 rounded-2xl p-1">
                 <button
                   type="button"
                   disabled={submitting}
@@ -499,15 +515,16 @@ export function CheckoutModal({
                     setTab('gemini_json');
                     setSubmitError(null);
                   }}
-                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'gemini_json'
-                      ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-[#8e95a2] hover:text-[#e6e8ec]'
+                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
                   }`}
                 >
-                  <ClipboardPaste className="h-3.5 w-3.5" />
-                  <span>Gemini 结账解析</span>
+                  <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-[#4da6ff] sm:inline" />
+                  <span className="truncate">粘贴 JSON 入库</span>
                 </button>
+
                 <button
                   type="button"
                   disabled={submitting}
@@ -515,102 +532,114 @@ export function CheckoutModal({
                     setTab('quick_loot');
                     setSubmitError(null);
                   }}
-                  className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'quick_loot'
-                      ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-[#8e95a2] hover:text-[#e6e8ec]'
+                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
                   }`}
                 >
-                  <Zap className="h-3.5 w-3.5" />
-                  <span>10 秒快记</span>
+                  <Zap className="hidden h-3.5 w-3.5 shrink-0 text-[#2dd4a8] sm:inline" />
+                  <span className="truncate">快速记账</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setTab('gemini_prompt');
+                    setSubmitError(null);
+                  }}
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
+                    tab === 'gemini_prompt'
+                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:inline" />
+                  <span className="truncate">Gemini 提示词</span>
                 </button>
               </div>
 
               {fromPomodoro && (
-                <div className="mb-3 rounded-xl border border-[#d99b43]/30 bg-[#d99b43]/[0.08] px-3 py-2 text-[11px] text-[#f7dca8]">
+                <div className="mb-3.5 rounded-xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-3.5 py-2 text-xs text-[#7bf0cf]">
                   番茄钟时长与 XP 已自动入账；此处只需记录知识卡片，附加时长可留空。
                 </div>
               )}
 
               {tab === 'gemini_json' ? (
                 <form onSubmit={handleSubmitGemini} className="space-y-4">
-                  {/* Step 1: Copy Tailored Gemini Interrogation Prompt */}
-                  <div className="rounded-xl border border-white/[0.08] bg-[#0e1014] p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {INTERROGATION_PILLARS.map((item) => {
-                          const active = promptPillar === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setPromptPillar(item.id)}
-                              className={`h-7 rounded-md px-2 text-[11px] font-medium transition ${
-                                active
-                                  ? 'bg-white/[0.11] text-[#f2f3f5]'
-                                  : 'text-[#8e95a2] hover:text-[#f2f3f5]'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyInterrogationPrompt()}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] ${
-                          copiedInterrogationPrompt
-                            ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
-                            : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
-                        }`}
-                      >
-                        {copiedInterrogationPrompt ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : (
-                          <Sparkles className="h-3.5 w-3.5 text-[#e5b15c]" />
-                        )}
-                        <span>
-                          {copiedInterrogationPrompt
-                            ? '已复制拷问提示词'
-                            : '复制 Gemini 拷问提示词'}
-                        </span>
-                      </button>
+                  {/* Compact Quick Prompt Shortcut Strip */}
+                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {INTERROGATION_PILLARS.map((item) => {
+                        const pMeta = PILLAR_META[item.id];
+                        const active = promptPillar === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setPromptPillar(item.id)}
+                            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
+                              active
+                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
+                                : 'border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                            }`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <p className="mt-1.5 text-[11px] text-[#8e95a2]">
-                      先在 Gemini 完成拷问并发送「结账」，再将返回的 JSON 粘贴到下方即可自动入库并同步 Notion · Sheets · Docs。
-                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInterrogationPrompt()}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8 ${
+                        copiedInterrogationPrompt ? 'btn-mint' : 'btn-mango'
+                      }`}
+                    >
+                      {copiedInterrogationPrompt ? (
+                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {copiedInterrogationPrompt
+                          ? '已复制拷问词'
+                          : '复制拷问提示词'}
+                      </span>
+                    </button>
                   </div>
 
                   <div>
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                       <label
                         htmlFor="gemini-json-input"
-                        className="text-xs font-medium text-[#bcc2ce]"
+                        className="text-xs font-semibold text-[#c4cbe0]"
                       >
-                        粘贴 Gemini 输出的 JSON（自动剥离 ```json 围栏与前后闲聊）
+                        粘贴 Gemini 输出的 JSON（自动剥离围栏与闲聊）
                       </label>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void handleCopyCheckoutCommand()}
                           title="复制独立结账指令，粘贴到任意已有 Gemini 对话末尾"
-                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-[#9aa0ad] transition"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs text-[#c4cbe0] sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px]"
                         >
                           {copiedCheckoutPrompt ? (
-                            <Check className="h-3 w-3 text-[#e5b15c]" />
+                            <Check className="h-3 w-3 text-[#2dd4a8]" />
                           ) : (
-                            <Copy className="h-3 w-3" />
+                            <Copy className="h-3 w-3 text-[#ffb627]" />
                           )}
                           <span>独立结账指令</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handlePasteFromClipboard()}
-                          className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium text-[#f2f3f5] transition"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-3 text-xs text-[#f7f8fc] sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
                         >
-                          <ClipboardPaste className="h-3 w-3" />
+                          <ClipboardPaste className="h-3 w-3 text-[#4da6ff]" />
                           <span>粘贴</span>
                         </button>
                       </div>
@@ -622,25 +651,25 @@ export function CheckoutModal({
                       value={rawJson}
                       onChange={(e) => handleRawJsonChange(e.target.value)}
                       placeholder={'直接粘贴 Gemini 整段回复或 ```json { ... } ```，下方实时解析（容忍尾随逗号与多余字段）'}
-                      className="input-obsidian w-full rounded-xl p-3 font-mono text-xs leading-relaxed placeholder:text-[#8e95a2]"
+                      className="input-obsidian w-full rounded-xl p-3 font-mono text-xs leading-relaxed"
                     />
 
                     {parseError && (
                       <div
                         role="alert"
-                        className="mt-2 flex items-start gap-2 rounded-lg border border-[#f87171]/30 bg-[#f87171]/10 px-3 py-2 text-xs text-[#fca5a5]"
+                        className="mt-2 flex items-start gap-2 rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3 py-2 text-xs text-[#ffb3b3]"
                       >
-                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
                         <span>{parseError}</span>
                       </div>
                     )}
                   </div>
 
                   {draftPayload && (
-                    <div className="space-y-3 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6ee7b7]">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                    <div className="tactile-well space-y-3 rounded-2xl border-[#2dd4a8]/28 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5ce8c3]">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#2dd4a8]" />
                           解析成功，可微调后提交
                         </span>
                         <select
@@ -649,7 +678,7 @@ export function CheckoutModal({
                             updateDraftField('pillar', e.target.value as Pillar)
                           }
                           aria-label="选择所属支柱"
-                          className="input-obsidian rounded-lg px-2.5 py-1 text-xs font-medium"
+                          className="input-obsidian h-10 rounded-xl px-2.5 text-xs font-semibold sm:h-8"
                         >
                           {ALL_PILLARS.map((p) => (
                             <option key={p} value={p}>
@@ -660,7 +689,7 @@ export function CheckoutModal({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                           标题
                         </label>
                         <input
@@ -669,12 +698,12 @@ export function CheckoutModal({
                           onChange={(e) =>
                             updateDraftField('title', e.target.value)
                           }
-                          className="input-obsidian h-9 w-full rounded-lg px-3 text-xs font-medium"
+                          className="input-obsidian h-10 w-full rounded-xl px-3 text-xs font-semibold sm:h-9"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                           一句话摘要
                         </label>
                         <input
@@ -683,28 +712,28 @@ export function CheckoutModal({
                           onChange={(e) =>
                             updateDraftField('loot_summary', e.target.value)
                           }
-                          className="input-obsidian h-9 w-full rounded-lg px-3 text-xs"
+                          className="input-obsidian h-10 w-full rounded-xl px-3 text-xs sm:h-9"
                         />
                       </div>
 
                       <div>
                         <div className="mb-1 flex items-center justify-between">
-                          <label className="text-[11px] text-[#8e95a2]">
+                          <label className="text-[11px] font-medium text-[#98a2be]">
                             核心结论（{draftPayload.takeaways.length} 条）
                           </label>
                           <button
                             type="button"
                             onClick={addTakeaway}
-                            className="inline-flex items-center gap-0.5 text-[11px] text-[#e5b15c] hover:text-[#f7dca8]"
+                            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 px-2 text-xs font-semibold text-[#ffd275] sm:min-h-0 sm:h-7 sm:text-[11px]"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3.5 w-3.5" />
                             <span>添加</span>
                           </button>
                         </div>
                         <div className="space-y-1.5">
                           {draftPayload.takeaways.map((item, idx) => (
                             <div key={idx} className="flex items-center gap-1.5">
-                              <span className="w-4 shrink-0 text-center text-[11px] tabular-nums text-[#8e95a2]">
+                              <span className="w-4 shrink-0 text-center font-mono text-[11px] font-bold tabular-nums text-[#ffb627]">
                                 {idx + 1}.
                               </span>
                               <input
@@ -713,14 +742,14 @@ export function CheckoutModal({
                                 onChange={(e) =>
                                   updateTakeaway(idx, e.target.value)
                                 }
-                                className="input-obsidian h-8 flex-1 rounded-lg px-2.5 text-xs"
+                                className="input-obsidian h-10 flex-1 rounded-xl px-2.5 text-xs sm:h-8"
                               />
                               {draftPayload.takeaways.length > 1 && (
                                 <button
                                   type="button"
                                   onClick={() => removeTakeaway(idx)}
                                   aria-label="删除结论"
-                                  className="rounded p-1 text-[#8e95a2] hover:text-[#fca5a5]"
+                                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/14 hover:text-[#ff9b9b] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -731,7 +760,7 @@ export function CheckoutModal({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                           主动回忆自测题
                         </label>
                         <textarea
@@ -740,13 +769,13 @@ export function CheckoutModal({
                           onChange={(e) =>
                             updateDraftField('review_question', e.target.value)
                           }
-                          className="input-obsidian w-full resize-none rounded-lg px-3 py-2 text-xs"
+                          className="input-obsidian w-full resize-none rounded-xl px-3 py-2 text-xs"
                         />
                       </div>
 
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         <div className="sm:col-span-2">
-                          <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                          <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                             迁移场景
                           </label>
                           <input
@@ -755,11 +784,11 @@ export function CheckoutModal({
                             onChange={(e) =>
                               updateDraftField('action_scenario', e.target.value)
                             }
-                            className="input-obsidian h-9 w-full rounded-lg px-3 text-xs"
+                            className="input-obsidian h-10 w-full rounded-xl px-3 text-xs sm:h-9"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                          <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                             附加分钟（选填）
                           </label>
                           <input
@@ -769,15 +798,15 @@ export function CheckoutModal({
                             value={geminiDuration}
                             onChange={(e) => setGeminiDuration(e.target.value)}
                             placeholder="如 30"
-                            className="input-obsidian h-9 w-full rounded-lg px-3 text-xs tabular-nums placeholder:text-[#8e95a2]"
+                            className="input-obsidian h-10 w-full rounded-xl px-3 text-xs tabular-nums sm:h-9"
                           />
                         </div>
                       </div>
 
                       {draftPayload.pillar === 'english' &&
                         pendingVocab.length > 0 && (
-                          <div className="border-t border-white/[0.06] pt-2.5">
-                            <p className="mb-1.5 text-[11px] text-[#9aa3b5]">
+                          <div className="border-t border-white/[0.08] pt-3">
+                            <p className="mb-2 text-[11px] font-medium text-[#c4cbe0]">
                               勾选本次已练完的生词：
                             </p>
                             <div className="flex flex-wrap gap-1.5">
@@ -788,13 +817,13 @@ export function CheckoutModal({
                                     key={v.id}
                                     type="button"
                                     onClick={() => toggleVocabId(v.id)}
-                                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition ${
+                                    className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
                                       checked
-                                        ? 'border-[#d99b43]/45 bg-[#d99b43]/22 font-medium text-[#f7f8fb]'
-                                        : 'border-white/[0.07] bg-white/[0.03] text-[#9aa3b5] hover:text-[#f7f8fb]'
+                                        ? 'border-[#4da6ff]/50 bg-[#4da6ff]/18 text-[#9ad0ff]'
+                                        : 'border-white/[0.09] bg-[#1d202e] text-[#c4cbe0] hover:text-[#f7f8fc]'
                                     }`}
                                   >
-                                    {checked && <Check className="h-3 w-3 text-[#e5b15c]" />}
+                                    {checked && <Check className="h-3 w-3 text-[#4da6ff]" />}
                                     <span>{v.word}</span>
                                   </button>
                                 );
@@ -824,7 +853,7 @@ export function CheckoutModal({
                   )}
 
                   {submitError && (
-                    <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
+                    <div className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
                       {submitError}
                     </div>
                   )}
@@ -832,7 +861,7 @@ export function CheckoutModal({
                   <button
                     type="submit"
                     disabled={submitting || !draftPayload}
-                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13px] font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
                   >
                     {submitting ? (
                       <>
@@ -844,11 +873,11 @@ export function CheckoutModal({
                     )}
                   </button>
                 </form>
-              ) : (
+              ) : tab === 'quick_loot' ? (
                 <form onSubmit={handleSubmitQuickLoot} className="space-y-4">
-                  {/* Pillar Selector */}
+                  {/* Colorful Pillar Selector */}
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[#9aa3b5]">
+                    <label className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]">
                       选择支柱
                     </label>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -860,16 +889,16 @@ export function CheckoutModal({
                             key={p}
                             type="button"
                             onClick={() => setQuickPillar(p)}
-                            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
+                            className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
                               active
-                                ? 'border-[#d99b43]/50 bg-[#d99b43]/16 font-semibold text-[#f2f3f5]'
-                                : 'border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+                                ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
                             }`}
                           >
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`}
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotColor}`}
                             />
-                            <span>{meta.shortLabel}</span>
+                            <span className="truncate">{meta.shortLabel}</span>
                           </button>
                         );
                       })}
@@ -880,9 +909,9 @@ export function CheckoutModal({
                   <div>
                     <label
                       htmlFor="quick-loot-summary"
-                      className="mb-1.5 block text-xs font-medium text-[#9aa3b5]"
+                      className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]"
                     >
-                      一句话战利品摘要 <span className="text-[#e5b15c]">*</span>
+                      一句话战利品摘要 <span className="text-[#ffb627]">*</span>
                     </label>
                     <textarea
                       id="quick-loot-summary"
@@ -895,30 +924,33 @@ export function CheckoutModal({
                         setSubmitError(null);
                       }}
                       placeholder="例：完成 60 分钟胸背力量训练，硬拉稳住 100kg 4×5"
-                      className="input-obsidian w-full resize-none rounded-xl px-3 py-2.5 text-sm placeholder:text-[#8e95a2]"
+                      className="input-obsidian w-full resize-none rounded-xl px-3.5 py-2.5 text-sm"
                     />
                   </div>
 
                   {/* Duration Presets */}
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[#9aa3b5]">
+                    <label className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]">
                       投入分钟（选填）
                     </label>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {QUICK_DURATION_PRESETS.map((mins) => (
-                        <button
-                          key={mins}
-                          type="button"
-                          onClick={() => setQuickDuration(String(mins))}
-                          className={`h-8 rounded-lg border px-3 text-xs font-medium tabular-nums transition ${
-                            quickDuration === String(mins)
-                              ? 'border-[#d99b43]/50 bg-[#d99b43]/16 font-semibold text-[#f2f3f5]'
-                              : 'border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
-                          }`}
-                        >
-                          +{mins}m
-                        </button>
-                      ))}
+                      {QUICK_DURATION_PRESETS.map((mins) => {
+                        const active = quickDuration === String(mins);
+                        return (
+                          <button
+                            key={mins}
+                            type="button"
+                            onClick={() => setQuickDuration(String(mins))}
+                            className={`min-h-[40px] rounded-xl border px-3 text-xs font-semibold tabular-nums transition sm:min-h-0 sm:h-8 ${
+                              active
+                                ? 'border-[#ffb627]/50 bg-[#ffb627]/18 text-[#ffd275]'
+                                : 'border-white/[0.09] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                            }`}
+                          >
+                            +{mins}m
+                          </button>
+                        );
+                      })}
                       <input
                         type="number"
                         min={0}
@@ -926,7 +958,7 @@ export function CheckoutModal({
                         value={quickDuration}
                         onChange={(e) => setQuickDuration(e.target.value)}
                         placeholder="自定义"
-                        className="input-obsidian h-8 w-24 rounded-lg px-2.5 text-xs tabular-nums placeholder:text-[#8e95a2]"
+                        className="input-obsidian h-10 w-24 rounded-xl px-2.5 text-xs tabular-nums sm:h-8"
                       />
                     </div>
                   </div>
@@ -934,7 +966,7 @@ export function CheckoutModal({
                   {/* Optional Title & Tags */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                      <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                         卡片标题（留空自动截取）
                       </label>
                       <input
@@ -943,11 +975,11 @@ export function CheckoutModal({
                         value={quickTitle}
                         onChange={(e) => setQuickTitle(e.target.value)}
                         placeholder="可选标题"
-                        className="input-obsidian h-9 w-full rounded-lg px-3 text-xs placeholder:text-[#8e95a2]"
+                        className="input-obsidian h-10 w-full rounded-xl px-3 text-xs sm:h-9"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                      <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                         标签（空格或逗号分隔）
                       </label>
                       <input
@@ -955,13 +987,13 @@ export function CheckoutModal({
                         value={quickTagsText}
                         onChange={(e) => setQuickTagsText(e.target.value)}
                         placeholder="例：力量训练 硬拉 PR"
-                        className="input-obsidian h-9 w-full rounded-lg px-3 text-xs placeholder:text-[#8e95a2]"
+                        className="input-obsidian h-10 w-full rounded-xl px-3 text-xs sm:h-9"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[#8e95a2]">
+                    <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
                       补充笔记（选填）
                     </label>
                     <textarea
@@ -969,7 +1001,7 @@ export function CheckoutModal({
                       value={quickNotes}
                       onChange={(e) => setQuickNotes(e.target.value)}
                       placeholder="关键感受、配速/重量记录、书摘页码…"
-                      className="input-obsidian w-full resize-none rounded-lg px-3 py-2 text-xs placeholder:text-[#8e95a2]"
+                      className="input-obsidian w-full resize-none rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
 
@@ -992,7 +1024,7 @@ export function CheckoutModal({
                   )}
 
                   {submitError && (
-                    <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
+                    <div className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
                       {submitError}
                     </div>
                   )}
@@ -1000,7 +1032,7 @@ export function CheckoutModal({
                   <button
                     type="submit"
                     disabled={submitting || !quickSummary.trim()}
-                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13px] font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
                   >
                     {submitting ? (
                       <>
@@ -1012,6 +1044,88 @@ export function CheckoutModal({
                     )}
                   </button>
                 </form>
+              ) : (
+                /* Tab 3: Gemini 提示词 Studio */
+                <div className="space-y-4">
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-[#f7f8fc]">
+                      选择拷问支柱模板
+                    </p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {INTERROGATION_PILLARS.map((item) => {
+                        const pMeta = PILLAR_META[item.id];
+                        const active = promptPillar === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setPromptPillar(item.id)}
+                            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
+                              active
+                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                            }`}
+                          >
+                            <span className={`h-2 w-2 rounded-full ${pMeta.dotColor}`} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-xs text-[#98a2be]">
+                      {PILLAR_META[promptPillar].description} · 完成拷问后发送「结账」，复制返回的 JSON 回到第一页入库。
+                    </p>
+                  </div>
+
+                  {/* Prompt Preview Well */}
+                  <div className="tactile-well max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl p-3.5 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+                    {generatedInterrogationPrompt}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInterrogationPrompt()}
+                      className={`inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs font-bold ${
+                        copiedInterrogationPrompt ? 'btn-mint' : 'btn-mango'
+                      }`}
+                    >
+                      {copiedInterrogationPrompt ? (
+                        <Check className="h-4 w-4 stroke-[2.5]" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      <span>
+                        {copiedInterrogationPrompt
+                          ? '已复制拷问提示词'
+                          : `复制「${PILLAR_META[promptPillar].shortLabel}」拷问提示词`}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCheckoutCommand()}
+                      className="btn-secondary inline-flex h-11 items-center justify-center gap-1.5 px-4 text-xs"
+                    >
+                      {copiedCheckoutPrompt ? (
+                        <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
+                      )}
+                      <span>复制独立结账指令</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('gemini_json')}
+                    className="btn-primary flex h-11 w-full items-center justify-center gap-1.5 text-xs font-bold"
+                  >
+                    <span>已拿到 Gemini JSON，去粘贴入库</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               )}
             </div>
           )}

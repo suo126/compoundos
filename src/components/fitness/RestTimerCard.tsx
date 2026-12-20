@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   BellRing,
   Minus,
@@ -23,6 +23,36 @@ import { formatRestClockMs } from './fitness-meta';
 
 const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
 const REST_PRESETS_SECONDS = [60, 90, 120, 180] as const;
+
+const DIAL_CENTER = 100;
+const DIAL_ARC_RADIUS = 71;
+const DIAL_ARC_CIRCUMFERENCE = 2 * Math.PI * DIAL_ARC_RADIUS;
+
+interface DialTick {
+  index: number;
+  isMajor: boolean;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+const CHRONOGRAPH_TICKS: readonly DialTick[] = Array.from({ length: 60 }, (_, index) => {
+  const isMajor = index % 5 === 0;
+  const angleRad = ((index * 6 - 90) * Math.PI) / 180;
+  const rInner = isMajor ? 81.5 : 85.5;
+  const rOuter = 91;
+  const cos = Math.cos(angleRad);
+  const sin = Math.sin(angleRad);
+  return {
+    index,
+    isMajor,
+    x1: Math.round((DIAL_CENTER + cos * rInner) * 100) / 100,
+    y1: Math.round((DIAL_CENTER + sin * rInner) * 100) / 100,
+    x2: Math.round((DIAL_CENTER + cos * rOuter) * 100) / 100,
+    y2: Math.round((DIAL_CENTER + sin * rOuter) * 100) / 100,
+  };
+});
 
 type RestStatus = 'idle' | 'running' | 'paused' | 'done';
 
@@ -150,6 +180,11 @@ export function RestTimerCard({
   onToggleAutoRest,
   onRestFinished,
 }: RestTimerCardProps) {
+  const uid = useId().replace(/:/g, '');
+  const coralGradId = `chrono-coral-${uid}`;
+  const mintGradId = `chrono-mint-${uid}`;
+  const mangoGradId = `chrono-mango-${uid}`;
+
   const [state, setState] = useState<PersistedRestState>(DEFAULT_REST_STATE);
   const [hydrated, setHydrated] = useState(false);
 
@@ -325,7 +360,10 @@ export function RestTimerCard({
 
       if (prev.status === 'running' && prev.endTimestamp) {
         const currentRemaining = Math.max(0, prev.endTimestamp - Date.now());
-        const nextRemaining = Math.max(5000, Math.min(900_000, currentRemaining + deltaMs));
+        const nextRemaining = Math.max(
+          5000,
+          Math.min(900_000, currentRemaining + deltaMs),
+        );
         const nextEnd = Date.now() + nextRemaining;
         const nextTotal = Math.max(
           prev.totalSeconds,
@@ -343,7 +381,10 @@ export function RestTimerCard({
       }
 
       if (prev.status === 'paused') {
-        const nextRemaining = Math.max(5000, Math.min(900_000, prev.remainingMs + deltaMs));
+        const nextRemaining = Math.max(
+          5000,
+          Math.min(900_000, prev.remainingMs + deltaMs),
+        );
         const nextTotal = Math.max(
           prev.totalSeconds,
           Math.ceil(nextRemaining / 1000),
@@ -473,40 +514,79 @@ export function RestTimerCard({
   }, []);
 
   const totalMs = Math.max(1000, state.totalSeconds * 1000);
-  const progressPercent =
-    state.status === 'done'
-      ? 100
-      : state.status === 'idle'
-        ? 0
-        : Math.max(0, Math.min(100, ((totalMs - state.remainingMs) / totalMs) * 100));
-
   const isRunning = state.status === 'running';
+  const isPaused = state.status === 'paused';
   const isDone = state.status === 'done';
   const isFinalTenSeconds = isRunning && state.remainingMs <= 10_000;
+
+  // Remaining-time sweep: full Coral arc when ready, sweeps smoothly down while running,
+  // locks to full celebratory Mint arc when completed.
+  const dialFraction = isDone
+    ? 1
+    : state.status === 'idle'
+      ? 1
+      : Math.max(0.015, Math.min(1, state.remainingMs / totalMs));
+
+  const dashOffset =
+    Math.round(DIAL_ARC_CIRCUMFERENCE * (1 - dialFraction) * 100) / 100;
+
+  const activeStrokeUrl = isDone
+    ? `url(#${mintGradId})`
+    : isFinalTenSeconds
+      ? `url(#${mangoGradId})`
+      : `url(#${coralGradId})`;
+
+  const litTickCount = Math.round(dialFraction * 60);
 
   return (
     <section
       aria-label="组间休息倒计时"
-      className={`surface-glass relative rounded-2xl p-5 transition ${
-        isDone || isFinalTenSeconds ? 'ring-1 ring-[#d99b43]/55' : ''
+      className={`tactile-card relative rounded-2xl p-4 transition sm:p-5 ${
+        isDone
+          ? 'ring-1 ring-[#2dd4a8]/60'
+          : isFinalTenSeconds
+            ? 'ring-1 ring-[#ffb627]/60'
+            : ''
       }`}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold tracking-tight text-[#f2f3f5]">
+      {/* Compact Tactile Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
             组间休息
           </h2>
-          {isRunning && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#e5b15c]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#e5b15c]" />
-              计时中
+
+          {isRunning ? (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                isFinalTenSeconds
+                  ? 'border-[#ffb627]/40 bg-[#ffb627]/14 text-[#ffc44d]'
+                  : 'border-[#ff5c5c]/40 bg-[#ff5c5c]/14 text-[#ff8080]'
+              }`}
+            >
+              <span
+                className={`live-pulse-dot h-1.5 w-1.5 rounded-full ${
+                  isFinalTenSeconds
+                    ? 'bg-[#ffb627] text-[#ffb627]'
+                    : 'bg-[#ff5c5c] text-[#ff5c5c]'
+                }`}
+              />
+              {isFinalTenSeconds ? '最后 10s' : '计时中'}
             </span>
-          )}
-          {isDone && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34d399]">
-              <BellRing className="h-3 w-3" />
+          ) : isDone ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2 py-0.5 text-[11px] font-bold text-[#3de0b6]">
+              <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#2dd4a8] text-[#2dd4a8]" />
               开下一组
+            </span>
+          ) : isPaused ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/12 px-2 py-0.5 text-[11px] font-semibold text-[#ffc44d]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ffb627]" />
+              已暂停
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#98a2be]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4a8]/75" />
+              待命
             </span>
           )}
         </div>
@@ -515,10 +595,11 @@ export function RestTimerCard({
           <button
             type="button"
             onClick={() => testTimerChime()}
-            title="立即解锁音频并试听休息结束提示音"
-            className="btn-secondary inline-flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[#d4d8e1] transition active:scale-95 sm:h-8 sm:px-2 sm:text-[11px]"
+            aria-label="试听提示音"
+            title="试听提示音（同步解锁 iOS 音频）"
+            className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
-            <BellRing className="h-3 w-3 text-[#e5b15c]" />
+            <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>试听</span>
           </button>
 
@@ -527,10 +608,10 @@ export function RestTimerCard({
             onClick={onToggleAutoRest}
             aria-pressed={autoRestAfterLog}
             title="记完一组后自动启动组间倒计时"
-            className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-medium transition active:scale-95 sm:h-8 sm:px-2.5 sm:text-[11px] ${
+            className={`inline-flex min-h-[40px] items-center gap-1 rounded-[11px] px-2.5 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px] ${
               autoRestAfterLog
-                ? 'border border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
-                : 'btn-secondary text-[#9aa0ad]'
+                ? 'border border-[#ffb627]/55 border-b-[3px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,235,180,0.2)]'
+                : 'btn-secondary text-[#c4cbe0]'
             }`}
           >
             <Zap className="h-3 w-3" />
@@ -541,141 +622,229 @@ export function RestTimerCard({
             type="button"
             onClick={handleToggleMute}
             aria-label={state.muted ? '开启提示音' : '静音提示音'}
-            title={state.muted ? '提示音已静音（点击开启）' : '提示音已开启（点击静音）'}
-            className="btn-secondary inline-flex h-10 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition active:scale-95 sm:h-8 sm:px-2"
+            title={
+              state.muted
+                ? '提示音已静音（点击开启）'
+                : '提示音已开启（点击静音）'
+            }
+            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
             {state.muted ? (
               <>
-                <VolumeX className="h-3.5 w-3.5 text-[#8e95a2]" />
-                <span className="text-[#8e95a2]">静音</span>
+                <VolumeX className="h-3.5 w-3.5 text-[#98a2be]" />
+                <span className="text-[#98a2be]">静音</span>
               </>
             ) : (
               <>
-                <Volume2 className="h-3.5 w-3.5 text-[#d4d8e1]" />
-                <span className="text-[#d4d8e1]">铃声</span>
+                <Volume2 className="h-3.5 w-3.5 text-[#3de0b6]" />
+                <span className="text-[#f7f8fc]">铃声</span>
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Precision Clock Display */}
-      <div
-        className="mt-4 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/85 px-4 py-4"
-        style={
-          isRunning
-            ? {
-                backgroundImage:
-                  'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(217, 155, 67, 0.14), transparent 72%)',
-              }
-            : undefined
-        }
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <span
-            className={`text-5xl font-semibold tracking-[-0.04em] tabular-nums sm:text-[54px] sm:leading-none ${
-              isDone
-                ? 'text-[#34d399]'
-                : isFinalTenSeconds
-                  ? 'text-[#e5b15c]'
-                  : 'text-[#f2f3f5]'
-            }`}
+      {/* Bespoke 60-Tick Circular Chronograph Dial (Click dial to Start / Pause) */}
+      <div className="mt-3.5 flex justify-center">
+        <button
+          type="button"
+          onClick={handlePauseOrResume}
+          aria-label={
+            isRunning
+              ? '暂停组间休息倒计时'
+              : isPaused
+                ? '继续组间休息倒计时'
+                : `开始 ${state.presetSeconds} 秒组间休息倒计时`
+          }
+          title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
+          className="group relative flex h-[196px] w-[196px] cursor-pointer items-center justify-center rounded-full bg-[#131621] p-1 shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/[0.08] transition hover:ring-white/[0.16] active:scale-[0.985]"
+        >
+          <svg
+            viewBox="0 0 200 200"
+            className="h-[188px] w-[188px] select-none"
+            aria-hidden="true"
           >
-            {formatRestClockMs(state.remainingMs)}
-          </span>
+            <defs>
+              <linearGradient id={coralGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ff7373" />
+                <stop offset="100%" stopColor="#ff5c5c" />
+              </linearGradient>
+              <linearGradient id={mintGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#3de0b6" />
+                <stop offset="100%" stopColor="#2dd4a8" />
+              </linearGradient>
+              <linearGradient id={mangoGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ffd166" />
+                <stop offset="100%" stopColor="#ffb627" />
+              </linearGradient>
+            </defs>
 
-          <div className="text-right">
-            <p className="font-mono text-xs font-medium tabular-nums text-[#bcc2ce]">
+            {/* Recessed Dial Well Background */}
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={96}
+              fill="#131621"
+              stroke="rgba(255, 255, 255, 0.06)"
+              strokeWidth="1"
+            />
+
+            {/* Subtle Ambient Core Sheen */}
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={62}
+              fill={
+                isDone
+                  ? 'rgba(45, 212, 168, 0.09)'
+                  : isRunning
+                    ? isFinalTenSeconds
+                      ? 'rgba(255, 182, 39, 0.09)'
+                      : 'rgba(255, 92, 92, 0.08)'
+                    : 'rgba(255, 255, 255, 0.025)'
+              }
+            />
+
+            {/* 60 Radial Chronograph Tick Marks (Major ticks every 5) */}
+            <g>
+              {CHRONOGRAPH_TICKS.map((tick) => {
+                const isLit = isDone || tick.index < litTickCount;
+                const strokeColor = isDone
+                  ? tick.isMajor
+                    ? '#3de0b6'
+                    : 'rgba(45, 212, 168, 0.45)'
+                  : isLit
+                    ? isFinalTenSeconds
+                      ? tick.isMajor
+                        ? '#ffc44d'
+                        : 'rgba(255, 182, 39, 0.45)'
+                      : tick.isMajor
+                        ? 'rgba(255, 128, 128, 0.9)'
+                        : 'rgba(196, 203, 224, 0.36)'
+                    : tick.isMajor
+                      ? 'rgba(152, 162, 190, 0.32)'
+                      : 'rgba(152, 162, 190, 0.14)';
+
+                return (
+                  <line
+                    key={tick.index}
+                    x1={tick.x1}
+                    y1={tick.y1}
+                    x2={tick.x2}
+                    y2={tick.y2}
+                    stroke={strokeColor}
+                    strokeWidth={tick.isMajor ? 2 : 1.15}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+
+            {/* Recessed Progress Track */}
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={DIAL_ARC_RADIUS}
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.075)"
+              strokeWidth="7.5"
+            />
+
+            {/* Sweeping Rounded-Cap Chronograph Arc */}
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={DIAL_ARC_RADIUS}
+              fill="none"
+              stroke={activeStrokeUrl}
+              strokeWidth="7.5"
+              strokeLinecap="round"
+              strokeDasharray={DIAL_ARC_CIRCUMFERENCE}
+              strokeDashoffset={dashOffset}
+              transform={`rotate(-90 ${DIAL_CENTER} ${DIAL_CENTER})`}
+              className="transition-[stroke-dashoffset] duration-200 ease-linear"
+            />
+          </svg>
+
+          {/* Centered Countdown Readout & Exercise Telemetry */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+            <span
+              className={`font-mono text-[36px] font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
+                isDone
+                  ? 'text-[#3de0b6]'
+                  : isFinalTenSeconds
+                    ? 'text-[#ffc44d]'
+                    : 'text-[#f7f8fc]'
+              }`}
+            >
+              {formatRestClockMs(state.remainingMs)}
+            </span>
+
+            <span className="mt-2 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
               目标 {state.totalSeconds}s
               {recommendedSeconds ? (
-                <span className="ml-1.5 text-[11px] text-[#e5b15c]">
-                  · 推荐 {recommendedSeconds}s
-                </span>
+                <span className="text-[#ffc44d]"> · 推荐 {recommendedSeconds}s</span>
               ) : null}
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#8e95a2]">
-              {isDone
-                ? '组休结束'
-                : isFinalTenSeconds
-                  ? '最后 10 秒'
-                  : isRunning
-                    ? '锁屏零丢秒'
-                    : state.status === 'paused'
-                      ? '已暂停'
-                      : recommendedExerciseName
-                        ? `${recommendedExerciseName} · 点击开始`
-                        : '选好时长 · 点击开始'}
-            </p>
-          </div>
-        </div>
+            </span>
 
-        {/* Slim Amber Progress Bar */}
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
-          <div
-            className="progress-fill h-full rounded-full transition-[width] duration-200 ease-linear"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
+            <span className="mt-1 max-w-[122px] truncate text-[10.5px] font-medium text-[#98a2be]">
+              {isDone
+                ? '组休完成 · 点击重开'
+                : isRunning
+                  ? '点击表盘暂停'
+                  : isPaused
+                    ? '已暂停 · 点击继续'
+                    : recommendedExerciseName
+                      ? `${recommendedExerciseName} · 点击开始`
+                      : '点击表盘开始'}
+            </span>
+          </div>
+        </button>
       </div>
 
-      {/* Duration Preset Selector (Selects preset cleanly; single unified Start button below) */}
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      {/* Tactile 4-Preset Row */}
+      <div className="mt-3.5 grid grid-cols-4 gap-2">
         {REST_PRESETS_SECONDS.map((sec) => {
           const isSelectedPreset = state.presetSeconds === sec;
+          const isRecommended = recommendedSeconds === sec;
           return (
             <button
               key={sec}
               type="button"
               onClick={() => handleSelectPreset(sec)}
               aria-pressed={isSelectedPreset}
-              title={`设定组间休息为 ${sec} 秒`}
-              className={`flex h-10 items-center justify-center rounded-lg font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9 ${
+              title={
+                isRecommended
+                  ? `当前动作推荐组休 ${sec} 秒`
+                  : `设定组间休息为 ${sec} 秒`
+              }
+              className={`relative flex min-h-[40px] items-center justify-center gap-1 rounded-[11px] font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:h-9 ${
                 isSelectedPreset
-                  ? 'border border-[#d99b43]/50 bg-[#d99b43]/16 font-semibold text-[#f2f3f5]'
-                  : 'btn-secondary text-[#9aa0ad]'
+                  ? 'border border-[#ffb627]/60 border-b-[3px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,235,180,0.22)]'
+                  : 'btn-secondary text-[#c4cbe0]'
               }`}
             >
-              {sec}s
+              <span>{sec}s</span>
+              {isRecommended && (
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[#ff5c5c]"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Unified Primary Playback Trigger + Fine-Tune Controls */}
+      {/* 3D-Lip Playback & Fine-Tune Keycaps (-15s / Start-Pause / +15s / Reset) */}
       <div className="mt-2.5 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={handlePauseOrResume}
-          className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition active:scale-[0.98] sm:h-9 ${
-            isRunning
-              ? 'border border-[#d99b43]/45 bg-[#d99b43]/18 text-[#f7dca8] hover:bg-[#d99b43]/26'
-              : 'border border-white/[0.16] bg-white/[0.1] text-[#f2f3f5] hover:bg-white/[0.15]'
-          }`}
-        >
-          {isRunning ? (
-            <>
-              <Pause className="h-3.5 w-3.5" />
-              <span>暂停</span>
-            </>
-          ) : (
-            <>
-              <Play className="h-3.5 w-3.5 fill-[#e5b15c] text-[#e5b15c]" />
-              <span>
-                {state.status === 'paused'
-                  ? '继续计时'
-                  : `开始 ${state.presetSeconds}s`}
-              </span>
-            </>
-          )}
-        </button>
-
         <button
           type="button"
           onClick={() => handleAdjustSeconds(-15)}
           disabled={state.status === 'idle' || state.status === 'done'}
           aria-label="减少 15 秒"
           title="减少 15 秒"
-          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-0.5 rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 disabled:opacity-35 sm:h-9"
+          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-10"
         >
           <Minus className="h-3 w-3" />
           <span>15s</span>
@@ -683,10 +852,30 @@ export function RestTimerCard({
 
         <button
           type="button"
+          onClick={handlePauseOrResume}
+          className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold sm:min-h-0 sm:h-10 ${
+            isRunning ? 'btn-mint' : 'btn-primary'
+          }`}
+        >
+          {isRunning ? (
+            <>
+              <Pause className="h-3.5 w-3.5 fill-current" />
+              <span>暂停</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>{isPaused ? '继续' : '开始'}</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleAdjustSeconds(15)}
           aria-label="增加 15 秒"
           title="增加 15 秒"
-          className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-0.5 rounded-lg px-2.5 font-mono text-xs font-medium tabular-nums transition active:scale-95 sm:h-9"
+          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-10"
         >
           <Plus className="h-3 w-3" />
           <span>15s</span>
@@ -697,15 +886,15 @@ export function RestTimerCard({
           onClick={handleReset}
           aria-label="重置倒计时"
           title="重置归零"
-          className="btn-tertiary inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium transition active:scale-95 sm:h-9"
+          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#c4cbe0] sm:min-h-0 sm:h-10"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>归零</span>
         </button>
       </div>
 
-      <p className="mt-2.5 text-[11px] text-[#8e95a2]">
-        iPhone 开启侧边静音拨片时网页音会被静音
+      <p className="mt-3 text-center text-[11px] leading-relaxed text-[#98a2be]">
+        iPhone 开启侧边静音拨片时网页音会被静音 · 锁屏零丢秒
       </p>
     </section>
   );

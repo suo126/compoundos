@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { ApiErrorResponse, VocabCard, VocabDeckKey } from '@/types/compound';
 import {
@@ -66,6 +67,8 @@ export function FlashcardModal({
   const [knowCount, setKnowCount] = useState(0);
   const [fuzzyCount, setFuzzyCount] = useState(0);
   const [forgotCount, setForgotCount] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [maxCombo, setMaxCombo] = useState(0);
   const [cardXp, setCardXp] = useState(0);
   const [bonusXp, setBonusXp] = useState(0);
   const [settlingSession, setSettlingSession] = useState(false);
@@ -223,6 +226,9 @@ export function FlashcardModal({
         const nextKnow = knowCount + (rating === 'know' ? 1 : 0);
         const nextFuzzy = fuzzyCount + (rating === 'fuzzy' ? 1 : 0);
         const nextForgot = forgotCount + (rating === 'forgot' ? 1 : 0);
+        const nextCombo =
+          rating === 'know' ? combo + 1 : rating === 'forgot' ? 0 : combo;
+        const nextMaxCombo = Math.max(maxCombo, nextCombo);
         const nextCardXp = cardXp + data.xp_earned;
         const remainingQueue = queue.slice(1);
 
@@ -233,6 +239,8 @@ export function FlashcardModal({
         setKnowCount(nextKnow);
         setFuzzyCount(nextFuzzy);
         setForgotCount(nextForgot);
+        setCombo(nextCombo);
+        setMaxCombo(nextMaxCombo);
         setCardXp(nextCardXp);
         setFlipped(false);
         setSlidingOut(null);
@@ -256,10 +264,12 @@ export function FlashcardModal({
     },
     [
       cardXp,
+      combo,
       currentCard,
       forgotCount,
       fuzzyCount,
       knowCount,
+      maxCombo,
       onCardReviewed,
       queue,
       settleCompletedSession,
@@ -325,7 +335,7 @@ export function FlashcardModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="1 分钟滑卡复习"
+      aria-label="SRS 闪卡竞技场"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -333,46 +343,58 @@ export function FlashcardModal({
         }
       }}
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+      <div className="surface-elevated flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-b-[3px] border-b-black/55 sm:rounded-2xl">
+        {/* Header with Live Session Mango Combo Badge */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-5 py-3.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate text-sm font-semibold text-[#f7f8fb]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-sm font-extrabold text-[#f7f8fc]">
                 {deckHeaderName}
               </h2>
               {totalCount > 0 && (
-                <span className="shrink-0 text-xs font-medium tabular-nums text-[#9aa3b5]">
+                <span className="rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
                   {Math.min(reviewedCount + (currentCard ? 1 : 0), totalCount)} / {totalCount}
                 </span>
               )}
             </div>
-            <p className="truncate text-[11px] text-[#8e95a2]">
-              {isPracticeAhead ? '今日到期已清空 · 提前巩固' : '1 分钟 Anki 滑卡复习'}
+            <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
+              {isPracticeAhead ? '今日到期已清空 · 提前巩固' : 'SRS 闪卡记忆冲刺'}
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Live Session Mango Combo Badge */}
+            <span
+              key={`combo-${combo}`}
+              className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/38 bg-[#ffb627]/15 px-2.5 py-1 text-[11.5px] font-extrabold tabular-nums text-[#ffd06b] ${
+                combo > 0 ? 'animate-xp-pop' : ''
+              }`}
+            >
+              <Zap className="h-3 w-3 fill-[#ffb627] text-[#ffb627]" />
+              <span>Combo ×{combo}</span>
+            </span>
+
             {cardXp + bonusXp > 0 && (
-              <span className="text-xs font-semibold tabular-nums text-[#e5b15c]">
+              <span className="hidden font-mono text-xs font-extrabold tabular-nums text-[#2dd4a8] sm:inline">
                 +{cardXp + bonusXp} XP
               </span>
             )}
+
             <button
               type="button"
               onClick={handleRequestClose}
               aria-label="关闭滑卡弹窗"
-              className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa3b5] transition"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Slim Progress Track */}
-        <div className="h-[2.5px] w-full shrink-0 bg-white/[0.06]">
+        {/* Rounded Progress Track */}
+        <div className="h-1 w-full shrink-0 bg-[#131621]">
           <div
-            className="progress-fill h-full transition-all duration-300"
+            className="h-full bg-gradient-to-r from-[#2dd4a8] to-[#4da6ff] transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -381,52 +403,54 @@ export function FlashcardModal({
         <div className="flex-1 overflow-y-auto px-5 py-5 pb-safe">
           {!currentCard && !isCompleted ? (
             <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
-              <h3 className="text-sm font-semibold text-[#f7f8fb]">
+              <h3 className="text-sm font-extrabold text-[#f7f8fc]">
                 本词库暂无可复习词卡
               </h3>
-              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#9aa3b5]">
-                先粘贴导入一批单词，即可随时开启 1 分钟滑卡冲刺。
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#aeb6cc]">
+                先粘贴导入一批单词，即可随时开启 SRS 闪卡冲刺。
               </p>
               <button
                 type="button"
                 onClick={() => onClose(false)}
-                className="btn-secondary mt-5 inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-medium text-[#f7f8fb] transition"
+                className="btn-secondary mt-5 inline-flex min-h-[40px] items-center justify-center rounded-xl px-5 text-xs"
               >
                 返回词库
               </button>
             </div>
           ) : isCompleted ? (
             <div className="flex min-h-[280px] flex-col items-center justify-center py-4 text-center">
-              <CheckCircle2 className="mb-3 h-8 w-8 text-[#e5b15c]" />
-              <h3 className="text-base font-semibold tracking-tight text-[#f7f8fb]">
-                本轮 {reviewedCount} 词复习完成
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/15 text-[#2dd4a8]">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <h3 className="text-base font-extrabold tracking-tight text-[#f7f8fc]">
+                本轮 <span className="tabular-nums">{reviewedCount}</span> 词复习完成
               </h3>
-              <p className="mt-1 text-xs text-[#9aa3b5]">
-                遗忘间隔已自动更新
+              <p className="mt-1 text-xs text-[#aeb6cc]">
+                遗忘间隔已自动更新{maxCombo > 1 ? ` · 最高连击 Combo ×${maxCombo}` : ''}
               </p>
 
-              <div className="mt-5 grid w-full max-w-sm grid-cols-3 gap-2">
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-3 py-2.5">
-                  <div className="text-lg font-semibold tabular-nums text-[#f7f8fb]">
+              <div className="mt-5 grid w-full max-w-sm grid-cols-3 gap-2.5">
+                <div className="tactile-well rounded-xl px-3 py-2.5">
+                  <div className="text-lg font-extrabold tabular-nums text-[#2dd4a8]">
                     {knowCount}
                   </div>
-                  <div className="text-[11px] text-[#9aa3b5]">秒认</div>
+                  <div className="text-[11px] font-semibold text-[#aeb6cc]">秒懂</div>
                 </div>
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-3 py-2.5">
-                  <div className="text-lg font-semibold tabular-nums text-[#7dd3fc]">
+                <div className="tactile-well rounded-xl px-3 py-2.5">
+                  <div className="text-lg font-extrabold tabular-nums text-[#ffb627]">
                     {fuzzyCount}
                   </div>
-                  <div className="text-[11px] text-[#9aa3b5]">模糊</div>
+                  <div className="text-[11px] font-semibold text-[#aeb6cc]">有点印象</div>
                 </div>
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-3 py-2.5">
-                  <div className="text-lg font-semibold tabular-nums text-[#fca5a5]">
+                <div className="tactile-well rounded-xl px-3 py-2.5">
+                  <div className="text-lg font-extrabold tabular-nums text-[#ff8080]">
                     {forgotCount}
                   </div>
-                  <div className="text-[11px] text-[#9aa3b5]">忘记</div>
+                  <div className="text-[11px] font-semibold text-[#aeb6cc]">重学</div>
                 </div>
               </div>
 
-              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold tabular-nums text-[#e5b15c]">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/14 px-3 py-1 text-xs font-extrabold tabular-nums text-[#ffd170]">
                 {settlingSession ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -444,215 +468,242 @@ export function FlashcardModal({
                 type="button"
                 disabled={settlingSession}
                 onClick={() => onClose(true)}
-                className="btn-primary mt-5 inline-flex h-10 w-full max-w-xs items-center justify-center rounded-xl px-5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50"
+                className="btn-primary mt-5 inline-flex min-h-[42px] w-full max-w-xs items-center justify-center rounded-xl px-5 text-xs disabled:opacity-50"
               >
                 完成并返回
               </button>
             </div>
           ) : currentCard && activeDeckMeta ? (
             <div className="space-y-4">
-              <div
-                key={currentCard.id}
-                className={`animate-card-enter transition-all duration-180 ${
-                  slidingOut === 'right'
-                    ? 'translate-x-8 opacity-0'
-                    : slidingOut === 'left'
-                      ? '-translate-x-8 opacity-0'
-                      : 'translate-x-0 opacity-100'
-                }`}
-              >
+              {/* Tactile Stacked 3D-Lip SRS Card Stage */}
+              <div className="relative pb-3.5">
+                {queue.length > 2 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-4 bottom-0 h-6 rounded-2xl border border-white/[0.06] border-b-2 border-b-black/48 bg-[#161926]"
+                  />
+                )}
+                {queue.length > 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2 bottom-1.5 h-6 rounded-2xl border border-white/[0.09] border-b-[2.5px] border-b-black/50 bg-[#1b2030]"
+                  />
+                )}
+
                 <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setFlipped((prev) => !prev)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      setFlipped((prev) => !prev);
-                    }
-                  }}
-                  aria-label={flipped ? '点击翻回单词正面' : '点击翻转查看释义与例句'}
-                  className="surface-glass group relative flex min-h-[256px] w-full cursor-pointer flex-col justify-between rounded-2xl p-5 transition hover:border-white/[0.14] select-none sm:min-h-[276px] sm:p-6"
+                  key={currentCard.id}
+                  className={`animate-card-enter relative z-10 transition-all duration-180 ${
+                    slidingOut === 'right'
+                      ? 'translate-x-8 opacity-0'
+                      : slidingOut === 'left'
+                        ? '-translate-x-8 opacity-0'
+                        : 'translate-x-0 opacity-100'
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-[11px] text-[#9aa3b5]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className={`h-1.5 w-1.5 rounded-full ${activeDeckMeta.dotColor}`} />
-                        {activeDeckMeta.name}
-                      </span>
-                      <span className="text-white/15">·</span>
-                      <span className="text-[#8e95a2]">
-                        {getVocabStageLabel(currentCard.stage)}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakWord(currentCard.word);
-                      }}
-                      title="朗读发音"
-                      aria-label="朗读单词发音"
-                      className="btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#9aa3b5] transition active:scale-95"
-                    >
-                      <Volume2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  {!flipped ? (
-                    <div className="my-6 flex flex-col items-center justify-center text-center">
-                      <div className="break-words text-3xl font-semibold tracking-tight text-[#f7f8fb] sm:text-4xl">
-                        {currentCard.word}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setFlipped((prev) => !prev)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        setFlipped((prev) => !prev);
+                      }
+                    }}
+                    aria-label={flipped ? '点击翻回单词正面' : '点击翻转查看释义与例句'}
+                    className={`group relative flex min-h-[256px] w-full cursor-pointer select-none flex-col justify-between rounded-2xl border border-b-[4px] border-b-black/55 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_rgba(5,7,15,0.42)] transition active:translate-y-[1px] sm:min-h-[276px] sm:p-6 ${
+                      flipped
+                        ? 'border-[#2dd4a8]/42 bg-gradient-to-b from-[#223045] to-[#1b2435]'
+                        : 'border-white/[0.14] bg-gradient-to-b from-[#272c42] to-[#1e2234] hover:border-[#4da6ff]/42'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${activeDeckMeta.accentBorder} ${activeDeckMeta.accentBg} ${activeDeckMeta.accentText}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${activeDeckMeta.dotColor}`}
+                          />
+                          {activeDeckMeta.name}
+                        </span>
+                        <span className="rounded-md bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                          {getVocabStageLabel(currentCard.stage)}
+                        </span>
                       </div>
-                      {currentCard.phonetic && (
-                        <div className="mt-2 font-mono text-sm text-[#9aa3b5]">
-                          {currentCard.phonetic}
-                        </div>
-                      )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(currentCard.word);
+                        }}
+                        title="朗读发音"
+                        aria-label="朗读单词发音"
+                        className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9"
+                      >
+                        <Volume2 className="h-4 w-4 text-[#4da6ff]" />
+                      </button>
                     </div>
-                  ) : (
-                    <div className="my-4 space-y-3.5 text-left">
-                      <div className="border-b border-white/[0.06] pb-2.5">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="text-xl font-semibold tracking-tight text-[#f7f8fb]">
-                            {currentCard.word}
-                          </span>
-                          {currentCard.phonetic && (
-                            <span className="font-mono text-xs text-[#9aa3b5]">
-                              {currentCard.phonetic}
+
+                    {!flipped ? (
+                      <div className="my-6 flex flex-col items-center justify-center text-center">
+                        <div className="break-words text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                          {currentCard.word}
+                        </div>
+                        {currentCard.phonetic && (
+                          <div className="mt-2 font-mono text-sm text-[#9ec9ff]">
+                            {currentCard.phonetic}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="my-4 space-y-3.5 text-left">
+                        <div className="border-b border-white/[0.08] pb-2.5">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="text-xl font-extrabold tracking-tight text-white">
+                              {currentCard.word}
                             </span>
-                          )}
+                            {currentCard.phonetic && (
+                              <span className="font-mono text-xs text-[#9ec9ff]">
+                                {currentCard.phonetic}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      <div>
-                        <div className="mb-1 text-[11px] font-medium text-[#e5b15c]">
-                          核心释义
-                        </div>
-                        <p className="text-[15px] leading-relaxed font-medium text-[#f7f8fb]">
-                          {currentCard.meaning ||
-                            '暂未录入释义（可尝试直接造句回忆）'}
-                        </p>
-                      </div>
-
-                      {currentCard.example && (
-                        <div className="rounded-xl border border-white/[0.05] bg-[#080a0f]/75 px-3.5 py-2.5">
-                          <p className="text-xs leading-relaxed text-[#9aa3b5]">
-                            {currentCard.example}
+                        <div>
+                          <div className="mb-1 text-[11px] font-bold text-[#ffb627]">
+                            核心释义
+                          </div>
+                          <p className="text-[15px] font-extrabold leading-relaxed text-[#7df0d0]">
+                            {currentCard.meaning ||
+                              '暂未录入释义（可尝试直接造句回忆）'}
                           </p>
                         </div>
-                      )}
-                    </div>
-                  )}
 
-                  <div className="flex items-center justify-between pt-2 text-[11px] text-[#8e95a2]">
-                    <span className="inline-flex items-center gap-1.5">
-                      {flipped ? (
-                        <>
-                          <RotateCcw className="h-3 w-3" />
-                          <span>点击翻回正面</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3 w-3" />
-                          <span>先在脑中回想释义，再点击翻面</span>
-                        </>
-                      )}
-                    </span>
-                    <span className="hidden font-mono text-[10px] text-[#8e95a2] sm:inline">
-                      Space
-                    </span>
+                        {currentCard.example && (
+                          <div className="tactile-well rounded-xl px-3.5 py-2.5">
+                            <p className="text-xs leading-relaxed text-[#dbe2f4]">
+                              {currentCard.example}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[#a9cfff]">
+                        {flipped ? (
+                          <>
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>点击翻回正面</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>先在脑中回想，点击翻面看释义</span>
+                          </>
+                        )}
+                      </span>
+                      <span className="font-mono text-[10.5px] font-semibold text-[#98a2be]">
+                        {flipped ? '释义面' : '正面'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {error && (
-                <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
+                <div className="rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/[0.09] px-3 py-2 text-xs text-[#ff9494]">
                   {error}
                 </div>
               )}
 
-              {/* 3 Rating Buttons */}
+              {/* 3 Tactile Rating Keycaps: 重学 (Coral) / 有点印象 (Mango) / 秒懂 (Mint) */}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('forgot')}
-                  className="btn-secondary flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[#fca5a5] transition active:scale-[0.98] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-[#ff5c5c]/36 border-b-[3px] border-b-[#1a0c11] bg-gradient-to-b from-[#3c222b] to-[#2e1921] px-2 text-[#ff9c9c] transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
-                  <span className="flex items-center gap-1 text-[13px] font-semibold">
+                  <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'forgot' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <RotateCcw className="h-3.5 w-3.5" />
                     )}
-                    <span>忘记</span>
+                    <span>重学</span>
                   </span>
-                  <span className="text-[10px] text-[#9aa3b5]">明天重置</span>
+                  <span className="text-[10.5px] font-medium text-[#e0b8be]">
+                    明天重置
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('fuzzy')}
-                  className="btn-secondary flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[#7dd3fc] transition active:scale-[0.98] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-[#ffb627]/36 border-b-[3px] border-b-[#1b1409] bg-gradient-to-b from-[#3d311c] to-[#2e2414] px-2 text-[#ffd273] transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
-                  <span className="flex items-center gap-1 text-[13px] font-semibold">
+                  <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'fuzzy' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <HelpCircle className="h-3.5 w-3.5" />
                     )}
-                    <span>模糊</span>
+                    <span>有点印象</span>
                   </span>
-                  <span className="text-[10px] text-[#9aa3b5]">明天巩固</span>
+                  <span className="text-[10.5px] font-medium text-[#e0cca5]">
+                    明天巩固
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('know')}
-                  className="btn-primary flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 transition active:scale-[0.98] disabled:opacity-50"
+                  className="btn-mint flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-2 disabled:opacity-50"
                 >
-                  <span className="flex items-center gap-1 text-[13px] font-semibold">
+                  <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'know' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                      <Check className="h-3.5 w-3.5 stroke-[2.8]" />
                     )}
-                    <span>秒认</span>
+                    <span>秒懂</span>
                   </span>
-                  <span className="text-[10px] text-[#0d0e11]/70">
+                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[#081e18]/75">
                     +{knowNextStep.intervalDays} 天
                   </span>
                 </button>
               </div>
 
-              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10px] text-[#8e95a2] sm:flex">
+              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10.5px] text-[#98a2be] sm:flex">
                 <span>
-                  <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#9aa3b5]">
+                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
                     Space
                   </kbd>{' '}
                   翻面
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#9aa3b5]">
+                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
                     1
                   </kbd>{' '}
-                  忘记
+                  重学
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#9aa3b5]">
+                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
                     2
                   </kbd>{' '}
-                  模糊
+                  有点印象
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#9aa3b5]">
+                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
                     3
                   </kbd>{' '}
-                  秒认
+                  秒懂
                 </span>
               </div>
             </div>

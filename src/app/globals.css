@@ -4,33 +4,67 @@
   :root {
     color-scheme: dark;
 
-    /* Linear / Readwise Reader / Amie / Marginalia Precision Obsidian */
-    --bg-canvas: #0b0c0e;
-    --bg-rail: #0f1014;
-    --bg-surface: #141518;
-    --bg-surface-solid: #141518;
-    --bg-elevated: #191b20;
-    --bg-elevated-card: #1c1e22;
-    --bg-hover: #21242b;
+    /* ========================================================================
+       CompoundOS V4 — 轻立体多巴胺工坊 (Tactile Dopamine Studio)
+       Velvety midnight-indigo slate + sculpted 3D-lip cards & keycaps
+       ======================================================================== */
+    --bg-canvas: #14161f;
+    --bg-rail: #11131b;
+    --bg-surface: #1d202e;
+    --bg-surface-solid: #1d202e;
+    --bg-surface-hover: #23273a;
+    --bg-elevated: #232739;
+    --bg-elevated-card: #252a3d;
+    --bg-well: #131621;
+    --bg-hover: #2c3248;
 
-    /* Crisp High-Contrast Neutral Ink (>= 4.8:1 on #141518) */
-    --ink-primary: #f2f3f5;
-    --ink-secondary: #bcc2ce;
-    --ink-muted: #8e95a2;
-    --ink-subtle: #9aa0ad;
+    /* Crisp High-Contrast Neutral Ink (>= 4.8:1 on #1d202e & #14161f) */
+    --ink-primary: #f7f8fc;
+    --ink-secondary: #c4cbe0;
+    --ink-muted: #98a2be;
+    --ink-subtle: #98a2be;
+    --ink-dark: #10131d;
 
-    /* Restrained Single Warm-Amber Data Accent (9.3:1 on #141518) */
-    --accent: #d99b43;
-    --accent-bright: #e5b15c;
-    --accent-soft: rgba(217, 155, 67, 0.14);
-    --status-success: #34d399;
-    --status-error: #f87171;
-    --hairline: rgba(255, 255, 255, 0.08);
-    --hairline-subtle: rgba(255, 255, 255, 0.06);
-    --specular: rgba(255, 255, 255, 0.07);
+    /* Expressive Tactile Dopamine Accents (Amie / Not Boring / Gentler Streak) */
+    --mango: #ffb627;
+    --mango-deep: #d98e0b;
+    --mango-lip: #8c5a06;
+
+    --coral: #ff5c5c;
+    --coral-text: #ff8080;
+    --coral-btn-top: #e2434c;
+    --coral-btn-bot: #c42c37;
+    --coral-lip: #841b24;
+
+    --mint: #2dd4a8;
+    --mint-deep: #1eb88f;
+    --mint-lip: #12785d;
+
+    --sky: #4da6ff;
+    --sky-deep: #328be6;
+    --sky-lip: #1c5ba1;
+
+    --violet: #a78bfa;
+    --violet-deep: #8b6ff5;
+    --violet-lip: #553da8;
+
+    /* Semantic aliases */
+    --accent: #ffb627;
+    --accent-bright: #ffc857;
+    --accent-soft: rgba(255, 182, 39, 0.15);
+    --status-success: #2dd4a8;
+    --status-error: #ff6b6b;
+
+    --hairline: rgba(255, 255, 255, 0.09);
+    --hairline-subtle: rgba(255, 255, 255, 0.065);
+    --lip-shadow: rgba(0, 0, 0, 0.46);
+    --specular: rgba(255, 255, 255, 0.08);
+
+    --ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
     /* Shell Safe-Area Offsets */
-    --mobile-tabbar-height: 60px;
+    --mobile-tabbar-height: 64px;
     --floating-capsule-offset: 0px;
     --desktop-capsule-offset: 0px;
   }
@@ -39,14 +73,14 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
-    caret-color: var(--accent-bright);
+    caret-color: var(--mango);
     font-family:
       var(--font-inter),
-      "Inter",
-      -apple-system,
-      BlinkMacSystemFont,
+      "SF Pro Rounded",
       "PingFang SC",
       "Hiragino Sans GB",
+      "MiSans",
+      "HarmonyOS Sans SC",
       "Microsoft YaHei",
       "Segoe UI",
       Roboto,
@@ -63,6 +97,7 @@
     font-family:
       var(--font-jetbrains-mono),
       "JetBrains Mono",
+      "SF Mono",
       ui-monospace,
       SFMono-Regular,
       Menlo,
@@ -70,153 +105,241 @@
   }
 
   ::selection {
-    background-color: rgba(217, 155, 67, 0.3);
-    color: #f7f8fa;
+    background-color: rgba(255, 182, 39, 0.3);
+    color: #ffffff;
   }
 
   :focus-visible {
-    outline: 2px solid rgba(229, 177, 92, 0.65);
+    outline: 2px solid var(--mango);
     outline-offset: 2px;
   }
 }
 
-/* Subtle neutral obsidian instrument canvas with static micro-dot texture */
+/* ============================================================================
+   Studio Ambient Background — Warm Mango & Sky Canopy over Midnight Slate
+   ============================================================================ */
 .cockpit-bg {
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(
-      ellipse 70% 34% at 50% -14%,
-      rgba(255, 255, 255, 0.032),
-      transparent 68%
-    ),
-    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 16px 16px;
-  background-position: 0 0, 0 0;
-  background-repeat: no-repeat, repeat;
+    radial-gradient(640px 280px at 16% 0%, rgba(255, 182, 39, 0.07), transparent 68%),
+    radial-gradient(580px 260px at 86% 2%, rgba(77, 166, 255, 0.06), transparent 68%),
+    radial-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
   background-attachment: fixed;
 }
 
-/* Tactile graphite surfaces (crisp hairline + top-edge highlight, zero muddy blur slop) */
+/* ============================================================================
+   Tactile Sculpted Surfaces (Micro-3D Lip + Top Specular Sheen)
+   ============================================================================ */
+.tactile-card,
 .surface-card,
 .surface-glass {
   background-color: var(--bg-surface);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.46);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
-    0 12px 32px -20px rgba(0, 0, 0, 0.72);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.075),
+    0 10px 24px -12px rgba(5, 7, 14, 0.58);
 }
 
 .surface-elevated {
-  background-color: #16181d;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background-color: #1f2333;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.54);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 28px 72px -18px rgba(0, 0, 0, 0.88);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 24px 64px -16px rgba(4, 6, 14, 0.85);
 }
 
-.surface-control {
-  background-color: var(--bg-elevated);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+.surface-control,
+.tactile-well {
+  background-color: var(--bg-well);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.34);
 }
 
 /* ============================================================================
-   Strict 3-Tier Button System (Linear / Raycast / Amie)
-   1. .btn-primary   — Matte alabaster (#f2f3f5) with obsidian ink (MAX 1 per viewport header)
-   2. .btn-secondary — Ghost-bordered neutral surface
-   3. .btn-tertiary  — Quiet borderless text action
+   Tactile Keycap Button System (Springy Physical Press Depth)
    ============================================================================ */
+.btn-primary,
+.btn-secondary,
+.btn-tertiary,
+.btn-mint,
+.btn-sky,
+.btn-mango {
+  border-radius: 11px;
+  font-weight: 700;
+  transition:
+    transform 120ms var(--ease-spring),
+    filter 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
 
+/* Primary CTA — Juicy Coral 3D-Lip Keycap (High-contrast white text >= 5.2:1) */
 .btn-primary {
-  background-color: #f2f3f5;
-  color: #0d0e11;
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-radius: 8px;
+  background-color: #d2333e;
+  background-image: linear-gradient(180deg, #e2434c 0%, #c42c37 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 174, 178, 0.34);
+  border-bottom: 3px solid var(--coral-lip);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 1),
-    0 1px 2px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 0 rgba(255, 218, 220, 0.28),
+    0 5px 14px -4px rgba(215, 49, 60, 0.36);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #ffffff;
-  color: #090a0c;
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 1),
-    0 2px 6px rgba(0, 0, 0, 0.5);
+  filter: brightness(1.07);
 }
 
 .btn-primary:active:not(:disabled) {
-  background-color: #e1e4e9;
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
 .btn-primary:disabled {
+  background-image: none;
   background-color: rgba(255, 255, 255, 0.07);
-  color: rgba(242, 243, 245, 0.4);
-  border-color: rgba(255, 255, 255, 0.07);
+  color: rgba(247, 248, 252, 0.42);
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(0, 0, 0, 0.35);
   box-shadow: none;
+  cursor: not-allowed;
 }
 
+/* Secondary Keycap — Sculpted Midnight Slate */
 .btn-secondary {
-  background-color: rgba(255, 255, 255, 0.04);
-  color: #e6e8ec;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+  background-color: #252a3d;
+  background-image: linear-gradient(180deg, #2b3148 0%, #22273a 100%);
+  color: #f7f8fc;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 4px 10px -4px rgba(5, 7, 14, 0.45);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  filter: brightness(1.08);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .btn-secondary:active:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.06);
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 
 .btn-secondary:disabled {
-  opacity: 0.4;
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
+/* Tertiary — Quiet Ghost Action */
 .btn-tertiary {
   background-color: transparent;
-  color: #9aa0ad;
+  color: #aeb6cc;
   border: 1px solid transparent;
-  border-radius: 8px;
+  font-weight: 600;
 }
 
 .btn-tertiary:hover:not(:disabled) {
-  color: #f2f3f5;
-  background-color: rgba(255, 255, 255, 0.045);
+  color: #f7f8fc;
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 .btn-tertiary:disabled {
-  opacity: 0.4;
+  opacity: 0.42;
 }
 
-/* Precision Input */
+/* Semantic Dopamine Keycap Variants */
+.btn-mint {
+  background-color: #2dd4a8;
+  background-image: linear-gradient(180deg, #3de0b6 0%, #22bd94 100%);
+  color: #081e18;
+  border: 1px solid rgba(190, 255, 238, 0.42);
+  border-bottom: 3px solid var(--mint-lip);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.36),
+    0 5px 14px -4px rgba(34, 189, 148, 0.28);
+}
+
+.btn-mint:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn-mint:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+.btn-sky {
+  background-color: #4da6ff;
+  background-image: linear-gradient(180deg, #62b3ff 0%, #3a91eb 100%);
+  color: #081626;
+  border: 1px solid rgba(196, 229, 255, 0.4);
+  border-bottom: 3px solid var(--sky-lip);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    0 5px 14px -4px rgba(58, 145, 235, 0.28);
+}
+
+.btn-sky:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-sky:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+.btn-mango {
+  background-color: #ffb627;
+  background-image: linear-gradient(180deg, #ffc44d 0%, #eb9f0e 100%);
+  color: #181207;
+  border: 1px solid rgba(255, 238, 192, 0.44);
+  border-bottom: 3px solid var(--mango-lip);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.38),
+    0 5px 14px -4px rgba(235, 159, 14, 0.28);
+}
+
+.btn-mango:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn-mango:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+/* Recessed Tactile Input */
 .input-obsidian {
-  background-color: #0e1014;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  color: #f2f3f5;
+  background-color: #131621;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.34);
+  color: #f7f8fc;
 }
 
 .input-obsidian::placeholder {
-  color: #7c8492;
+  color: #828ca8;
 }
 
 .input-obsidian:focus {
   outline: none;
-  border-color: rgba(229, 177, 92, 0.58);
+  border-color: rgba(255, 182, 39, 0.62);
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.35),
-    0 0 0 3px rgba(217, 155, 67, 0.14);
+    inset 0 2px 4px rgba(0, 0, 0, 0.34),
+    0 0 0 3px rgba(255, 182, 39, 0.16);
 }
 
-/* Restrained warm-amber progress bar fill */
+/* Tactile Pill Progress Bar Fill */
 .progress-fill {
-  background: linear-gradient(90deg, #c98a32 0%, #e5b15c 100%);
+  background: linear-gradient(90deg, #ffb627 0%, #ff7357 100%);
 }
 
 .hairline-t {
@@ -229,6 +352,28 @@
 
 .hairline-r {
   border-right: 1px solid var(--hairline);
+}
+
+/* Tactile XP Pop & Boss Halo Keyframes */
+@keyframes xp-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.animate-xp-pop {
+  animation: xp-pop 340ms var(--ease-spring);
+}
+
+@keyframes boss-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.18); opacity: 0.18; }
+}
+
+.animate-boss-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boss-pulse 2.2s ease-in-out infinite;
 }
 
 /* PIN error subtle shake */
@@ -248,7 +393,7 @@
 @keyframes toast-enter {
   0% {
     opacity: 0;
-    transform: translateY(-6px) scale(0.98);
+    transform: translateY(-6px) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -257,7 +402,7 @@
 }
 
 .animate-toast-enter {
-  animation: toast-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: toast-enter 0.2s var(--ease-spring) forwards;
 }
 
 /* Flashcard / Blind-box card reveal */
@@ -273,15 +418,13 @@
 }
 
 .animate-card-enter {
-  animation: card-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: card-enter 0.2s var(--ease-out) forwards;
 }
 
 /* ============================================================================
    Precision Sync Motion & Live Indicator Primitives (MIT / Pure CSS)
    ============================================================================ */
-
 @layer components {
-  /* Live pulse dot: crisp static core + soft expanding halo ring */
   .live-pulse-dot {
     position: relative;
     display: inline-block;
@@ -331,7 +474,7 @@
     background: linear-gradient(
         90deg,
         transparent 35%,
-        rgba(229, 177, 92, 0.92) 50%,
+        rgba(255, 198, 77, 0.94) 50%,
         transparent 65%
       )
       100% 0 / 300% 100% no-repeat;
@@ -345,7 +488,6 @@
     animation: sync-stage-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  /* Smooth layout-safe grid accordion for ToolCallGroup & ToolCallCard details */
   .sync-accordion {
     display: grid;
     grid-template-rows: 0fr;
@@ -374,41 +516,24 @@
   }
 }
 
-/* Thinking Loader: 8-ray instrument spinner */
 @keyframes sync-ray-fade {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.18;
-  }
+  0% { opacity: 1; }
+  100% { opacity: 0.18; }
 }
 
-/* Tool Call Card: crisp arc spinner */
 @keyframes sync-arc-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
-/* Checkmark stroke draw-in on completion */
 @keyframes sync-check-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
+  to { stroke-dashoffset: 0; }
 }
 
-/* Active stage warm light shimmer sweep (strictly obsidian/amber — no blue) */
 @keyframes sync-shimmer-sweep {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
 }
 
-/* Subtle stage reveal without aggressive jump */
 @keyframes sync-stage-in {
   from {
     opacity: 0;
@@ -424,6 +549,8 @@
   .animate-pin-shake,
   .animate-toast-enter,
   .animate-card-enter,
+  .animate-xp-pop,
+  .animate-boss-pulse,
   .sync-stage-enter {
     animation: none;
   }
@@ -456,15 +583,15 @@
   }
 }
 
-/* Clean restrained scrollbars */
+/* Tactile scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(154, 160, 173, 0.24) transparent;
+  scrollbar-color: rgba(152, 162, 190, 0.28) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 *::-webkit-scrollbar-track {
@@ -472,12 +599,12 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(154, 160, 173, 0.24);
+  background-color: rgba(152, 162, 190, 0.28);
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(154, 160, 173, 0.42);
+  background-color: rgba(152, 162, 190, 0.48);
 }
 
 /* Safe area helpers for iOS PWA top header, bottom nav bar & floating timer capsule */
@@ -493,12 +620,10 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Positioned exactly 10px above the fixed mobile bottom navigation bar */
 .mobile-floating-capsule {
   bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 10px);
 }
 
-/* Reserve bottom scroll clearance on mobile so content clears bottom nav + active capsule */
 .pb-mobile-shell {
   padding-bottom: calc(
     var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 2.5rem

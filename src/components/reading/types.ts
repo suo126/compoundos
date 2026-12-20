@@ -102,17 +102,84 @@ export const BOOK_STATUS_META: Record<
 > = {
   reading: {
     label: '在读',
-    badgeClass: 'bg-[#d99b43]/16 text-[#e5b15c]',
+    badgeClass:
+      'border border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffd275]',
   },
   finished: {
     label: '已完读',
-    badgeClass: 'bg-[#34d399]/14 text-[#6ee7b7]',
+    badgeClass:
+      'border border-[#2dd4a8]/35 bg-[#2dd4a8]/15 text-[#5ce8c3]',
   },
   wishlist: {
     label: '想读',
-    badgeClass: 'bg-white/[0.06] text-[#9aa0ad]',
+    badgeClass:
+      'border border-[#4da6ff]/30 bg-[#4da6ff]/12 text-[#82c2ff]',
   },
 };
+
+export interface BookCoverTheme {
+  id: 'coral' | 'sky' | 'mint' | 'violet' | 'mango';
+  coverBg: string;
+  borderColor: string;
+  bandColor: string;
+  inkColor: string;
+  subInkColor: string;
+}
+
+const BOOK_COVER_THEMES: readonly BookCoverTheme[] = [
+  {
+    id: 'coral',
+    coverBg: 'linear-gradient(155deg, #b83741 0%, #8f222c 62%, #681720 100%)',
+    borderColor: 'rgba(255, 168, 174, 0.34)',
+    bandColor: 'rgba(255, 198, 130, 0.5)',
+    inkColor: '#fff7f2',
+    subInkColor: 'rgba(255, 228, 224, 0.82)',
+  },
+  {
+    id: 'sky',
+    coverBg: 'linear-gradient(155deg, #2768b8 0%, #1c4c8c 62%, #133463 100%)',
+    borderColor: 'rgba(154, 210, 255, 0.34)',
+    bandColor: 'rgba(130, 202, 255, 0.5)',
+    inkColor: '#f2f8ff',
+    subInkColor: 'rgba(212, 234, 255, 0.82)',
+  },
+  {
+    id: 'mint',
+    coverBg: 'linear-gradient(155deg, #178269 0%, #116250 62%, #0c4539 100%)',
+    borderColor: 'rgba(148, 245, 218, 0.34)',
+    bandColor: 'rgba(100, 232, 196, 0.48)',
+    inkColor: '#f0fffb',
+    subInkColor: 'rgba(206, 250, 238, 0.82)',
+  },
+  {
+    id: 'violet',
+    coverBg: 'linear-gradient(155deg, #6545b0 0%, #4b318a 62%, #352166 100%)',
+    borderColor: 'rgba(204, 186, 255, 0.34)',
+    bandColor: 'rgba(192, 170, 255, 0.5)',
+    inkColor: '#f8f5ff',
+    subInkColor: 'rgba(232, 222, 255, 0.82)',
+  },
+  {
+    id: 'mango',
+    coverBg: 'linear-gradient(155deg, #b87414 0%, #8f570d 62%, #663d08 100%)',
+    borderColor: 'rgba(255, 222, 148, 0.36)',
+    bandColor: 'rgba(255, 210, 117, 0.55)',
+    inkColor: '#fffaf0',
+    subInkColor: 'rgba(255, 238, 204, 0.84)',
+  },
+] as const;
+
+/**
+ * Deterministic tactile bookcloth cover palette keyed by book title.
+ */
+export function getBookCoverTheme(title: string): BookCoverTheme {
+  const clean = title.trim();
+  let hash = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+  }
+  return BOOK_COVER_THEMES[hash % BOOK_COVER_THEMES.length] ?? BOOK_COVER_THEMES[0];
+}
 
 export const INBOX_SOURCE_META: Record<
   ReadingInboxSourceType,
@@ -126,20 +193,26 @@ export const INBOX_SOURCE_META: Record<
   book: {
     label: '书籍',
     placeholderTitle: '选填书名（如：思考，快与慢）',
-    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
-    badgeClass: 'bg-white/[0.06] text-[#7dd3fc]',
+    pillActiveClass:
+      'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.22)]',
+    badgeClass:
+      'border border-[#ffb627]/32 bg-[#ffb627]/14 text-[#ffd275]',
   },
   tweet: {
     label: '推文',
     placeholderTitle: '选填作者或主题（如：@naval / 复利）',
-    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
-    badgeClass: 'bg-white/[0.06] text-[#93c5fd]',
+    pillActiveClass:
+      'border border-[#4da6ff]/45 bg-[#4da6ff]/18 text-[#8ec8ff] shadow-[inset_0_1px_0_rgba(194,228,255,0.22)]',
+    badgeClass:
+      'border border-[#4da6ff]/32 bg-[#4da6ff]/14 text-[#8ec8ff]',
   },
   idea: {
     label: '灵感',
     placeholderTitle: '选填灵感主题（如：决策偏误）',
-    pillActiveClass: 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
-    badgeClass: 'bg-white/[0.06] text-[#e5b15c]',
+    pillActiveClass:
+      'border border-[#ff5c5c]/45 bg-[#ff5c5c]/18 text-[#ff9b9b] shadow-[inset_0_1px_0_rgba(255,204,204,0.22)]',
+    badgeClass:
+      'border border-[#ff5c5c]/32 bg-[#ff5c5c]/14 text-[#ff9b9b]',
   },
 };
 

@@ -4,7 +4,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   BookOpenCheck,
   Check,
-  Code2,
   Copy,
   ExternalLink,
   FileText,
@@ -14,10 +13,10 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-  Tag,
   Target,
   X,
 } from 'lucide-react';
+import { PitfallBadgeSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import {
   PITFALL_PRESET_TAGS,
@@ -37,6 +36,84 @@ interface PitfallMuseumProps {
   onOpenHistoryImport: () => void;
   onOpenCheckout: () => void;
   onToast: (msg: string) => void;
+}
+
+type PitfallTone = 'mango' | 'sky' | 'mint' | 'coral';
+
+function getPitfallTone(tag: string): PitfallTone {
+  const normalized = tag.trim().toLowerCase();
+  if (!normalized || normalized === '全部') return 'mango';
+  if (
+    normalized.includes('sql') ||
+    normalized.includes('rls') ||
+    normalized.includes('db') ||
+    normalized.includes('json') ||
+    normalized.includes('supabase')
+  ) {
+    return 'mint';
+  }
+  if (
+    normalized.includes('python') ||
+    normalized.includes('async') ||
+    normalized.includes('py')
+  ) {
+    return 'mango';
+  }
+  if (
+    normalized.includes('n8n') ||
+    normalized.includes('webhook') ||
+    normalized.includes('报错') ||
+    normalized.includes('排查') ||
+    normalized.includes('bug') ||
+    normalized.includes('error')
+  ) {
+    return 'coral';
+  }
+  return 'sky';
+}
+
+const TONE_DOT_CLASS: Record<PitfallTone, string> = {
+  mango: 'bg-[#ffb627]',
+  sky: 'bg-[#4da6ff]',
+  mint: 'bg-[#2dd4a8]',
+  coral: 'bg-[#ff5c5c]',
+};
+
+const TONE_ACTIVE_PILL_CLASS: Record<PitfallTone, string> = {
+  mango:
+    'border-[#ffe6a8]/45 border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[#16120a]',
+  sky: 'border-[#c4e5ff]/45 border-b-[#1c5ba1] bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524]',
+  mint: 'border-[#b9ffec]/45 border-b-[#12785d] bg-gradient-to-b from-[#39dfb4] to-[#24be95] text-[#091d17]',
+  coral:
+    'border-[#ffb2b4]/40 border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white',
+};
+
+const TONE_CHIP_CLASS: Record<PitfallTone, string> = {
+  mango: 'border-[#ffb627]/30 bg-[#ffb627]/15 text-[#ffd170]',
+  sky: 'border-[#4da6ff]/30 bg-[#4da6ff]/15 text-[#8ac6ff]',
+  mint: 'border-[#2dd4a8]/30 bg-[#2dd4a8]/15 text-[#74edd0]',
+  coral: 'border-[#ff5c5c]/32 bg-[#ff5c5c]/16 text-[#ff9494]',
+};
+
+function extractSnippetPreview(card: CodingKnowledgeCard): {
+  text: string;
+  isCode: boolean;
+} {
+  const fenceMatch = card.full_notes.match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
+  if (fenceMatch && fenceMatch[1]) {
+    const firstNonEmpty = fenceMatch[1]
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !line.startsWith('#') && !line.startsWith('//'));
+    if (firstNonEmpty) {
+      return { text: firstNonEmpty, isCode: true };
+    }
+  }
+  const takeaway = card.takeaways.find((t) => t.trim().length > 0);
+  if (takeaway) {
+    return { text: takeaway.trim(), isCode: false };
+  }
+  return { text: card.action_scenario || card.loot_summary, isCode: false };
 }
 
 /**
@@ -62,7 +139,7 @@ function renderFormattedNotes(markdown: string): ReactNode[] {
         blocks.push(
           <h4
             key={`h3-${blockKey}`}
-            className="mt-3 text-xs font-semibold text-[#f2f3f5]"
+            className="mt-3 text-xs font-bold text-[#f7f8fc]"
           >
             {renderInlineCode(line.slice(4))}
           </h4>,
@@ -71,7 +148,7 @@ function renderFormattedNotes(markdown: string): ReactNode[] {
         blocks.push(
           <h3
             key={`h2-${blockKey}`}
-            className="mt-3.5 text-sm font-semibold text-[#f2f3f5]"
+            className="mt-3.5 text-sm font-bold text-[#f7f8fc]"
           >
             {renderInlineCode(line.replace(/^#+\s+/, ''))}
           </h3>,
@@ -80,9 +157,9 @@ function renderFormattedNotes(markdown: string): ReactNode[] {
         blocks.push(
           <div
             key={`li-${blockKey}`}
-            className="flex items-start gap-2 text-xs leading-relaxed text-[#bcc2ce]"
+            className="flex items-start gap-2 text-xs leading-relaxed text-[#c4cbe0]"
           >
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8e95a2]" />
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2dd4a8]" />
             <span className="min-w-0 flex-1 break-words">
               {renderInlineCode(line.replace(/^[-*•]\s+/, ''))}
             </span>
@@ -92,7 +169,7 @@ function renderFormattedNotes(markdown: string): ReactNode[] {
         blocks.push(
           <p
             key={`p-${blockKey}`}
-            className="break-words text-xs leading-relaxed text-[#bcc2ce]"
+            className="break-words text-xs leading-relaxed text-[#c4cbe0]"
           >
             {renderInlineCode(line)}
           </p>,
@@ -112,12 +189,12 @@ function renderFormattedNotes(markdown: string): ReactNode[] {
     blocks.push(
       <div
         key={`code-${blockKey}`}
-        className="my-2.5 max-w-full overflow-hidden rounded-xl border border-white/[0.07] bg-[#080a0f]/90"
+        className="tactile-well my-2.5 max-w-full overflow-hidden rounded-xl"
       >
-        <div className="flex items-center justify-between border-b border-white/[0.06] bg-white/[0.03] px-3 py-1 font-mono text-[10px] text-[#8e95a2]">
+        <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-3 py-1 font-mono text-[10px] font-semibold text-[#98a2be]">
           <span>{lang}</span>
         </div>
-        <pre className="max-w-full overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[#e2e6f0]">
+        <pre className="max-w-full overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[#e6ebf8]">
           <code>{codeContent}</code>
         </pre>
       </div>,
@@ -139,7 +216,7 @@ function renderInlineCode(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="mx-0.5 rounded bg-[#d99b43]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#f7dca8]"
+          className="mx-0.5 rounded bg-[#ffb627]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#ffd88a]"
         >
           {part.slice(1, -1)}
         </code>
@@ -162,13 +239,14 @@ export function PitfallMuseum({
   onToast,
 }: PitfallMuseumProps) {
   const [activeCard, setActiveCard] = useState<CodingKnowledgeCard | null>(null);
+  const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
   const [copiedNotes, setCopiedNotes] = useState(false);
 
   const tagPills = useMemo(() => {
     const presetSet = new Set(PITFALL_PRESET_TAGS.map((t) => t.toLowerCase()));
     const dynamicExtras = availableTags
       .filter((item) => !presetSet.has(item.tag.toLowerCase()))
-      .slice(0, 12);
+      .slice(0, 10);
 
     return {
       presets: PITFALL_PRESET_TAGS,
@@ -178,6 +256,21 @@ export function PitfallMuseum({
 
   const hasActiveFilter =
     Boolean(searchQuery.trim()) || (selectedTag !== '' && selectedTag !== '全部');
+
+  async function handleQuickCopyCard(
+    card: CodingKnowledgeCard,
+    snippet: string,
+  ) {
+    const payload = snippet.trim() || card.loot_summary;
+    const ok = await copyTextToClipboard(payload);
+    if (ok) {
+      setCopiedCardId(card.id);
+      onToast(`已复制「${card.title}」排雷要点`);
+      window.setTimeout(() => {
+        setCopiedCardId((prev) => (prev === card.id ? null : prev));
+      }, 1600);
+    }
+  }
 
   async function handleCopyCardNotes(card: CodingKnowledgeCard) {
     const text = [
@@ -203,45 +296,36 @@ export function PitfallMuseum({
   }
 
   return (
-    <section className="min-w-0 border-t border-white/[0.08] pt-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f2f3f5] sm:text-base">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#38bdf8]" />
-            <span>代码踩坑博物馆</span>
-            {totalCardsCount > 0 && (
-              <span className="font-mono text-xs font-normal tabular-nums text-[#8e95a2]">
-                {hasActiveFilter
-                  ? `${cards.length} / ${totalCardsCount}`
-                  : `${totalCardsCount} 张`}
-              </span>
-            )}
+    <section className="min-w-0 space-y-3.5 pt-2">
+      {/* Gallery Header + Tactile Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+            代码踩坑图鉴
           </h2>
           {totalCardsCount > 0 && (
-            <p className="mt-0.5 text-xs text-[#9aa0ad]">
-              沉淀过的编程知识点与排坑结论，按关键词或标签秒查
-            </p>
+            <span className="rounded-full border border-white/[0.1] bg-[#252a3d] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+              {hasActiveFilter
+                ? `${cards.length} / ${totalCardsCount}`
+                : `${totalCardsCount} 张图鉴`}
+            </span>
           )}
         </div>
-      </div>
 
-      {/* When museum has >= 1 card (or active filter): show full search bar & tag pills */}
-      {(totalCardsCount > 0 || hasActiveFilter) && (
-        <div className="mt-4 space-y-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8e95a2]" />
+        {(totalCardsCount > 0 || hasActiveFilter) && (
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.target.value)}
-              placeholder="搜索报错关键词、底层原理、JSON、Python、n8n..."
-              aria-label="搜索代码踩坑博物馆"
-              className="input-obsidian h-10 w-full rounded-lg pl-9 pr-9 text-xs"
+              placeholder="搜索报错关键词、排雷结论、Python..."
+              aria-label="搜索代码踩坑图鉴"
+              className="input-obsidian h-10 w-full rounded-full pl-9 pr-9 text-xs sm:h-9"
             />
             <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
               {loading && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e5b15c]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
               )}
               {searchQuery && (
                 <button
@@ -249,80 +333,102 @@ export function PitfallMuseum({
                   onClick={() => onSearchQueryChange('')}
                   title="清空搜索"
                   aria-label="清空搜索"
-                  className="flex h-6 w-6 items-center justify-center rounded-md text-[#8e95a2] hover:bg-white/[0.06] hover:text-[#f2f3f5]"
+                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#98a2be] hover:bg-white/[0.08] hover:text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Wrap-Friendly Tag Filter Bar */}
-          <div
-            role="tablist"
-            aria-label="高频标签筛选"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {tagPills.presets.map((tag) => {
-              const active =
-                (tag === '全部' && (!selectedTag || selectedTag === '全部')) ||
-                selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectTag(tag === '全部' ? '' : tag)}
-                  className={`inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5 ${
-                    active
-                      ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f2f3f5]'
-                      : 'border border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+      {/* Colorful Flex-Wrap Tactile Filter Pills */}
+      {(totalCardsCount > 0 || hasActiveFilter) && (
+        <div
+          role="tablist"
+          aria-label="高频标签筛选"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {tagPills.presets.map((tag) => {
+            const active =
+              (tag === '全部' && (!selectedTag || selectedTag === '全部')) ||
+              selectedTag === tag;
+            const tone = getPitfallTone(tag);
+            return (
+              <button
+                key={tag}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectTag(tag === '全部' ? '' : tag)}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1.5px] sm:min-h-0 sm:h-8 ${
+                  active
+                    ? TONE_ACTIVE_PILL_CLASS[tone]
+                    : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:bg-[#282d42] hover:text-[#f7f8fc]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    active ? 'bg-current opacity-75' : TONE_DOT_CLASS[tone]
                   }`}
-                >
-                  {tag !== '全部' && <Tag className="h-3 w-3 opacity-70" />}
-                  <span>{tag}</span>
-                </button>
-              );
-            })}
+                />
+                <span>{tag}</span>
+              </button>
+            );
+          })}
 
-            {tagPills.extras.map(({ tag, count }) => {
-              const active = selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectTag(active ? '' : tag)}
-                  className={`inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-7 sm:rounded-md sm:px-2.5 ${
-                    active
-                      ? 'border border-[#d99b43]/45 bg-[#d99b43]/16 text-[#f7dca8]'
-                      : 'border border-white/[0.08] bg-white/[0.03] text-[#9aa0ad] hover:bg-white/[0.06] hover:text-[#f2f3f5]'
+          {tagPills.extras.map(({ tag, count }) => {
+            const active = selectedTag === tag;
+            const tone = getPitfallTone(tag);
+            return (
+              <button
+                key={tag}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectTag(active ? '' : tag)}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1.5px] sm:min-h-0 sm:h-8 ${
+                  active
+                    ? TONE_ACTIVE_PILL_CLASS[tone]
+                    : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:bg-[#282d42] hover:text-[#f7f8fc]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    active ? 'bg-current opacity-75' : TONE_DOT_CLASS[tone]
                   }`}
-                >
-                  <span>#{tag}</span>
-                  <span className="font-mono text-[10px] tabular-nums opacity-75">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                />
+                <span>{tag}</span>
+                <span className="font-mono text-[10px] tabular-nums opacity-75">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* Cards Grid or Collapsed Quiet Empty Row */}
+      {/* Cards Grid or Empty States */}
       {loading && cards.length === 0 && totalCardsCount === 0 ? (
-        <div className="mt-4 h-16 animate-pulse rounded-xl bg-white/[0.04]" />
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div
+              key={i}
+              className="tactile-card h-44 animate-pulse rounded-2xl p-4"
+            />
+          ))}
+        </div>
       ) : cards.length === 0 ? (
         hasActiveFilter ? (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-4 sm:flex-row sm:items-center">
+          <div className="tactile-card flex flex-col items-start justify-between gap-3 rounded-2xl px-4 py-4 sm:flex-row sm:items-center">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[#f2f3f5]">
-                没有找到匹配的踩坑知识卡片
+              <p className="text-sm font-bold text-[#f7f8fc]">
+                没有找到匹配的排雷图鉴
               </p>
-              <p className="mt-0.5 text-xs text-[#9aa0ad]">
+              <p className="mt-0.5 text-xs text-[#aeb6cc]">
                 试试换一个关键词，或重置筛选查看全部沉淀。
               </p>
             </div>
@@ -332,25 +438,22 @@ export function PitfallMuseum({
                 onSearchQueryChange('');
                 onSelectTag('');
               }}
-              className="btn-secondary inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-xs font-medium transition sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5 text-[#ffb627]" />
               <span>重置筛选</span>
             </button>
           </div>
         ) : (
-          /* Collapsed 1-Row Quiet Empty State (Zero Dead Search Bar / Pills) */
-          <div className="mt-3 flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#141518] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="tactile-card flex flex-col gap-3 rounded-2xl px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#9aa0ad]">
-                <Code2 className="h-4 w-4" />
-              </div>
+              <PitfallBadgeSvg tag="Next.js" className="h-10 w-10" />
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#f2f3f5]">
-                  尚无排坑知识卡片
+                <p className="text-sm font-bold text-[#f7f8fc]">
+                  尚无排雷图鉴卡片
                 </p>
-                <p className="mt-0.5 text-xs text-[#9aa0ad]">
-                  沉淀第一条编程复盘后，此处将自动展开关键词搜索与标签筛选。
+                <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                  完成编程复盘粘贴 JSON 入库后，此处将自动收集为可秒查的排雷图鉴。
                 </p>
               </div>
             </div>
@@ -358,114 +461,116 @@ export function PitfallMuseum({
             <button
               type="button"
               onClick={onOpenCheckout}
-              className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-medium transition sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
             >
-              <ReceiptText className="h-3.5 w-3.5 text-[#e5b15c]" />
-              <span>结账入库</span>
+              <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+              <span>粘贴结账入库</span>
             </button>
           </div>
         )
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {cards.map((card) => (
-      <article
-              key={card.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setActiveCard(card)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setActiveCard(card);
-                }
-              }}
-              className="surface-glass group flex min-w-0 cursor-pointer flex-col justify-between rounded-2xl p-4 transition hover:border-[#d99b43]/40 active:scale-[0.995]"
-            >
-              <div className="min-w-0">
-                {/* Meta Row */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
-                      {card.log_date}
-                    </span>
-                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-[#bcc2ce]">
-                      {card.imported_from === 'historical_coding'
-                        ? '历史补录'
-                        : card.source_type === 'milestone'
-                          ? '路线图笔记'
-                          : '结账沉淀'}
-                    </span>
-                  </div>
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          {cards.map((card) => {
+            const primaryTag = card.tags[0] ?? '编程';
+            const tone = getPitfallTone(primaryTag);
+            const snippet = extractSnippetPreview(card);
+            const isCopied = copiedCardId === card.id;
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    {card.notion_url && (
+            return (
+              <article
+                key={card.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveCard(card)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveCard(card);
+                  }
+                }}
+                className="tactile-card group flex min-w-0 cursor-pointer flex-col gap-3 rounded-2xl p-4 transition-colors hover:border-white/[0.16]"
+              >
+                {/* Top Row: Collectible SVG Badge + Title + Tag Pill */}
+                <div className="flex min-w-0 items-start gap-3">
+                  <PitfallBadgeSvg tag={primaryTag} className="h-9 w-9" />
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="line-clamp-1 min-w-0 flex-1 break-words text-[13.5px] font-extrabold leading-snug text-[#f7f8fc] group-hover:text-white">
+                        {card.title}
+                      </h3>
                       <span
-                        title="已同步 Notion"
-                        className="text-[10px] text-[#8e95a2]"
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TONE_CHIP_CLASS[tone]}`}
                       >
-                        Notion
+                        {primaryTag}
                       </span>
-                    )}
-                    {card.xp_earned > 0 && (
-                      <span className="font-mono text-[11px] font-medium tabular-nums text-[#e5b15c]">
-                        +{card.xp_earned} XP
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#98a2be]">
+                      <span className="font-mono tabular-nums">{card.log_date}</span>
+                      <span>·</span>
+                      <span>
+                        {card.imported_from === 'historical_coding'
+                          ? '历史补录'
+                          : card.source_type === 'milestone'
+                            ? '路线图笔记'
+                            : '结账沉淀'}
                       </span>
-                    )}
+                      {card.xp_earned > 0 && (
+                        <span className="font-mono font-bold tabular-nums text-[#ffb627]">
+                          +{card.xp_earned} XP
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {/* Card Title */}
-                <h3 className="mt-2 line-clamp-2 break-words text-sm font-semibold leading-snug text-[#f2f3f5] transition group-hover:text-white">
-                  {card.title}
-                </h3>
-
-                {/* Highlighted Pitfall Conclusion */}
-                <p className="mt-2 line-clamp-2 break-words rounded-lg border border-white/[0.06] bg-[#0e1014] px-3 py-2 text-xs leading-relaxed text-[#bcc2ce]">
-                  {card.loot_summary}
-                </p>
-
-                {/* Takeaways Preview */}
-                {card.takeaways.length > 0 && (
-                  <ul className="mt-2.5 space-y-1">
-                    {card.takeaways.slice(0, 2).map((point, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-1.5 text-[11px] text-[#9aa0ad]"
-                      >
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#e5b15c]" />
-                        <span className="line-clamp-1 min-w-0 flex-1 break-words">
-                          {point}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Footer Tags + Open Hint */}
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  {card.tags.slice(0, 3).map((tag) => (
-                    <span
-                      key={tag}
-                      className="max-w-[110px] truncate rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#9aa0ad]"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                  {card.tags.length > 3 && (
-                    <span className="font-mono text-[10px] tabular-nums text-[#8e95a2]">
-                      +{card.tags.length - 3}
-                    </span>
-                  )}
+                {/* Crisp Mint 排雷结论 Highlight Capsule */}
+                <div className="flex items-start gap-2 rounded-xl border border-[#2dd4a8]/28 bg-[#2dd4a8]/[0.08] px-3 py-2.5">
+                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md bg-[#2dd4a8]/18 px-1.5 py-0.5 text-[10.5px] font-extrabold text-[#74edd0]">
+                    <Check className="h-3 w-3 stroke-[2.8]" />
+                    <span>排雷结论</span>
+                  </span>
+                  <p className="line-clamp-2 min-w-0 flex-1 break-words text-xs leading-relaxed text-[#e6ebf8]">
+                    {card.loot_summary}
+                  </p>
                 </div>
 
-                <span className="shrink-0 text-[11px] font-medium text-[#9aa0ad] transition group-hover:text-[#e5b15c]">
-                  展开复盘
-                </span>
-              </div>
-            </article>
-          ))}
+                {/* Mono Code / Takeaway Strip + One-Click Copy Button */}
+                <div
+                  className="mt-auto flex items-center justify-between gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <code
+                    title={snippet.text}
+                    className="tactile-well min-w-0 flex-1 truncate rounded-lg px-2.5 py-2 font-mono text-[11px] text-[#cbd5f0]"
+                  >
+                    {snippet.text}
+                  </code>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickCopyCard(card, snippet.text)}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3 text-[11.5px] sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                      isCopied ? 'btn-mint' : 'btn-secondary'
+                    }`}
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+                        <span>已复制</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#aeb6cc]" />
+                        <span>{snippet.isCode ? '复制代码' : '复制要点'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -482,36 +587,45 @@ export function PitfallMuseum({
         >
           <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
             {/* Modal Header */}
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] tabular-nums text-[#8e95a2]">
-                    {activeCard.log_date}
-                  </span>
-                  {activeCard.xp_earned > 0 && (
-                    <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium tabular-nums text-[#e5b15c]">
-                      <Sparkles className="h-3 w-3" />+{activeCard.xp_earned} XP
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <PitfallBadgeSvg
+                  tag={activeCard.tags[0] ?? '编程'}
+                  className="mt-0.5 h-10 w-10"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                      {activeCard.log_date}
                     </span>
-                  )}
-                  {activeCard.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[#9aa3b5]"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
+                    {activeCard.xp_earned > 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#ffb627]/15 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd170]">
+                        <Sparkles className="h-3 w-3" />+{activeCard.xp_earned} XP
+                      </span>
+                    )}
+                    {activeCard.tags.map((tag) => {
+                      const tone = getPitfallTone(tag);
+                      return (
+                        <span
+                          key={tag}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${TONE_CHIP_CLASS[tone]}`}
+                        >
+                          #{tag}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <h3 className="mt-1.5 break-words text-base font-extrabold leading-snug text-[#f7f8fc]">
+                    {activeCard.title}
+                  </h3>
                 </div>
-                <h3 className="mt-1.5 break-words text-base font-semibold leading-snug text-[#f7f8fb]">
-                  {activeCard.title}
-                </h3>
               </div>
 
               <button
                 type="button"
                 onClick={() => setActiveCard(null)}
                 aria-label="关闭详情"
-                className="btn-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition"
+                className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -519,49 +633,51 @@ export function PitfallMuseum({
 
             {/* Modal Body */}
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-safe">
-              {/* External Links Bar */}
+              {/* External Links */}
               {(activeCard.notion_url || activeCard.doc_ref) && (
                 <div className="flex flex-wrap items-center gap-2">
-                  {activeCard.notion_url && isValidHttpUrl(activeCard.notion_url) && (
-                    <a
-                      href={activeCard.notion_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 text-[#e5b15c]" />
-                      <span>在 Notion 查看卡片</span>
-                    </a>
-                  )}
+                  {activeCard.notion_url &&
+                    isValidHttpUrl(activeCard.notion_url) && (
+                      <a
+                        href={activeCard.notion_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                        <span>在 Notion 查看卡片</span>
+                      </a>
+                    )}
                   {activeCard.doc_ref && isValidHttpUrl(activeCard.doc_ref) && (
                     <a
                       href={activeCard.doc_ref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
                     >
-                      <FileText className="h-3.5 w-3.5 text-[#e5b15c]" />
+                      <FileText className="h-3.5 w-3.5 text-[#2dd4a8]" />
                       <span>打开 Google Docs 冷存档</span>
                     </a>
                   )}
                 </div>
               )}
 
-              {/* Loot Summary */}
-              <div className="rounded-xl border border-[#d99b43]/30 bg-[#d99b43]/10 p-3.5">
-                <p className="text-[11px] font-medium text-[#a5b4fc]">
-                  一句话踩坑核心结论
+              {/* Mint 排雷结论 Highlight */}
+              <div className="rounded-xl border border-[#2dd4a8]/30 bg-[#2dd4a8]/[0.09] p-3.5">
+                <p className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#74edd0]">
+                  <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                  <span>排雷核心结论</span>
                 </p>
-                <p className="mt-1 break-words text-xs leading-relaxed text-[#f7f8fb]">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-[#f7f8fc]">
                   {activeCard.loot_summary}
                 </p>
               </div>
 
               {/* Takeaways */}
               {activeCard.takeaways.length > 0 && (
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3.5">
-                  <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fb]">
-                    <BookOpenCheck className="h-3.5 w-3.5 text-[#e5b15c]" />
+                <div className="tactile-well rounded-xl p-3.5">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
+                    <BookOpenCheck className="h-3.5 w-3.5 text-[#ffb627]" />
                     <span>核心收获（{activeCard.takeaways.length} 条）</span>
                   </h4>
                   <ol className="mt-2 space-y-1.5">
@@ -570,7 +686,7 @@ export function PitfallMuseum({
                         key={idx}
                         className="flex items-start gap-2 text-xs leading-relaxed text-[#dce1ec]"
                       >
-                        <span className="mt-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#8e95a2]">
+                        <span className="mt-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]">
                           {idx + 1}.
                         </span>
                         <span className="min-w-0 flex-1 break-words">{item}</span>
@@ -582,12 +698,12 @@ export function PitfallMuseum({
 
               {/* Action Scenario */}
               {activeCard.action_scenario && (
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3.5">
-                  <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fb]">
-                    <Target className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                <div className="tactile-well rounded-xl p-3.5">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
+                    <Target className="h-3.5 w-3.5 text-[#4da6ff]" />
                     <span>实战迁移场景</span>
                   </h4>
-                  <p className="mt-1.5 break-words text-xs leading-relaxed text-[#9aa3b5]">
+                  <p className="mt-1.5 break-words text-xs leading-relaxed text-[#c4cbe0]">
                     {activeCard.action_scenario}
                   </p>
                 </div>
@@ -595,36 +711,38 @@ export function PitfallMuseum({
 
               {/* Review Question */}
               {activeCard.review_question && (
-                <div className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-3.5">
-                  <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fb]">
-                    <HelpCircle className="h-3.5 w-3.5 text-[#e5b15c]" />
+                <div className="tactile-well rounded-xl p-3.5">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
+                    <HelpCircle className="h-3.5 w-3.5 text-[#ffb627]" />
                     <span>主动回忆自测题</span>
                   </h4>
-                  <p className="mt-1.5 break-words text-xs leading-relaxed text-[#e2e6f0]">
+                  <p className="mt-1.5 break-words text-xs leading-relaxed text-[#e6ebf8]">
                     {activeCard.review_question}
                   </p>
                 </div>
               )}
 
               {/* Full Notes & Code Takeaways */}
-              <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-4">
+              <div className="tactile-well min-w-0 rounded-xl p-4">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <h4 className="text-xs font-semibold text-[#f7f8fb]">
+                  <h4 className="text-xs font-bold text-[#f7f8fc]">
                     完整复盘与代码要点
                   </h4>
                   <button
                     type="button"
                     onClick={() => void handleCopyCardNotes(activeCard)}
-                    className="btn-secondary inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition"
+                    className={`inline-flex min-h-[40px] items-center gap-1 px-3 text-[11px] sm:min-h-0 sm:h-7 sm:px-2.5 ${
+                      copiedNotes ? 'btn-mint' : 'btn-secondary'
+                    }`}
                   >
                     {copiedNotes ? (
                       <>
-                        <Check className="h-3 w-3 text-[#e5b15c]" />
+                        <Check className="h-3 w-3 stroke-[2.8]" />
                         <span>已复制</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3 w-3 text-[#8e97aa]" />
+                        <Copy className="h-3 w-3 text-[#aeb6cc]" />
                         <span>复制全文</span>
                       </>
                     )}

@@ -329,7 +329,7 @@ export function CommandCenter() {
     pomodoro.state.status === 'running' || pomodoro.state.status === 'paused';
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden">
+    <div className="min-h-screen w-full overflow-x-clip">
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {requiresPin && <PinGate onUnlocked={handleUnlocked} />}
@@ -337,14 +337,14 @@ export function CommandCenter() {
       {/* Loading Skeleton */}
       {loading && !dashboard && !requiresPin && (
         <div className="mx-auto max-w-[1160px] space-y-6 px-4 py-8 sm:px-6 lg:px-10">
-          <div className="surface-glass h-24 animate-pulse rounded-2xl" />
-          <div className="surface-glass h-28 animate-pulse rounded-2xl" />
+          <div className="tactile-card h-24 animate-pulse rounded-2xl" />
+          <div className="tactile-card h-28 animate-pulse rounded-2xl" />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)]">
             <div className="space-y-4">
-              <div className="surface-glass h-56 animate-pulse rounded-2xl" />
-              <div className="surface-glass h-40 animate-pulse rounded-2xl" />
+              <div className="tactile-card h-56 animate-pulse rounded-2xl" />
+              <div className="tactile-card h-40 animate-pulse rounded-2xl" />
             </div>
-            <div className="surface-glass h-80 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-80 animate-pulse rounded-2xl" />
           </div>
         </div>
       )}
@@ -353,13 +353,13 @@ export function CommandCenter() {
       {!loading && !dashboard && !requiresPin && fetchError && (
         <div className="flex min-h-screen items-center justify-center px-4">
           <div className="surface-elevated w-full max-w-sm rounded-2xl p-6 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[#f87171]/25 bg-[#f87171]/12 text-[#fca5a5]">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#ff5c5c]/30 bg-[#ff5c5c]/14 text-[#ff8080]">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-sm font-semibold text-[#f7f8fb]">
+            <h1 className="text-base font-bold text-[#f7f8fc]">
               工作台初始化受阻
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#9aa3b5]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#c4cbe0]">
               {fetchError}
             </p>
             <button
@@ -368,7 +368,7 @@ export function CommandCenter() {
                 setLoading(true);
                 void refreshAll();
               }}
-              className="btn-primary mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-medium transition"
+              className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>重新加载</span>
@@ -438,29 +438,29 @@ export function CommandCenter() {
 
           {/* Mobile Persistent Bottom Floating Dock */}
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-safe pt-2 lg:hidden">
-            <div className="surface-elevated pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-xl p-1.5">
+            <div className="surface-elevated pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-2xl p-1.5">
               <button
                 type="button"
                 onClick={() => setPomodoroOpen(true)}
-                className={`flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-lg px-3 text-left transition active:scale-[0.98] ${
+                className={`flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left transition active:scale-[0.98] ${
                   isTimerActive
-                    ? 'border border-[#d99b43]/40 bg-[#d99b43]/16 text-[#f7dca8]'
-                    : 'bg-white/[0.04] text-[#d4d8e1] hover:bg-white/[0.08]'
+                    ? 'border border-[#2dd4a8]/38 bg-[#2dd4a8]/14 text-[#3de0b6]'
+                    : 'bg-[#131621] text-[#c4cbe0] hover:bg-white/[0.06]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Timer
                     className={`h-4 w-4 shrink-0 ${
-                      isTimerActive ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
+                      isTimerActive ? 'text-[#2dd4a8]' : 'text-[#98a2be]'
                     }`}
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium leading-tight">
+                    <p className="truncate text-xs font-semibold leading-tight text-[#f7f8fc]">
                       {isTimerActive
                         ? `${PILLAR_META[pomodoro.state.pillar].shortLabel}专注`
                         : '番茄钟'}
                     </p>
-                    <p className="truncate text-[10px] text-[#8e95a2]">
+                    <p className="truncate font-mono text-[10px] tabular-nums text-[#98a2be]">
                       {isTimerActive
                         ? pomodoro.state.status === 'running'
                           ? '点击展开'
@@ -470,7 +470,11 @@ export function CommandCenter() {
                   </div>
                 </div>
 
-                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#e5b15c]">
+                <span
+                  className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
+                    isTimerActive ? 'text-[#3de0b6]' : 'text-[#ffb627]'
+                  }`}
+                >
                   {isTimerActive ? (
                     formatClockMs(pomodoro.state.remainingMs)
                   ) : (
@@ -482,9 +486,9 @@ export function CommandCenter() {
               <button
                 type="button"
                 onClick={() => handleOpenCheckout('fitness', 'quick_loot')}
-                className="btn-primary flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition active:scale-[0.98]"
+                className="btn-primary flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
               >
-                <Plus className="h-4 w-4 stroke-[2.4]" />
+                <Plus className="h-4 w-4 stroke-[2.5] text-white" />
                 <span>结账 / 快记</span>
               </button>
             </div>

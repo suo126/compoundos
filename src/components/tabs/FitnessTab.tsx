@@ -6,6 +6,7 @@ import {
   Check,
   ReceiptText,
   RefreshCw,
+  Star,
 } from 'lucide-react';
 import type {
   ApiErrorResponse,
@@ -14,6 +15,7 @@ import type {
   WorkoutSplitType,
 } from '@/types/compound';
 import { formatShortWeekday } from '@/components/ui-meta';
+import { FlameStreakSvg, PillarEmblemSvg } from '@/components/TactileIcons';
 import {
   SPLIT_META,
   SPLIT_SCHEME_GROUPS,
@@ -473,45 +475,56 @@ export function FitnessTab({
   return (
     <div className="min-w-0 space-y-5">
       {/* ================================================================== */}
-      {/* OPEN EDITORIAL HEADER: Split Selector + Compact 7-Day Rotation     */}
+      {/* TACTILE FITNESS HEADER: Emblem + Split Selector + 7-Day Rotation   */}
       {/* ================================================================== */}
-      <section
-        aria-label="今日训练分化选择"
-        className="border-b border-white/[0.08] pb-5"
-      >
+      <section aria-label="今日训练分化选择" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399]" />
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#f2f3f5]">
+          <div className="flex min-w-0 items-center gap-3">
+            <PillarEmblemSvg pillar="fitness" className="h-10 w-10" />
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-[-0.025em] text-[#f7f8fc]">
                 体能健身
               </h1>
+
               {isFitnessLit ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#34d399]">
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                  {todayTotalSets > 0 ? `${todayTotalSets} 组 · 已达标` : '今日已完成'}
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 py-1 text-xs font-bold tabular-nums text-[#3de0b6]">
+                  <Check className="h-3.5 w-3.5 stroke-[2.75]" />
+                  <span>
+                    {todayTotalSets > 0
+                      ? `${todayTotalSets} 组 · 已达标`
+                      : '今日已完成'}
+                  </span>
                 </span>
               ) : (
-                <span className="text-xs text-[#9aa0ad]">记 1 组即达标</span>
+                <span className="inline-flex items-center rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2.5 py-1 text-xs font-semibold text-[#3de0b6]">
+                  记 1 组即达标
+                </span>
               )}
+
               {todayPrCount > 0 && (
-                <span className="rounded border border-[#d99b43]/35 bg-[#d99b43]/14 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#f7dca8]">
-                  {todayPrCount} PR
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/50 bg-[#ffb627]/16 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#ffc857]">
+                  <FlameStreakSvg className="h-3.5 w-3.5" />
+                  <span>{todayPrCount} PR</span>
                 </span>
               )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Scheme Switch */}
-            <div className="inline-flex rounded-lg border border-white/[0.08] bg-white/[0.03] p-0.5">
+            {/* Tactile Segmented Rocker: 四分化 / 推拉腿 */}
+            <div
+              role="group"
+              aria-label="训练分化方案切换"
+              className="tactile-well inline-flex rounded-xl p-1"
+            >
               <button
                 type="button"
                 onClick={() => setSplitScheme('bro4')}
-                className={`h-10 rounded-md px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
+                aria-pressed={splitScheme === 'bro4'}
+                className={`min-h-[40px] rounded-[9px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
                   splitScheme === 'bro4'
-                    ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'text-[#98a2be] hover:text-[#f7f8fc]'
                 }`}
               >
                 四分化
@@ -519,10 +532,11 @@ export function FitnessTab({
               <button
                 type="button"
                 onClick={() => setSplitScheme('ppl')}
-                className={`h-10 rounded-md px-3 text-xs font-medium transition sm:h-8 sm:px-2.5 ${
+                aria-pressed={splitScheme === 'ppl'}
+                className={`min-h-[40px] rounded-[9px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
                   splitScheme === 'ppl'
-                    ? 'bg-white/[0.1] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#8e95a2] hover:text-[#f2f3f5]'
+                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'text-[#98a2be] hover:text-[#f7f8fc]'
                 }`}
               >
                 推拉腿
@@ -533,9 +547,9 @@ export function FitnessTab({
               type="button"
               onClick={() => onOpenCheckout('fitness')}
               title="10 秒健身快记（直接记入战利品流水）"
-              className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs font-bold text-[#f7f8fc] sm:min-h-0 sm:h-9"
             >
-              <ReceiptText className="h-3.5 w-3.5 text-[#9aa0ad]" />
+              <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
               <span>快记</span>
             </button>
 
@@ -547,22 +561,23 @@ export function FitnessTab({
               }}
               disabled={refreshing}
               title="刷新健身数据"
-              className="btn-tertiary inline-flex h-10 items-center justify-center gap-1.5 px-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#c4cbe0] sm:min-h-0 sm:h-9"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#3de0b6]' : ''}`}
               />
               <span>刷新</span>
             </button>
           </div>
         </div>
 
-        {/* Unified 4-Split Segmented Bar */}
-        <div className="surface-glass mt-4 grid grid-cols-4 gap-1.5 rounded-xl p-1.5">
+        {/* Sculpted 4-Split / PPL Selector Cards */}
+        <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
           {activeSchemeSplits.map((splitKey) => {
             const meta = SPLIT_META[splitKey];
             const isSelected = selectedSplit === splitKey;
             const splitSetsToday = todaySetsBySplit[splitKey] ?? 0;
+            const hasSetsToday = splitSetsToday > 0;
             return (
               <button
                 key={splitKey}
@@ -570,23 +585,25 @@ export function FitnessTab({
                 disabled={savingSplit}
                 onClick={() => void handleSelectSplit(splitKey)}
                 aria-pressed={isSelected}
-                className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition active:scale-[0.98] ${
+                className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center rounded-2xl px-1.5 py-2 text-center transition active:translate-y-[1px] sm:min-h-[62px] sm:px-3 ${
                   isSelected
-                    ? 'border border-white/[0.16] bg-white/[0.08] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                    : 'border border-transparent text-[#9aa0ad] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
+                    ? hasSetsToday
+                      ? 'border border-[#2dd4a8]/65 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#1a4339] to-[#14302a] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(170,255,232,0.24),0_8px_18px_-8px_rgba(45,212,168,0.42)]'
+                      : 'border border-[#ff5c5c]/65 border-b-[3px] border-b-[#841b24] bg-gradient-to-b from-[#36202a] to-[#261722] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,190,192,0.22),0_8px_18px_-8px_rgba(255,92,92,0.4)]'
+                    : 'tactile-card text-[#c4cbe0] hover:bg-[#23273a] hover:text-[#f7f8fc]'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-                  <span>{meta.label}</span>
-                  {splitSetsToday > 0 && (
-                    <span className="rounded bg-[#34d399]/16 px-1 py-0.5 font-mono text-[10px] font-medium leading-none tabular-nums text-[#34d399]">
+                <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 text-sm font-bold tracking-tight">
+                  <span className="truncate">{meta.label}</span>
+                  {hasSetsToday && (
+                    <span className="rounded-md bg-[#2dd4a8]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-[#3de0b6]">
                       {splitSetsToday}组
                     </span>
                   )}
                 </span>
                 <span
-                  className={`mt-0.5 hidden truncate text-[11px] sm:block ${
-                    isSelected ? 'text-[#bcc2ce]' : 'text-[#8e95a2]'
+                  className={`mt-1 hidden max-w-full truncate text-[11px] sm:block ${
+                    isSelected ? 'text-[#c4cbe0]' : 'text-[#98a2be]'
                   }`}
                 >
                   {meta.exercises[0]}
@@ -596,14 +613,19 @@ export function FitnessTab({
           })}
         </div>
 
-        {/* Compact Inline 7-Day Split Rotation Strip (consistent total sets) */}
+        {/* 7-Day Rotation Strip in #1d202e Tactile Tiles */}
         {overview && overview.recent_splits_7d.length > 0 && (
-          <div className="mt-4">
-            <div className="mb-2 flex items-center justify-between text-[11px]">
-              <span className="text-[#9aa0ad]">近 7 天分化轮换</span>
-              <span className="text-[#8e95a2]">按实际总组数统计 · 避免连练同肌群</span>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+              <span className="font-semibold text-[#c4cbe0]">
+                近 7 天分化轮换
+              </span>
+              <span className="text-[#98a2be]">
+                按实际总组数统计 · 避免连练同肌群
+              </span>
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {overview.recent_splits_7d.map((day) => {
                 const isToday = day.date === overview.date;
                 const daySets =
@@ -623,46 +645,53 @@ export function FitnessTab({
                         : hasWork
                           ? `已练 ${daySets} 组`
                           : '休息日'
-                    }`}
-                    className={`relative flex flex-col items-center justify-center rounded-lg py-2 text-center ${
-                      isToday
-                        ? 'border border-[#d99b43]/40 bg-[#d99b43]/10'
-                        : hasWork
-                          ? 'border border-white/[0.08] bg-white/[0.03]'
-                          : 'border border-white/[0.05] bg-white/[0.015]'
+                    }${day.has_pr ? ' · 当日破 PR' : ''}`}
+                    className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 py-2 text-center transition ${
+                      hasWork
+                        ? isToday
+                          ? 'border-[#ffb627] border-b-[#12785d] bg-gradient-to-b from-[#1a3e36] to-[#152d28] ring-1 ring-[#ffb627]/75 shadow-[inset_0_1px_0_rgba(170,255,232,0.18)]'
+                          : 'border-[#2dd4a8]/50 border-b-[#12785d] bg-gradient-to-b from-[#1a3a33] to-[#162a27] shadow-[inset_0_1px_0_rgba(170,255,232,0.15)]'
+                        : isToday
+                          ? 'border-[#ffb627]/85 border-b-[#8c5a06] bg-[#1d202e] ring-1 ring-[#ffb627]/55 shadow-[inset_0_1px_0_rgba(255,225,150,0.14)]'
+                          : 'border-white/[0.08] border-b-black/45 bg-[#1d202e] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
                     }`}
                   >
-                    <span className="text-[10px] text-[#8e95a2]">
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        isToday
+                          ? 'text-[#ffc44d]'
+                          : hasWork
+                            ? 'text-[#c4cbe0]'
+                            : 'text-[#98a2be]'
+                      }`}
+                    >
                       {isToday ? '今' : formatShortWeekday(day.date)}
                     </span>
+
                     <span
-                      className={`mt-0.5 text-xs font-semibold ${
-                        hasSplit || hasWork
-                          ? isToday
-                            ? 'text-[#f2f3f5]'
-                            : 'text-[#d4d8e1]'
-                          : 'text-[#8e95a2]'
+                      className={`mt-0.5 max-w-full truncate text-xs font-bold ${
+                        hasSplit || hasWork ? 'text-[#f7f8fc]' : 'text-[#98a2be]'
                       }`}
                     >
                       {splitLabel}
                     </span>
+
                     <span
-                      className={`mt-0.5 font-mono text-[10px] leading-none tabular-nums ${
-                        hasWork
-                          ? isToday
-                            ? 'text-[#e5b15c]'
-                            : 'text-[#9aa0ad]'
-                          : 'text-[#8e95a2]/60'
+                      className={`mt-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
+                        hasWork ? 'text-[#3de0b6]' : 'text-[#98a2be]'
                       }`}
                     >
                       {hasWork ? `${daySets}组` : '—'}
                     </span>
+
                     {day.has_pr && (
                       <span
                         aria-label="当日破 PR"
                         title="当日破 PR"
-                        className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#e5b15c]"
-                      />
+                        className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#ffb627]/20"
+                      >
+                        <Star className="h-2.5 w-2.5 fill-[#ffb627] text-[#ffb627]" />
+                      </span>
                     )}
                   </div>
                 );
@@ -674,22 +703,22 @@ export function FitnessTab({
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#d99b43]/30 bg-[#d99b43]/10 px-4 py-3 text-xs text-[#f7dca8]">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#e5b15c]" />
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-4 py-3 text-xs font-medium text-[#ffe3a3]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#ffb627]" />
           <span>{overview.warning}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#f87171]/25 bg-[#f87171]/10 px-4 py-3 text-xs text-[#fca5a5]">
+        <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-4 py-3 text-xs font-medium text-[#ffb3b3]">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#ff8080]" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void fetchOverview(false)}
-            className="h-8 shrink-0 rounded-lg bg-[#f87171]/20 px-3 font-medium text-white"
+            className="btn-primary inline-flex min-h-[40px] shrink-0 items-center px-3.5 text-xs sm:min-h-0 sm:h-8"
           >
             重试
           </button>
@@ -710,14 +739,14 @@ export function FitnessTab({
             />
           </div>
           <div className="space-y-4 lg:col-span-7">
-            <div className="h-72 animate-pulse rounded-2xl bg-white/[0.04]" />
-            <div className="h-44 animate-pulse rounded-2xl bg-white/[0.03]" />
+            <div className="tactile-card h-80 animate-pulse rounded-2xl" />
+            <div className="tactile-card h-44 animate-pulse rounded-2xl" />
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start">
           {/* Right Column on Desktop / First on Mobile */}
-          <div className="order-1 lg:order-2 lg:col-span-7">
+          <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
             <LiftPRLogger
               selectedSplit={selectedSplit}
               todayLogs={todayLogs}
@@ -725,6 +754,7 @@ export function FitnessTab({
               exerciseHistoryMap={overview?.exerciseHistoryMap ?? {}}
               autoRestAfterLog={autoRestAfterLog}
               onActiveExerciseChange={handleActiveExerciseChange}
+              onStartRestTimer={() => triggerRestTimer(true)}
               onLogSubmitted={handleLogSubmitted}
               onDeleteLog={handleDeleteLog}
               onToast={onToast}
@@ -732,7 +762,7 @@ export function FitnessTab({
           </div>
 
           {/* Left Sticky Column on Desktop (RestTimer + BodyAndSupps) */}
-          <div className="order-2 space-y-5 lg:order-1 lg:col-span-5 lg:sticky lg:top-6">
+          <div className="order-2 min-w-0 space-y-5 lg:order-1 lg:col-span-5 lg:sticky lg:top-6">
             <div ref={restSectionRef}>
               <RestTimerCard
                 externalTrigger={restTrigger}

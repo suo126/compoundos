@@ -8,6 +8,7 @@ import {
   Loader2,
   MinusCircle,
   Save,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
@@ -240,21 +241,29 @@ export function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="工作台设置与通道状态"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-[#f2f3f5] sm:text-[15px]">
-              工作台设置
-            </h2>
-            <p className="text-[11px] text-[#8e95a2]">
-              英语刷词外链、每日目标时长与外部同步通道
-            </p>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#4da6ff]/30 border-b-[3px] border-b-[#153156] bg-gradient-to-b from-[#1e314f] to-[#16233a] text-[#62b3ff] shadow-[inset_0_1px_0_rgba(180,220,255,0.2)]"
+              aria-hidden="true"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#f7f8fc] sm:text-base">
+                工作台设置
+              </h2>
+              <p className="text-[11px] text-[#98a2be]">
+                英语刷词外链、每日目标时长与外部同步通道
+              </p>
+            </div>
           </div>
 
           <button
@@ -262,7 +271,7 @@ export function SettingsModal({
             onClick={onClose}
             title="关闭设置"
             aria-label="关闭设置"
-            className="btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa0ad] transition"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -276,12 +285,12 @@ export function SettingsModal({
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="english-site-url"
-                  className="text-xs font-medium text-[#e2e6f0]"
+                  className="text-xs font-semibold text-[#f7f8fc]"
                 >
                   英语背单词网站 URL
                 </label>
                 {loading && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8e95a2]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
                 )}
               </div>
 
@@ -296,26 +305,26 @@ export function SettingsModal({
                     if (error) setError(null);
                   }}
                   placeholder="https://你的背单词网站地址"
-                  className="input-obsidian h-10 flex-1 rounded-xl px-3 font-mono text-xs placeholder:text-[#8e95a2]/75"
+                  className="input-obsidian h-10 flex-1 rounded-xl px-3.5 font-mono text-xs"
                 />
                 <button
                   type="button"
                   onClick={handleTestUrl}
                   disabled={!canTestUrl}
-                  className="btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-35"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-10"
                 >
                   <span>测试跳转</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-[#8e95a2]">
+              <p className="mt-1.5 text-[11px] text-[#98a2be]">
                 保存后在英语工作台点击「去四级网站刷词」直接打开该地址。
               </p>
             </div>
 
             {/* Daily Targets */}
-            <div className="border-t border-white/[0.06] pt-4">
-              <p className="mb-2.5 text-xs font-medium text-[#e2e6f0]">
+            <div className="border-t border-white/[0.08] pt-4">
+              <p className="mb-2.5 text-xs font-semibold text-[#f7f8fc]">
                 每日四大支柱目标时长（分钟）
               </p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -324,16 +333,16 @@ export function SettingsModal({
                   return (
                     <div
                       key={pillar}
-                      className="rounded-xl border border-white/[0.06] bg-[#080a0f]/75 p-2.5"
+                      className={`tactile-well rounded-xl border p-2.5 ${meta.accentBorder}`}
                     >
                       <label
                         htmlFor={`target-${pillar}`}
-                        className="flex items-center gap-1.5 text-[11px] font-medium text-[#9aa3b5]"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fc]"
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
+                        <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
                         <span>{meta.shortLabel}</span>
                       </label>
-                      <div className="mt-1.5 flex items-center gap-1">
+                      <div className="mt-2 flex items-center gap-1.5">
                         <input
                           id={`target-${pillar}`}
                           type="number"
@@ -342,9 +351,9 @@ export function SettingsModal({
                           value={targetInputs[pillar]}
                           onChange={(e) => updateTargetInput(pillar, e.target.value)}
                           onBlur={() => normalizeTargetOnBlur(pillar)}
-                          className="input-obsidian h-8 w-full rounded-lg px-2 text-xs font-semibold tabular-nums"
+                          className="input-obsidian h-9 w-full rounded-lg px-2 text-xs font-bold tabular-nums"
                         />
-                        <span className="text-[11px] text-[#8e95a2]">
+                        <span className={`font-mono text-[11px] font-semibold ${meta.accentText}`}>
                           {meta.targetSuffix}
                         </span>
                       </div>
@@ -355,7 +364,7 @@ export function SettingsModal({
             </div>
 
             {error && (
-              <div className="rounded-xl border border-[#f87171]/25 bg-[#f87171]/[0.08] px-3 py-2 text-xs text-[#fca5a5]">
+              <div className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
                 {error}
               </div>
             )}
@@ -363,7 +372,7 @@ export function SettingsModal({
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-medium transition active:scale-[0.99] disabled:opacity-45"
+              className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold disabled:opacity-45"
             >
               {saving ? (
                 <>
@@ -372,7 +381,7 @@ export function SettingsModal({
                 </>
               ) : (
                 <>
-                  <Save className="h-3.5 w-3.5" />
+                  <Save className="h-4 w-4" />
                   <span>保存配置</span>
                 </>
               )}
@@ -380,57 +389,57 @@ export function SettingsModal({
           </form>
 
           {/* 4-Channel Integration Status & Setup Guide */}
-          <div className="border-t border-white/[0.06] pt-4">
+          <div className="border-t border-white/[0.08] pt-4">
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-[#e6e8ec]">
+              <span className="text-xs font-bold text-[#f7f8fc]">
                 外部同步通道指引
               </span>
-              <span className="font-mono text-[10px] text-[#8e95a2]">
+              <span className="font-mono text-[11px] text-[#98a2be]">
                 服务端环境变量
               </span>
             </div>
 
-            <div className="divide-y divide-white/[0.07] rounded-xl border border-white/[0.07] bg-[#0e1014] px-3.5">
+            <div className="tactile-well divide-y divide-white/[0.07] rounded-2xl px-4">
               {INTEGRATION_GUIDES.map((guide) => {
                 const live = lastSyncStatus?.[guide.channel];
                 return (
-                  <div key={guide.channel} className="py-3">
+                  <div key={guide.channel} className="py-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#f2f3f5]">
+                      <span className="text-xs font-bold text-[#f7f8fc]">
                         {guide.name}
                       </span>
 
                       {live ? (
                         live.status === 'ok' ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[#6ee7b7]">
-                            <CheckCircle2 className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
+                            <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
                             同步成功
                           </span>
                         ) : live.status === 'error' ? (
                           <span
                             title={live.error ?? undefined}
-                            className="inline-flex items-center gap-1 text-[11px] text-[#fca5a5]"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]"
                           >
-                            <AlertCircle className="h-3 w-3" />
+                            <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
                             同步异常
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[#8e95a2]">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
                             <MinusCircle className="h-3 w-3" />
                             未配置
                           </span>
                         )
                       ) : (
-                        <span className="text-[11px] text-[#8e95a2]">
+                        <span className="rounded-md border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
                           首次结账后检测
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#9aa0ad]">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#c4cbe0]">
                       {guide.desc}
                     </p>
-                    <p className="mt-1 break-all font-mono text-[10px] text-[#8e95a2]">
+                    <p className="mt-1.5 break-all font-mono text-[10.5px] text-[#98a2be]">
                       {guide.envKeys}
                     </p>
                   </div>

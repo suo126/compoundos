@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   Check,
-  CheckCircle2,
   ClipboardPaste,
   Code2,
   Crown,
@@ -14,6 +12,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   TerminalSquare,
 } from 'lucide-react';
@@ -27,6 +26,7 @@ import type {
   DeleteCodingMilestoneResponse,
   TabCommonProps,
 } from '@/types/compound';
+import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard } from '@/components/ui-meta';
 import { HistoryImportModal } from '@/components/coding/HistoryImportModal';
 import { MilestoneFormModal } from '@/components/coding/MilestoneFormModal';
@@ -393,6 +393,25 @@ export function CodingTab({
     }
   }
 
+  async function handleCycleStatus(
+    milestone: CodingMilestone,
+    isBackfill: boolean,
+  ) {
+    const nextStatus: CodingMilestoneStatus =
+      milestone.status === 'done'
+        ? 'todo'
+        : milestone.status === 'in_progress'
+          ? 'done'
+          : isBackfill
+            ? 'done'
+            : 'in_progress';
+    await handleChangeStatus(
+      milestone,
+      nextStatus,
+      nextStatus === 'done' && isBackfill,
+    );
+  }
+
   async function handleUpdateMilestone(
     id: string,
     patch: {
@@ -544,63 +563,108 @@ export function CodingTab({
     await Promise.all([fetchRoadmapData(), onRefresh()]);
   }
 
-  const clampedPct = Math.max(0, Math.min(100, summary.completion_percent));
+  const focusedMinutes = progress?.focused_minutes ?? 0;
+  const targetMinutes = progress?.target_minutes ?? 60;
   const isAllCleared = summary.total > 0 && summary.done === summary.total;
 
-  const activeMilestone = useMemo(
-    () => milestones.find((m) => m.status === 'in_progress') ?? null,
-    [milestones],
-  );
-  const nextTodoMilestone = useMemo(
-    () => milestones.find((m) => m.status === 'todo') ?? null,
-    [milestones],
-  );
-
   return (
-    <section className="min-w-0 space-y-6">
+    <section className="min-w-0 space-y-5">
       {/* ================================================================== */}
-      {/* 1. OPEN EDITORIAL HEADER + LINEAR 3-STEP WORKFLOW BAR              */}
+      {/* 1. STUDIO DELTA JOYFUL COMMAND HEADER                              */}
       {/* ================================================================== */}
-      <div className="border-b border-white/[0.08] pb-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full bg-[#a78bfa]"
-                aria-hidden="true"
-              />
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#f2f3f5]">
-                硬核编程
-              </h1>
-              {isAllCleared && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#34d399]/14 px-2 py-0.5 text-[11px] font-medium text-[#6ee7b7]">
-                  <Crown className="h-3 w-3" />
-                  全部通关
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-xs text-[#9aa0ad]">
-              按三步闭环推进实战课题：选课题、深专注、通关沉淀进踩坑库
-            </p>
+      <header className="space-y-3 border-b border-white/[0.08] pb-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left: Emblem + Title + Mint Progress Pill */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+            <PillarEmblemSvg pillar="coding" className="h-10 w-10" />
+            <h1 className="text-xl font-extrabold tracking-[-0.025em] text-[#f7f8fc] sm:text-2xl">
+              硬核编程
+            </h1>
+
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2.5 py-1 text-xs font-bold tabular-nums text-[#82f0d0]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+              <span>
+                {summary.total > 0 ? (
+                  <>
+                    <strong className="font-extrabold text-white">
+                      {summary.done}/{summary.total}
+                    </strong>{' '}
+                    通关 · 今日 {focusedMinutes}/{targetMinutes}m
+                  </>
+                ) : (
+                  <>
+                    今日{' '}
+                    <strong className="font-extrabold text-white">
+                      {focusedMinutes}
+                    </strong>
+                    /{targetMinutes}m
+                  </>
+                )}
+              </span>
+            </span>
+
+            {isAllCleared && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#ffd170]">
+                <Crown className="h-3 w-3" />
+                <span>全部通关</span>
+              </span>
+            )}
           </div>
 
+          {/* Right: Tactile Action Keycaps */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 font-mono text-xs font-medium tabular-nums text-[#9aa0ad]">
-              今日{' '}
-              <span className="font-semibold text-[#f2f3f5]">
-                {progress?.focused_minutes ?? 0}
-              </span>
-              /{progress?.target_minutes ?? 60}m
-            </span>
+            <button
+              type="button"
+              onClick={() => onStartFocus('coding', 45)}
+              className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs tabular-nums sm:min-h-0 sm:h-9"
+            >
+              <Play className="h-3 w-3 shrink-0 fill-current" />
+              <span>45m 冲刺</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyStrictMentorPrompt()}
+              title="复制编程强制输出拷问提示词（脱稿复述 + 踩坑 + 架构追问）粘贴到 Gemini"
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9 ${
+                copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
+              }`}
+            >
+              {copiedMentorPrompt ? (
+                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+              )}
+              <span>{copiedMentorPrompt ? '已复制拷问词' : 'Gemini 拷问'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('coding')}
+              title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              <span>粘贴入库</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:h-9"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+              <span>新增课题</span>
+            </button>
 
             <button
               type="button"
               onClick={() => setImportModalOpen(true)}
               title="将过往 Gemini 编程聊天批量提取并同步到知识库与路线图"
-              className="btn-tertiary inline-flex h-10 items-center gap-1.5 px-2.5 text-xs font-medium transition sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:h-9"
             >
-              <History className="h-3.5 w-3.5" />
-              <span>导入历史课程</span>
+              <History className="h-3.5 w-3.5 shrink-0 text-[#aeb6cc]" />
+              <span>导入历史</span>
             </button>
 
             <button
@@ -611,7 +675,7 @@ export function CodingTab({
               }}
               aria-label="刷新编程工作台"
               title="刷新编程工作台数据"
-              className="btn-tertiary inline-flex h-10 items-center gap-1.5 px-2.5 text-xs font-medium transition sm:h-8"
+              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -622,205 +686,11 @@ export function CodingTab({
             </button>
           </div>
         </div>
-
-        {/* Roadmap Progress Readout (Only shown when milestones exist — no repeated 0/0 noise) */}
-        {summary.total > 0 && (
-          <div className="mt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="text-xl font-semibold tracking-tight tabular-nums text-[#f2f3f5]">
-                  {summary.done}
-                  <span className="text-xs font-normal text-[#8e95a2]">
-                    {' '}
-                    / {summary.total} 课已通关
-                  </span>
-                </span>
-                <span className="font-mono text-xs font-semibold tabular-nums text-[#e5b15c]">
-                  {clampedPct}%
-                </span>
-                {summary.in_progress > 0 && (
-                  <span className="text-xs text-[#9aa0ad]">
-                    · {summary.in_progress} 课进行中
-                  </span>
-                )}
-              </div>
-
-              {totalCardsCount > 0 && (
-                <span className="font-mono text-xs tabular-nums text-[#8e95a2]">
-                  踩坑库 {totalCardsCount} 张
-                </span>
-              )}
-            </div>
-
-            <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07]">
-              <div
-                className="progress-fill h-full rounded-full transition-all duration-500 ease-out"
-                style={{ width: `${clampedPct}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Linear-Style Horizontal 3-Step Workflow Bar */}
-        <div
-          aria-label="编程三步实战流程"
-          className="surface-glass mt-5 grid grid-cols-1 divide-y divide-white/[0.07] overflow-hidden rounded-2xl lg:grid-cols-3 lg:divide-x lg:divide-y-0"
-        >
-          {/* Step 1: 选课题 */}
-          <div className="flex flex-col justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#f2f3f5]">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/[0.08] font-mono text-[11px] font-semibold text-[#e5b15c]">
-                    1
-                  </span>
-                  <span>选课题</span>
-                </span>
-                <ArrowRight className="hidden h-3.5 w-3.5 text-[#8e95a2] lg:block" />
-              </div>
-              <p className="mt-2 truncate text-xs text-[#9aa0ad]">
-                {activeMilestone ? (
-                  <>
-                    当前进行：
-                    <span className="font-medium text-[#f2f3f5]">
-                      {activeMilestone.title}
-                    </span>
-                  </>
-                ) : nextTodoMilestone ? (
-                  <>
-                    下一课题：
-                    <span className="font-medium text-[#e6e8ec]">
-                      {nextTodoMilestone.title}
-                    </span>
-                  </>
-                ) : (
-                  '先添加一个实战课题，或从路线图挑选目标'
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {!activeMilestone && nextTodoMilestone && (
-                <button
-                  type="button"
-                  disabled={busyMilestoneId === nextTodoMilestone.id}
-                  onClick={() =>
-                    void handleChangeStatus(nextTodoMilestone, 'in_progress', false)
-                  }
-                  className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
-                >
-                  <Play className="h-3 w-3 text-[#e5b15c]" />
-                  <span>开始下一课</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setCreateModalOpen(true)}
-                className="btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
-              >
-                <Plus className="h-3.5 w-3.5 text-[#9aa0ad]" />
-                <span>新增课题</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Step 2: 开始专注 / 导师提示词 (Contains THE ONE Primary CTA in Viewport Header) */}
-          <div className="flex flex-col justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#f2f3f5]">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/[0.08] font-mono text-[11px] font-semibold text-[#e5b15c]">
-                    2
-                  </span>
-                  <span>开始专注 / 导师提示词</span>
-                </span>
-                <ArrowRight className="hidden h-3.5 w-3.5 text-[#8e95a2] lg:block" />
-              </div>
-              <p className="mt-2 truncate text-xs text-[#9aa0ad]">
-                45 分钟无打扰实战，搭配严厉导师提示词防偷懒
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onStartFocus('coding', 45)}
-                className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 px-3.5 text-xs font-semibold transition active:scale-[0.98] sm:h-8"
-              >
-                <Play className="h-3 w-3 shrink-0 fill-current" />
-                <span>开始 45m 专注</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleCopyStrictMentorPrompt()}
-                title="复制编程强制输出拷问提示词（脱稿复述 + 踩坑 + 架构追问）粘贴到 Gemini"
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8 ${
-                  copiedMentorPrompt
-                    ? 'border border-[#34d399]/40 bg-[#34d399]/14 text-[#6ee7b7]'
-                    : 'border border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8] hover:bg-[#d99b43]/22'
-                }`}
-              >
-                {copiedMentorPrompt ? (
-                  <Check className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e5b15c]" />
-                )}
-                <span>
-                  {copiedMentorPrompt
-                    ? '已复制拷问提示词'
-                    : '复制 Gemini 拷问提示词'}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Step 3: 标记通关 & 结账入库 */}
-          <div className="flex flex-col justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#f2f3f5]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/[0.08] font-mono text-[11px] font-semibold text-[#e5b15c]">
-                  3
-                </span>
-                <span>标记通关 &amp; 结账入库</span>
-              </div>
-              <p className="mt-2 truncate text-xs text-[#9aa0ad]">
-                点亮课题拿 +40 XP，并将踩坑复盘结账沉淀进知识库
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {activeMilestone && (
-                <button
-                  type="button"
-                  disabled={busyMilestoneId === activeMilestone.id}
-                  onClick={() =>
-                    void handleChangeStatus(activeMilestone, 'done', false)
-                  }
-                  className="btn-secondary inline-flex h-10 items-center gap-1.5 border-[#d99b43]/35 bg-[#d99b43]/12 px-3 text-xs font-medium text-[#f7dca8] transition hover:bg-[#d99b43]/20 active:scale-[0.98] sm:h-8"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#e5b15c]" />
-                  <span>标记通关</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onOpenCheckout('coding')}
-                title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
-                className="btn-secondary inline-flex h-10 items-center justify-center gap-1.5 px-3 text-xs font-medium transition active:scale-[0.98] sm:h-8"
-              >
-                <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#9aa0ad]" />
-                <span>粘贴 JSON 入库并同步</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      </header>
 
       {/* Fetch Error Banner */}
       {fetchError && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f87171]/25 bg-[#f87171]/10 px-4 py-3 text-xs text-[#fca5a5]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/10 px-4 py-3 text-xs text-[#ff9494]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{fetchError}</span>
@@ -828,78 +698,78 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => void fetchRoadmapData()}
-            className="rounded-lg bg-[#f87171]/20 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[#f87171]/30"
+            className="btn-secondary min-h-[40px] px-3 text-xs sm:min-h-0 sm:h-8"
           >
             重试加载
           </button>
         </div>
       )}
 
-      {/* Compact Section View Filter Pills — Only shows counts when > 0 */}
-      {(summary.total > 0 || totalCardsCount > 0) && (
-        <div className="min-w-0">
-          <div className="grid w-full grid-cols-3 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#141518] p-1 sm:inline-flex sm:w-auto">
-            {(
-              [
-                {
-                  key: 'all',
-                  mobileLabel: '全景',
-                  desktopLabel: '全景视图',
-                  icon: Layers,
-                },
-                {
-                  key: 'roadmap',
-                  mobileLabel:
-                    summary.total > 0
-                      ? `路线图 ${summary.done}/${summary.total}`
-                      : '路线图',
-                  desktopLabel:
-                    summary.total > 0
-                      ? `通关路线图 · ${summary.done}/${summary.total}`
-                      : '通关路线图',
-                  icon: Code2,
-                },
-                {
-                  key: 'museum',
-                  mobileLabel:
-                    totalCardsCount > 0 ? `踩坑 ${totalCardsCount}` : '踩坑库',
-                  desktopLabel:
-                    totalCardsCount > 0
-                      ? `踩坑博物馆 · ${totalCardsCount}`
-                      : '踩坑博物馆',
-                  icon: TerminalSquare,
-                },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = sectionView === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setSectionView(item.key)}
-                  className={`inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium tabular-nums transition sm:h-8 sm:px-3 ${
-                    active
-                      ? 'bg-white/[0.09] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-[#9aa0ad] hover:text-[#f2f3f5]'
+      {/* Clean Tactile Segmented View Switcher (Equal 3-col on mobile, zero 375px clipping) */}
+      <div className="min-w-0">
+        <div
+          role="tablist"
+          aria-label="编程工作台视图切换"
+          className="tactile-well grid w-full grid-cols-3 items-center gap-1 rounded-xl p-1 sm:inline-flex sm:w-auto sm:rounded-full"
+        >
+          {(
+            [
+              {
+                key: 'all',
+                mobileLabel: '全景',
+                desktopLabel: '全景视图',
+                icon: Layers,
+              },
+              {
+                key: 'roadmap',
+                mobileLabel: '通关路线图',
+                desktopLabel:
+                  summary.total > 0
+                    ? `通关路线图 · ${summary.done}/${summary.total}`
+                    : '通关路线图',
+                icon: Code2,
+              },
+              {
+                key: 'museum',
+                mobileLabel: '踩坑图鉴',
+                desktopLabel:
+                  totalCardsCount > 0
+                    ? `踩坑图鉴 · ${totalCardsCount}`
+                    : '踩坑图鉴',
+                icon: TerminalSquare,
+              },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = sectionView === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSectionView(item.key)}
+                className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:h-8 sm:rounded-full sm:px-3.5 sm:text-xs ${
+                  active
+                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
+                }`}
+              >
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    active ? 'text-[#2dd4a8]' : 'text-[#98a2be]'
                   }`}
-                >
-                  <Icon
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      active ? 'text-[#e5b15c]' : 'text-[#8e95a2]'
-                    }`}
-                  />
-                  <span className="truncate sm:hidden">{item.mobileLabel}</span>
-                  <span className="hidden sm:inline">{item.desktopLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+                />
+                <span className="sm:hidden">{item.mobileLabel}</span>
+                <span className="hidden sm:inline">{item.desktopLabel}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       {/* ================================================================== */}
-      {/* 2. 可视化通关路线图                                                  */}
+      {/* 2. BESPOKE SERPENTINE RPG QUEST PATH + STAGE LIST                  */}
       {/* ================================================================== */}
       {(sectionView === 'all' || sectionView === 'roadmap') && (
         <RoadmapTimeline
@@ -907,6 +777,7 @@ export function CodingTab({
           loading={initialLoading}
           warning={warning}
           busyMilestoneId={busyMilestoneId}
+          onCycleStatus={handleCycleStatus}
           onChangeStatus={handleChangeStatus}
           onUpdateMilestone={handleUpdateMilestone}
           onReorderMilestones={handleReorderMilestones}
@@ -917,7 +788,7 @@ export function CodingTab({
       )}
 
       {/* ================================================================== */}
-      {/* 3. 我的代码踩坑博物馆                                                */}
+      {/* 3. BUG COLLECTOR GALLERY (踩坑图鉴)                                 */}
       {/* ================================================================== */}
       {(sectionView === 'all' || sectionView === 'museum') && (
         <PitfallMuseum

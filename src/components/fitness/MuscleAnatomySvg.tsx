@@ -1,0 +1,268 @@
+'use client';
+
+import { useId, useMemo, useState } from 'react';
+import {
+  ANATOMY_BACK_OUTLINE,
+  ANATOMY_BACK_PARTS,
+  ANATOMY_FRONT_OUTLINE,
+  ANATOMY_FRONT_PARTS,
+  type AnatomyMuscleSlug,
+} from './anatomy-paths';
+import type { ExerciseMuscleGroup, ExerciseSpec } from './fitness-meta';
+
+const MUSCLE_LABEL_CN: Partial<Record<AnatomyMuscleSlug, string>> = {
+  chest: '胸大肌 · Chest',
+  deltoids: '三角肌 · Deltoids',
+  biceps: '肱二头肌 · Biceps',
+  triceps: '肱三头肌 · Triceps',
+  forearm: '前臂肌群 · Forearm',
+  abs: '腹直肌 · Abs',
+  obliques: '腹斜肌 · Obliques',
+  trapezius: '斜方肌 · Traps',
+  'upper-back': '背阔肌 / 上背 · Lats',
+  'lower-back': '下背竖脊肌 · Lower Back',
+  gluteal: '臀大肌 · Glutes',
+  quadriceps: '股四头肌 · Quads',
+  hamstring: '腘绳肌 · Hamstrings',
+  adductors: '内收肌 · Adductors',
+  calves: '小腿三头肌 · Calves',
+  tibialis: '胫骨前肌 · Tibialis',
+  neck: '颈部 · Neck',
+};
+
+const SLUG_TO_GROUP: Partial<Record<AnatomyMuscleSlug, ExerciseMuscleGroup>> = {
+  chest: 'chest',
+  'upper-back': 'back',
+  'lower-back': 'back',
+  trapezius: 'back',
+  quadriceps: 'legs',
+  hamstring: 'legs',
+  gluteal: 'legs',
+  adductors: 'legs',
+  calves: 'legs',
+  tibialis: 'legs',
+  deltoids: 'shoulders',
+  biceps: 'arms',
+  triceps: 'arms',
+  forearm: 'arms',
+  abs: 'core',
+  obliques: 'core',
+};
+
+function extractSlugsFromText(text: string): AnatomyMuscleSlug[] {
+  const out = new Set<AnatomyMuscleSlug>();
+  if (/胸/.test(text)) out.add('chest');
+  if (/背阔|菱形|大圆|中背|上背|中下斜方/.test(text)) out.add('upper-back');
+  if (/竖脊|下背/.test(text)) out.add('lower-back');
+  if (/斜方/.test(text)) out.add('trapezius');
+  if (/三角|肩/.test(text)) out.add('deltoids');
+  if (/肱二头|肱肌|二头/.test(text)) out.add('biceps');
+  if (/肱三头|三头/.test(text)) out.add('triceps');
+  if (/前臂|肱桡|握力/.test(text)) out.add('forearm');
+  if (/股四头|大腿前/.test(text)) out.add('quadriceps');
+  if (/腘绳|大腿后|后链/.test(text)) out.add('hamstring');
+  if (/臀/.test(text)) out.add('gluteal');
+  if (/内收/.test(text)) out.add('adductors');
+  if (/小腿|腓肠|比目鱼/.test(text)) out.add('calves');
+  if (/腹直|腹横|核心/.test(text)) out.add('abs');
+  if (/腹斜|侧腹|前锯/.test(text)) out.add('obliques');
+  return Array.from(out);
+}
+
+function fallbackPrimaryByGroup(group?: ExerciseMuscleGroup): AnatomyMuscleSlug[] {
+  switch (group) {
+    case 'chest':
+      return ['chest'];
+    case 'back':
+      return ['upper-back', 'trapezius'];
+    case 'legs':
+      return ['quadriceps', 'gluteal'];
+    case 'shoulders':
+      return ['deltoids'];
+    case 'arms':
+      return ['biceps', 'triceps'];
+    case 'core':
+      return ['abs', 'obliques'];
+    default:
+      return ['chest'];
+  }
+}
+
+export function resolveExerciseAnatomySlugs(
+  spec: ExerciseSpec | null,
+  fallbackGroup?: ExerciseMuscleGroup,
+): {
+  primary: Set<AnatomyMuscleSlug>;
+  secondary: Set<AnatomyMuscleSlug>;
+} {
+  if (!spec) {
+    return {
+      primary: new Set(fallbackPrimaryByGroup(fallbackGroup)),
+      secondary: new Set(),
+    };
+  }
+
+  const primaryList = extractSlugsFromText(spec.primaryMuscle);
+  const primary = new Set<AnatomyMuscleSlug>(
+    primaryList.length > 0 ? primaryList : fallbackPrimaryByGroup(spec.muscleGroup),
+  );
+  const secondary = new Set<AnatomyMuscleSlug>();
+  for (const slug of extractSlugsFromText(spec.secondaryMuscles)) {
+    if (!primary.has(slug)) {
+      secondary.add(slug);
+    }
+  }
+  return { primary, secondary };
+}
+
+interface MuscleAnatomySvgProps {
+  exerciseSpec: ExerciseSpec | null;
+  fallbackGroup?: ExerciseMuscleGroup;
+  onSelectMuscleGroup?: (group: ExerciseMuscleGroup) => void;
+}
+
+export function MuscleAnatomySvg({
+  exerciseSpec,
+  fallbackGroup,
+  onSelectMuscleGroup,
+}: MuscleAnatomySvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const priGradId = `muscle-pri-${uid}`;
+  const secGradId = `muscle-sec-${uid}`;
+
+  const [hoveredSlug, setHoveredSlug] = useState<AnatomyMuscleSlug | null>(null);
+
+  const { primary, secondary } = useMemo(
+    () => resolveExerciseAnatomySlugs(exerciseSpec, fallbackGroup),
+    [exerciseSpec, fallbackGroup],
+  );
+
+  const getPathStyle = (slug: AnatomyMuscleSlug, kind: 'base' | 'face' | 'hair') => {
+    if (kind === 'face') {
+      return { fill: '#222638', stroke: 'none', opacity: 1 };
+    }
+    if (kind === 'hair') {
+      return { fill: '#2a2f44', stroke: 'none', opacity: 1 };
+    }
+    if (primary.has(slug)) {
+      return {
+        fill: `url(#${priGradId})`,
+        stroke: 'rgba(255, 224, 224, 0.28)',
+        opacity: 1,
+      };
+    }
+    if (secondary.has(slug)) {
+      return {
+        fill: `url(#${secGradId})`,
+        stroke: 'rgba(255, 236, 185, 0.22)',
+        opacity: 0.88,
+      };
+    }
+    if (hoveredSlug === slug) {
+      return {
+        fill: '#414968',
+        stroke: 'rgba(255, 255, 255, 0.16)',
+        opacity: 1,
+      };
+    }
+    return {
+      fill: '#2c3248',
+      stroke: 'rgba(255, 255, 255, 0.06)',
+      opacity: 1,
+    };
+  };
+
+  const handleMuscleClick = (slug: AnatomyMuscleSlug) => {
+    const group = SLUG_TO_GROUP[slug];
+    if (group && onSelectMuscleGroup) {
+      onSelectMuscleGroup(group);
+    }
+  };
+
+  const renderFigure = (
+    parts: typeof ANATOMY_FRONT_PARTS,
+    outline: string,
+    viewBox: string,
+    label: string,
+  ) => (
+    <div className="flex flex-col items-center gap-1">
+      <span className="font-mono text-[9px] font-semibold tracking-[0.12em] text-[#98a2be]">
+        {label}
+      </span>
+      <svg
+        viewBox={viewBox}
+        className="h-[158px] w-[79px] select-none sm:h-[168px] sm:w-[84px]"
+        aria-label={label === 'FRONT' ? '人体正面肌群解剖图' : '人体背面肌群解剖图'}
+      >
+        <path
+          d={outline}
+          fill="none"
+          stroke="rgba(196, 203, 224, 0.18)"
+          strokeWidth={1.35}
+          vectorEffect="non-scaling-stroke"
+        />
+        {parts.map((group) => {
+          const interactive = group.kind === 'base' && Boolean(SLUG_TO_GROUP[group.slug]);
+          const style = getPathStyle(group.slug, group.kind);
+          return (
+            <g
+              key={`${label}-${group.slug}`}
+              className={interactive ? 'cursor-pointer' : undefined}
+              onMouseEnter={() => {
+                if (group.kind === 'base') setHoveredSlug(group.slug);
+              }}
+              onMouseLeave={() => setHoveredSlug(null)}
+              onClick={() => {
+                if (interactive) handleMuscleClick(group.slug);
+              }}
+            >
+              {group.paths.map((d, idx) => (
+                <path
+                  key={idx}
+                  d={d}
+                  fill={style.fill}
+                  stroke={style.stroke}
+                  strokeWidth={2.2}
+                  opacity={style.opacity}
+                  className="transition-[fill,opacity] duration-200"
+                />
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col items-center justify-between gap-2">
+      {/* Shared SVG gradients for cross-browser (Safari/iOS/Chromium) safety */}
+      <svg
+        width="0"
+        height="0"
+        className="pointer-events-none absolute overflow-hidden"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={priGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ff6b6b" />
+            <stop offset="100%" stopColor="#d2333e" />
+          </linearGradient>
+          <linearGradient id={secGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffc857" />
+            <stop offset="100%" stopColor="#d98e0b" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div className="grid w-full grid-cols-2 items-center gap-1.5">
+        {renderFigure(ANATOMY_FRONT_PARTS, ANATOMY_FRONT_OUTLINE, '42 96 640 1264', 'FRONT')}
+        {renderFigure(ANATOMY_BACK_PARTS, ANATOMY_BACK_OUTLINE, '766 96 640 1264', 'BACK')}
+      </div>
+
+      <div className="w-full truncate rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-1 text-center font-mono text-[10.5px] text-[#aeb6cc]">
+        {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
+      </div>
+    </div>
+  );
+}

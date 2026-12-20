@@ -19,6 +19,7 @@ import type {
   SyncStatus,
 } from '@/types/compound';
 import type { PomodoroState } from '@/components/PomodoroTimer';
+import { CompoundBrandGlyph, FlameStreakSvg } from '@/components/TactileIcons';
 import {
   PILLAR_META,
   getSidebarPillarStatText,
@@ -281,20 +282,20 @@ function resolveSyncRows(params: {
 function getSyncDotClass(tone: SyncIndicatorTone): string {
   switch (tone) {
     case 'online':
-      return 'bg-[#34d399]/85';
+      return 'bg-[#2dd4a8]';
     case 'connected':
-      return 'bg-[#34d399]/75';
+      return 'bg-[#2dd4a8]/80';
     case 'warning':
-      return 'bg-[#e5b15c]';
+      return 'bg-[#ffb627]';
     case 'error':
-      return 'bg-[#f87171]';
+      return 'bg-[#ff5c5c]';
     case 'syncing':
     case 'checking':
-      return 'live-pulse-dot bg-[#d99b43] text-[#d99b43]';
+      return 'live-pulse-dot bg-[#ffb627] text-[#ffb627]';
     case 'unconfigured':
     case 'pending':
     default:
-      return 'bg-[#8e95a2]/45';
+      return 'bg-[#98a2be]/45';
   }
 }
 
@@ -302,16 +303,15 @@ function getSyncTextClass(tone: SyncIndicatorTone): string {
   switch (tone) {
     case 'online':
     case 'connected':
-      return 'text-[#9aa0ad]';
+      return 'text-[#c4cbe0]';
     case 'syncing':
     case 'checking':
-      return 'text-[#e5b15c]';
     case 'warning':
-      return 'text-[#e5b15c]';
+      return 'text-[#ffc44d]';
     case 'error':
-      return 'text-[#fca5a5]';
+      return 'text-[#ff8080]';
     default:
-      return 'text-[#8e95a2]';
+      return 'text-[#98a2be]';
   }
 }
 
@@ -363,12 +363,12 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="主导航侧边栏"
-      className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/[0.07] bg-[#0f1014] transition-[width] duration-200 ease-out lg:flex ${
+      className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/[0.08] bg-[#11131b] transition-[width] duration-200 ease-out lg:flex ${
         collapsed ? 'w-16' : 'w-[244px]'
       }`}
     >
       {/* ================================================================== */}
-      {/* 1. TOP BRAND ROW + COLLAPSE TOGGLE + SOLID MATTE PRIMARY ACTION    */}
+      {/* 1. TOP BRAND ROW + COLLAPSE TOGGLE + TACTILE CORAL KEYCAP CTA      */}
       {/* ================================================================== */}
       {collapsed ? (
         <div className="flex shrink-0 flex-col items-center gap-2 px-2 pb-2.5 pt-4">
@@ -377,22 +377,9 @@ export function DesktopSidebar({
             onClick={() => onSelectTab('today')}
             title="CompoundOS · 返回今日工作台"
             aria-label="CompoundOS · 返回今日工作台"
-            className="flex h-7 w-7 items-center justify-center rounded-[7px] border border-white/[0.16] bg-[#f2f3f5] text-[#0d0e11] shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition hover:bg-white active:scale-95"
+            className="rounded-[10px] transition hover:brightness-110 active:scale-95"
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M8 2.2 13.4 5.3 8 8.4 2.6 5.3 8 2.2Z" />
-              <path d="M2.6 8.3 8 11.4 13.4 8.3" opacity="0.72" />
-              <path d="M2.6 11.1 8 14.2 13.4 11.1" opacity="0.42" />
-            </svg>
+            <CompoundBrandGlyph className="h-8 w-8" />
           </button>
 
           <button
@@ -401,7 +388,7 @@ export function DesktopSidebar({
             aria-label="展开侧边栏"
             aria-expanded={false}
             title="展开侧边栏"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
@@ -411,9 +398,9 @@ export function DesktopSidebar({
             onClick={onOpenCheckout}
             aria-label="结账 / 快记 (⌘K)"
             title="结账 / 快记 (⌘K)"
-            className="btn-primary mt-0.5 flex h-9 w-9 items-center justify-center rounded-[8px] transition active:scale-95"
+            className="btn-primary mt-0.5 flex h-9 w-9 items-center justify-center rounded-[11px] text-white"
           >
-            <Plus className="h-4 w-4 stroke-[2.4]" />
+            <Plus className="h-4 w-4 stroke-[2.5] text-white" />
           </button>
         </div>
       ) : (
@@ -424,27 +411,10 @@ export function DesktopSidebar({
               type="button"
               onClick={() => onSelectTab('today')}
               title="返回今日工作台"
-              className="flex min-w-0 items-center gap-2.5 rounded-md text-left transition hover:opacity-95"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg text-left transition hover:opacity-95"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-white/[0.16] bg-[#f2f3f5] text-[#0d0e11] shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.85"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M8 2.2 13.4 5.3 8 8.4 2.6 5.3 8 2.2Z" />
-                  <path d="M2.6 8.3 8 11.4 13.4 8.3" opacity="0.72" />
-                  <path d="M2.6 11.1 8 14.2 13.4 11.1" opacity="0.42" />
-                </svg>
-              </span>
-              <span className="truncate text-[14px] font-semibold tracking-[-0.02em] text-[#f2f3f5]">
+              <CompoundBrandGlyph className="h-7 w-7" />
+              <span className="truncate text-[15px] font-bold tracking-[-0.02em] text-[#f7f8fc]">
                 CompoundOS
               </span>
             </button>
@@ -455,27 +425,27 @@ export function DesktopSidebar({
               aria-label="收起侧边栏"
               aria-expanded={true}
               title="收起为图标轨"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
           </div>
 
-          {/* Single Solid Matte Off-White Primary Button (+ 结账 / 快记 ⌘K) */}
+          {/* Juicy Coral 3D-Lip Primary Keycap (+ 结账 / 快记 ⌘K) */}
           <div className="px-3 pb-3 pt-0.5">
             <button
               type="button"
               onClick={onOpenCheckout}
               title="打开结账与快记弹窗 (⌘K)"
-              className="btn-primary flex h-9 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 transition active:scale-[0.985]"
+              className="btn-primary flex h-10 w-full items-center justify-between gap-2 rounded-[11px] px-3 text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
-                <Plus className="h-3.5 w-3.5 shrink-0 stroke-[2.4] text-[#0d0e11]" />
-                <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-[#0d0e11]">
+                <Plus className="h-4 w-4 shrink-0 stroke-[2.5] text-white" />
+                <span className="truncate text-[13px] font-bold tracking-[-0.01em] text-white">
                   结账 / 快记
                 </span>
               </span>
-              <kbd className="shrink-0 rounded-[5px] border border-black/[0.12] bg-black/[0.06] px-1.5 py-[3px] font-mono text-[10px] font-medium leading-none text-[#343842]">
+              <kbd className="shrink-0 rounded-[6px] border border-white/25 bg-black/20 px-1.5 py-[3px] font-mono text-[10px] font-semibold leading-none text-white/95">
                 ⌘K
               </kbd>
             </button>
@@ -484,14 +454,14 @@ export function DesktopSidebar({
       )}
 
       {/* ================================================================== */}
-      {/* SCROLLABLE MIDDLE RAIL: PRIMARY NAV + 当前进行中 + SYNC            */}
+      {/* SCROLLABLE MIDDLE RAIL: PRIMARY NAV + 当前进行中 + 同步通道        */}
       {/* ================================================================== */}
       <div
         className={`flex-1 overflow-y-auto ${collapsed ? 'px-2 py-1' : 'px-3 py-1'}`}
       >
-        {/* 2. PRIMARY NAVIGATION (Minimal 5 Items) */}
+        {/* 2. PRIMARY NAVIGATION (5 Tactile Capsules) */}
         <nav aria-label="核心工作区导航">
-          <div className={collapsed ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}>
+          <div className={collapsed ? 'flex flex-col items-center gap-1' : 'space-y-1'}>
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -524,17 +494,26 @@ export function DesktopSidebar({
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={collapsedTooltip}
                     title={collapsedTooltip}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
                       isActive
-                        ? 'bg-white/[0.08] text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                        : 'text-[#9aa0ad] hover:bg-white/[0.04] hover:text-[#f2f3f5]'
+                        ? 'border border-white/[0.1] border-b-2 border-b-black/50 bg-[#1d202e] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'border border-transparent text-[#98a2be] hover:bg-white/[0.045] hover:text-[#f7f8fc]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" strokeWidth={isActive ? 2 : 1.75} />
+                    <Icon
+                      className={`h-4 w-4 ${
+                        isActive
+                          ? pillarMeta
+                            ? pillarMeta.accentText
+                            : 'text-[#ffb627]'
+                          : ''
+                      }`}
+                      strokeWidth={isActive ? 2.1 : 1.75}
+                    />
                     {(item.id === 'today' ? isPerfect : isCompleted) && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#34d399]"
+                        className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#2dd4a8]"
                       />
                     )}
                   </button>
@@ -547,27 +526,29 @@ export function DesktopSidebar({
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-[7px] text-left text-[13px] transition-colors ${
+                  className={`group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-[8px] text-left text-[13px] transition-colors ${
                     isActive
-                      ? 'bg-white/[0.07] font-medium text-[#f2f3f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
-                      : 'text-[#9aa0ad] hover:bg-white/[0.035] hover:text-[#f2f3f5]'
+                      ? 'border border-white/[0.1] border-b-2 border-b-black/50 bg-[#1d202e] font-semibold text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'border border-transparent border-b-2 border-b-transparent font-medium text-[#c4cbe0] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Icon
                       className={`h-4 w-4 shrink-0 transition-colors ${
                         isActive
-                          ? 'text-[#f2f3f5]'
-                          : 'text-[#8e95a2] group-hover:text-[#bcc2ce]'
+                          ? pillarMeta
+                            ? pillarMeta.accentText
+                            : 'text-[#ffb627]'
+                          : 'text-[#98a2be] group-hover:text-[#f7f8fc]'
                       }`}
-                      strokeWidth={isActive ? 2 : 1.75}
+                      strokeWidth={isActive ? 2.1 : 1.75}
                     />
                     <span className="truncate">{item.label}</span>
                     {pillarMeta && (
                       <span
                         aria-hidden="true"
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillarMeta.dotColor} ${
-                          isActive ? 'opacity-100' : 'opacity-65'
+                          isActive ? 'opacity-100' : 'opacity-70'
                         }`}
                       />
                     )}
@@ -576,12 +557,12 @@ export function DesktopSidebar({
                   {item.id === 'today' ? (
                     <span
                       title={`4 大支柱达成 ${clampedProgress}%`}
-                      className={`shrink-0 font-mono text-[11px] font-medium tabular-nums ${
+                      className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${
                         isPerfect
-                          ? 'text-[#34d399]'
+                          ? 'text-[#3de0b6]'
                           : isActive
-                            ? 'text-[#e5b15c]'
-                            : 'text-[#8e95a2]'
+                            ? 'text-[#ffc44d]'
+                            : 'text-[#98a2be]'
                       }`}
                     >
                       {clampedProgress}%
@@ -589,13 +570,13 @@ export function DesktopSidebar({
                   ) : isCompleted && sidebarStat ? (
                     <span
                       title={`今日已达标 · ${sidebarStat}`}
-                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-[#9aa0ad]"
+                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-[#3de0b6]"
                     >
-                      <Check className="h-3 w-3 shrink-0 stroke-[2.4] text-[#34d399]" />
+                      <Check className="h-3 w-3 shrink-0 stroke-[2.6] text-[#2dd4a8]" />
                       <span>{sidebarStat}</span>
                     </span>
                   ) : sidebarStat ? (
-                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#8e95a2]">
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#98a2be]">
                       {sidebarStat}
                     </span>
                   ) : null}
@@ -607,7 +588,7 @@ export function DesktopSidebar({
 
         {/* 3. MIDDLE CONTEXT ZONE: 「当前进行中」 */}
         {collapsed ? (
-          <div className="mt-3 flex flex-col items-center border-t border-white/[0.06] pt-3">
+          <div className="mt-3 flex flex-col items-center border-t border-white/[0.07] pt-3">
             <button
               type="button"
               onClick={onOpenBlindBox}
@@ -621,13 +602,13 @@ export function DesktopSidebar({
                   ? `旧知盲盒 · ${context.reviews.dueCount} 张待复习（点击进入复习）`
                   : '旧知盲盒 · 点击查看复习队列'
               }
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-[#9aa0ad] transition-colors hover:bg-white/[0.04] hover:text-[#f2f3f5]"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl text-[#98a2be] transition-colors hover:bg-white/[0.05] hover:text-[#f7f8fc]"
             >
               <Brain className="h-4 w-4" strokeWidth={1.75} />
               {context.reviews.dueCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#e5b15c] ring-2 ring-[#0f1014]"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ffb627] ring-2 ring-[#11131b]"
                 />
               )}
             </button>
@@ -635,9 +616,9 @@ export function DesktopSidebar({
         ) : (
           <section
             aria-label="当前进行中"
-            className="mt-4 border-t border-white/[0.06] pt-3"
+            className="mt-4 border-t border-white/[0.07] pt-3"
           >
-            <div className="px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.04em] text-[#8e95a2]">
+            <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-[#98a2be]">
               当前进行中
             </div>
 
@@ -651,17 +632,17 @@ export function DesktopSidebar({
                     ? `有 ${context.reviews.dueCount} 张旧知卡片待复习 · 点击打开盲盒`
                     : '查看今日旧知盲盒'
                 }
-                className="group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#1d202e]/70"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <Brain
                     className={`h-3.5 w-3.5 shrink-0 transition-colors ${
                       context.reviews.dueCount > 0
-                        ? 'text-[#e5b15c]'
-                        : 'text-[#8e95a2] group-hover:text-[#bcc2ce]'
+                        ? 'text-[#ffb627]'
+                        : 'text-[#98a2be] group-hover:text-[#f7f8fc]'
                     }`}
                   />
-                  <span className="truncate text-[12px] font-medium text-[#d4d8e1] group-hover:text-[#f2f3f5]">
+                  <span className="truncate text-[12px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                     旧知盲盒
                   </span>
                 </span>
@@ -669,18 +650,18 @@ export function DesktopSidebar({
                 {context.reviews.loading ? (
                   <span
                     aria-hidden="true"
-                    className="h-3.5 w-11 shrink-0 animate-pulse rounded bg-white/[0.06]"
+                    className="h-3.5 w-11 shrink-0 animate-pulse rounded bg-white/[0.07]"
                   />
                 ) : context.reviews.dueCount > 0 ? (
-                  <span className="shrink-0 rounded-md bg-[#d99b43]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-medium leading-none tabular-nums text-[#e5b15c]">
+                  <span className="shrink-0 rounded-md border border-[#ffb627]/30 bg-[#ffb627]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none tabular-nums text-[#ffc44d]">
                     {context.reviews.dueCount} 张待复习
                   </span>
                 ) : context.reviews.configured === false ? (
-                  <span className="shrink-0 text-[11px] text-[#8e95a2]">
+                  <span className="shrink-0 text-[11px] text-[#98a2be]">
                     未接入
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[11px] text-[#8e95a2]">
+                  <span className="shrink-0 text-[11px] text-[#98a2be]">
                     暂无待复习
                   </span>
                 )}
@@ -695,24 +676,24 @@ export function DesktopSidebar({
                     ? `在读书籍：《${context.activeBook.title}》 · 点击前往阅读`
                     : '前往阅读书架添加在读书籍'
                 }
-                className="group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                className="group flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <BookMarked className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#8e95a2] transition-colors group-hover:text-[#38bdf8]" />
+                <BookMarked className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#ffb627]" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[10.5px] leading-tight text-[#8e95a2]">
+                  <span className="block text-[10.5px] leading-tight text-[#98a2be]">
                     在读书籍
                   </span>
                   {context.readingLoading ? (
                     <span
                       aria-hidden="true"
-                      className="mt-1 block h-3.5 w-24 animate-pulse rounded bg-white/[0.06]"
+                      className="mt-1 block h-3.5 w-24 animate-pulse rounded bg-white/[0.07]"
                     />
                   ) : context.activeBook ? (
-                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#d4d8e1] group-hover:text-[#f2f3f5]">
+                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                       《{context.activeBook.title}》
                     </span>
                   ) : (
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#8e95a2] group-hover:text-[#bcc2ce]">
+                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#98a2be] group-hover:text-[#c4cbe0]">
                       添加在读书籍
                     </span>
                   )}
@@ -728,14 +709,14 @@ export function DesktopSidebar({
                     ? `编程下一课：${context.nextMilestone.title}（${context.nextMilestone.phase}）· 点击前往编程`
                     : '前往编程工作台查看学习路线'
                 }
-                className="group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                className="group flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <Compass className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#8e95a2] transition-colors group-hover:text-[#a78bfa]" />
+                <Compass className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#a78bfa]" />
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-1.5 text-[10.5px] leading-tight text-[#8e95a2]">
+                  <span className="flex items-center justify-between gap-1.5 text-[10.5px] leading-tight text-[#98a2be]">
                     <span>编程下一课</span>
                     {context.nextMilestone?.status === 'in_progress' && (
-                      <span className="text-[10px] font-medium text-[#e5b15c]">
+                      <span className="text-[10px] font-semibold text-[#ffc44d]">
                         进行中
                       </span>
                     )}
@@ -743,18 +724,18 @@ export function DesktopSidebar({
                   {context.codingLoading ? (
                     <span
                       aria-hidden="true"
-                      className="mt-1 block h-3.5 w-28 animate-pulse rounded bg-white/[0.06]"
+                      className="mt-1 block h-3.5 w-28 animate-pulse rounded bg-white/[0.07]"
                     />
                   ) : context.nextMilestone ? (
-                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#d4d8e1] group-hover:text-[#f2f3f5]">
+                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                       {context.nextMilestone.title}
                     </span>
                   ) : context.allMilestonesDone ? (
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#6ee7b7]">
+                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#3de0b6]">
                       全部路线已通关
                     </span>
                   ) : (
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#8e95a2] group-hover:text-[#bcc2ce]">
+                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#98a2be] group-hover:text-[#c4cbe0]">
                       规划编程路线
                     </span>
                   )}
@@ -764,30 +745,30 @@ export function DesktopSidebar({
           </section>
         )}
 
-        {/* 4. KNOWLEDGE BASE SYNC STRIP: SYNC (Voxwell ENGINES Section) */}
+        {/* 4. KNOWLEDGE BASE SYNC STRIP */}
         {!collapsed && (
           <section
             aria-label="知识库同步状态"
-            className="mt-4 border-t border-white/[0.06] pt-3"
+            className="mt-4 border-t border-white/[0.07] pt-3"
           >
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-1">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8e95a2]">
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#98a2be]">
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
                     syncIsActive
-                      ? 'live-pulse-dot bg-[#d99b43] text-[#d99b43]'
+                      ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
                       : syncHasError
-                        ? 'bg-[#f87171]'
+                        ? 'bg-[#ff5c5c]'
                         : syncHasOnline
-                          ? 'bg-[#34d399]/80'
-                          : 'bg-[#8e95a2]/45'
+                          ? 'bg-[#2dd4a8]'
+                          : 'bg-[#98a2be]/45'
                   }`}
                 />
-                <span>SYNC</span>
+                <span>同步通道</span>
               </span>
               {syncIsActive && (
-                <span className="font-mono text-[10px] font-medium text-[#e5b15c]">
+                <span className="font-mono text-[10px] font-semibold text-[#ffc44d]">
                   {syncing ? '同步中' : '检测中'}
                 </span>
               )}
@@ -800,9 +781,9 @@ export function DesktopSidebar({
                   type="button"
                   onClick={onOpenSettings}
                   title={row.tooltip}
-                  className="group flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.035]"
+                  className="group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#1d202e]/70"
                 >
-                  <span className="truncate text-[11.5px] font-medium text-[#bcc2ce] group-hover:text-[#f2f3f5]">
+                  <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                     {row.name}
                   </span>
                   <span
@@ -826,9 +807,9 @@ export function DesktopSidebar({
       </div>
 
       {/* ================================================================== */}
-      {/* 5. EMBEDDED MINI FOCUS PLAYER (Docked Near Bottom)                 */}
+      {/* 5. EMBEDDED TACTILE FOCUS PLAYER (Docked Near Bottom)              */}
       {/* ================================================================== */}
-      <div className="shrink-0 border-t border-white/[0.06]">
+      <div className="shrink-0 border-t border-white/[0.07]">
         <SidebarFocusPlayer
           state={pomodoroState}
           collapsed={collapsed}
@@ -839,14 +820,14 @@ export function DesktopSidebar({
       </div>
 
       {/* ================================================================== */}
-      {/* 6. MINIMAL FOOTER BAR (Tiny XP Ring + Level/XP + Settings Icon)    */}
+      {/* 6. FOOTER BAR (XP Ring + Level/XP + Mango Flame Streak + Settings) */}
       {/* ================================================================== */}
       {collapsed ? (
-        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/[0.07] px-2 py-2.5">
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/[0.08] px-2 py-2.5">
           <div
             title={xpTooltip}
             aria-label={xpTooltip}
-            className="relative flex h-6 w-6 items-center justify-center"
+            className="relative flex h-7 w-7 items-center justify-center"
           >
             <svg
               viewBox="0 0 20 20"
@@ -858,24 +839,34 @@ export function DesktopSidebar({
                 cy="10"
                 r={xpRingRadius}
                 fill="none"
-                stroke="rgba(255,255,255,0.11)"
-                strokeWidth="2.1"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="2.2"
               />
               <circle
                 cx="10"
                 cy="10"
                 r={xpRingRadius}
                 fill="none"
-                stroke="#e5b15c"
-                strokeWidth="2.1"
+                stroke="#ffb627"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeDasharray={xpRingCircumference}
                 strokeDashoffset={xpRingOffset}
                 className="transition-[stroke-dashoffset] duration-500 ease-out"
               />
             </svg>
-            <span className="absolute font-mono text-[8.5px] font-semibold leading-none tabular-nums text-[#f2f3f5]">
+            <span className="absolute font-mono text-[8.5px] font-bold leading-none tabular-nums text-[#f7f8fc]">
               {dashboard.stats.level}
+            </span>
+          </div>
+
+          <div
+            title={`当前连胜 ${dashboard.stats.current_streak} 天`}
+            className="inline-flex items-center gap-0.5 rounded-md border border-[#ffb627]/22 bg-[#ffb627]/10 px-1.5 py-0.5"
+          >
+            <FlameStreakSvg className="h-3 w-3" />
+            <span className="font-mono text-[10px] font-bold leading-none tabular-nums text-[#ffb627]">
+              {dashboard.stats.current_streak}
             </span>
           </div>
 
@@ -884,24 +875,24 @@ export function DesktopSidebar({
             onClick={onOpenSettings}
             aria-label="打开工作台设置与同步状态"
             title="工作台设置与同步状态"
-            className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
+            className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
           >
             <Settings className="h-3.5 w-3.5" />
             {syncIsActive ? (
               <span
                 aria-hidden="true"
-                className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d99b43] text-[#d99b43]"
+                className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
               />
             ) : syncHasError ? (
               <span
                 aria-hidden="true"
-                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#f87171]"
+                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff5c5c]"
               />
             ) : null}
           </button>
         </div>
       ) : (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-3 py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2.5">
           <div
             title={xpTooltip}
             className="flex min-w-0 items-center gap-2"
@@ -916,16 +907,16 @@ export function DesktopSidebar({
                   cy="10"
                   r={xpRingRadius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.11)"
-                  strokeWidth="2.2"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="2.3"
                 />
                 <circle
                   cx="10"
                   cy="10"
                   r={xpRingRadius}
                   fill="none"
-                  stroke="#e5b15c"
-                  strokeWidth="2.2"
+                  stroke="#ffb627"
+                  strokeWidth="2.3"
                   strokeLinecap="round"
                   strokeDasharray={xpRingCircumference}
                   strokeDashoffset={xpRingOffset}
@@ -934,35 +925,47 @@ export function DesktopSidebar({
               </svg>
             </span>
 
-            <span className="truncate font-mono text-[11.5px] font-medium tabular-nums text-[#e6e8ec]">
+            <span className="truncate font-mono text-[11.5px] font-semibold tabular-nums text-[#f7f8fc]">
               Lv.{dashboard.stats.level}
               <span className="mx-1 text-white/25">·</span>
-              <span className="text-[#9aa0ad]">
-                {dashboard.stats.total_xp.toLocaleString()} XP
+              <span className="font-medium text-[#98a2be]">
+                {dashboard.stats.total_xp.toLocaleString()}
               </span>
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="打开工作台设置与同步状态"
-            title="工作台设置与同步状态"
-            className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#8e95a2] transition-colors hover:bg-white/[0.06] hover:text-[#f2f3f5]"
-          >
-            <Settings className="h-3.5 w-3.5" />
-            {syncIsActive ? (
-              <span
-                aria-hidden="true"
-                className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d99b43] text-[#d99b43]"
-              />
-            ) : syncHasError ? (
-              <span
-                aria-hidden="true"
-                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#f87171]"
-              />
-            ) : null}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              title={`当前连胜 ${dashboard.stats.current_streak} 天 · 护盾 ${dashboard.stats.shield_remaining} 枚`}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/24 bg-[#ffb627]/12 px-1.5 py-1"
+            >
+              <FlameStreakSvg className="h-3.5 w-3.5" />
+              <span className="font-mono text-[11px] font-bold leading-none tabular-nums text-[#ffb627]">
+                {dashboard.stats.current_streak}
+              </span>
+            </span>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="打开工作台设置与同步状态"
+              title="工作台设置与同步状态"
+              className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              {syncIsActive ? (
+                <span
+                  aria-hidden="true"
+                  className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
+                />
+              ) : syncHasError ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff5c5c]"
+                />
+              ) : null}
+            </button>
+          </div>
         </div>
       )}
     </aside>
