@@ -57,6 +57,7 @@ import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
+import { initPushOnLoad } from '@/lib/push-client';
 import type { CheckoutTab } from './CheckoutModal';
 import { MotivationPanel } from './MotivationPanel';
 import { ReviewBlindBox } from './ReviewBlindBox';
@@ -492,6 +493,11 @@ export function AppShell() {
     preferredSplitScheme: workbenchPrefs.fitness_default_scheme,
     onUnauthorized: handleUnauthorized,
   });
+
+  useEffect(() => {
+    // If background push was enabled on this device, make sure /sw.js stays registered.
+    initPushOnLoad();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

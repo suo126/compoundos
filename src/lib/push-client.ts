@@ -1,0 +1,640 @@
+'use client';
+
+import type {
+  ApiErrorResponse,
+  PushConfigResponse,
+  PushScheduleRequest,
+  PushSubscriptionPayload,
+} from '@/types/compound';
+
+// ============================================================================
+// iOS PWA Web Push — client helper (Service Worker + PushManager + scheduling)
+// ============================================================================
+
+export const PUSH_TAG_POMODORO = 'pomodoro';
+export const PUSH_TAG_FITNESS_REST = 'fitness-rest';
+
+const PUSH_ENABLED_FLAG_KEY = 'compoundos_push_enabled_v1';
+const POMODORO_STORAGE_KEY = 'compoundos_pomodoro_v1';
+const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
+const MIN_SCHEDULE_LEAD_MS = 1500;
+
+const PILLAR_LABELS: Record<string, string> = {
+  english: '英语',
+  coding: '编程',
+  reading: '阅读',
+  fitness: '健身',
+  thinking: '思考',
+};
+
+export interface PushCapabilities {
+  secureContext: boolean;
+  serviceWorker: boolean;
+  pushManager: boolean;
+  notification: boolean;
+  standalone: boolean;
+  ios: boolean;
+  supported: boolean;
+  /** iOS Safari 标签页内（未添加到主屏幕）无法订阅 Web Push */
+  installRequired: boolean;
+  reason: string | null;
+}
+
+export type PushPermissionState = 'default' | 'granted' | 'denied' | 'unsupported';
+
+export interface PushInspection {
+  capabilities: PushCapabilities;
+  permission: PushPermissionState;
+  subscribed: boolean;
+  endpointTail: string | null;
+}
+
+export type PushActionResult =
+  | { ok: true; message: string }
+  | { ok: false; error: string };
+
+function getLocalFlag(): boolean {
+  try {
+    return window.localStorage.getItem(PUSH_ENABLED_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setLocalFlag(enabled: boolean): void {
+  try {
+    if (enabled) window.localStorage.setItem(PUSH_ENABLED_FLAG_KEY, '1');
+    else window.localStorage.removeItem(PUSH_ENABLED_FLAG_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const mediaMatch = window.matchMedia('(display-mode: standalone)').matches;
+    const navigatorStandalone = Boolean(
+      (navigator as Navigator & { standalone?: boolean }).standalone,
+    );
+    return mediaMatch || navigatorStandalone;
+  } catch {
+    return false;
+  }
+}
+
+export function getPushCapabilities(): PushCapabilities {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return {
+      secureContext: false,
+      serviceWorker: false,
+      pushManager: false,
+      notification: false,
+      standalone: false,
+      ios: false,
+      supported: false,
+      installRequired: false,
+      reason: 'SSR',
+    };
+  }
+
+  const secureContext = window.isSecureContext !== false;
+  const serviceWorker = 'serviceWorker' in navigator;
+  const pushManager = 'PushManager' in window;
+  const notification = 'Notification' in window;
+  const standalone = isStandaloneDisplay();
+  const ios = isIOSDevice();
+  const supported = secureContext && serviceWorker && pushManager && notification;
+  const installRequired = supported && ios && !standalone;
+
+  let reason: string | null = null;
+  if (!secureContext) {
+    reason = '需要 HTTPS 安全上下文';
+  } else if (!serviceWorker || !pushManager || !notification) {
+    reason = ios
+      ? '当前 iOS Safari 不支持 Web Push（需 iOS 16.4+，并从主屏幕图标打开）'
+      : '当前浏览器不支持 Service Worker / PushManager / Notification';
+  } else if (installRequired) {
+    reason = 'iPhone 需先添加到主屏幕并从主屏幕图标打开';
+  }
+
+  return {
+    secureContext,
+    serviceWorker,
+    pushManager,
+    notification,
+    standalone,
+    ios,
+    supported,
+    installRequired,
+    reason,
+  };
+}
+
+export function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
+  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const buffer = new ArrayBuffer(raw.length);
+  const output = new Uint8Array(buffer);
+  for (let i = 0; i < raw.length; i += 1) {
+    output[i] = raw.charCodeAt(i);
+  }
+  return output;
+}
+
+function keyToBase64Url(buffer: ArrayBuffer | null): string | undefined {
+  if (!buffer) return undefined;
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function serializeSubscription(
+  subscription: PushSubscription,
+): PushSubscriptionPayload | null {
+  let json: PushSubscriptionJSON | null = null;
+  try {
+    json = typeof subscription.toJSON === 'function' ? subscription.toJSON() : null;
+  } catch {
+    json = null;
+  }
+  const endpoint = json?.endpoint ?? subscription.endpoint;
+  const p256dh =
+    json?.keys?.p256dh ??
+    keyToBase64Url(
+      typeof subscription.getKey === 'function'
+        ? subscription.getKey('p256dh')
+        : null,
+    );
+  const auth =
+    json?.keys?.auth ??
+    keyToBase64Url(
+      typeof subscription.getKey === 'function' ? subscription.getKey('auth') : null,
+    );
+  if (!endpoint || !p256dh || !auth) return null;
+  return { endpoint, keys: { p256dh, auth } };
+}
+
+function requestNotificationPermission(): Promise<NotificationPermission> {
+  return new Promise((resolve, reject) => {
+    try {
+      const maybePromise = Notification.requestPermission((result) => {
+        resolve(result);
+      });
+      if (
+        maybePromise &&
+        typeof (maybePromise as Promise<NotificationPermission>).then === 'function'
+      ) {
+        (maybePromise as Promise<NotificationPermission>).then(resolve, reject);
+      }
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+export async function fetchPushConfig(): Promise<
+  PushConfigResponse | ApiErrorResponse | null
+> {
+  try {
+    const res = await fetch('/api/push/config', { cache: 'no-store' });
+    const data = (await res.json().catch(() => null)) as
+      | PushConfigResponse
+      | ApiErrorResponse
+      | null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function getServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+  try {
+    const existing = await navigator.serviceWorker.getRegistration('/');
+    if (existing) return existing;
+    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  } catch {
+    return null;
+  }
+}
+
+export async function inspectPushStatus(): Promise<PushInspection> {
+  const capabilities = getPushCapabilities();
+  let permission: PushPermissionState = 'unsupported';
+  if (capabilities.notification) {
+    permission = Notification.permission as PushPermissionState;
+  }
+
+  let subscribed = false;
+  let endpointTail: string | null = null;
+
+  if (capabilities.serviceWorker) {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = registration
+        ? await registration.pushManager.getSubscription()
+        : null;
+      if (subscription) {
+        subscribed = true;
+        endpointTail = subscription.endpoint.slice(-8);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return { capabilities, permission, subscribed, endpointTail };
+}
+
+export function isPushSchedulingActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (!getLocalFlag()) return false;
+  if (typeof Notification === 'undefined') return false;
+  return Notification.permission === 'granted';
+}
+
+/**
+ * Ask permission + subscribe + persist subscription on the server.
+ * MUST be invoked directly from a user click (iOS requires a user gesture).
+ */
+export async function enableBackgroundPush(): Promise<PushActionResult> {
+  const caps = getPushCapabilities();
+  if (!caps.supported) {
+    return { ok: false, error: caps.reason ?? '当前环境不支持 Web Push' };
+  }
+  if (caps.installRequired) {
+    return {
+      ok: false,
+      error:
+        '请先在 Safari 点「分享 → 添加到主屏幕」，再从主屏幕图标打开 CompoundOS 后开启（iOS 16.4+）。',
+    };
+  }
+
+  // Fire permission prompt synchronously in the click gesture; parallelize SW + config fetches.
+  let permissionPromise: Promise<NotificationPermission>;
+  try {
+    permissionPromise = requestNotificationPermission();
+  } catch {
+    return { ok: false, error: '无法发起通知权限请求' };
+  }
+  const swPromise = getServiceWorkerRegistration();
+  const configPromise = fetchPushConfig();
+
+  let permission: NotificationPermission;
+  try {
+    permission = await permissionPromise;
+  } catch {
+    return { ok: false, error: '通知权限请求被浏览器拒绝' };
+  }
+
+  if (permission !== 'granted') {
+    return {
+      ok: false,
+      error:
+        permission === 'denied'
+          ? '通知权限已被拒绝：请到 iPhone「设置 → 通知 → CompoundOS」手动允许后再试。'
+          : '未授予通知权限，无法开启后台推送。',
+    };
+  }
+
+  const [registration, config] = await Promise.all([swPromise, configPromise]);
+  if (!registration) {
+    return {
+      ok: false,
+      error: 'Service Worker 注册失败，请刷新页面或确认当前为 HTTPS 环境。',
+    };
+  }
+
+  const configData = config as (PushConfigResponse | ApiErrorResponse) | null;
+  if (!configData) {
+    return { ok: false, error: '无法连接服务器读取推送配置' };
+  }
+  if (!configData.ok) {
+    return { ok: false, error: configData.error || '读取推送配置失败' };
+  }
+  if (!configData.enabled || !configData.publicKey) {
+    return {
+      ok: false,
+      error:
+        '服务端尚未配置 VAPID 公钥或推送调度器（VAPID_PUBLIC_KEY / PUSH_SCHEDULER_URL / PUSH_SCHEDULER_TOKEN）。',
+    };
+  }
+
+  const applicationServerKey = urlBase64ToUint8Array(configData.publicKey);
+  if (applicationServerKey.length !== 65 || applicationServerKey[0] !== 0x04) {
+    return { ok: false, error: '服务端 VAPID 公钥格式无效（需为 65 字节未压缩 P-256 公钥）' };
+  }
+
+  let subscription: PushSubscription | null = null;
+  try {
+    subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey,
+      });
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: `创建推送订阅失败：${err instanceof Error ? err.message : '未知错误'}`,
+    };
+  }
+
+  const payload = serializeSubscription(subscription);
+  if (!payload) {
+    return { ok: false, error: '浏览器生成的推送订阅密钥不完整，请重试' };
+  }
+
+  try {
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: payload,
+        user_agent: navigator.userAgent,
+        device_label: caps.ios ? 'iPhone PWA' : 'Browser',
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { ok: true; id: string; count: number }
+      | ApiErrorResponse
+      | null;
+    if (!res.ok || !data || !data.ok) {
+      const message =
+        data && !data.ok && data.error ? data.error : '保存推送订阅失败';
+      return { ok: false, error: message };
+    }
+  } catch {
+    return { ok: false, error: '网络异常，未能把订阅保存到服务器' };
+  }
+
+  setLocalFlag(true);
+  void rescheduleActiveTimersFromStorage();
+  return { ok: true, message: 'iPhone 后台推送提醒已开启' };
+}
+
+export async function disableBackgroundPush(): Promise<PushActionResult> {
+  let endpoint: string | null = null;
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = registration
+        ? await registration.pushManager.getSubscription()
+        : null;
+      if (subscription) {
+        endpoint = subscription.endpoint;
+        try {
+          await fetch(
+            `/api/push/subscribe?endpoint=${encodeURIComponent(subscription.endpoint)}`,
+            { method: 'DELETE', keepalive: true },
+          );
+        } catch {
+          // Best-effort server cleanup; still unsubscribe locally.
+        }
+        try {
+          await subscription.unsubscribe();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  setLocalFlag(false);
+  return {
+    ok: true,
+    message: endpoint ? '后台提醒已取消' : '本地后台提醒标记已清理',
+  };
+}
+
+export async function sendTestBackgroundPush(): Promise<PushActionResult> {
+  try {
+    const res = await fetch('/api/push/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { ok: true; delivered: boolean; status: number }
+      | ApiErrorResponse
+      | null;
+    if (!res.ok || !data || !data.ok) {
+      const message =
+        data && !data.ok && data.error ? data.error : '发送测试推送失败';
+      return { ok: false, error: message };
+    }
+    return { ok: true, message: '测试推送已发出，请确认是否收到系统通知' };
+  } catch {
+    return { ok: false, error: '网络异常，未能发送测试推送' };
+  }
+}
+
+/**
+ * Keep the server's push_subscriptions row in sync while the browser already holds a subscription.
+ */
+export async function syncCurrentSubscriptionToServer(): Promise<boolean> {
+  const caps = getPushCapabilities();
+  if (!caps.supported) return false;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    const subscription = registration
+      ? await registration.pushManager.getSubscription()
+      : null;
+    if (!subscription) return false;
+    const payload = serializeSubscription(subscription);
+    if (!payload) return false;
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: payload,
+        user_agent: navigator.userAgent,
+        device_label: caps.ios ? 'iPhone PWA' : 'Browser',
+      }),
+      keepalive: true,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function buildPomodoroPushNotification(
+  pillar: string,
+  durationMinutes: number,
+): Omit<PushScheduleRequest, 'endAt'> {
+  const label = PILLAR_LABELS[pillar] ?? '专注';
+  const minutes = Math.max(1, Math.round(durationMinutes));
+  return {
+    tag: PUSH_TAG_POMODORO,
+    title: `专注完成 · ${label}`,
+    body: `${minutes} 分钟「${label}」专注已结束，休息一下再继续复利。`,
+    url: '/',
+    ttl: 3600,
+    urgency: 'high',
+  };
+}
+
+export function buildRestPushNotification(
+  seconds: number,
+  exerciseName?: string | null,
+): Omit<PushScheduleRequest, 'endAt'> {
+  const safeSeconds = Math.max(1, Math.round(seconds));
+  const exercise = exerciseName?.trim() ? `「${exerciseName.trim()}」` : '';
+  return {
+    tag: PUSH_TAG_FITNESS_REST,
+    title: '组间休息结束',
+    body: `${exercise}${safeSeconds} 秒组间休息结束，开始下一组。`,
+    url: '/',
+    ttl: 600,
+    urgency: 'high',
+  };
+}
+
+/**
+ * Fire-and-forget: ask the server to schedule a push at endAt (epoch ms).
+ * Silently no-ops when background push has not been enabled on this device.
+ */
+export async function scheduleTimerPush(
+  input: PushScheduleRequest,
+): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (!isPushSchedulingActive()) return false;
+  if (!Number.isFinite(input.endAt) || input.endAt <= Date.now() + 500) {
+    return false;
+  }
+  try {
+    const res = await fetch('/api/push/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      keepalive: true,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fire-and-forget: cancel the pending push for a given tag.
+ */
+export async function cancelTimerPush(tag: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!isPushSchedulingActive()) return;
+  try {
+    await fetch(`/api/push/schedule?tag=${encodeURIComponent(tag)}`, {
+      method: 'DELETE',
+      keepalive: true,
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * After enabling push while a timer is already running, register the active timers from localStorage.
+ */
+export async function rescheduleActiveTimersFromStorage(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!isPushSchedulingActive()) return;
+
+  try {
+    const raw = window.localStorage.getItem(POMODORO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        status?: string;
+        pillar?: string;
+        durationMinutes?: number;
+        endTimestamp?: number;
+      };
+      if (
+        parsed?.status === 'running' &&
+        typeof parsed.endTimestamp === 'number' &&
+        parsed.endTimestamp > Date.now() + MIN_SCHEDULE_LEAD_MS
+      ) {
+        const pillar =
+          typeof parsed.pillar === 'string' && parsed.pillar in PILLAR_LABELS
+            ? parsed.pillar
+            : 'english';
+        const minutes =
+          typeof parsed.durationMinutes === 'number' && parsed.durationMinutes > 0
+            ? parsed.durationMinutes
+            : 25;
+        await scheduleTimerPush({
+          ...buildPomodoroPushNotification(pillar, minutes),
+          endAt: parsed.endTimestamp,
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const raw = window.localStorage.getItem(REST_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        status?: string;
+        totalSeconds?: number;
+        endTimestamp?: number;
+      };
+      if (
+        parsed?.status === 'running' &&
+        typeof parsed.endTimestamp === 'number' &&
+        parsed.endTimestamp > Date.now() + MIN_SCHEDULE_LEAD_MS
+      ) {
+        const seconds =
+          typeof parsed.totalSeconds === 'number' && parsed.totalSeconds > 0
+            ? parsed.totalSeconds
+            : 90;
+        await scheduleTimerPush({
+          ...buildRestPushNotification(seconds),
+          endAt: parsed.endTimestamp,
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Called once on app mount: if push was previously enabled, make sure the SW is registered.
+ */
+export function initPushOnLoad(): void {
+  if (typeof window === 'undefined') return;
+  if (!isPushSchedulingActive()) {
+    if (
+      getLocalFlag() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission !== 'granted'
+    ) {
+      setLocalFlag(false);
+    }
+    return;
+  }
+  if (!('serviceWorker' in navigator)) return;
+  void navigator.serviceWorker
+    .register('/sw.js', { scope: '/' })
+    .catch(() => undefined);
+}

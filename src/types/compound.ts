@@ -1061,3 +1061,74 @@ export interface RecordCompoundActivityResult {
   shieldConsumed: boolean;
   pillarMinutes: Record<DailyCorePillar, number>;
 }
+
+// ============================================================================
+// 16. CompoundOS V3 — iOS PWA Web Push（后台定时推送）契约
+// ============================================================================
+
+export interface PushSubscriptionPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
+export interface PushConfigResponse {
+  ok: true;
+  /** VAPID 公钥 + companion 调度器均已配置 */
+  enabled: boolean;
+  /** 客户端 pushManager.subscribe 所需的 VAPID 公钥（base64url） */
+  publicKey: string | null;
+  vapidConfigured: boolean;
+  schedulerConfigured: boolean;
+}
+
+export interface PushSubscribeRequest {
+  subscription: PushSubscriptionPayload;
+  user_agent?: string;
+  device_label?: string;
+}
+
+export interface PushSubscribeResponse {
+  ok: true;
+  id: string;
+  count: number;
+}
+
+export type PushUrgency = 'very-low' | 'low' | 'normal' | 'high';
+
+export interface PushScheduleRequest {
+  /** 定时任务唯一标签（如 pomodoro / fitness-rest），同 tag 后一次会覆盖前一次 */
+  tag: string;
+  /** 期望触发时间（epoch 毫秒） */
+  endAt: number;
+  title: string;
+  body: string;
+  /** 点击通知后打开的站内路径或 https URL，默认 "/" */
+  url?: string;
+  ttl?: number;
+  urgency?: PushUrgency;
+  subscription_id?: string;
+}
+
+export interface PushScheduleResponse {
+  ok: true;
+  scheduled: boolean;
+  tag: string;
+  endAt: number;
+  fireAt: number;
+  pending?: number;
+}
+
+export interface PushCancelResponse {
+  ok: true;
+  cancelled: number;
+}
+
+export interface PushTestResponse {
+  ok: true;
+  delivered: boolean;
+  /** 推送服务返回的 HTTP 状态码（通常 201） */
+  status: number;
+}

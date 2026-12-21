@@ -15,6 +15,12 @@ import {
   resumeAudioContextIfNeeded,
   triggerTimerVibration,
 } from '@/components/ui-meta';
+import {
+  PUSH_TAG_POMODORO,
+  buildPomodoroPushNotification,
+  cancelTimerPush,
+  scheduleTimerPush,
+} from '@/lib/push-client';
 
 // ============================================================================
 // Persistent Timestamp-Based Pomodoro Store
@@ -387,6 +393,32 @@ export function usePomodoroTimer({
       window.removeEventListener('pageshow', onFocusOrShow);
     };
   }, [hydrated, state.status, state.endTimestamp, settleCompletedSession]);
+
+  // Background Web Push sync: schedule on run/resume, cancel on pause/reset/finish.
+  const prevPushStatusRef = useRef<PomodoroStatus>('idle');
+  useEffect(() => {
+    if (!hydrated) return;
+    const prevStatus = prevPushStatusRef.current;
+    prevPushStatusRef.current = state.status;
+
+    if (state.status === 'running' && state.endTimestamp) {
+      void scheduleTimerPush({
+        ...buildPomodoroPushNotification(state.pillar, state.durationMinutes),
+        endAt: state.endTimestamp,
+      });
+      return;
+    }
+
+    if (prevStatus === 'running' || state.status === 'paused') {
+      void cancelTimerPush(PUSH_TAG_POMODORO);
+    }
+  }, [
+    hydrated,
+    state.status,
+    state.endTimestamp,
+    state.pillar,
+    state.durationMinutes,
+  ]);
 
   const start = useCallback((overridePillar?: Pillar, overrideMinutes?: number) => {
     primeAudioContext();

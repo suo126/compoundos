@@ -17,8 +17,10 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Target,
   Timer,
   Volume2,
@@ -57,6 +59,15 @@ import {
   saveLocalCoreSettingsOverride,
   saveLocalWorkbenchPreferences,
 } from '@/lib/preferences';
+import {
+  disableBackgroundPush,
+  enableBackgroundPush,
+  fetchPushConfig,
+  inspectPushStatus,
+  sendTestBackgroundPush,
+  syncCurrentSubscriptionToServer,
+  type PushInspection,
+} from '@/lib/push-client';
 import {
   CORE_PILLAR_ORDER,
   PILLAR_META,
@@ -269,6 +280,18 @@ export function SettingsModal({
   const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // iOS background Web Push state
+  const [pushInspection, setPushInspection] = useState<PushInspection | null>(null);
+  const [pushServer, setPushServer] = useState<{
+    enabled: boolean;
+    vapidConfigured: boolean;
+    schedulerConfigured: boolean;
+  } | null>(null);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushInfo, setPushInfo] = useState<string | null>(null);
+
   const urlInputRef = useRef<HTMLInputElement | null>(null);
 
   const probeSystemHealth = useCallback(
@@ -381,6 +404,55 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, saving, onClose]);
 
+  const refreshPushStatus = useCallback(
+    async (options?: { clearMessages?: boolean }) => {
+      if (options?.clearMessages) {
+        setPushError(null);
+        setPushInfo(null);
+      }
+      setPushLoading(true);
+      try {
+        const [inspection, config] = await Promise.all([
+          inspectPushStatus(),
+          fetchPushConfig(),
+        ]);
+        setPushInspection(inspection);
+        if (config && config.ok) {
+          setPushServer({
+            enabled: config.enabled,
+            vapidConfigured: config.vapidConfigured,
+            schedulerConfigured: config.schedulerConfigured,
+          });
+        } else {
+          setPushServer({
+            enabled: false,
+            vapidConfigured: false,
+            schedulerConfigured: false,
+          });
+        }
+        if (
+          inspection.capabilities.supported &&
+          inspection.permission === 'granted' &&
+          inspection.subscribed
+        ) {
+          // Best-effort: keep server row in sync with the browser subscription.
+          void syncCurrentSubscriptionToServer();
+        }
+      } finally {
+        setPushLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!open || activeSection !== 'focus') return;
+    const timer = window.setTimeout(() => {
+      void refreshPushStatus({ clearMessages: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, activeSection, refreshPushStatus]);
+
   const clampTargetMinutes = useCallback((raw: string, fallback: number): number => {
     const num = Number(raw);
     if (!raw.trim() || !Number.isFinite(num)) return fallback;
@@ -410,6 +482,104 @@ export function SettingsModal({
     liveTargets.fitness;
 
   if (!open) return null;
+
+  const pushCaps = pushInspection?.capabilities ?? null;
+  const pushSubscribed = Boolean(
+    pushInspection?.subscribed && pushInspection.permission === 'granted',
+  );
+  let pushBadgeLabel = '检测中…';
+  let pushBadgeTone: 'ok' | 'warn' | 'err' | 'muted' = 'muted';
+  let pushHint: string | null = null;
+  if (pushInspection) {
+    if (!pushInspection.capabilities.supported) {
+      pushBadgeLabel = '当前环境不支持';
+      pushBadgeTone = 'warn';
+      pushHint = pushInspection.capabilities.reason ?? '当前浏览器不支持 Web Push';
+    } else if (pushInspection.capabilities.installRequired) {
+      pushBadgeLabel = '需先添加到主屏幕';
+      pushBadgeTone = 'warn';
+      pushHint =
+        'iPhone 请先在 Safari 点「分享 → 添加到主屏幕」，再从主屏幕图标打开 CompoundOS 后开启（iOS 16.4+ 才支持 Web Push）。';
+    } else if (!pushServer?.enabled) {
+      pushBadgeLabel = '服务端未配置';
+      pushBadgeTone = 'warn';
+      pushHint = `服务端推送尚未就绪（VAPID 公钥 ${
+        pushServer?.vapidConfigured ? '✓' : '未配置'
+      } · 调度器 ${
+        pushServer?.schedulerConfigured ? '✓' : '未配置'
+      }）。请先按 workers/push-scheduler/README.md 完成 VAPID 与 companion Worker 配置，并在 Supabase 执行 supabase/migration_v3_push.sql。`;
+    } else if (pushInspection.permission === 'denied') {
+      pushBadgeLabel = '通知权限被拒绝';
+      pushBadgeTone = 'err';
+      pushHint =
+        '通知权限已被拒绝：请到 iPhone「设置 → 通知 → CompoundOS」手动允许，再回来点「开启后台提醒」。';
+    } else if (pushSubscribed) {
+      pushBadgeLabel = '已开启';
+      pushBadgeTone = 'ok';
+    } else {
+      pushBadgeLabel = '未开启';
+      pushBadgeTone = 'muted';
+    }
+  }
+  const pushCanEnable = Boolean(
+    pushCaps?.supported && !pushCaps.installRequired && pushServer?.enabled,
+  );
+
+  async function handleEnableBackgroundPush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushError(null);
+    setPushInfo(null);
+    try {
+      const res = await enableBackgroundPush();
+      if (!res.ok) {
+        setPushError(res.error);
+        return;
+      }
+      setPushInfo(res.message);
+      await refreshPushStatus();
+      onNotify({ message: 'iPhone 后台推送提醒已开启', tone: 'success' });
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleDisableBackgroundPush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushError(null);
+    setPushInfo(null);
+    try {
+      const res = await disableBackgroundPush();
+      if (!res.ok) {
+        setPushError(res.error);
+        return;
+      }
+      setPushInfo(res.message);
+      await refreshPushStatus();
+      onNotify({ message: '后台推送提醒已关闭', tone: 'info' });
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleSendTestBackgroundPush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushError(null);
+    setPushInfo(null);
+    try {
+      const res = await sendTestBackgroundPush();
+      if (!res.ok) {
+        setPushError(res.error);
+        return;
+      }
+      setPushInfo(res.message);
+      onNotify({ message: '测试推送已发出', tone: 'success' });
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   function handleApplyTemplate(targets: DailyTargets) {
     setTargetInputs({
@@ -1572,6 +1742,150 @@ export function SettingsModal({
                         <ExternalLink className="h-3.5 w-3.5 text-[#ffb627]" />
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* 2D. iPhone Background Web Push */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
+                        <Smartphone className="h-4 w-4 text-[#2dd4a8]" />
+                        <span>iPhone 后台推送提醒</span>
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                        番茄钟或组间休息结束时，即使锁屏或切到后台，也由云端精准触发系统通知（iOS 16.4+ 主屏幕 PWA）
+                      </p>
+                    </div>
+
+                    {pushBadgeTone === 'ok' ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
+                        <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
+                        <span>{pushBadgeLabel}</span>
+                      </span>
+                    ) : pushBadgeTone === 'warn' ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ffd275]">
+                        <AlertCircle className="h-3 w-3 text-[#ffb627]" />
+                        <span>{pushBadgeLabel}</span>
+                      </span>
+                    ) : pushBadgeTone === 'err' ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]">
+                        <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
+                        <span>{pushBadgeLabel}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
+                        <MinusCircle className="h-3 w-3" />
+                        <span>{pushBadgeLabel}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="tactile-well mt-3 space-y-3 rounded-2xl p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98a2be]">
+                      <span>
+                        能力检测：Service Worker{' '}
+                        {pushCaps ? (pushCaps.serviceWorker ? '✓' : '✕') : '…'} ·
+                        PushManager{' '}
+                        {pushCaps ? (pushCaps.pushManager ? '✓' : '✕') : '…'} ·
+                        Notification{' '}
+                        {pushCaps ? (pushCaps.notification ? '✓' : '✕') : '…'}
+                      </span>
+                      <span>
+                        {pushCaps?.standalone
+                          ? '主屏幕独立窗口'
+                          : pushCaps?.ios
+                            ? 'iOS 浏览器标签页'
+                            : '浏览器'}
+                        {pushInspection?.endpointTail
+                          ? ` · 设备尾号 ${pushInspection.endpointTail}`
+                          : ''}
+                      </span>
+                    </div>
+
+                    {pushError && (
+                      <div className="flex items-start gap-2 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3 py-2 text-xs text-[#ffb3b3]">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
+                        <span className="break-words">{pushError}</span>
+                      </div>
+                    )}
+
+                    {pushInfo && (
+                      <div className="flex items-start gap-2 rounded-xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-3 py-2 text-xs text-[#8af0d4]">
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                        <span>{pushInfo}</span>
+                      </div>
+                    )}
+
+                    {pushHint && (
+                      <p className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3 py-2 text-[11.5px] leading-relaxed text-[#ffd275]">
+                        {pushHint}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {pushSubscribed ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={pushBusy}
+                            onClick={() => void handleSendTestBackgroundPush()}
+                            className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
+                          >
+                            {pushBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Send className="h-3.5 w-3.5" />
+                            )}
+                            <span>发送一条测试推送</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pushBusy}
+                            onClick={() => void handleDisableBackgroundPush()}
+                            className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
+                          >
+                            <span>取消后台提醒</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={pushBusy || pushLoading || !pushCanEnable}
+                          onClick={() => void handleEnableBackgroundPush()}
+                          className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
+                        >
+                          {pushBusy || pushLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <BellRing className="h-3.5 w-3.5" />
+                          )}
+                          <span>开启后台提醒</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={pushLoading}
+                        onClick={() =>
+                          void refreshPushStatus({ clearMessages: true })
+                        }
+                        className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 text-[#2dd4a8] ${
+                            pushLoading ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span>重新检测</span>
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                      诚实提示：iOS 系统推送在开启侧边静音拨片时仍可能被静音，建议同时保留横幅/锁屏显示；前台运行时会继续播放网页和弦提示音，后台推送作为兜底闭环。首次使用请先在
+                      Safari「分享 → 添加到主屏幕」，再从主屏幕图标打开本页（需 iOS
+                      16.4+）。
+                    </p>
                   </div>
                 </div>
               </div>
