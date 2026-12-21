@@ -89,20 +89,31 @@ export function getAppTimeZone(): string {
   return process.env.APP_TIMEZONE?.trim() || 'Asia/Shanghai';
 }
 
+const localDateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getLocalDateFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = localDateFormatterCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    localDateFormatterCache.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
 /**
- * 将 Date 或 ISO 时间戳格式化为应用时区下的 YYYY-MM-DD。
+ * 将 Date 或 ISO 时间戳格式化为应用时区下的 YYYY-MM-DD（复用按时区缓存的 Intl.DateTimeFormat）。
  */
 export function toLocalDateString(input: Date | string): string {
   const date = typeof input === 'string' ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) {
     return getTodayDateString();
   }
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: getAppTimeZone(),
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  return getLocalDateFormatter(getAppTimeZone()).format(date);
 }
 
 /**
@@ -210,11 +221,18 @@ export function parseDailyTargets(rawJson?: string | null): DailyTargets {
   }
 }
 
-export async function getAppSettings(supabase: SupabaseClient): Promise<AppSettings> {
+export async function getAppSettingsWithMeta(
+  supabase: SupabaseClient,
+): Promise<{ settings: AppSettings; shieldLastRefillWeek: string | null }> {
   const { data } = await supabase
     .from('app_settings')
     .select('key, value')
-    .in('key', ['english_site_url', 'daily_targets_json', 'workbench_preferences_json']);
+    .in('key', [
+      'english_site_url',
+      'daily_targets_json',
+      'workbench_preferences_json',
+      SHIELD_REFILL_SETTING_KEY,
+    ]);
 
   const map = new Map<string, string>();
   for (const row of data ?? []) {
@@ -224,10 +242,21 @@ export async function getAppSettings(supabase: SupabaseClient): Promise<AppSetti
   }
 
   return {
-    english_site_url: map.get('english_site_url')?.trim() || DEFAULT_ENGLISH_SITE_URL,
-    daily_targets: parseDailyTargets(map.get('daily_targets_json')),
-    preferences: parseWorkbenchPreferencesJson(map.get('workbench_preferences_json')),
+    settings: {
+      english_site_url:
+        map.get('english_site_url')?.trim() || DEFAULT_ENGLISH_SITE_URL,
+      daily_targets: parseDailyTargets(map.get('daily_targets_json')),
+      preferences: parseWorkbenchPreferencesJson(
+        map.get('workbench_preferences_json'),
+      ),
+    },
+    shieldLastRefillWeek: map.get(SHIELD_REFILL_SETTING_KEY)?.trim() || null,
   };
+}
+
+export async function getAppSettings(supabase: SupabaseClient): Promise<AppSettings> {
+  const { settings } = await getAppSettingsWithMeta(supabase);
+  return settings;
 }
 
 // ============================================================================
@@ -315,15 +344,20 @@ const DEFAULT_USER_STATS: UserStatsRecord = {
 export async function getOrInitUserStats(
   supabase: SupabaseClient,
   today: string,
+  options?: { prefetchedLastRefillWeek?: string | null; prefetchedRow?: UserStatsRecord | null },
 ): Promise<UserStatsRecord> {
-  const { data: existing, error } = await supabase
-    .from('user_stats')
-    .select('*')
-    .eq('id', 1)
-    .maybeSingle<UserStatsRecord>();
+  let existing = options?.prefetchedRow;
+  if (existing === undefined) {
+    const { data, error } = await supabase
+      .from('user_stats')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle<UserStatsRecord>();
 
-  if (error) {
-    throw new Error(`读取 user_stats 失败: ${error.message}`);
+    if (error) {
+      throw new Error(`读取 user_stats 失败: ${error.message}`);
+    }
+    existing = data;
   }
 
   let stats: UserStatsRecord;
@@ -354,13 +388,18 @@ export async function getOrInitUserStats(
 
   // 每周 1 次护盾刷新逻辑（借助 app_settings 存储上次补盾 ISO 周）
   const currentWeek = getIsoWeekKey(today);
-  const { data: refillSetting } = await supabase
-    .from('app_settings')
-    .select('value')
-    .eq('key', SHIELD_REFILL_SETTING_KEY)
-    .maybeSingle<{ value: string }>();
+  let lastRefillWeek: string | undefined;
+  if (options && 'prefetchedLastRefillWeek' in options) {
+    lastRefillWeek = options.prefetchedLastRefillWeek ?? undefined;
+  } else {
+    const { data: refillSetting } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', SHIELD_REFILL_SETTING_KEY)
+      .maybeSingle<{ value: string }>();
+    lastRefillWeek = refillSetting?.value?.trim();
+  }
 
-  const lastRefillWeek = refillSetting?.value?.trim();
   if (lastRefillWeek !== currentWeek) {
     if (lastRefillWeek && stats.shield_remaining < 1) {
       const { data: refilled } = await supabase

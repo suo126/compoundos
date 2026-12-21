@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import {
   ANATOMY_BACK_OUTLINE,
   ANATOMY_BACK_PARTS,
@@ -121,7 +121,7 @@ interface MuscleAnatomySvgProps {
   onSelectMuscleGroup?: (group: ExerciseMuscleGroup) => void;
 }
 
-export function MuscleAnatomySvg({
+export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   exerciseSpec,
   fallbackGroup,
   onSelectMuscleGroup,
@@ -265,4 +265,4 @@ export function MuscleAnatomySvg({
       </div>
     </div>
   );
-}
+});

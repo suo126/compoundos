@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Brain,
   Check,
@@ -9,6 +9,12 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
+import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  getCachedApiData,
+  invalidateApiCache,
+} from '@/lib/client-cache';
 import type {
   ApiErrorResponse,
   GetReviewsResponse,
@@ -42,7 +48,7 @@ type ExtendedReviewsResponse = GetReviewsResponse & {
   configured?: boolean;
 };
 
-export function ReviewBlindBox({
+export const ReviewBlindBox = memo(function ReviewBlindBox({
   refreshSignal,
   sectionId,
   highlighted = false,
@@ -52,95 +58,110 @@ export function ReviewBlindBox({
   onSummaryChange,
   onNotify,
 }: ReviewBlindBoxProps) {
-  const [cards, setCards] = useState<ReviewCard[]>([]);
-  const [totalInitial, setTotalInitial] = useState(0);
+  const initialCached = getCachedApiData<ExtendedReviewsResponse>(
+    API_CACHE_KEYS.reviews,
+  );
+  const initialTopThree =
+    initialCached && initialCached.ok && Array.isArray(initialCached.cards)
+      ? initialCached.cards.slice(0, 3)
+      : [];
+
+  const [cards, setCards] = useState<ReviewCard[]>(initialTopThree);
+  const [totalInitial, setTotalInitial] = useState(initialTopThree.length);
   const [reviewedCount, setReviewedCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [configured, setConfigured] = useState<boolean>(true);
-  const [warning, setWarning] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!initialCached);
+  const [configured, setConfigured] = useState<boolean>(
+    initialCached ? initialCached.configured !== false : true,
+  );
+  const [warning, setWarning] = useState<string | null>(
+    initialCached?.warning ?? null,
+  );
   const [flipped, setFlipped] = useState(false);
   const [submittingAction, setSubmittingAction] = useState<ReviewAction | null>(
     null,
   );
   const [slidingOut, setSlidingOut] = useState<'left' | 'right' | null>(null);
+  const lastSignalRef = useRef(refreshSignal);
 
-  const fetchReviewsData = useCallback(async () => {
-    try {
-      const res = await fetch('/api/reviews', { cache: 'no-store' });
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      const data = (await res.json().catch(() => null)) as
-        | ExtendedReviewsResponse
-        | ApiErrorResponse
-        | null;
+  const fetchReviewsData = useCallback(
+    async (force = false) => {
+      try {
+        const res = await fetchCachedJson<
+          ExtendedReviewsResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.reviews, { staleMs: 120_000, force });
+        if (res.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        const data = res.data;
 
-      if (!res.ok || !data || !data.ok) {
-        const errMsg =
-          data && !data.ok && data.error
-            ? data.error
-            : '未能加载复习队列';
-        setCards([]);
+        if (!res.ok || !data || !data.ok) {
+          const errMsg =
+            data && !data.ok && data.error
+              ? data.error
+              : '未能加载复习队列';
+          setCards([]);
+          setWarning(errMsg);
+          onSummaryChange?.({
+            dueCount: 0,
+            configured: null,
+            warning: errMsg,
+          });
+          return;
+        }
+
+        const topThree = Array.isArray(data.cards) ? data.cards.slice(0, 3) : [];
+        const nextConfigured = data.configured !== false;
+        const nextWarning = data.warning ?? null;
+        setCards(topThree);
+        setTotalInitial(topThree.length);
+        setReviewedCount(0);
+        setConfigured(nextConfigured);
+        setWarning(nextWarning);
+        setFlipped(false);
+        onSummaryChange?.({
+          dueCount:
+            typeof data.due_count === 'number' ? data.due_count : topThree.length,
+          configured: nextConfigured,
+          warning: nextWarning,
+        });
+      } catch {
+        const errMsg = '网络异常，暂无法获取盲盒';
         setWarning(errMsg);
         onSummaryChange?.({
           dueCount: 0,
           configured: null,
           warning: errMsg,
         });
-        return;
+      } finally {
+        setLoading(false);
       }
-
-      const topThree = Array.isArray(data.cards) ? data.cards.slice(0, 3) : [];
-      const nextConfigured = data.configured !== false;
-      const nextWarning = data.warning ?? null;
-      setCards(topThree);
-      setTotalInitial(topThree.length);
-      setReviewedCount(0);
-      setConfigured(nextConfigured);
-      setWarning(nextWarning);
-      setFlipped(false);
-      onSummaryChange?.({
-        dueCount:
-          typeof data.due_count === 'number' ? data.due_count : topThree.length,
-        configured: nextConfigured,
-        warning: nextWarning,
-      });
-    } catch {
-      const errMsg = '网络异常，暂无法获取盲盒';
-      setWarning(errMsg);
-      onSummaryChange?.({
-        dueCount: 0,
-        configured: null,
-        warning: errMsg,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [onSummaryChange, onUnauthorized]);
+    },
+    [onSummaryChange, onUnauthorized],
+  );
 
   const handleRefresh = useCallback(async () => {
     setLoading(true);
-    await fetchReviewsData();
+    await fetchReviewsData(true);
   }, [fetchReviewsData]);
 
   useEffect(() => {
     let cancelled = false;
+    const force = refreshSignal !== lastSignalRef.current;
+    lastSignalRef.current = refreshSignal;
+
     async function run() {
       try {
-        const res = await fetch('/api/reviews', { cache: 'no-store' });
+        const res = await fetchCachedJson<
+          ExtendedReviewsResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.reviews, { staleMs: 120_000, force });
         if (cancelled) return;
         if (res.status === 401) {
           onUnauthorized();
           setLoading(false);
           return;
         }
-        const data = (await res.json().catch(() => null)) as
-          | ExtendedReviewsResponse
-          | ApiErrorResponse
-          | null;
-
-        if (cancelled) return;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           const errMsg =
@@ -242,6 +263,7 @@ export function ReviewBlindBox({
       await new Promise((resolve) => window.setTimeout(resolve, 180));
 
       const remainingCount = Math.max(0, cards.length - 1);
+      invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.dashboard]);
       setCards((prev) => prev.slice(1));
       setReviewedCount((c) => c + 1);
       setFlipped(false);
@@ -384,7 +406,7 @@ export function ReviewBlindBox({
       {/* Active Card */}
       <div
         key={currentCard.id}
-        className={`animate-card-enter transition-all duration-200 ${
+        className={`animate-card-enter transition-[transform,opacity] duration-200 ${
           slidingOut === 'right'
             ? 'translate-x-6 opacity-0'
             : slidingOut === 'left'
@@ -531,4 +553,4 @@ export function ReviewBlindBox({
       </div>
     </section>
   );
-}
+});

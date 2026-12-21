@@ -46,6 +46,11 @@ import {
   type WorkbenchPreferences,
 } from '@/types/compound';
 import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  invalidateApiCache,
+} from '@/lib/client-cache';
+import {
   getClientWorkbenchPreferences,
   resetLocalTimersStorage,
   resetLocalWorkbenchPreferences,
@@ -268,56 +273,58 @@ export function SettingsModal({
 
   const probeSystemHealth = useCallback(
     async (hydrateForm: boolean) => {
+      const forceProbe = !hydrateForm;
       try {
         const [settingsRes, authRes, reviewsRes] = await Promise.all([
-          fetch('/api/settings', { cache: 'no-store' }).catch(() => null),
+          fetchCachedJson<GetSettingsResponse | ApiErrorResponse>(
+            API_CACHE_KEYS.settings,
+            { staleMs: 60_000, force: forceProbe },
+          ),
           fetch('/api/auth', { cache: 'no-store' }).catch(() => null),
-          fetch('/api/reviews', { cache: 'no-store' }).catch(() => null),
+          fetchCachedJson<(GetReviewsResponse & { configured?: boolean }) | ApiErrorResponse>(
+            API_CACHE_KEYS.reviews,
+            { staleMs: 120_000, force: forceProbe },
+          ),
         ]);
 
-        if (settingsRes?.status === 401) {
+        if (settingsRes.status === 401) {
           onUnauthorized();
           return;
         }
 
-        if (settingsRes && settingsRes.ok) {
-          const data = (await settingsRes.json().catch(() => null)) as
-            | GetSettingsResponse
-            | ApiErrorResponse
-            | null;
-          if (data && data.ok) {
-            if (data.diagnostics) {
-              setDiagnostics(data.diagnostics);
-            }
-            if (hydrateForm) {
-              const localPrefs = getClientWorkbenchPreferences();
-              const resolvedPrefs =
-                data.configured !== false && data.settings.preferences
-                  ? saveLocalWorkbenchPreferences(data.settings.preferences)
-                  : localPrefs;
+        if (settingsRes.ok && settingsRes.data && settingsRes.data.ok) {
+          const data = settingsRes.data;
+          if (data.diagnostics) {
+            setDiagnostics(data.diagnostics);
+          }
+          if (hydrateForm) {
+            const localPrefs = getClientWorkbenchPreferences();
+            const resolvedPrefs =
+              data.configured !== false && data.settings.preferences
+                ? saveLocalWorkbenchPreferences(data.settings.preferences)
+                : localPrefs;
 
-              setPrefsDraft(resolvedPrefs);
-              setFocusInputs({
-                english: String(resolvedPrefs.focus_defaults.english),
-                coding: String(resolvedPrefs.focus_defaults.coding),
-                reading: String(resolvedPrefs.focus_defaults.reading),
-                fitness: String(resolvedPrefs.focus_defaults.fitness),
-                thinking: String(resolvedPrefs.focus_defaults.thinking),
+            setPrefsDraft(resolvedPrefs);
+            setFocusInputs({
+              english: String(resolvedPrefs.focus_defaults.english),
+              coding: String(resolvedPrefs.focus_defaults.coding),
+              reading: String(resolvedPrefs.focus_defaults.reading),
+              fitness: String(resolvedPrefs.focus_defaults.fitness),
+              thinking: String(resolvedPrefs.focus_defaults.thinking),
+            });
+
+            if (data.configured !== false) {
+              setEnglishUrl(data.settings.english_site_url ?? '');
+              const mergedTargets: DailyTargets = {
+                ...DEFAULT_DAILY_TARGETS,
+                ...data.settings.daily_targets,
+              };
+              setTargetInputs({
+                english: String(mergedTargets.english),
+                coding: String(mergedTargets.coding),
+                reading: String(mergedTargets.reading),
+                fitness: String(mergedTargets.fitness),
               });
-
-              if (data.configured !== false) {
-                setEnglishUrl(data.settings.english_site_url ?? '');
-                const mergedTargets: DailyTargets = {
-                  ...DEFAULT_DAILY_TARGETS,
-                  ...data.settings.daily_targets,
-                };
-                setTargetInputs({
-                  english: String(mergedTargets.english),
-                  coding: String(mergedTargets.coding),
-                  reading: String(mergedTargets.reading),
-                  fitness: String(mergedTargets.fitness),
-                });
-              }
             }
           }
         }
@@ -335,18 +342,14 @@ export function SettingsModal({
           }
         }
 
-        if (reviewsRes && reviewsRes.ok) {
-          const revData = (await reviewsRes.json().catch(() => null)) as
-            | (GetReviewsResponse & { configured?: boolean })
-            | null;
-          if (revData && revData.ok) {
-            setNotionProbe({
-              checked: true,
-              ok: revData.configured !== false && !revData.warning,
-              dueCount: revData.due_count ?? 0,
-              warning: revData.warning ?? null,
-            });
-          }
+        if (reviewsRes.ok && reviewsRes.data && reviewsRes.data.ok) {
+          const revData = reviewsRes.data;
+          setNotionProbe({
+            checked: true,
+            ok: revData.configured !== false && !revData.warning,
+            dueCount: revData.due_count ?? 0,
+            warning: revData.warning ?? null,
+          });
         }
       } finally {
         setLoading(false);
@@ -525,7 +528,8 @@ export function SettingsModal({
         | null;
 
       if (res.status === 503 || (data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED')) {
-        await onSettingsSaved();
+        invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+      await onSettingsSaved();
         onNotify({
           message: '工作台设置已在当前设备保存并生效（云端 Supabase 未配置）',
           tone: 'success',
@@ -543,6 +547,7 @@ export function SettingsModal({
         return;
       }
 
+      invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
       await onSettingsSaved();
       onNotify({ message: '系统设置与工作台偏好已保存', tone: 'success' });
       onClose();
@@ -763,7 +768,7 @@ export function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="CompoundOS 系统设置与控制中心"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -862,7 +867,7 @@ export function SettingsModal({
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1d202e]">
                   <div
-                    className="h-full rounded-full bg-[#2dd4a8] transition-all"
+                    className="h-full rounded-full bg-[#2dd4a8] transition-[width] duration-300"
                     style={{ width: `${(configuredChannelsCount / 5) * 100}%` }}
                   />
                 </div>
@@ -991,7 +996,7 @@ export function SettingsModal({
                             <div
                               key={pillar}
                               style={{ width: `${pct}%` }}
-                              className={`h-full first:rounded-l-full last:rounded-r-full transition-all ${PILLAR_BAR_COLORS[pillar]}`}
+                              className={`h-full first:rounded-l-full last:rounded-r-full transition-[width] duration-300 ${PILLAR_BAR_COLORS[pillar]}`}
                               title={`${PILLAR_META[pillar].shortLabel} ${liveTargets[pillar]}m (${Math.round(pct)}%)`}
                             />
                           );

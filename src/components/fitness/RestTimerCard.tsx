@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   BellRing,
   Minus,
@@ -185,7 +185,7 @@ interface RestTimerCardProps {
   onRestFinished?: () => void;
 }
 
-export function RestTimerCard({
+export const RestTimerCard = memo(function RestTimerCard({
   externalTrigger,
   recommendedSeconds = null,
   recommendedExerciseName = null,
@@ -233,11 +233,6 @@ export function RestTimerCard({
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    savePersistedRest(state);
-  }, [state, hydrated]);
 
   const startCountdown = useCallback((seconds: number, keepAsPreset = true) => {
     primeAudioContext();
@@ -384,7 +379,7 @@ export function RestTimerCard({
         }
       } else {
         setState((prev) =>
-          Math.abs(prev.remainingMs - remaining) < 80
+          Math.abs(prev.remainingMs - remaining) < 350
             ? prev
             : { ...prev, remainingMs: remaining },
         );
@@ -392,7 +387,7 @@ export function RestTimerCard({
     };
 
     syncClock();
-    const intervalId = window.setInterval(syncClock, 200);
+    const intervalId = window.setInterval(syncClock, 500);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         resumeAudioContextIfNeeded();
@@ -966,4 +961,4 @@ export function RestTimerCard({
       </p>
     </section>
   );
-}
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -134,7 +134,7 @@ function buildMonotoneCurvePaths(
   return { linePath, areaPath };
 }
 
-export function MotivationPanel({
+export const MotivationPanel = memo(function MotivationPanel({
   dashboard,
   onOpenQuickLoot,
   collapsibleAnalyticsOnMobile = false,
@@ -880,7 +880,7 @@ export function MotivationPanel({
                     onFocus={() => setInspectedDay(day)}
                     onClick={() => setInspectedDay(day)}
                     aria-label={`${day.date}：专注 ${day.total_minutes} 分钟，战利品 ${day.logs_count} 条，总 XP +${day.xp_earned}`}
-                    className={`aspect-square w-full rounded-[4px] transition-all focus:outline-none ${
+                    className={`aspect-square w-full rounded-[4px] transition-colors focus:outline-none ${
                       HEATMAP_LEVEL_CLASSES[day.level]
                     } ${
                       isToday
@@ -1097,4 +1097,4 @@ export function MotivationPanel({
       {weeklySection}
     </aside>
   );
-}
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import {
   ArrowRight,
   BookA,
@@ -21,7 +22,7 @@ interface TodayActionDockProps {
   onSelectTab: (tab: NavTab) => void;
 }
 
-export function TodayActionDock({
+export const TodayActionDock = memo(function TodayActionDock({
   dashboard,
   context,
   onSelectTab,
@@ -248,4 +249,4 @@ export function TodayActionDock({
       </div>
     </section>
   );
-}
+});

@@ -72,7 +72,7 @@ export function HeroBar({
     activePomodoro.status === 'running' || activePomodoro.status === 'paused';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/[0.98] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto max-w-[1440px] px-3.5 py-3 sm:px-6 lg:px-8">
         {/* Row 1: Brand + Date + Telemetry + Tactile Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">

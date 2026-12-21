@@ -116,9 +116,19 @@
 }
 
 /* ============================================================================
-   Studio Ambient Background — Warm Mango & Sky Canopy over Midnight Slate
+   Studio Ambient Background — GPU-Promoted Fixed Layer (Zero Scroll Repaint)
    ============================================================================ */
 .cockpit-bg {
+  background-color: var(--bg-canvas);
+}
+
+.cockpit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
   background-color: var(--bg-canvas);
   background-image:
     radial-gradient(640px 280px at 16% 0%, rgba(255, 182, 39, 0.07), transparent 68%),
@@ -127,7 +137,11 @@
   background-size: 100% 100%, 100% 100%, 18px 18px;
   background-position: 0 0, 0 0, 0 0;
   background-repeat: no-repeat, no-repeat, repeat;
-  background-attachment: fixed;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 /* ============================================================================

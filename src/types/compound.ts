@@ -282,6 +282,8 @@ export interface DashboardResponse {
   english_site_url: string;
   /** 待练生词队列数量（practiced = false） */
   pending_vocab_count: number;
+  /** V5 工作台偏好快照（随首屏仪表盘合并下发，免去额外 /api/settings 请求） */
+  preferences?: WorkbenchPreferences;
 }
 
 // ============================================================================

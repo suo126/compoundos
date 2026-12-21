@@ -647,25 +647,26 @@ export function extractMentalModelFromLog(log: DailyLogRecord): MentalModelCard 
   };
 }
 
+const COMPACT_TS_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Singapore',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const COMPACT_TS_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Singapore',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 export function formatCompactTimestamp(isoStr: string): string {
   const dt = new Date(isoStr);
   if (Number.isNaN(dt.getTime())) return '';
-  const tz = 'Asia/Singapore';
-  const dateFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const timeFmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: tz,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-  const datePart = dateFmt.format(dt);
-  const todayPart = dateFmt.format(new Date());
-  const rawTime = timeFmt.format(dt);
+  const datePart = COMPACT_TS_DATE_FMT.format(dt);
+  const todayPart = COMPACT_TS_DATE_FMT.format(new Date());
+  const rawTime = COMPACT_TS_TIME_FMT.format(dt);
   const hhmm = rawTime.startsWith('24:') ? `00:${rawTime.slice(3)}` : rawTime;
   if (datePart === todayPart) {
     return `今天 ${hhmm}`;

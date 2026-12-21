@@ -1,6 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -24,6 +34,13 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  getCachedApiData,
+  invalidateApiCache,
+  setCachedApiData,
+} from '@/lib/client-cache';
+import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
@@ -40,9 +57,7 @@ import type {
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import { PillarEmblemSvg, VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
-import { FlashcardModal } from '@/components/english/FlashcardModal';
 import { MultiDeckPromptBuilder } from '@/components/english/MultiDeckPromptBuilder';
-import { VocabImportModal } from '@/components/english/VocabImportModal';
 import {
   MASTERED_STAGE_THRESHOLD,
   VOCAB_DECK_META,
@@ -51,6 +66,22 @@ import {
   type GetVocabDecksResponse,
   type VocabDeckSummary,
 } from '@/components/english/vocab-utils';
+
+const FlashcardModal = dynamic(
+  () =>
+    import('@/components/english/FlashcardModal').then(
+      (m) => m.FlashcardModal,
+    ),
+  { ssr: false },
+);
+
+const VocabImportModal = dynamic(
+  () =>
+    import('@/components/english/VocabImportModal').then(
+      (m) => m.VocabImportModal,
+    ),
+  { ssr: false },
+);
 
 type EnglishSubView = 'all' | 'decks' | 'builder';
 type SrsStageBucketId = 0 | 1 | 2 | 3 | 4;
@@ -166,7 +197,7 @@ const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
   daily: 'border-[#2dd4a8]/55',
 };
 
-export function EnglishTab({
+export const EnglishTab = memo(function EnglishTab({
   dashboard,
   onRefresh,
   onStartFocus,
@@ -179,8 +210,12 @@ export function EnglishTab({
 
   const [subView, setSubView] = useState<EnglishSubView>('decks');
   const wordTableRef = useRef<HTMLElement | null>(null);
-  const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(() =>
+    getCachedApiData<GetVocabDecksResponse>(API_CACHE_KEYS.vocabDecksAll),
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => !getCachedApiData<GetVocabDecksResponse>(API_CACHE_KEYS.vocabDecksAll),
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportingDeck, setExportingDeck] = useState<VocabDeckKey | 'all' | null>(null);
 
@@ -235,16 +270,14 @@ export function EnglishTab({
   // Fetch Decks & Cards
   // ==========================================================================
 
-  const fetchDecks = useCallback(async (silent = false) => {
+  const fetchDecks = useCallback(async (silent = false, force = true) => {
     if (!silent) setLoading(true);
     try {
-      const res = await fetch('/api/vocab/decks?deck=all&limit=1000', {
-        cache: 'no-store',
-      });
-      const data = (await res.json().catch(() => null)) as
-        | GetVocabDecksResponse
-        | ApiErrorResponse
-        | null;
+      const res = await fetchCachedJson<GetVocabDecksResponse | ApiErrorResponse>(
+        API_CACHE_KEYS.vocabDecksAll,
+        { staleMs: 45_000, force },
+      );
+      const data = res.data;
 
       if (!res.ok || !data || !data.ok) {
         setLoadError(
@@ -269,15 +302,11 @@ export function EnglishTab({
 
     async function initLoad() {
       try {
-        const res = await fetch('/api/vocab/decks?deck=all&limit=1000', {
-          cache: 'no-store',
-        });
+        const res = await fetchCachedJson<
+          GetVocabDecksResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.vocabDecksAll, { staleMs: 45_000, force: false });
         if (cancelled) return;
-        const data = (await res.json().catch(() => null)) as
-          | GetVocabDecksResponse
-          | ApiErrorResponse
-          | null;
-        if (cancelled) return;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setLoadError(
@@ -409,8 +438,10 @@ export function EnglishTab({
   const activeStageMeta =
     activeStageBucket !== null ? SRS_STAGE_BUCKETS[activeStageBucket] : null;
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const visibleListCards = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return allCards.filter((card) => {
       if (activeListDeck !== 'all' && card.deck !== activeListDeck) {
         return false;
@@ -430,7 +461,7 @@ export function EnglishTab({
       }
       return true;
     });
-  }, [activeListDeck, activeStageBucket, allCards, listDueOnly, searchQuery, today]);
+  }, [activeListDeck, activeStageBucket, allCards, deferredSearchQuery, listDueOnly, today]);
 
   // ==========================================================================
   // Handlers
@@ -577,7 +608,7 @@ export function EnglishTab({
         };
       });
 
-      return {
+      const nextPayload: GetVocabDecksResponse = {
         ...prev,
         decks: nextDecks,
         deck_stats: counters,
@@ -587,6 +618,8 @@ export function EnglishTab({
         mastered_count: globalMastered,
         filtered_count: nextCards.length,
       };
+      setCachedApiData(API_CACHE_KEYS.vocabDecksAll, nextPayload);
+      return nextPayload;
     });
   }, []);
 
@@ -669,8 +702,9 @@ export function EnglishTab({
       }
 
       setConfirmDeleteId(null);
+      invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
       onToast(`已删除误录词条「${card.word}」`);
-      await fetchDecks(true);
+      await fetchDecks(true, true);
     } catch {
       onToast('网络异常，未能删除词条');
     } finally {
@@ -903,7 +937,7 @@ export function EnglishTab({
           className="tactile-well h-1.5 w-full overflow-hidden rounded-full"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-[width] duration-500"
             style={{ width: `${focusPercent}%` }}
           />
         </div>
@@ -1003,7 +1037,7 @@ export function EnglishTab({
                   <div
                     key={bucket.id}
                     title={`${bucket.label} (${bucket.intervalLabel}): ${count} 词 (${Math.round(pct)}%)`}
-                    className={`h-full transition-all duration-500 ${bucket.segmentClass}`}
+                    className={`h-full transition-[width] duration-500 ${bucket.segmentClass}`}
                     style={{ width: `${pct}%` }}
                   />
                 );
@@ -1082,7 +1116,7 @@ export function EnglishTab({
                 <div className="my-1 flex h-8 w-3 items-end overflow-hidden rounded-full border border-white/[0.07] bg-[#0e1018] p-0.5 sm:h-9 sm:w-4">
                   {barHeightPct > 0 ? (
                     <div
-                      className={`w-full rounded-full transition-all duration-500 ${bucket.verticalBarClass}`}
+                      className={`w-full rounded-full transition-[height] duration-500 ${bucket.verticalBarClass}`}
                       style={{ height: `${barHeightPct}%` }}
                     />
                   ) : (
@@ -1502,13 +1536,13 @@ export function EnglishTab({
                         >
                           {deck.mastery_percent > 0 && (
                             <div
-                              className={`h-full rounded-full transition-all duration-500 ${meta.barColor}`}
+                              className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
                               style={{ width: `${deck.mastery_percent}%` }}
                             />
                           )}
                           {learningPct > 0 && (
                             <div
-                              className="h-full bg-white/20 transition-all duration-500"
+                              className="h-full bg-white/20 transition-[width] duration-500"
                               style={{ width: `${learningPct}%` }}
                             />
                           )}
@@ -1856,11 +1890,12 @@ export function EnglishTab({
           initialDeck={importState.deck}
           onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
           onImported={async () => {
-            await fetchDecks(true);
+            invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
+            await fetchDecks(true, true);
           }}
           onToast={onToast}
         />
       )}
     </div>
   );
-}
+});

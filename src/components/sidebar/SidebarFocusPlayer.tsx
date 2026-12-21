@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import type { PomodoroState } from '@/components/PomodoroTimer';
+import {
+  usePomodoroRemainingMs,
+  type PomodoroState,
+} from '@/lib/pomodoro-store';
 import {
   PILLAR_META,
   formatClockMs,
@@ -18,13 +21,14 @@ interface SidebarFocusPlayerProps {
   onOpenModal: () => void;
 }
 
-export function SidebarFocusPlayer({
+export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   state,
   collapsed,
   onPlay,
   onPause,
   onOpenModal,
 }: SidebarFocusPlayerProps) {
+  const liveRemainingMs = usePomodoroRemainingMs(state);
   const [chimeFeedback, setChimeFeedback] = useState(false);
   const chimeTimerRef = useRef<number | null>(null);
 
@@ -48,14 +52,14 @@ export function SidebarFocusPlayer({
       ? 0
       : Math.max(
           0,
-          Math.min(100, ((totalMs - state.remainingMs) / totalMs) * 100),
+          Math.min(100, ((totalMs - liveRemainingMs) / totalMs) * 100),
         );
 
   const clockText = isIdle
     ? formatClockMs(totalMs)
     : isCompleted
       ? '00:00'
-      : formatClockMs(state.remainingMs);
+      : formatClockMs(liveRemainingMs);
 
   const pillarMeta = PILLAR_META[state.pillar];
   const statusLabel = isRunning
@@ -329,4 +333,4 @@ export function SidebarFocusPlayer({
       </div>
     </div>
   );
-}
+});

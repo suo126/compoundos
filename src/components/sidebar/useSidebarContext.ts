@@ -1,6 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+} from '@/lib/client-cache';
 import type {
   ApiErrorResponse,
   BookItem,
@@ -311,6 +315,8 @@ export function useSidebarContext({
 
   const [hasVerifiedDocRef, setHasVerifiedDocRef] = useState(false);
   const [hasVerifiedNotionUrl, setHasVerifiedNotionUrl] = useState(false);
+  const lastPillarSignalRef = useRef(0);
+  const lastReviewSignalRef = useRef(0);
 
   const applyLiveReviewSummary = useCallback(
     (summary: {
@@ -329,24 +335,35 @@ export function useSidebarContext({
     [],
   );
 
-  // Fetch cross-pillar snapshots in parallel (reading overview + coding roadmap + fitness overview)
+  // Fetch cross-pillar snapshots in parallel via shared SWR cache (shared with Reading/Coding/Fitness tabs!)
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
+    const forceRefresh = refreshSignal !== lastPillarSignalRef.current;
+    lastPillarSignalRef.current = refreshSignal;
 
     async function loadPillarSnapshots() {
       const [readingRes, roadmapRes, fitnessRes] = await Promise.all([
-        fetch('/api/reading/overview', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/coding/roadmap', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/fitness/overview', { cache: 'no-store' }).catch(() => null),
+        fetchCachedJson<ReadingOverviewResponse | ApiErrorResponse>(
+          API_CACHE_KEYS.readingOverview,
+          { staleMs: 45_000, force: forceRefresh },
+        ),
+        fetchCachedJson<GetCodingRoadmapResponse | ApiErrorResponse>(
+          API_CACHE_KEYS.codingRoadmap,
+          { staleMs: 45_000, force: forceRefresh },
+        ),
+        fetchCachedJson<FitnessOverviewData | ApiErrorResponse>(
+          API_CACHE_KEYS.fitnessOverview,
+          { staleMs: 45_000, force: forceRefresh },
+        ),
       ]);
 
       if (cancelled) return;
 
       if (
-        readingRes?.status === 401 ||
-        roadmapRes?.status === 401 ||
-        fitnessRes?.status === 401
+        readingRes.status === 401 ||
+        roadmapRes.status === 401 ||
+        fitnessRes.status === 401
       ) {
         onUnauthorized?.();
         setReadingLoading(false);
@@ -355,56 +372,46 @@ export function useSidebarContext({
         return;
       }
 
-      if (readingRes && readingRes.ok) {
-        const readingData = (await readingRes.json().catch(() => null)) as
-          | ReadingOverviewResponse
-          | ApiErrorResponse
-          | null;
-        if (!cancelled && readingData && readingData.ok) {
-          const books = Array.isArray(readingData.books) ? readingData.books : [];
-          const topReading = books.find((b) => b.status === 'reading') ?? null;
-          setActiveBook(topReading);
-          if (topReading && readingData.book_chapters) {
-            const snap = readingData.book_chapters[normalizeBookKey(topReading.title)];
-            setActiveBookChapter(snap?.chapter ?? null);
-          } else {
-            setActiveBookChapter(null);
-          }
-          setPendingInboxCount(
-            Array.isArray(readingData.inbox) ? readingData.inbox.length : 0,
-          );
+      if (readingRes.ok && readingRes.data && readingRes.data.ok) {
+        const readingData = readingRes.data;
+        const books = Array.isArray(readingData.books) ? readingData.books : [];
+        const topReading = books.find((b) => b.status === 'reading') ?? null;
+        setActiveBook(topReading);
+        if (topReading && readingData.book_chapters) {
+          const snap = readingData.book_chapters[normalizeBookKey(topReading.title)];
+          setActiveBookChapter(snap?.chapter ?? null);
+        } else {
+          setActiveBookChapter(null);
         }
+        setPendingInboxCount(
+          Array.isArray(readingData.inbox) ? readingData.inbox.length : 0,
+        );
       }
       if (!cancelled) {
         setReadingLoading(false);
       }
 
-      if (roadmapRes && roadmapRes.ok) {
-        const roadmapData = (await roadmapRes.json().catch(() => null)) as
-          | GetCodingRoadmapResponse
-          | ApiErrorResponse
-          | null;
-        if (!cancelled && roadmapData && roadmapData.ok) {
-          const milestones = Array.isArray(roadmapData.milestones)
-            ? roadmapData.milestones
-            : [];
-          const inProgress =
-            milestones.find((m) => m.status === 'in_progress') ?? null;
-          const firstTodo =
-            milestones.find((m) => m.status === 'todo') ?? null;
-          const picked = inProgress ?? firstTodo;
-          setNextMilestone(picked);
-          setCodingTotalCount(milestones.length);
-          setCodingDoneCount(milestones.filter((m) => m.status === 'done').length);
-          setAllMilestonesDone(milestones.length > 0 && picked === null);
+      if (roadmapRes.ok && roadmapRes.data && roadmapRes.data.ok) {
+        const roadmapData = roadmapRes.data;
+        const milestones = Array.isArray(roadmapData.milestones)
+          ? roadmapData.milestones
+          : [];
+        const inProgress =
+          milestones.find((m) => m.status === 'in_progress') ?? null;
+        const firstTodo =
+          milestones.find((m) => m.status === 'todo') ?? null;
+        const picked = inProgress ?? firstTodo;
+        setNextMilestone(picked);
+        setCodingTotalCount(milestones.length);
+        setCodingDoneCount(milestones.filter((m) => m.status === 'done').length);
+        setAllMilestonesDone(milestones.length > 0 && picked === null);
 
-          if (Array.isArray(roadmapData.knowledge_cards)) {
-            if (roadmapData.knowledge_cards.some((c) => Boolean(c.doc_ref))) {
-              setHasVerifiedDocRef(true);
-            }
-            if (roadmapData.knowledge_cards.some((c) => Boolean(c.notion_url))) {
-              setHasVerifiedNotionUrl(true);
-            }
+        if (Array.isArray(roadmapData.knowledge_cards)) {
+          if (roadmapData.knowledge_cards.some((c) => Boolean(c.doc_ref))) {
+            setHasVerifiedDocRef(true);
+          }
+          if (roadmapData.knowledge_cards.some((c) => Boolean(c.notion_url))) {
+            setHasVerifiedNotionUrl(true);
           }
         }
       }
@@ -412,41 +419,36 @@ export function useSidebarContext({
         setCodingLoading(false);
       }
 
-      if (fitnessRes && fitnessRes.ok) {
-        const fitnessData = (await fitnessRes.json().catch(() => null)) as
-          | FitnessOverviewData
-          | ApiErrorResponse
-          | null;
-        if (!cancelled && fitnessData && fitnessData.ok) {
-          setFitnessDate(fitnessData.date);
-          setRecentSplits7d(
-            Array.isArray(fitnessData.recent_splits_7d)
-              ? fitnessData.recent_splits_7d
-              : [],
-          );
-          const todayLogs = Array.isArray(fitnessData.today_logs)
-            ? fitnessData.today_logs
-            : [];
-          const totalSets = todayLogs.reduce(
-            (sum, log) => sum + (log.sets || 1),
-            0,
-          );
-          setTodayFitnessSets(totalSets);
+      if (fitnessRes.ok && fitnessRes.data && fitnessRes.data.ok) {
+        const fitnessData = fitnessRes.data;
+        setFitnessDate(fitnessData.date);
+        setRecentSplits7d(
+          Array.isArray(fitnessData.recent_splits_7d)
+            ? fitnessData.recent_splits_7d
+            : [],
+        );
+        const todayLogs = Array.isArray(fitnessData.today_logs)
+          ? fitnessData.today_logs
+          : [];
+        const totalSets = todayLogs.reduce(
+          (sum, log) => sum + (log.sets || 1),
+          0,
+        );
+        setTodayFitnessSets(totalSets);
 
-          const dailySplit = fitnessData.daily?.split_type;
-          if (isWorkoutSplitType(dailySplit)) {
-            setTodaySplit(dailySplit);
-          } else if (todayLogs.length > 0) {
-            setTodaySplit(todayLogs[0].split_type);
-          } else {
-            setTodaySplit(null);
-          }
-
-          const supps =
-            (fitnessData.daily?.protein_taken ? 1 : 0) +
-            (fitnessData.daily?.creatine_taken ? 1 : 0);
-          setSupplementsCompletedCount(supps);
+        const dailySplit = fitnessData.daily?.split_type;
+        if (isWorkoutSplitType(dailySplit)) {
+          setTodaySplit(dailySplit);
+        } else if (todayLogs.length > 0) {
+          setTodaySplit(todayLogs[0].split_type);
+        } else {
+          setTodaySplit(null);
         }
+
+        const supps =
+          (fitnessData.daily?.protein_taken ? 1 : 0) +
+          (fitnessData.daily?.creatine_taken ? 1 : 0);
+        setSupplementsCompletedCount(supps);
       }
       if (!cancelled) {
         setFitnessLoading(false);
@@ -460,49 +462,44 @@ export function useSidebarContext({
     };
   }, [enabled, refreshSignal, onUnauthorized]);
 
-  // Fetch /api/reviews directly when ReviewBlindBox is not mounted on Today tab
+  // Fetch /api/reviews via shared 2-min cache when ReviewBlindBox is not mounted on Today tab
   useEffect(() => {
     if (!enabled || deferReviewsFetch) return;
     let cancelled = false;
+    const forceRefresh = refreshSignal !== lastReviewSignalRef.current;
+    lastReviewSignalRef.current = refreshSignal;
 
     async function loadReviews() {
-      try {
-        const res = await fetch('/api/reviews', { cache: 'no-store' });
-        if (cancelled) return;
-        if (res.status === 401) {
-          onUnauthorized?.();
-          setReviews((prev) => ({ ...prev, loading: false }));
-          return;
-        }
-        const data = (await res.json().catch(() => null)) as
-          | ExtendedReviewsResponse
-          | ApiErrorResponse
-          | null;
-        if (cancelled) return;
-        if (res.ok && data && data.ok) {
-          setReviews({
-            loading: false,
-            dueCount:
-              typeof data.due_count === 'number'
-                ? data.due_count
-                : Array.isArray(data.cards)
-                  ? data.cards.length
-                  : 0,
-            configured: data.configured !== false,
-            warning: data.warning ?? null,
-          });
-        } else {
-          setReviews((prev) => ({
-            ...prev,
-            loading: false,
-            warning:
-              data && !data.ok && data.error ? data.error : prev.warning,
-          }));
-        }
-      } catch {
-        if (!cancelled) {
-          setReviews((prev) => ({ ...prev, loading: false }));
-        }
+      const res = await fetchCachedJson<ExtendedReviewsResponse | ApiErrorResponse>(
+        API_CACHE_KEYS.reviews,
+        { staleMs: 120_000, force: forceRefresh },
+      );
+      if (cancelled) return;
+      if (res.status === 401) {
+        onUnauthorized?.();
+        setReviews((prev) => ({ ...prev, loading: false }));
+        return;
+      }
+      const data = res.data;
+      if (res.ok && data && data.ok) {
+        setReviews({
+          loading: false,
+          dueCount:
+            typeof data.due_count === 'number'
+              ? data.due_count
+              : Array.isArray(data.cards)
+                ? data.cards.length
+                : 0,
+          configured: data.configured !== false,
+          warning: data.warning ?? null,
+        });
+      } else {
+        setReviews((prev) => ({
+          ...prev,
+          loading: false,
+          warning:
+            data && !data.ok && data.error ? data.error : prev.warning,
+        }));
       }
     }
 

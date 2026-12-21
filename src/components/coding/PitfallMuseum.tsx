@@ -580,7 +580,7 @@ export function PitfallMuseum({
           role="dialog"
           aria-modal="true"
           aria-label={`知识卡片详情：${activeCard.title}`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/82 p-0 sm:items-center sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setActiveCard(null);
           }}

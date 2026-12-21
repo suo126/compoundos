@@ -336,7 +336,7 @@ export function FlashcardModal({
       role="dialog"
       aria-modal="true"
       aria-label="SRS 闪卡竞技场"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/82 p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleRequestClose();
@@ -492,7 +492,7 @@ export function FlashcardModal({
 
                 <div
                   key={currentCard.id}
-                  className={`animate-card-enter relative z-10 transition-all duration-180 ${
+                  className={`animate-card-enter relative z-10 transition-[transform,opacity] duration-180 ${
                     slidingOut === 'right'
                       ? 'translate-x-8 opacity-0'
                       : slidingOut === 'left'

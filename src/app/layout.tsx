@@ -59,6 +59,7 @@ export default function RootLayout({
       className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="cockpit-bg min-h-screen text-[#f7f8fc] antialiased selection:bg-[#ffb627]/30 selection:text-white">
+        <div aria-hidden="true" className="cockpit-backdrop" />
         {children}
       </body>
     </html>

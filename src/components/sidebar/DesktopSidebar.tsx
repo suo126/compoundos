@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   BookMarked,
@@ -21,7 +22,7 @@ import type {
   SyncStatus,
 } from '@/types/compound';
 import { SPLIT_META } from '@/components/fitness/fitness-meta';
-import type { PomodoroState } from '@/components/PomodoroTimer';
+import type { PomodoroState } from '@/lib/pomodoro-store';
 import { CompoundBrandGlyph, FlameStreakSvg } from '@/components/TactileIcons';
 import {
   PILLAR_META,
@@ -50,6 +51,7 @@ interface DesktopSidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onSelectTab: (tab: NavTab) => void;
+  onPrefetchTab?: (tab: NavTab) => void;
   onOpenCheckout: () => void;
   onOpenBlindBox: () => void;
   onOpenSettings: (section?: SettingsSectionTab) => void;
@@ -318,7 +320,7 @@ function getSyncTextClass(tone: SyncIndicatorTone): string {
   }
 }
 
-export function DesktopSidebar({
+export const DesktopSidebar = memo(function DesktopSidebar({
   navItems,
   activeTab,
   dashboard,
@@ -329,6 +331,7 @@ export function DesktopSidebar({
   collapsed,
   onToggleCollapsed,
   onSelectTab,
+  onPrefetchTab,
   onOpenCheckout,
   onOpenBlindBox,
   onOpenSettings,
@@ -493,6 +496,8 @@ export function DesktopSidebar({
                   <button
                     key={item.id}
                     type="button"
+                    onMouseEnter={() => onPrefetchTab?.(item.id)}
+                    onFocus={() => onPrefetchTab?.(item.id)}
                     onClick={() => onSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={collapsedTooltip}
@@ -527,6 +532,8 @@ export function DesktopSidebar({
                 <button
                   key={item.id}
                   type="button"
+                  onMouseEnter={() => onPrefetchTab?.(item.id)}
+                  onFocus={() => onPrefetchTab?.(item.id)}
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-[8px] text-left text-[13px] transition-colors ${
@@ -998,4 +1005,4 @@ export function DesktopSidebar({
       )}
     </aside>
   );
-}
+});

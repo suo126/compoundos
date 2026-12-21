@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -12,6 +12,12 @@ import {
   Star,
   Trophy,
 } from 'lucide-react';
+import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  getCachedApiData,
+  invalidateApiCache,
+} from '@/lib/client-cache';
 import {
   saveLocalWorkbenchPreferences,
   useWorkbenchPreferences,
@@ -111,7 +117,7 @@ function mapMuscleGroupToSplit(
   }
 }
 
-export function FitnessTab({
+export const FitnessTab = memo(function FitnessTab({
   dashboard,
   onRefresh,
   onOpenCheckout,
@@ -121,8 +127,12 @@ export function FitnessTab({
   const autoRestAfterLog = prefs.fitness_auto_rest;
   const weeklyMuscleTargetSets = prefs.fitness_weekly_muscle_target_sets;
 
-  const [overview, setOverview] = useState<FitnessOverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<FitnessOverviewData | null>(() =>
+    getCachedApiData<FitnessOverviewData>(API_CACHE_KEYS.fitnessOverview),
+  );
+  const [loading, setLoading] = useState(
+    () => !getCachedApiData<FitnessOverviewData>(API_CACHE_KEYS.fitnessOverview),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -184,20 +194,20 @@ export function FitnessTab({
   );
 
   const fetchOverview = useCallback(
-    async (silent = false) => {
+    async (silent = false, force = true) => {
       if (!silent) {
         setRefreshing(true);
       }
       try {
-        const res = await fetch('/api/fitness/overview', { cache: 'no-store' });
+        const res = await fetchCachedJson<FitnessOverviewData | ApiErrorResponse>(
+          API_CACHE_KEYS.fitnessOverview,
+          { staleMs: 45_000, force },
+        );
         if (res.status === 401) {
           void onRefresh();
           return;
         }
-        const data = (await res.json().catch(() => null)) as
-          | FitnessOverviewData
-          | ApiErrorResponse
-          | null;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setError(
@@ -225,18 +235,16 @@ export function FitnessTab({
 
     async function initLoad() {
       try {
-        const res = await fetch('/api/fitness/overview', { cache: 'no-store' });
+        const res = await fetchCachedJson<FitnessOverviewData | ApiErrorResponse>(
+          API_CACHE_KEYS.fitnessOverview,
+          { staleMs: 45_000, force: false },
+        );
         if (cancelled) return;
         if (res.status === 401) {
           void onRefresh();
           return;
         }
-        const data = (await res.json().catch(() => null)) as
-          | FitnessOverviewData
-          | ApiErrorResponse
-          | null;
-
-        if (cancelled) return;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setError(
@@ -479,7 +487,8 @@ export function FitnessTab({
       if (res.grand_slam_triggered) {
         onToast('四大支柱全满贯达成，额外 +50 XP');
       }
-      await Promise.all([fetchOverview(true), Promise.resolve(onRefresh())]);
+      invalidateApiCache([API_CACHE_KEYS.fitnessOverview, API_CACHE_KEYS.dashboard]);
+      await Promise.all([fetchOverview(true, true), Promise.resolve(onRefresh())]);
     },
     [autoRestAfterLog, fetchOverview, onRefresh, onToast, triggerRestTimer],
   );
@@ -512,7 +521,8 @@ export function FitnessTab({
         }
 
         onToast('已删除该条训练记录');
-        await Promise.all([fetchOverview(true), Promise.resolve(onRefresh())]);
+        invalidateApiCache([API_CACHE_KEYS.fitnessOverview, API_CACHE_KEYS.dashboard]);
+        await Promise.all([fetchOverview(true, true), Promise.resolve(onRefresh())]);
       } catch {
         onToast('网络异常，删除失败');
       }
@@ -1231,7 +1241,7 @@ export function FitnessTab({
                       <div className="flex items-center gap-2.5">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${
+                            className={`h-full rounded-full transition-[width] duration-300 ${
                               item.status === 'cleared'
                                 ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
                                 : item.status === 'active'
@@ -1382,4 +1392,4 @@ export function FitnessTab({
       )}
     </div>
   );
-}
+});

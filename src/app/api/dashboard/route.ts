@@ -3,12 +3,14 @@ import {
   ALL_PILLARS,
   DAILY_CORE_PILLARS,
   DEFAULT_DAILY_TARGETS,
+  DEFAULT_WORKBENCH_PREFERENCES,
   type ApiErrorResponse,
   type DailyCorePillar,
   type DashboardResponse,
   type HeatmapDay,
   type Pillar,
   type TodayLootReceipt,
+  type UserStatsRecord,
   type WeeklyPillarDay,
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
@@ -17,7 +19,7 @@ import {
   addDaysToDateString,
   buildDashboardUserStats,
   evaluateDailyPillars,
-  getAppSettings,
+  getAppSettingsWithMeta,
   getDateRangeStrings,
   getEmptyUserStats,
   getOrInitUserStats,
@@ -121,6 +123,7 @@ function buildEmptyDashboardResponse(today: string): DashboardResponse & {
     },
     english_site_url: DEFAULT_ENGLISH_SITE_URL,
     pending_vocab_count: 0,
+    preferences: DEFAULT_WORKBENCH_PREFERENCES,
     configured: false,
     warning: 'Supabase 环境变量尚未配置，当前返回空仪表盘结构供前端调试。',
   };
@@ -144,32 +147,51 @@ export async function GET(request: NextRequest) {
     // 给 focus_sessions 查询多留 1 天缓冲以兼容 UTC 与本地时区偏移
     const sessionsSinceIso = `${addDaysToDateString(startDate90, -1)}T00:00:00.000Z`;
 
-    const [settings, userStats, sessionsRes, logsRes, pendingVocabRes, dueCardsRes] =
-      await Promise.all([
-        getAppSettings(supabase),
-        getOrInitUserStats(supabase, today),
-        supabase
-          .from('focus_sessions')
-          .select('pillar, duration_minutes, xp_earned, created_at')
-          .gte('created_at', sessionsSinceIso)
-          .range(0, 4999),
-        supabase
-          .from('daily_logs')
-          .select(
-            'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
-          )
-          .gte('log_date', startDate90)
-          .order('created_at', { ascending: false })
-          .range(0, 4999),
-        supabase
-          .from('vocab_queue')
-          .select('id', { count: 'exact', head: true })
-          .eq('practiced', false),
-        supabase
-          .from('vocab_cards')
-          .select('id', { count: 'exact', head: true })
-          .lte('next_review_date', today),
-      ]);
+    const [
+      settingsMeta,
+      userStatsRowRes,
+      sessionsRes,
+      logsRes,
+      pendingVocabRes,
+      dueCardsRes,
+    ] = await Promise.all([
+      getAppSettingsWithMeta(supabase),
+      supabase
+        .from('user_stats')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle<UserStatsRecord>(),
+      supabase
+        .from('focus_sessions')
+        .select('pillar, duration_minutes, xp_earned, created_at')
+        .gte('created_at', sessionsSinceIso)
+        .range(0, 4999),
+      supabase
+        .from('daily_logs')
+        .select(
+          'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
+        )
+        .gte('log_date', startDate90)
+        .order('created_at', { ascending: false })
+        .range(0, 4999),
+      supabase
+        .from('vocab_queue')
+        .select('id', { count: 'exact', head: true })
+        .eq('practiced', false),
+      supabase
+        .from('vocab_cards')
+        .select('id', { count: 'exact', head: true })
+        .lte('next_review_date', today),
+    ]);
+
+    if (userStatsRowRes.error) {
+      throw new Error(`读取 user_stats 失败: ${userStatsRowRes.error.message}`);
+    }
+    const settings = settingsMeta.settings;
+    const userStats = await getOrInitUserStats(supabase, today, {
+      prefetchedRow: userStatsRowRes.data,
+      prefetchedLastRefillWeek: settingsMeta.shieldLastRefillWeek,
+    });
 
     if (sessionsRes.error) {
       throw new Error(`查询 focus_sessions 失败: ${sessionsRes.error.message}`);
@@ -299,6 +321,7 @@ export async function GET(request: NextRequest) {
       weekly_pillar_totals: weeklyTotals,
       english_site_url: settings.english_site_url,
       pending_vocab_count: Math.max(v2DueVocabCards, v1PendingVocab),
+      preferences: settings.preferences,
     };
 
     return NextResponse.json(response);

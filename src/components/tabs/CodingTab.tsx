@@ -1,6 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -20,6 +29,11 @@ import {
   Sparkles,
   TerminalSquare,
 } from 'lucide-react';
+import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  getCachedApiData,
+} from '@/lib/client-cache';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import type {
@@ -33,18 +47,34 @@ import type {
 } from '@/types/compound';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
-import { HistoryImportModal } from '@/components/coding/HistoryImportModal';
-import { MilestoneFormModal } from '@/components/coding/MilestoneFormModal';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
 import { RoadmapTimeline } from '@/components/coding/RoadmapTimeline';
 import {
   computeRoadmapSummary,
+  matchesPitfallQuery,
+  matchesPitfallTag,
   type CodingKnowledgeCard,
   type GetCodingRoadmapResponse,
   type HistoricalImportResponse,
   type PatchCodingRoadmapResponse,
   type TagCountItem,
 } from '@/components/coding/coding-utils';
+
+const HistoryImportModal = dynamic(
+  () =>
+    import('@/components/coding/HistoryImportModal').then(
+      (m) => m.HistoryImportModal,
+    ),
+  { ssr: false },
+);
+
+const MilestoneFormModal = dynamic(
+  () =>
+    import('@/components/coding/MilestoneFormModal').then(
+      (m) => m.MilestoneFormModal,
+    ),
+  { ssr: false },
+);
 
 type CodingSectionView = 'roadmap' | 'museum' | 'all';
 
@@ -95,7 +125,7 @@ const TAG_HEAT_PALETTE = [
   },
 ] as const;
 
-export function CodingTab({
+export const CodingTab = memo(function CodingTab({
   dashboard,
   onRefresh,
   onStartFocus,
@@ -108,20 +138,36 @@ export function CodingTab({
 
   const progress = dashboard?.pillars.coding;
 
-  const [milestones, setMilestones] = useState<CodingMilestone[]>([]);
-  const [summary, setSummary] = useState<CodingMilestonesSummary>(EMPTY_SUMMARY);
-  const [knowledgeCards, setKnowledgeCards] = useState<CodingKnowledgeCard[]>([]);
-  const [totalCardsCount, setTotalCardsCount] = useState(0);
-  const [availableTags, setAvailableTags] = useState<TagCountItem[]>([]);
-  const [warning, setWarning] = useState<string | null>(null);
+  const initialCached = getCachedApiData<GetCodingRoadmapResponse>(
+    API_CACHE_KEYS.codingRoadmap,
+  );
 
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [milestones, setMilestones] = useState<CodingMilestone[]>(
+    () => initialCached?.milestones ?? [],
+  );
+  const [summary, setSummary] = useState<CodingMilestonesSummary>(
+    () => initialCached?.summary ?? EMPTY_SUMMARY,
+  );
+  const [knowledgeCards, setKnowledgeCards] = useState<CodingKnowledgeCard[]>(
+    () => initialCached?.knowledge_cards ?? [],
+  );
+  const [totalCardsCount, setTotalCardsCount] = useState(
+    () => initialCached?.total_cards_count ?? 0,
+  );
+  const [availableTags, setAvailableTags] = useState<TagCountItem[]>(
+    () => initialCached?.available_tags ?? [],
+  );
+  const [warning, setWarning] = useState<string | null>(
+    () => initialCached?.warning ?? null,
+  );
+
+  const [initialLoading, setInitialLoading] = useState(!initialCached);
   const [museumLoading, setMuseumLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [busyMilestoneId, setBusyMilestoneId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedTag, setSelectedTag] = useState('');
   const [sectionView, setSectionView] = useState<CodingSectionView>('roadmap');
 
@@ -130,15 +176,7 @@ export function CodingTab({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  const hasLoadedOnceRef = useRef(false);
-
-  // Debounce keyword search for smooth backend querying (?q= & ?tag=)
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim());
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [searchQuery]);
+  const hasLoadedOnceRef = useRef(Boolean(initialCached));
 
   const handleUnauthorized = useCallback(() => {
     onToast('访问会话已失效，请重新输入 PIN 码解锁');
@@ -147,21 +185,9 @@ export function CodingTab({
 
   const fetchRoadmapData = useCallback(
     async (opts?: {
-      q?: string;
-      tag?: string;
-      signal?: AbortSignal;
       silentStart?: boolean;
+      force?: boolean;
     }) => {
-      const qVal = opts?.q ?? debouncedQuery;
-      const tagVal = opts?.tag ?? selectedTag;
-
-      const params = new URLSearchParams();
-      if (qVal) params.set('q', qVal);
-      if (tagVal) params.set('tag', tagVal);
-      const url = params.toString()
-        ? `/api/coding/roadmap?${params.toString()}`
-        : '/api/coding/roadmap';
-
       if (!opts?.silentStart) {
         if (hasLoadedOnceRef.current) {
           setMuseumLoading(true);
@@ -171,9 +197,11 @@ export function CodingTab({
       }
 
       try {
-        const res = await fetch(url, {
-          cache: 'no-store',
-          signal: opts?.signal,
+        const res = await fetchCachedJson<
+          GetCodingRoadmapResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.codingRoadmap, {
+          staleMs: 45_000,
+          force: opts?.force ?? true,
         });
 
         if (res.status === 401) {
@@ -181,10 +209,7 @@ export function CodingTab({
           return;
         }
 
-        const data = (await res.json().catch(() => null)) as
-          | GetCodingRoadmapResponse
-          | ApiErrorResponse
-          | null;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setFetchError(
@@ -203,36 +228,24 @@ export function CodingTab({
         setWarning(data.warning ?? null);
         setFetchError(null);
         hasLoadedOnceRef.current = true;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return;
-        }
+      } catch {
         setFetchError('无法连接到编程路线图服务，请稍后重试');
       } finally {
         setInitialLoading(false);
         setMuseumLoading(false);
       }
     },
-    [debouncedQuery, selectedTag, handleUnauthorized],
+    [handleUnauthorized],
   );
 
   useEffect(() => {
-    const controller = new AbortController();
     let cancelled = false;
 
     async function syncRoadmap() {
-      const params = new URLSearchParams();
-      if (debouncedQuery) params.set('q', debouncedQuery);
-      if (selectedTag) params.set('tag', selectedTag);
-      const url = params.toString()
-        ? `/api/coding/roadmap?${params.toString()}`
-        : '/api/coding/roadmap';
-
       try {
-        const res = await fetch(url, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
+        const res = await fetchCachedJson<
+          GetCodingRoadmapResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.codingRoadmap, { staleMs: 45_000, force: false });
 
         if (cancelled) return;
 
@@ -243,12 +256,7 @@ export function CodingTab({
           return;
         }
 
-        const data = (await res.json().catch(() => null)) as
-          | GetCodingRoadmapResponse
-          | ApiErrorResponse
-          | null;
-
-        if (cancelled) return;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setFetchError(
@@ -269,10 +277,8 @@ export function CodingTab({
         setWarning(data.warning ?? null);
         setFetchError(null);
         hasLoadedOnceRef.current = true;
-      } catch (err) {
-        if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) {
-          return;
-        }
+      } catch {
+        if (cancelled) return;
         setFetchError('无法连接到编程路线图服务，请稍后重试');
       } finally {
         if (!cancelled) {
@@ -285,9 +291,17 @@ export function CodingTab({
     void syncRoadmap();
     return () => {
       cancelled = true;
-      controller.abort();
     };
-  }, [debouncedQuery, selectedTag, handleUnauthorized]);
+  }, [handleUnauthorized]);
+
+  // Instant 0ms client-side Pitfall filtering (zero redundant network roundtrips!)
+  const filteredKnowledgeCards = useMemo(() => {
+    const q = deferredSearchQuery.trim();
+    if (!q && !selectedTag) return knowledgeCards;
+    return knowledgeCards.filter(
+      (card) => matchesPitfallTag(card, selectedTag) && matchesPitfallQuery(card, q),
+    );
+  }, [deferredSearchQuery, knowledgeCards, selectedTag]);
 
   const existingPhases = useMemo(
     () => Array.from(new Set(milestones.map((m) => m.phase).filter(Boolean))),
@@ -350,25 +364,13 @@ export function CodingTab({
     };
   }, [availableTags]);
 
-  const handleSearchQueryChange = useCallback(
-    (val: string) => {
-      setSearchQuery(val);
-      if (hasLoadedOnceRef.current && val.trim() !== debouncedQuery) {
-        setMuseumLoading(true);
-      }
-    },
-    [debouncedQuery],
-  );
+  const handleSearchQueryChange = useCallback((val: string) => {
+    setSearchQuery(val);
+  }, []);
 
-  const handleSelectTag = useCallback(
-    (tag: string) => {
-      setSelectedTag(tag);
-      if (hasLoadedOnceRef.current && tag !== selectedTag) {
-        setMuseumLoading(true);
-      }
-    },
-    [selectedTag],
-  );
+  const handleSelectTag = useCallback((tag: string) => {
+    setSelectedTag(tag);
+  }, []);
 
   const handleToggleTagChip = useCallback(
     (tag: string) => {
@@ -1094,7 +1096,7 @@ export function CodingTab({
 
                         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${
+                            className={`h-full rounded-full transition-[width] duration-300 ${
                               phaseCleared
                                 ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
                                 : p.done > 0
@@ -1226,7 +1228,7 @@ export function CodingTab({
       {/* ================================================================== */}
       {(sectionView === 'all' || sectionView === 'museum') && (
         <PitfallMuseum
-          cards={knowledgeCards}
+          cards={filteredKnowledgeCards}
           totalCardsCount={totalCardsCount}
           availableTags={availableTags}
           searchQuery={searchQuery}
@@ -1263,4 +1265,4 @@ export function CodingTab({
       )}
     </section>
   );
-}
+});

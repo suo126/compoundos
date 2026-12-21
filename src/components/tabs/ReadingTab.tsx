@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -17,6 +18,12 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react';
+import {
+  API_CACHE_KEYS,
+  fetchCachedJson,
+  getCachedApiData,
+  invalidateApiCache,
+} from '@/lib/client-cache';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
@@ -28,7 +35,6 @@ import type {
 } from '@/types/compound';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
-import { BookFormModal } from '@/components/reading/BookFormModal';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
 import { InsightInbox } from '@/components/reading/InsightInbox';
 import { MentalModelsWall } from '@/components/reading/MentalModelsWall';
@@ -45,6 +51,12 @@ import {
   type PatchBookExtendedResponse,
   type ReadingOverviewResponse,
 } from '@/components/reading/types';
+
+const BookFormModal = dynamic(
+  () =>
+    import('@/components/reading/BookFormModal').then((m) => m.BookFormModal),
+  { ssr: false },
+);
 
 type ReadingSectionView = 'all' | 'shelf' | 'models';
 
@@ -65,7 +77,7 @@ function extractChapterNumber(chapterLabel: string | undefined): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-export function ReadingTab({
+export const ReadingTab = memo(function ReadingTab({
   dashboard,
   onRefresh,
   onStartFocus,
@@ -74,18 +86,35 @@ export function ReadingTab({
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
+  const initialCached = getCachedApiData<ReadingOverviewResponse>(
+    API_CACHE_KEYS.readingOverview,
+  );
 
   const [sectionView, setSectionView] = useState<ReadingSectionView>('shelf');
-  const [books, setBooks] = useState<BookItem[]>([]);
+  const [books, setBooks] = useState<BookItem[]>(() =>
+    initialCached ? sortBookshelf(initialCached.books ?? []) : [],
+  );
   const [bookChapters, setBookChapters] = useState<
     Record<string, BookChapterSnapshot>
-  >({});
-  const [inbox, setInbox] = useState<ReadingInboxItem[]>([]);
-  const [processedInboxCount, setProcessedInboxCount] = useState(0);
-  const [models, setModels] = useState<MentalModelCard[]>([]);
-  const [loading, setLoading] = useState(true);
+  >(() =>
+    initialCached
+      ? mergeBookChapterMaps(initialCached.book_chapters, loadLocalBookChapters())
+      : {},
+  );
+  const [inbox, setInbox] = useState<ReadingInboxItem[]>(
+    () => initialCached?.inbox ?? [],
+  );
+  const [processedInboxCount, setProcessedInboxCount] = useState(
+    () => initialCached?.processed_inbox_count ?? 0,
+  );
+  const [models, setModels] = useState<MentalModelCard[]>(
+    () => initialCached?.models ?? [],
+  );
+  const [loading, setLoading] = useState(!initialCached);
   const [refreshing, setRefreshing] = useState(false);
-  const [warning, setWarning] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(
+    () => initialCached?.warning ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -115,21 +144,23 @@ export function ReadingTab({
   }, []);
 
   const fetchOverview = useCallback(
-    async (options?: { silent?: boolean }) => {
+    async (options?: { silent?: boolean; force?: boolean }) => {
       if (!options?.silent) {
         setRefreshing(true);
       }
       try {
-        const res = await fetch('/api/reading/overview', { cache: 'no-store' });
+        const res = await fetchCachedJson<
+          ReadingOverviewResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.readingOverview, {
+          staleMs: 45_000,
+          force: options?.force ?? true,
+        });
         if (res.status === 401) {
           handleUnauthorized();
           return;
         }
 
-        const data = (await res.json().catch(() => null)) as
-          | ReadingOverviewResponse
-          | ApiErrorResponse
-          | null;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setError(
@@ -160,13 +191,22 @@ export function ReadingTab({
       .join(',');
   }, [dashboard]);
 
-  // 首次挂载 & 外部结账新增 reading/thinking 战利品时异步拉取 overview
+  const prevLootSigRef = useRef(readingThinkingLootSignature);
+
+  // 首次挂载复用共享缓存，外部结账新增 reading/thinking 战利品时强制静默刷新
   useEffect(() => {
     let cancelled = false;
+    const lootChanged = prevLootSigRef.current !== readingThinkingLootSignature;
+    prevLootSigRef.current = readingThinkingLootSignature;
 
     async function loadOverview() {
       try {
-        const res = await fetch('/api/reading/overview', { cache: 'no-store' });
+        const res = await fetchCachedJson<
+          ReadingOverviewResponse | ApiErrorResponse
+        >(API_CACHE_KEYS.readingOverview, {
+          staleMs: 45_000,
+          force: lootChanged,
+        });
         if (cancelled) return;
         if (res.status === 401) {
           handleUnauthorized();
@@ -174,12 +214,7 @@ export function ReadingTab({
           return;
         }
 
-        const data = (await res.json().catch(() => null)) as
-          | ReadingOverviewResponse
-          | ApiErrorResponse
-          | null;
-
-        if (cancelled) return;
+        const data = res.data;
 
         if (!res.ok || !data || !data.ok) {
           setError(
@@ -316,6 +351,7 @@ export function ReadingTab({
   }
 
   function handleBookUpdated(res: PatchBookExtendedResponse) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     setBooks((prev) =>
       sortBookshelf(
         prev.map((item) => (item.id === res.book.id ? res.book : item)),
@@ -589,7 +625,7 @@ export function ReadingTab({
           className="tactile-well h-1.5 w-full overflow-hidden rounded-full"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275] transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275] transition-[width] duration-500"
             style={{ width: `${focusPercent}%` }}
           />
         </div>
@@ -683,7 +719,7 @@ export function ReadingTab({
 
             <div className="tactile-well h-1.5 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275] transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275] transition-[width] duration-500"
                 style={{ width: `${readingProgressStats.avgPercent}%` }}
               />
             </div>
@@ -724,7 +760,7 @@ export function ReadingTab({
 
             <div className="tactile-well h-1.5 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-[width] duration-500"
                 style={{ width: `${inboxArchivePercent}%` }}
               />
             </div>
@@ -775,13 +811,13 @@ export function ReadingTab({
             >
               {readingModelRatioPercent > 0 && (
                 <div
-                  className="h-full bg-[#ffb627] transition-all duration-500"
+                  className="h-full bg-[#ffb627] transition-[width] duration-500"
                   style={{ width: `${readingModelRatioPercent}%` }}
                 />
               )}
               {thinkingModelRatioPercent > 0 && (
                 <div
-                  className="h-full bg-[#a78bfa] transition-all duration-500"
+                  className="h-full bg-[#a78bfa] transition-[width] duration-500"
                   style={{ width: `${thinkingModelRatioPercent}%` }}
                 />
               )}
@@ -935,4 +971,4 @@ export function ReadingTab({
       )}
     </div>
   );
-}
+});

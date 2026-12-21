@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
   useState,
   type CSSProperties,
 } from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -29,7 +31,6 @@ import {
   type DailyCorePillar,
   type DailyTargets,
   type DashboardData,
-  type GetSettingsResponse,
   type GetVocabResponse,
   type NavTab,
   type Pillar,
@@ -40,20 +41,25 @@ import {
   type VocabQueueRecord,
 } from '@/types/compound';
 import {
+  API_CACHE_KEYS,
+  clearApiCache,
+  fetchCachedJson,
+  invalidateApiCache,
+} from '@/lib/client-cache';
+import {
+  usePomodoroRemainingMs,
+  usePomodoroTimer,
+  type LastSettledSession,
+  type PomodoroState,
+} from '@/lib/pomodoro-store';
+import {
   saveLocalWorkbenchPreferences,
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
-import { CheckoutModal, type CheckoutTab } from './CheckoutModal';
+import type { CheckoutTab } from './CheckoutModal';
 import { MotivationPanel } from './MotivationPanel';
-import { PinGate } from './PinGate';
-import {
-  PomodoroTimer,
-  usePomodoroTimer,
-  type LastSettledSession,
-} from './PomodoroTimer';
 import { ReviewBlindBox } from './ReviewBlindBox';
-import { SettingsModal } from './SettingsModal';
 import {
   CompoundBrandGlyph,
   FlameStreakSvg,
@@ -79,10 +85,171 @@ import {
   useSidebarCollapsed,
   useSidebarContext,
 } from './sidebar/useSidebarContext';
-import { CodingTab } from './tabs/CodingTab';
-import { EnglishTab } from './tabs/EnglishTab';
-import { FitnessTab } from './tabs/FitnessTab';
-import { ReadingTab } from './tabs/ReadingTab';
+
+function TabChunkSkeleton() {
+  return (
+    <div className="space-y-5">
+      <div className="tactile-card h-20 animate-pulse rounded-2xl" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="tactile-card h-56 animate-pulse rounded-2xl" />
+        <div className="tactile-card h-56 animate-pulse rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+const loadEnglishTab = () =>
+  import('./tabs/EnglishTab').then((m) => m.EnglishTab);
+const loadCodingTab = () =>
+  import('./tabs/CodingTab').then((m) => m.CodingTab);
+const loadReadingTab = () =>
+  import('./tabs/ReadingTab').then((m) => m.ReadingTab);
+const loadFitnessTab = () =>
+  import('./tabs/FitnessTab').then((m) => m.FitnessTab);
+
+const EnglishTab = dynamic(loadEnglishTab, {
+  ssr: false,
+  loading: () => <TabChunkSkeleton />,
+});
+const CodingTab = dynamic(loadCodingTab, {
+  ssr: false,
+  loading: () => <TabChunkSkeleton />,
+});
+const ReadingTab = dynamic(loadReadingTab, {
+  ssr: false,
+  loading: () => <TabChunkSkeleton />,
+});
+const FitnessTab = dynamic(loadFitnessTab, {
+  ssr: false,
+  loading: () => <TabChunkSkeleton />,
+});
+
+const CheckoutModal = dynamic(
+  () => import('./CheckoutModal').then((m) => m.CheckoutModal),
+  { ssr: false },
+);
+const SettingsModal = dynamic(
+  () => import('./SettingsModal').then((m) => m.SettingsModal),
+  { ssr: false },
+);
+const PomodoroTimer = dynamic(
+  () => import('./PomodoroTimer').then((m) => m.PomodoroTimer),
+  { ssr: false },
+);
+const PinGate = dynamic(() => import('./PinGate').then((m) => m.PinGate), {
+  ssr: false,
+});
+
+function prefetchTabChunk(tab: NavTab) {
+  switch (tab) {
+    case 'english':
+      void loadEnglishTab();
+      break;
+    case 'coding':
+      void loadCodingTab();
+      break;
+    case 'reading':
+      void loadReadingTab();
+      break;
+    case 'fitness':
+      void loadFitnessTab();
+      break;
+    default:
+      break;
+  }
+}
+
+const MobileFloatingPomodoroCapsule = memo(
+  function MobileFloatingPomodoroCapsule({
+    state,
+    onExpand,
+    onStart,
+    onPause,
+  }: {
+    state: PomodoroState;
+    onExpand: () => void;
+    onStart: () => void;
+    onPause: () => void;
+  }) {
+    const liveRemainingMs = usePomodoroRemainingMs(state);
+
+    return (
+      <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
+        <div className="surface-elevated pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2.5 rounded-2xl px-3 py-2">
+          <button
+            type="button"
+            onClick={onExpand}
+            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left"
+          >
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                state.status === 'running'
+                  ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
+                  : state.status === 'completed'
+                    ? 'bg-[#2dd4a8]'
+                    : 'bg-[#ffb627]'
+              }`}
+            />
+
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[#f7f8fc]">
+                {PILLAR_META[state.pillar].shortLabel}
+                {state.status === 'completed'
+                  ? ' · 专注完成'
+                  : state.status === 'paused'
+                    ? ' · 已暂停'
+                    : ' · 专注中'}
+              </p>
+            </div>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onExpand}
+              title="展开番茄钟面板"
+              className={`inline-flex min-h-[40px] items-center px-1.5 font-mono text-sm font-bold tabular-nums ${
+                state.status === 'running' || state.status === 'completed'
+                  ? 'text-[#3de0b6]'
+                  : 'text-[#ffc44d]'
+              }`}
+            >
+              {state.status === 'completed'
+                ? '完成'
+                : formatClockMs(liveRemainingMs)}
+            </button>
+
+            {state.status !== 'completed' && (
+              <button
+                type="button"
+                onClick={() =>
+                  state.status === 'running' ? onPause() : onStart()
+                }
+                title={
+                  state.status === 'running' ? '暂停番茄钟' : '继续番茄钟'
+                }
+                aria-label={
+                  state.status === 'running' ? '暂停番茄钟' : '继续番茄钟'
+                }
+                className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] ${
+                  state.status === 'running'
+                    ? 'btn-mint'
+                    : 'btn-primary text-white'
+                }`}
+              >
+                {state.status === 'running' ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  },
+);
 
 // ============================================================================
 // Navigation Registry (Desktop Sidebar + Mobile 5-Slot Native Tab Bar)
@@ -247,76 +414,79 @@ export function AppShell() {
   );
 
   const handleUnauthorized = useCallback(() => {
+    clearApiCache();
     setRequiresPin(true);
   }, []);
 
   // ==========================================================================
-  // Data Fetching (Dashboard + Pending Vocab)
+  // Data Fetching (Unified SWR Cache — Zero Waterfall, Lazy Pending Vocab)
   // ==========================================================================
 
-  const fetchDashboard = useCallback(async () => {
-    try {
-      const res = await fetch('/api/dashboard', { cache: 'no-store' });
-      if (res.status === 401) {
-        setRequiresPin(true);
-        setLoading(false);
-        return;
-      }
+  const fetchDashboard = useCallback(async (force = true) => {
+    const res = await fetchCachedJson<
+      (DashboardData & { configured?: boolean }) | ApiErrorResponse
+    >(API_CACHE_KEYS.dashboard, { staleMs: 30_000, force });
 
-      const data = (await res.json().catch(() => null)) as
-        | DashboardData
-        | ApiErrorResponse
-        | null;
-
-      if (!res.ok || !data || !data.ok) {
-        setFetchError(
-          data && !data.ok && data.error
-            ? data.error
-            : `仪表盘加载失败（HTTP ${res.status}）`,
-        );
-        setLoading(false);
-        return;
-      }
-
-      setDashboard(data);
-      setFetchError(null);
-      setRequiresPin(false);
+    if (res.status === 401) {
+      clearApiCache();
+      setRequiresPin(true);
       setLoading(false);
-    } catch {
-      setFetchError('无法连接到 CompoundOS 服务，请检查网络或后端状态');
-      setLoading(false);
+      return;
     }
+
+    const data = res.data;
+    if (!res.ok || !data || !data.ok) {
+      setFetchError(
+        data && !data.ok && data.error
+          ? data.error
+          : res.status === 0
+            ? '无法连接到 CompoundOS 服务，请检查网络或后端状态'
+            : `仪表盘加载失败（HTTP ${res.status}）`,
+      );
+      setLoading(false);
+      return;
+    }
+
+    if (data.configured !== false && data.preferences) {
+      saveLocalWorkbenchPreferences(data.preferences);
+    }
+
+    setDashboard(data);
+    setFetchError(null);
+    setRequiresPin(false);
+    setLoading(false);
   }, []);
 
-  const fetchPendingVocab = useCallback(async () => {
-    try {
-      const res = await fetch('/api/vocab/import?practiced=false&limit=20', {
-        cache: 'no-store',
-      });
-      if (res.status === 401) {
-        setRequiresPin(true);
-        return;
-      }
-      if (!res.ok) return;
-      const data = (await res.json().catch(() => null)) as
-        | GetVocabResponse
-        | ApiErrorResponse
-        | null;
-      if (data && data.ok && Array.isArray(data.items)) {
-        setPendingVocab(data.items);
-      }
-    } catch {
-      // Non-blocking secondary fetch
+  const fetchPendingVocab = useCallback(async (force = false) => {
+    const res = await fetchCachedJson<GetVocabResponse | ApiErrorResponse>(
+      API_CACHE_KEYS.pendingVocab,
+      { staleMs: 30_000, force },
+    );
+    if (res.status === 401) {
+      clearApiCache();
+      setRequiresPin(true);
+      return;
+    }
+    if (res.ok && res.data && res.data.ok && Array.isArray(res.data.items)) {
+      setPendingVocab(res.data.items);
     }
   }, []);
 
   const refreshAll = useCallback(async () => {
+    invalidateApiCache([
+      API_CACHE_KEYS.dashboard,
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.codingRoadmap,
+      API_CACHE_KEYS.fitnessOverview,
+      API_CACHE_KEYS.pendingVocab,
+    ]);
     setSidebarRefreshSignal((n) => n + 1);
-    await Promise.all([fetchDashboard(), fetchPendingVocab()]);
-  }, [fetchDashboard, fetchPendingVocab]);
+    await fetchDashboard(true);
+  }, [fetchDashboard]);
 
+  // Start cross-pillar snapshot fetch in parallel immediately (eliminating 2-stage waterfall)
   const sidebarContext = useSidebarContext({
-    enabled: Boolean(dashboard),
+    enabled: !requiresPin,
     refreshSignal: sidebarRefreshSignal,
     deferReviewsFetch: activeTab === 'today',
     preferredSplitScheme: workbenchPrefs.fitness_default_scheme,
@@ -327,76 +497,40 @@ export function AppShell() {
     let cancelled = false;
 
     async function initLoad() {
-      try {
-        const [dashRes, vocabRes, settingsRes] = await Promise.all([
-          fetch('/api/dashboard', { cache: 'no-store' }),
-          fetch('/api/vocab/import?practiced=false&limit=20', {
-            cache: 'no-store',
-          }).catch(() => null),
-          fetch('/api/settings', { cache: 'no-store' }).catch(() => null),
-        ]);
+      const res = await fetchCachedJson<
+        (DashboardData & { configured?: boolean }) | ApiErrorResponse
+      >(API_CACHE_KEYS.dashboard, { staleMs: 30_000, force: false });
 
-        if (cancelled) return;
+      if (cancelled) return;
 
-        if (dashRes.status === 401 || vocabRes?.status === 401) {
-          setRequiresPin(true);
-          setLoading(false);
-          return;
-        }
-
-        if (settingsRes && settingsRes.ok) {
-          const settingsData = (await settingsRes.json().catch(() => null)) as
-            | GetSettingsResponse
-            | ApiErrorResponse
-            | null;
-          if (
-            !cancelled &&
-            settingsData &&
-            settingsData.ok &&
-            settingsData.configured !== false &&
-            settingsData.settings.preferences
-          ) {
-            saveLocalWorkbenchPreferences(settingsData.settings.preferences);
-          }
-        }
-
-        const dashData = (await dashRes.json().catch(() => null)) as
-          | DashboardData
-          | ApiErrorResponse
-          | null;
-
-        if (cancelled) return;
-
-        if (!dashRes.ok || !dashData || !dashData.ok) {
-          setFetchError(
-            dashData && !dashData.ok && dashData.error
-              ? dashData.error
-              : `仪表盘加载失败（HTTP ${dashRes.status}）`,
-          );
-          setLoading(false);
-          return;
-        }
-
-        setDashboard(dashData);
-        setFetchError(null);
-        setRequiresPin(false);
+      if (res.status === 401) {
+        clearApiCache();
+        setRequiresPin(true);
         setLoading(false);
-
-        if (vocabRes && vocabRes.ok) {
-          const vocabData = (await vocabRes.json().catch(() => null)) as
-            | GetVocabResponse
-            | ApiErrorResponse
-            | null;
-          if (!cancelled && vocabData && vocabData.ok && Array.isArray(vocabData.items)) {
-            setPendingVocab(vocabData.items);
-          }
-        }
-      } catch {
-        if (!cancelled) {
-          setFetchError('无法连接到 CompoundOS 服务，请检查网络或后端状态');
-          setLoading(false);
-        }
+        return;
       }
+
+      const dashData = res.data;
+      if (!res.ok || !dashData || !dashData.ok) {
+        setFetchError(
+          dashData && !dashData.ok && dashData.error
+            ? dashData.error
+            : res.status === 0
+              ? '无法连接到 CompoundOS 服务，请检查网络或后端状态'
+              : `仪表盘加载失败（HTTP ${res.status}）`,
+        );
+        setLoading(false);
+        return;
+      }
+
+      if (dashData.configured !== false && dashData.preferences) {
+        saveLocalWorkbenchPreferences(dashData.preferences);
+      }
+
+      setDashboard(dashData);
+      setFetchError(null);
+      setRequiresPin(false);
+      setLoading(false);
     }
 
     void initLoad();
@@ -404,6 +538,8 @@ export function AppShell() {
       cancelled = true;
     };
   }, []);
+
+  // Fetch pendingVocab lazily right when CheckoutModal opens (event handler, zero init cost)
 
   // ==========================================================================
   // Top-Level Persistent Pomodoro State (Never Interrupted Across Tabs)
@@ -508,8 +644,9 @@ export function AppShell() {
         initialPresetText: preset,
         fromPomodoro: options?.fromPomodoro ?? false,
       });
+      void fetchPendingVocab(false);
     },
-    [],
+    [fetchPendingVocab],
   );
 
   const handleTabOpenCheckout = useCallback(
@@ -523,6 +660,7 @@ export function AppShell() {
     async (res: CheckoutResponse) => {
       setLastSyncStatus(res.sync_status);
       savePersistedSyncStatus(res.sync_status);
+      invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.vocabDecksAll]);
       await refreshAll();
       setReviewsRefreshSignal((n) => n + 1);
       pushToast({
@@ -536,7 +674,7 @@ export function AppShell() {
 
   const handleReviewDone = useCallback(
     async (xpEarned: number, action: ReviewAction) => {
-      await fetchDashboard();
+      await fetchDashboard(true);
       pushToast({
         message:
           action === 'remembered'
@@ -701,11 +839,34 @@ export function AppShell() {
   const defaultCheckoutPillar: Pillar =
     activeTab === 'today' ? 'english' : activeTab;
 
+  const handleOpenDefaultCheckout = useCallback(() => {
+    openCheckoutModal(defaultCheckoutPillar);
+  }, [defaultCheckoutPillar, openCheckoutModal]);
+
+  const handleOpenSidebarSettings = useCallback(
+    (sec?: SettingsSectionTab) => {
+      handleOpenSettings(sec ?? 'targets');
+    },
+    [handleOpenSettings],
+  );
+
+  const handlePomodoroPlay = useCallback(() => {
+    pomodoro.start();
+  }, [pomodoro]);
+
+  const handleOpenPomodoroModal = useCallback(() => {
+    setPomodoroOpen(true);
+  }, []);
+
+  const handleSettingsSaved = useCallback(async () => {
+    await fetchDashboard(true);
+  }, [fetchDashboard]);
+
   const handleSelectTab = useCallback(
     (tab: NavTab) => {
       setActiveTab(tab);
       if (tab === 'today') {
-        void fetchDashboard();
+        void fetchDashboard(false);
       }
       if (typeof window !== 'undefined' && window.scrollY > 0) {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -716,7 +877,7 @@ export function AppShell() {
 
   const handleOpenBlindBox = useCallback(() => {
     setActiveTab('today');
-    void fetchDashboard();
+    void fetchDashboard(false);
     setFocusBlindBoxSeq((n) => n + 1);
   }, [fetchDashboard]);
 
@@ -837,23 +998,24 @@ export function AppShell() {
             collapsed={sidebarCollapsed}
             onToggleCollapsed={toggleSidebarCollapsed}
             onSelectTab={handleSelectTab}
-            onOpenCheckout={() => openCheckoutModal(defaultCheckoutPillar)}
+            onPrefetchTab={prefetchTabChunk}
+            onOpenCheckout={handleOpenDefaultCheckout}
             onOpenBlindBox={handleOpenBlindBox}
-            onOpenSettings={(sec) => handleOpenSettings(sec ?? 'targets')}
+            onOpenSettings={handleOpenSidebarSettings}
             context={sidebarContext}
             sessionSyncStatus={lastSyncStatus}
             persistedSyncStatus={persistedSyncStatus}
             syncing={checkoutSyncing}
             pomodoroState={pomodoro.state}
-            onPomodoroPlay={() => pomodoro.start()}
+            onPomodoroPlay={handlePomodoroPlay}
             onPomodoroPause={pomodoro.pause}
-            onOpenPomodoroModal={() => setPomodoroOpen(true)}
+            onOpenPomodoroModal={handleOpenPomodoroModal}
           />
 
           {/* ============================================================== */}
           {/* MOBILE STICKY TOP BAR (< lg)                                   */}
           {/* ============================================================== */}
-          <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/95 pt-safe backdrop-blur-md lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/[0.98] pt-safe lg:hidden">
             <div className="flex h-14 items-center justify-between gap-2 px-4">
               {/* Left: Brand / Pillar Emblem + Title + Progress Pill */}
               <div className="flex min-w-0 items-center gap-2.5">
@@ -1147,6 +1309,8 @@ export function AppShell() {
                             key={pillarKey}
                             role="button"
                             tabIndex={0}
+                            onMouseEnter={() => prefetchTabChunk(pillarKey)}
+                            onTouchStart={() => prefetchTabChunk(pillarKey)}
                             onClick={() => handleSelectTab(pillarKey)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -1216,7 +1380,7 @@ export function AppShell() {
                             {/* Juicy Rounded Colored Progress Bar */}
                             <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
                               <div
-                                className={`h-full rounded-full transition-all duration-500 ${meta.barColor}`}
+                                className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
                                 style={{ width: `${metric.barPercent}%` }}
                               />
                             </div>
@@ -1329,86 +1493,12 @@ export function AppShell() {
           {/* (Desktop uses the docked mini focus player inside the sidebar) */}
           {/* ============================================================== */}
           {showFloatingCapsule && (
-            <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
-              <div className="surface-elevated pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-2.5 rounded-2xl px-3 py-2">
-                <button
-                  type="button"
-                  onClick={() => setPomodoroOpen(true)}
-                  className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left"
-                >
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      pomodoro.state.status === 'running'
-                        ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
-                        : pomodoro.state.status === 'completed'
-                          ? 'bg-[#2dd4a8]'
-                          : 'bg-[#ffb627]'
-                    }`}
-                  />
-
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#f7f8fc]">
-                      {PILLAR_META[pomodoro.state.pillar].shortLabel}
-                      {pomodoro.state.status === 'completed'
-                        ? ' · 专注完成'
-                        : pomodoro.state.status === 'paused'
-                          ? ' · 已暂停'
-                          : ' · 专注中'}
-                    </p>
-                  </div>
-                </button>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPomodoroOpen(true)}
-                    title="展开番茄钟面板"
-                    className={`inline-flex min-h-[40px] items-center px-1.5 font-mono text-sm font-bold tabular-nums ${
-                      pomodoro.state.status === 'running' ||
-                      pomodoro.state.status === 'completed'
-                        ? 'text-[#3de0b6]'
-                        : 'text-[#ffc44d]'
-                    }`}
-                  >
-                    {pomodoro.state.status === 'completed'
-                      ? '完成'
-                      : formatClockMs(pomodoro.state.remainingMs)}
-                  </button>
-
-                  {pomodoro.state.status !== 'completed' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        pomodoro.state.status === 'running'
-                          ? pomodoro.pause()
-                          : pomodoro.start()
-                      }
-                      title={
-                        pomodoro.state.status === 'running'
-                          ? '暂停番茄钟'
-                          : '继续番茄钟'
-                      }
-                      aria-label={
-                        pomodoro.state.status === 'running'
-                          ? '暂停番茄钟'
-                          : '继续番茄钟'
-                      }
-                      className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] ${
-                        pomodoro.state.status === 'running'
-                          ? 'btn-mint'
-                          : 'btn-primary text-white'
-                      }`}
-                    >
-                      {pomodoro.state.status === 'running' ? (
-                        <Pause className="h-4 w-4 fill-current" />
-                      ) : (
-                        <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <MobileFloatingPomodoroCapsule
+              state={pomodoro.state}
+              onExpand={() => setPomodoroOpen(true)}
+              onStart={() => pomodoro.start()}
+              onPause={pomodoro.pause}
+            />
           )}
 
           {/* ============================================================== */}
@@ -1416,7 +1506,7 @@ export function AppShell() {
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#11131b]/95 backdrop-blur-md lg:hidden"
+            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#11131b]/[0.98] lg:hidden"
           >
             <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1.5">
               {NAV_ITEMS.map((item) => {
@@ -1430,6 +1520,8 @@ export function AppShell() {
                   <button
                     key={item.id}
                     type="button"
+                    onMouseEnter={() => prefetchTabChunk(item.id)}
+                    onTouchStart={() => prefetchTabChunk(item.id)}
                     onClick={() => handleSelectTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative flex min-h-[44px] h-full touch-manipulation flex-col items-center justify-center gap-1 transition active:scale-95 ${
@@ -1469,25 +1561,27 @@ export function AppShell() {
           {/* ============================================================== */}
           {/* MODALS                                                         */}
           {/* ============================================================== */}
-          <PomodoroTimer
-            open={pomodoroOpen}
-            state={pomodoro.state}
-            settling={pomodoro.settling}
-            lastSettled={pomodoro.lastSettled}
-            onClose={() => setPomodoroOpen(false)}
-            onStart={pomodoro.start}
-            onPause={pomodoro.pause}
-            onReset={() => pomodoro.reset()}
-            onChangePillar={pomodoro.setPillar}
-            onChangeDuration={pomodoro.setDuration}
-            onToggleMute={pomodoro.toggleMute}
-            onGoToCheckout={(pillar) =>
-              openCheckoutModal(pillar, {
-                tab: pillar === 'fitness' ? 'quick_loot' : 'gemini_json',
-                fromPomodoro: true,
-              })
-            }
-          />
+          {pomodoroOpen && (
+            <PomodoroTimer
+              open={pomodoroOpen}
+              state={pomodoro.state}
+              settling={pomodoro.settling}
+              lastSettled={pomodoro.lastSettled}
+              onClose={() => setPomodoroOpen(false)}
+              onStart={pomodoro.start}
+              onPause={pomodoro.pause}
+              onReset={() => pomodoro.reset()}
+              onChangePillar={pomodoro.setPillar}
+              onChangeDuration={pomodoro.setDuration}
+              onToggleMute={pomodoro.toggleMute}
+              onGoToCheckout={(pillar) =>
+                openCheckoutModal(pillar, {
+                  tab: pillar === 'fitness' ? 'quick_loot' : 'gemini_json',
+                  fromPomodoro: true,
+                })
+              }
+            />
+          )}
 
           {checkoutState.open && (
             <CheckoutModal
@@ -1526,7 +1620,7 @@ export function AppShell() {
                   focusEnglishUrl: false,
                 }))
               }
-              onSettingsSaved={fetchDashboard}
+              onSettingsSaved={handleSettingsSaved}
               onUnauthorized={handleUnauthorized}
               onLocked={() => setRequiresPin(true)}
               onResetPomodoro={() => pomodoro.reset()}
