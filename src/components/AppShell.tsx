@@ -29,14 +29,21 @@ import {
   type DailyCorePillar,
   type DailyTargets,
   type DashboardData,
+  type GetSettingsResponse,
   type GetVocabResponse,
   type NavTab,
   type Pillar,
   type ReviewAction,
+  type SettingsSectionTab,
   type SyncStatus,
   type TabCommonProps,
   type VocabQueueRecord,
 } from '@/types/compound';
+import {
+  saveLocalWorkbenchPreferences,
+  useLocalCoreSettingsOverride,
+  useWorkbenchPreferences,
+} from '@/lib/preferences';
 import { CheckoutModal, type CheckoutTab } from './CheckoutModal';
 import { MotivationPanel } from './MotivationPanel';
 import { PinGate } from './PinGate';
@@ -53,6 +60,7 @@ import {
   PillarEmblemSvg,
 } from './TactileIcons';
 import { ToastStack, type ToastItem } from './ToastStack';
+import { TodayActionDock } from './TodayActionDock';
 import {
   CORE_PILLAR_ORDER,
   PILLAR_META,
@@ -185,14 +193,17 @@ export function AppShell() {
   const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } =
     useSidebarCollapsed();
   const persistedSyncStatus = usePersistedSyncStatus();
+  const workbenchPrefs = useWorkbenchPreferences();
+  const localCoreOverride = useLocalCoreSettingsOverride();
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
   const [settingsState, setSettingsState] = useState<{
     open: boolean;
+    section: SettingsSectionTab;
     focusEnglishUrl: boolean;
-  }>({ open: false, focusEnglishUrl: false });
+  }>({ open: false, section: 'targets', focusEnglishUrl: false });
 
   const [checkoutSyncing, setCheckoutSyncing] = useState(false);
 
@@ -308,6 +319,7 @@ export function AppShell() {
     enabled: Boolean(dashboard),
     refreshSignal: sidebarRefreshSignal,
     deferReviewsFetch: activeTab === 'today',
+    preferredSplitScheme: workbenchPrefs.fitness_default_scheme,
     onUnauthorized: handleUnauthorized,
   });
 
@@ -316,11 +328,12 @@ export function AppShell() {
 
     async function initLoad() {
       try {
-        const [dashRes, vocabRes] = await Promise.all([
+        const [dashRes, vocabRes, settingsRes] = await Promise.all([
           fetch('/api/dashboard', { cache: 'no-store' }),
           fetch('/api/vocab/import?practiced=false&limit=20', {
             cache: 'no-store',
           }).catch(() => null),
+          fetch('/api/settings', { cache: 'no-store' }).catch(() => null),
         ]);
 
         if (cancelled) return;
@@ -329,6 +342,22 @@ export function AppShell() {
           setRequiresPin(true);
           setLoading(false);
           return;
+        }
+
+        if (settingsRes && settingsRes.ok) {
+          const settingsData = (await settingsRes.json().catch(() => null)) as
+            | GetSettingsResponse
+            | ApiErrorResponse
+            | null;
+          if (
+            !cancelled &&
+            settingsData &&
+            settingsData.ok &&
+            settingsData.configured !== false &&
+            settingsData.settings.preferences
+          ) {
+            saveLocalWorkbenchPreferences(settingsData.settings.preferences);
+          }
         }
 
         const dashData = (await dashRes.json().catch(() => null)) as
@@ -403,10 +432,11 @@ export function AppShell() {
     (pillar: Pillar, minutes?: number) => {
       // Unlock AudioContext synchronously in the click gesture for iOS Safari
       primeAudioContext();
+      const preferredDefault = workbenchPrefs.focus_defaults[pillar];
       const effectiveMinutes =
         typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
           ? Math.min(240, Math.round(minutes))
-          : undefined;
+          : preferredDefault;
 
       if (
         pomodoro.state.status === 'idle' ||
@@ -429,7 +459,18 @@ export function AppShell() {
         setPomodoroOpen(true);
       }
     },
-    [pomodoro, pushToast],
+    [pomodoro, pushToast, workbenchPrefs.focus_defaults],
+  );
+
+  const handleOpenSettings = useCallback(
+    (section: SettingsSectionTab = 'targets', focusEnglishUrl = false) => {
+      setSettingsState({
+        open: true,
+        section: focusEnglishUrl ? 'focus' : section,
+        focusEnglishUrl,
+      });
+    },
+    [],
   );
 
   // ==========================================================================
@@ -520,74 +561,119 @@ export function AppShell() {
   // Derived Telemetry
   // ==========================================================================
 
+  // Merge local overrides smoothly when running in unconfigured/demo mode
+  const effectiveDashboard: DashboardData | null = useMemo(() => {
+    if (!dashboard) return null;
+    const isUnconfigured =
+      (dashboard as DashboardData & { configured?: boolean }).configured === false;
+    if (!isUnconfigured || !localCoreOverride) return dashboard;
+
+    const nextPillars = { ...dashboard.pillars };
+    if (localCoreOverride.daily_targets) {
+      for (const p of CORE_PILLAR_ORDER) {
+        const cur = nextPillars[p];
+        const nextTarget = localCoreOverride.daily_targets[p] ?? cur.target_minutes;
+        const rawPct = Math.min(
+          100,
+          Math.round((cur.focused_minutes / Math.max(1, nextTarget)) * 100),
+        );
+        nextPillars[p] = {
+          ...cur,
+          target_minutes: nextTarget,
+          completion_percent: cur.completed ? 100 : rawPct,
+        };
+      }
+    }
+
+    return {
+      ...dashboard,
+      english_site_url:
+        localCoreOverride.english_site_url || dashboard.english_site_url,
+      pillars: nextPillars,
+    };
+  }, [dashboard, localCoreOverride]);
+
   const currentTargets: DailyTargets = useMemo(() => {
-    if (!dashboard) return DEFAULT_DAILY_TARGETS;
+    if (!effectiveDashboard) return DEFAULT_DAILY_TARGETS;
     return {
       english:
-        dashboard.pillars.english?.target_minutes ?? DEFAULT_DAILY_TARGETS.english,
+        effectiveDashboard.pillars.english?.target_minutes ??
+        DEFAULT_DAILY_TARGETS.english,
       coding:
-        dashboard.pillars.coding?.target_minutes ?? DEFAULT_DAILY_TARGETS.coding,
+        effectiveDashboard.pillars.coding?.target_minutes ??
+        DEFAULT_DAILY_TARGETS.coding,
       reading:
-        dashboard.pillars.reading?.target_minutes ?? DEFAULT_DAILY_TARGETS.reading,
+        effectiveDashboard.pillars.reading?.target_minutes ??
+        DEFAULT_DAILY_TARGETS.reading,
       fitness:
-        dashboard.pillars.fitness?.target_minutes ?? DEFAULT_DAILY_TARGETS.fitness,
+        effectiveDashboard.pillars.fitness?.target_minutes ??
+        DEFAULT_DAILY_TARGETS.fitness,
     };
-  }, [dashboard]);
+  }, [effectiveDashboard]);
 
   const tabCommonProps: TabCommonProps = useMemo(
     () => ({
-      dashboard,
+      dashboard: effectiveDashboard,
       onRefresh: refreshAll,
       onStartFocus: handleStartFocus,
       onOpenCheckout: handleTabOpenCheckout,
+      onOpenSettings: handleOpenSettings,
       onToast: handleTabToast,
     }),
     [
-      dashboard,
+      effectiveDashboard,
       refreshAll,
       handleStartFocus,
       handleTabOpenCheckout,
+      handleOpenSettings,
       handleTabToast,
     ],
   );
 
-  const clampedProgress = dashboard
-    ? Math.max(0, Math.min(100, Math.round(dashboard.overall_progress_percent)))
+  const clampedProgress = effectiveDashboard
+    ? Math.max(
+        0,
+        Math.min(100, Math.round(effectiveDashboard.overall_progress_percent)),
+      )
     : 0;
   const isPerfect = clampedProgress >= 100;
 
-  const totalFocusedMinutes = dashboard
+  const totalFocusedMinutes = effectiveDashboard
     ? CORE_PILLAR_ORDER.reduce(
-        (acc, key) => acc + (dashboard.pillars[key]?.focused_minutes ?? 0),
+        (acc, key) =>
+          acc + (effectiveDashboard.pillars[key]?.focused_minutes ?? 0),
         0,
       )
     : 0;
-  const totalTargetMinutes = dashboard
+  const totalTargetMinutes = effectiveDashboard
     ? CORE_PILLAR_ORDER.reduce(
-        (acc, key) => acc + (dashboard.pillars[key]?.target_minutes ?? 60),
+        (acc, key) =>
+          acc + (effectiveDashboard.pillars[key]?.target_minutes ?? 60),
         0,
       )
     : 240;
-  const completedPillarsCount = dashboard
-    ? CORE_PILLAR_ORDER.filter((key) => dashboard.pillars[key]?.completed).length
+  const completedPillarsCount = effectiveDashboard
+    ? CORE_PILLAR_ORDER.filter(
+        (key) => effectiveDashboard.pillars[key]?.completed,
+      ).length
     : 0;
   const todayXp = useMemo(
     () =>
-      dashboard
-        ? getTodayXpSummary(dashboard)
+      effectiveDashboard
+        ? getTodayXpSummary(effectiveDashboard)
         : { lootXp: 0, focusXp: 0, totalTodayXp: 0 },
-    [dashboard],
+    [effectiveDashboard],
   );
 
   const xpPercent =
-    dashboard && dashboard.stats.next_level_xp > 0
+    effectiveDashboard && effectiveDashboard.stats.next_level_xp > 0
       ? Math.max(
           0,
           Math.min(
             100,
             Math.round(
-              (dashboard.stats.current_level_xp /
-                dashboard.stats.next_level_xp) *
+              (effectiveDashboard.stats.current_level_xp /
+                effectiveDashboard.stats.next_level_xp) *
                 100,
             ),
           ),
@@ -602,7 +688,7 @@ export function AppShell() {
     ? Object.values(effectiveSyncStatus).some((ch) => ch.status === 'ok')
     : false;
 
-  const dateHeader = formatDateHeader(dashboard?.date ?? getTodaySGT());
+  const dateHeader = formatDateHeader(effectiveDashboard?.date ?? getTodaySGT());
 
   const isTimerActive =
     pomodoro.state.status === 'running' || pomodoro.state.status === 'paused';
@@ -734,8 +820,8 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Main V4 Tactile Dopamine Studio Shell */}
-      {dashboard && (
+      {/* Main V5 Tactile Dopamine Studio Shell */}
+      {effectiveDashboard && (
         <>
           {/* ============================================================== */}
           {/* DESKTOP TACTILE RAIL SIDEBAR (lg+)                             */}
@@ -743,7 +829,7 @@ export function AppShell() {
           <DesktopSidebar
             navItems={NAV_ITEMS}
             activeTab={activeTab}
-            dashboard={dashboard}
+            dashboard={effectiveDashboard}
             clampedProgress={clampedProgress}
             isPerfect={isPerfect}
             xpPercent={xpPercent}
@@ -753,9 +839,7 @@ export function AppShell() {
             onSelectTab={handleSelectTab}
             onOpenCheckout={() => openCheckoutModal(defaultCheckoutPillar)}
             onOpenBlindBox={handleOpenBlindBox}
-            onOpenSettings={() =>
-              setSettingsState({ open: true, focusEnglishUrl: false })
-            }
+            onOpenSettings={(sec) => handleOpenSettings(sec ?? 'targets')}
             context={sidebarContext}
             sessionSyncStatus={lastSyncStatus}
             persistedSyncStatus={persistedSyncStatus}
@@ -808,9 +892,7 @@ export function AppShell() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setSettingsState({ open: true, focusEnglishUrl: false })
-                  }
+                  onClick={() => handleOpenSettings('targets')}
                   aria-label="打开设置与同步状态"
                   title="系统设置与同步状态"
                   className="btn-secondary relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] text-[#c4cbe0] hover:text-[#f7f8fc]"
@@ -839,7 +921,7 @@ export function AppShell() {
             <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
               {activeTab === 'today' && (() => {
                 const pillarMetrics = CORE_PILLAR_ORDER.map((pillarKey) => {
-                  const prog = dashboard.pillars[pillarKey];
+                  const prog = effectiveDashboard.pillars[pillarKey];
                   return {
                     pillarKey,
                     meta: PILLAR_META[pillarKey],
@@ -847,7 +929,7 @@ export function AppShell() {
                     metric: getPillarMetricDisplay(
                       pillarKey,
                       prog,
-                      dashboard.today_loot,
+                      effectiveDashboard.today_loot,
                     ),
                   };
                 });
@@ -903,18 +985,18 @@ export function AppShell() {
                           </span>
 
                           <span
-                            title={`当前连胜 ${dashboard.stats.current_streak} 天 · 历史最佳 ${dashboard.stats.best_streak} 天`}
+                            title={`当前连胜 ${effectiveDashboard.stats.current_streak} 天 · 历史最佳 ${effectiveDashboard.stats.best_streak} 天`}
                             className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/28 bg-[#ffb627]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]"
                           >
                             <FlameStreakSvg className="h-3.5 w-3.5" />
-                            <span>{dashboard.stats.current_streak}天</span>
+                            <span>{effectiveDashboard.stats.current_streak}天</span>
                           </span>
 
                           <span
-                            title={`当前等级进度 ${xpPercent}% · 总计 ${dashboard.stats.total_xp.toLocaleString()} XP`}
+                            title={`当前等级进度 ${xpPercent}% · 总计 ${effectiveDashboard.stats.total_xp.toLocaleString()} XP`}
                             className="inline-flex items-center rounded-lg border border-[#ffb627]/28 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffc44d]"
                           >
-                            Lv.{dashboard.stats.level}
+                            Lv.{effectiveDashboard.stats.level}
                           </span>
 
                           <span className="hidden font-mono text-[11.5px] tabular-nums text-[#98a2be] sm:inline">
@@ -1162,7 +1244,9 @@ export function AppShell() {
                               >
                                 <Play className="h-3 w-3 shrink-0 fill-current" />
                                 <span>
-                                  {isThisTimerActive ? '进行中' : '专注'}
+                                  {isThisTimerActive
+                                    ? '进行中'
+                                    : `专注 ${workbenchPrefs.focus_defaults[pillarKey]}m`}
                                 </span>
                               </button>
                             </div>
@@ -1172,7 +1256,16 @@ export function AppShell() {
                     </section>
 
                     {/* ====================================================== */}
-                    {/* 3. REVIEW BLIND BOX RIBBON / ACTIVE CARD               */}
+                    {/* 3. TODAY NEXT-UP ACTION DOCK                           */}
+                    {/* ====================================================== */}
+                    <TodayActionDock
+                      dashboard={effectiveDashboard}
+                      context={sidebarContext}
+                      onSelectTab={handleSelectTab}
+                    />
+
+                    {/* ====================================================== */}
+                    {/* 4. REVIEW BLIND BOX RIBBON / ACTIVE CARD               */}
                     {/* ====================================================== */}
                     <ReviewBlindBox
                       sectionId="review-blind-box"
@@ -1181,20 +1274,18 @@ export function AppShell() {
                       onReviewed={handleReviewDone}
                       onSummaryChange={sidebarContext.applyLiveReviewSummary}
                       onUnauthorized={handleUnauthorized}
-                      onOpenSettings={() =>
-                        setSettingsState({ open: true, focusEnglishUrl: false })
-                      }
+                      onOpenSettings={() => handleOpenSettings('integrations')}
                       onNotify={pushToast}
                     />
 
                     {/* ====================================================== */}
-                    {/* 4. 2-COLUMN WORKSPACE (LOOT + 7D CURVE + 90D HEATMAP)  */}
+                    {/* 5. 2-COLUMN WORKSPACE (LOOT + 7D CURVE + 90D HEATMAP)  */}
                     {/* ====================================================== */}
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)] lg:items-start lg:gap-7">
                       {/* Left Column: Today Loot Ledger + Near 7-Day Area Curve */}
                       <div className="min-w-0 space-y-6">
                         <MotivationPanel
-                          dashboard={dashboard}
+                          dashboard={effectiveDashboard}
                           sections="loot"
                           onOpenQuickLoot={() =>
                             openCheckoutModal('fitness', { tab: 'quick_loot' })
@@ -1203,7 +1294,7 @@ export function AppShell() {
 
                         <div className="hidden lg:block">
                           <MotivationPanel
-                            dashboard={dashboard}
+                            dashboard={effectiveDashboard}
                             sections="weekly"
                             onOpenQuickLoot={() =>
                               openCheckoutModal('fitness', { tab: 'quick_loot' })
@@ -1214,7 +1305,7 @@ export function AppShell() {
 
                       {/* Right Column: 90-Day Compounding Heatmap Studio Panel */}
                       <MotivationPanel
-                        dashboard={dashboard}
+                        dashboard={effectiveDashboard}
                         sections="heatmap_studio"
                         collapsibleAnalyticsOnMobile
                         onOpenQuickLoot={() =>
@@ -1332,7 +1423,7 @@ export function AppShell() {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 const isDone = item.pillar
-                  ? Boolean(dashboard.pillars[item.pillar]?.completed)
+                  ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
                   : isPerfect;
 
                 return (
@@ -1423,15 +1514,22 @@ export function AppShell() {
           {settingsState.open && (
             <SettingsModal
               open={settingsState.open}
+              initialSection={settingsState.section}
               focusEnglishUrl={settingsState.focusEnglishUrl}
-              initialEnglishUrl={dashboard.english_site_url}
+              initialEnglishUrl={effectiveDashboard.english_site_url}
               initialTargets={currentTargets}
               lastSyncStatus={effectiveSyncStatus}
               onClose={() =>
-                setSettingsState({ open: false, focusEnglishUrl: false })
+                setSettingsState((prev) => ({
+                  ...prev,
+                  open: false,
+                  focusEnglishUrl: false,
+                }))
               }
               onSettingsSaved={fetchDashboard}
               onUnauthorized={handleUnauthorized}
+              onLocked={() => setRequiresPin(true)}
+              onResetPomodoro={() => pomodoro.reset()}
               onNotify={pushToast}
             />
           )}

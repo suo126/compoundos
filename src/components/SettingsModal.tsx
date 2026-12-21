@@ -1,31 +1,68 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  BellRing,
+  Check,
   CheckCircle2,
+  Copy,
+  Database,
+  Download,
   ExternalLink,
+  Link2,
   Loader2,
+  Lock,
   MinusCircle,
+  RefreshCw,
+  RotateCcw,
   Save,
+  ShieldCheck,
   SlidersHorizontal,
+  Target,
+  Timer,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import {
+  ALL_PILLARS,
   DEFAULT_DAILY_TARGETS,
+  DEFAULT_WORKBENCH_PREFERENCES,
   type ApiErrorResponse,
+  type AuthResponse,
   type DailyCorePillar,
   type DailyTargets,
+  type FitnessDefaultScheme,
+  type GetReviewsResponse,
   type GetSettingsResponse,
   type PatchSettingsRequest,
   type PatchSettingsResponse,
+  type Pillar,
+  type SettingsSectionTab,
   type SyncChannel,
   type SyncStatus,
+  type SystemDiagnostics,
+  type WorkbenchPreferences,
 } from '@/types/compound';
-import { CORE_PILLAR_ORDER, PILLAR_META, isValidHttpUrl } from './ui-meta';
+import {
+  getClientWorkbenchPreferences,
+  resetLocalTimersStorage,
+  resetLocalWorkbenchPreferences,
+  saveLocalCoreSettingsOverride,
+  saveLocalWorkbenchPreferences,
+} from '@/lib/preferences';
+import {
+  CORE_PILLAR_ORDER,
+  PILLAR_META,
+  copyTextToClipboard,
+  isValidHttpUrl,
+  testTimerChime,
+} from './ui-meta';
 
 interface SettingsModalProps {
   open: boolean;
+  initialSection?: SettingsSectionTab;
   focusEnglishUrl?: boolean;
   initialEnglishUrl: string;
   initialTargets: DailyTargets;
@@ -33,6 +70,8 @@ interface SettingsModalProps {
   onClose: () => void;
   onSettingsSaved: () => Promise<void>;
   onUnauthorized: () => void;
+  onLocked?: () => void;
+  onResetPomodoro?: () => void;
   onNotify: (payload: {
     message: string;
     xp?: number;
@@ -40,40 +79,129 @@ interface SettingsModalProps {
   }) => void;
 }
 
-const INTEGRATION_GUIDES: Array<{
-  channel: SyncChannel;
-  name: string;
-  envKeys: string;
+const SECTION_TABS: ReadonlyArray<{
+  id: SettingsSectionTab;
+  label: string;
+  shortLabel: string;
   desc: string;
+  icon: typeof Target;
 }> = [
   {
-    channel: 'notion',
-    name: 'Notion 知识卡片库',
-    envKeys: 'NOTION_TOKEN + NOTION_DATABASE_ID',
-    desc: '结账卡片自动写入数据库，驱动「3 分钟旧知盲盒」间隔复习。',
+    id: 'targets',
+    label: '目标与规则',
+    shortLabel: '目标规则',
+    desc: '每日四支柱时长配比、健身分化与英语默认参数',
+    icon: Target,
   },
   {
-    channel: 'sheets',
-    name: 'Google Sheets 流水账',
-    envKeys: 'GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY + GOOGLE_SHEET_ID',
-    desc: '每次结账自动追加一行结构化记录（日期/支柱/标题/摘要/XP）。',
+    id: 'focus',
+    label: '专注与外链',
+    shortLabel: '专注外链',
+    desc: '各支柱番茄钟时长、和弦铃声震动与工作台快捷外链',
+    icon: Timer,
   },
   {
-    channel: 'docs',
-    name: 'Google Docs 完整复盘归档',
-    envKeys: 'GOOGLE_DOCS_FOLDER_ID',
-    desc: '将完整 Markdown 复盘笔记归档至指定 Drive 文件夹。',
+    id: 'integrations',
+    label: '同步与连接',
+    shortLabel: '同步诊断',
+    desc: 'Supabase / Notion / Google / n8n 连通诊断与变量速查',
+    icon: Link2,
   },
   {
-    channel: 'n8n',
-    name: 'n8n 自动化 Webhook',
-    envKeys: 'N8N_WEBHOOK_URL',
-    desc: '结账完成后异步 POST 标准载荷，串联微信/TG/飞书/Anki 工作流。',
+    id: 'data',
+    label: '数据与安全',
+    shortLabel: '数据安全',
+    desc: 'JSON 全量快照备份、Anki 导出、缓存维护与 PIN 会话锁',
+    icon: Database,
+  },
+] as const;
+
+const TARGET_TEMPLATES: ReadonlyArray<{
+  id: string;
+  label: string;
+  subtitle: string;
+  targets: DailyTargets;
+}> = [
+  {
+    id: 'light',
+    label: '轻量维持 · 2h/天',
+    subtitle: '各 30m',
+    targets: { english: 30, coding: 30, reading: 30, fitness: 30 },
+  },
+  {
+    id: 'balanced',
+    label: '标准复利 · 4h/天',
+    subtitle: '各 60m',
+    targets: { english: 60, coding: 60, reading: 60, fitness: 60 },
+  },
+  {
+    id: 'builder',
+    label: '工程冲刺 · 4.5h/天',
+    subtitle: '编程 90m',
+    targets: { english: 45, coding: 90, reading: 45, fitness: 90 },
   },
 ];
 
+const REST_SECOND_PRESETS = [60, 90, 120, 180] as const;
+const WEEKLY_MUSCLE_SETS_PRESETS = [8, 12, 16] as const;
+const DRAW_COUNT_PRESETS: ReadonlyArray<4 | 6 | 8> = [4, 6, 8];
+
+const PILLAR_BAR_COLORS: Record<DailyCorePillar, string> = {
+  english: 'bg-[#4da6ff]',
+  coding: 'bg-[#a78bfa]',
+  reading: 'bg-[#ffb627]',
+  fitness: 'bg-[#2dd4a8]',
+};
+
+interface IntegrationChannelMeta {
+  id: 'supabase' | SyncChannel;
+  name: string;
+  envKeys: string;
+  desc: string;
+}
+
+const INTEGRATION_CHANNELS: readonly IntegrationChannelMeta[] = [
+  {
+    id: 'supabase',
+    name: 'Supabase 核心数据库',
+    envKeys: 'SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY',
+    desc: '持久化四大支柱专注记录、战利品流水、分池词卡、路线图、书架与力量训练日志。',
+  },
+  {
+    id: 'notion',
+    name: 'Notion 知识卡片与盲盒库',
+    envKeys: 'NOTION_TOKEN + NOTION_DATABASE_ID',
+    desc: '结账卡片自动写入数据库，并按 1/3/7/14/30 天间隔驱动首页「3 分钟旧知盲盒」。',
+  },
+  {
+    id: 'sheets',
+    name: 'Google Sheets 双表流水账',
+    envKeys: 'GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY + GOOGLE_SHEET_ID',
+    desc: '每次结账并发追加至 Daily_Logs 流水表与 Knowledge_Index 镜像索引表。',
+  },
+  {
+    id: 'docs',
+    name: 'Google Docs 月度冷存档',
+    envKeys: 'GOOGLE_DOCS_FOLDER_ID',
+    desc: '按月自动创建或追加至「CompoundOS_冷存档_YYYY-MM」文档，归档完整 Markdown 笔记。',
+  },
+  {
+    id: 'n8n',
+    name: 'n8n 自动化 Webhook',
+    envKeys: 'N8N_WEBHOOK_URL',
+    desc: '结账完成后异步推送标准 JSON 载荷，可串联 Telegram / 飞书 / 邮件推送工作流。',
+  },
+];
+
+function normalizeOptionalUrlForCheck(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 export function SettingsModal({
   open,
+  initialSection = 'targets',
   focusEnglishUrl = false,
   initialEnglishUrl,
   initialTargets,
@@ -81,8 +209,15 @@ export function SettingsModal({
   onClose,
   onSettingsSaved,
   onUnauthorized,
+  onLocked,
+  onResetPomodoro,
   onNotify,
 }: SettingsModalProps) {
+  const [activeSection, setActiveSection] = useState<SettingsSectionTab>(
+    focusEnglishUrl ? 'focus' : initialSection,
+  );
+
+  // Core settings state
   const [englishUrl, setEnglishUrl] = useState(initialEnglishUrl);
   const [targetInputs, setTargetInputs] = useState<Record<DailyCorePillar, string>>({
     english: String(initialTargets.english),
@@ -90,116 +225,288 @@ export function SettingsModal({
     reading: String(initialTargets.reading),
     fitness: String(initialTargets.fitness),
   });
+
+  // Extended V5 Workbench Preferences state
+  const [prefsDraft, setPrefsDraft] = useState<WorkbenchPreferences>(() =>
+    getClientWorkbenchPreferences(),
+  );
+  const [focusInputs, setFocusInputs] = useState<Record<Pillar, string>>(() => {
+    const p = getClientWorkbenchPreferences();
+    return {
+      english: String(p.focus_defaults.english),
+      coding: String(p.focus_defaults.coding),
+      reading: String(p.focus_defaults.reading),
+      fitness: String(p.focus_defaults.fitness),
+      thinking: String(p.focus_defaults.thinking),
+    };
+  });
+
+  // Diagnostics & Auth state
+  const [diagnostics, setDiagnostics] = useState<SystemDiagnostics | null>(null);
+  const [notionProbe, setNotionProbe] = useState<{
+    checked: boolean;
+    ok: boolean;
+    dueCount: number;
+    warning: string | null;
+  } | null>(null);
+  const [authInfo, setAuthInfo] = useState<{
+    pinRequired: boolean;
+    authenticated: boolean;
+    expiresAt: string | null;
+  } | null>(null);
+
   const [loading, setLoading] = useState(true);
+  const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exportingJson, setExportingJson] = useState(false);
+  const [exportingAnki, setExportingAnki] = useState(false);
+  const [lockingSession, setLockingSession] = useState(false);
+  const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const urlInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-
-    let cancelled = false;
-    async function fetchLatestSettings() {
+  const probeSystemHealth = useCallback(
+    async (hydrateForm: boolean) => {
       try {
-        const res = await fetch('/api/settings', { cache: 'no-store' });
-        if (res.status === 401) {
+        const [settingsRes, authRes, reviewsRes] = await Promise.all([
+          fetch('/api/settings', { cache: 'no-store' }).catch(() => null),
+          fetch('/api/auth', { cache: 'no-store' }).catch(() => null),
+          fetch('/api/reviews', { cache: 'no-store' }).catch(() => null),
+        ]);
+
+        if (settingsRes?.status === 401) {
           onUnauthorized();
           return;
         }
-        const data = (await res.json().catch(() => null)) as
-          | GetSettingsResponse
-          | ApiErrorResponse
-          | null;
-        if (!cancelled && res.ok && data && data.ok) {
-          setEnglishUrl(data.settings.english_site_url ?? '');
-          const mergedTargets: DailyTargets = {
-            ...DEFAULT_DAILY_TARGETS,
-            ...data.settings.daily_targets,
-          };
-          setTargetInputs({
-            english: String(mergedTargets.english),
-            coding: String(mergedTargets.coding),
-            reading: String(mergedTargets.reading),
-            fitness: String(mergedTargets.fitness),
-          });
-        }
-      } catch {
-        // Keep initial dashboard values
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
 
-    void fetchLatestSettings();
+        if (settingsRes && settingsRes.ok) {
+          const data = (await settingsRes.json().catch(() => null)) as
+            | GetSettingsResponse
+            | ApiErrorResponse
+            | null;
+          if (data && data.ok) {
+            if (data.diagnostics) {
+              setDiagnostics(data.diagnostics);
+            }
+            if (hydrateForm) {
+              const localPrefs = getClientWorkbenchPreferences();
+              const resolvedPrefs =
+                data.configured !== false && data.settings.preferences
+                  ? saveLocalWorkbenchPreferences(data.settings.preferences)
+                  : localPrefs;
+
+              setPrefsDraft(resolvedPrefs);
+              setFocusInputs({
+                english: String(resolvedPrefs.focus_defaults.english),
+                coding: String(resolvedPrefs.focus_defaults.coding),
+                reading: String(resolvedPrefs.focus_defaults.reading),
+                fitness: String(resolvedPrefs.focus_defaults.fitness),
+                thinking: String(resolvedPrefs.focus_defaults.thinking),
+              });
+
+              if (data.configured !== false) {
+                setEnglishUrl(data.settings.english_site_url ?? '');
+                const mergedTargets: DailyTargets = {
+                  ...DEFAULT_DAILY_TARGETS,
+                  ...data.settings.daily_targets,
+                };
+                setTargetInputs({
+                  english: String(mergedTargets.english),
+                  coding: String(mergedTargets.coding),
+                  reading: String(mergedTargets.reading),
+                  fitness: String(mergedTargets.fitness),
+                });
+              }
+            }
+          }
+        }
+
+        if (authRes && authRes.ok) {
+          const authData = (await authRes.json().catch(() => null)) as
+            | (AuthResponse & { pin_required?: boolean })
+            | null;
+          if (authData && authData.ok) {
+            setAuthInfo({
+              pinRequired: Boolean(authData.pin_required),
+              authenticated: Boolean(authData.authenticated),
+              expiresAt: authData.expires_at ?? null,
+            });
+          }
+        }
+
+        if (reviewsRes && reviewsRes.ok) {
+          const revData = (await reviewsRes.json().catch(() => null)) as
+            | (GetReviewsResponse & { configured?: boolean })
+            | null;
+          if (revData && revData.ok) {
+            setNotionProbe({
+              checked: true,
+              ok: revData.configured !== false && !revData.warning,
+              dueCount: revData.due_count ?? 0,
+              warning: revData.warning ?? null,
+            });
+          }
+        }
+      } finally {
+        setLoading(false);
+        setProbing(false);
+      }
+    },
+    [onUnauthorized],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    void probeSystemHealth(true);
 
     if (focusEnglishUrl) {
       window.setTimeout(() => {
         urlInputRef.current?.focus();
-      }, 120);
+      }, 140);
     }
+  }, [open, focusEnglishUrl, probeSystemHealth]);
 
-    return () => {
-      cancelled = true;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        onClose();
+      }
     };
-  }, [open, focusEnglishUrl, onUnauthorized]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, saving, onClose]);
 
-  if (!open) return null;
-
-  const canTestUrl = isValidHttpUrl(englishUrl);
-
-  function handleTestUrl() {
-    if (!canTestUrl) {
-      setError('请输入以 https:// 或 http:// 开头的有效网址后再测试跳转');
-      return;
-    }
-    window.open(englishUrl.trim(), '_blank', 'noopener,noreferrer');
-  }
-
-  function clampTargetMinutes(raw: string, fallback: number): number {
+  const clampTargetMinutes = useCallback((raw: string, fallback: number): number => {
     const num = Number(raw);
     if (!raw.trim() || !Number.isFinite(num)) return fallback;
     return Math.max(5, Math.min(300, Math.round(num)));
+  }, []);
+
+  const clampFocusMinutes = useCallback((raw: string, fallback: number): number => {
+    const num = Number(raw);
+    if (!raw.trim() || !Number.isFinite(num)) return fallback;
+    return Math.max(5, Math.min(240, Math.round(num)));
+  }, []);
+
+  const liveTargets: DailyTargets = useMemo(
+    () => ({
+      english: clampTargetMinutes(targetInputs.english, initialTargets.english),
+      coding: clampTargetMinutes(targetInputs.coding, initialTargets.coding),
+      reading: clampTargetMinutes(targetInputs.reading, initialTargets.reading),
+      fitness: clampTargetMinutes(targetInputs.fitness, initialTargets.fitness),
+    }),
+    [clampTargetMinutes, initialTargets, targetInputs],
+  );
+
+  const totalDailyMinutes =
+    liveTargets.english +
+    liveTargets.coding +
+    liveTargets.reading +
+    liveTargets.fitness;
+
+  if (!open) return null;
+
+  function handleApplyTemplate(targets: DailyTargets) {
+    setTargetInputs({
+      english: String(targets.english),
+      coding: String(targets.coding),
+      reading: String(targets.reading),
+      fitness: String(targets.fitness),
+    });
   }
 
-  function updateTargetInput(pillar: DailyCorePillar, raw: string) {
-    setTargetInputs((prev) => ({
-      ...prev,
-      [pillar]: raw,
-    }));
+  function handleTestExternalUrl(rawUrl: string, label: string) {
+    const candidate = normalizeOptionalUrlForCheck(rawUrl);
+    if (!isValidHttpUrl(candidate)) {
+      setError(`请先填写有效的${label}网址（http:// 或 https://）`);
+      return;
+    }
+    window.open(candidate, '_blank', 'noopener,noreferrer');
   }
 
-  function normalizeTargetOnBlur(pillar: DailyCorePillar) {
-    setTargetInputs((prev) => ({
-      ...prev,
-      [pillar]: String(clampTargetMinutes(prev[pillar], initialTargets[pillar])),
-    }));
+  async function handleCopyEnvKeys(keys: string) {
+    const ok = await copyTextToClipboard(keys);
+    if (ok) {
+      setCopiedEnvKey(keys);
+      onNotify({ message: `已复制环境变量名：${keys}`, tone: 'info' });
+      window.setTimeout(() => {
+        setCopiedEnvKey((prev) => (prev === keys ? null : prev));
+      }, 1800);
+    }
   }
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving) return;
 
-    const trimmedUrl = englishUrl.trim();
-    if (trimmedUrl && !isValidHttpUrl(trimmedUrl)) {
-      setError('英语网站 URL 必须以 http:// 或 https:// 开头');
+    const cleanEnglishUrl = normalizeOptionalUrlForCheck(englishUrl);
+    if (cleanEnglishUrl && !isValidHttpUrl(cleanEnglishUrl)) {
+      setError('英语学习网站 URL 必须是有效的 http:// 或 https:// 网址');
+      setActiveSection('focus');
       return;
     }
 
-    const normalizedTargets: DailyTargets = {
-      english: clampTargetMinutes(targetInputs.english, initialTargets.english),
-      coding: clampTargetMinutes(targetInputs.coding, initialTargets.coding),
-      reading: clampTargetMinutes(targetInputs.reading, initialTargets.reading),
-      fitness: clampTargetMinutes(targetInputs.fitness, initialTargets.fitness),
+    const cleanCodingUrl = normalizeOptionalUrlForCheck(prefsDraft.coding_site_url);
+    if (cleanCodingUrl && !isValidHttpUrl(cleanCodingUrl)) {
+      setError('编程快捷外链必须是有效的 http:// 或 https:// 网址');
+      setActiveSection('focus');
+      return;
+    }
+
+    const cleanReadingUrl = normalizeOptionalUrlForCheck(prefsDraft.reading_site_url);
+    if (cleanReadingUrl && !isValidHttpUrl(cleanReadingUrl)) {
+      setError('阅读快捷外链必须是有效的 http:// 或 https:// 网址');
+      setActiveSection('focus');
+      return;
+    }
+
+    const normalizedFocus = {
+      english: clampFocusMinutes(
+        focusInputs.english,
+        DEFAULT_WORKBENCH_PREFERENCES.focus_defaults.english,
+      ),
+      coding: clampFocusMinutes(
+        focusInputs.coding,
+        DEFAULT_WORKBENCH_PREFERENCES.focus_defaults.coding,
+      ),
+      reading: clampFocusMinutes(
+        focusInputs.reading,
+        DEFAULT_WORKBENCH_PREFERENCES.focus_defaults.reading,
+      ),
+      fitness: clampFocusMinutes(
+        focusInputs.fitness,
+        DEFAULT_WORKBENCH_PREFERENCES.focus_defaults.fitness,
+      ),
+      thinking: clampFocusMinutes(
+        focusInputs.thinking,
+        DEFAULT_WORKBENCH_PREFERENCES.focus_defaults.thinking,
+      ),
+    };
+
+    const nextPrefs: WorkbenchPreferences = {
+      ...prefsDraft,
+      focus_defaults: normalizedFocus,
+      coding_site_url: cleanCodingUrl,
+      reading_site_url: cleanReadingUrl,
     };
 
     setSaving(true);
     setError(null);
 
+    // Always persist immediately to reactive client store so UI updates zero-latency
+    saveLocalWorkbenchPreferences(nextPrefs);
+    saveLocalCoreSettingsOverride({
+      ...(cleanEnglishUrl ? { english_site_url: cleanEnglishUrl } : {}),
+      daily_targets: liveTargets,
+    });
+
     try {
       const body: PatchSettingsRequest = {
-        ...(trimmedUrl ? { english_site_url: trimmedUrl } : {}),
-        daily_targets: normalizedTargets,
+        ...(cleanEnglishUrl ? { english_site_url: cleanEnglishUrl } : {}),
+        daily_targets: liveTargets,
+        preferences: nextPrefs,
       };
       const res = await fetch('/api/settings', {
         method: 'PATCH',
@@ -217,51 +524,276 @@ export function SettingsModal({
         | ApiErrorResponse
         | null;
 
+      if (res.status === 503 || (data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED')) {
+        await onSettingsSaved();
+        onNotify({
+          message: '工作台设置已在当前设备保存并生效（云端 Supabase 未配置）',
+          tone: 'success',
+        });
+        onClose();
+        return;
+      }
+
       if (!res.ok || !data || !data.ok) {
         setError(
           data && !data.ok && data.error
             ? data.error
-            : '保存设置失败，请稍后重试',
+            : '保存云端设置失败，本地偏好已更新',
         );
         return;
       }
 
       await onSettingsSaved();
-      onNotify({ message: '设置已保存', tone: 'success' });
+      onNotify({ message: '系统设置与工作台偏好已保存', tone: 'success' });
       onClose();
     } catch {
-      setError('网络连接异常，设置未能保存');
+      onNotify({
+        message: '本地偏好已生效（网络离线，暂未同步至云端）',
+        tone: 'info',
+      });
+      onClose();
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleExportFullBackupJson() {
+    if (exportingJson) return;
+    setExportingJson(true);
+    try {
+      const res = await fetch('/api/settings/backup', { cache: 'no-store' });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const payload = (await res.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+      if (!res.ok || !payload || payload.ok !== true) {
+        onNotify({ message: '生成全站备份失败，请稍后重试', tone: 'error' });
+        return;
+      }
+
+      const enriched = {
+        ...payload,
+        client_preferences: getClientWorkbenchPreferences(),
+        client_daily_targets: liveTargets,
+        client_english_site_url: englishUrl,
+      };
+      const blob = new Blob([JSON.stringify(enriched, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `compoundos-backup-${dateTag}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      onNotify({
+        message: '已导出全站 JSON 数据与偏好备份快照',
+        tone: 'success',
+      });
+    } catch {
+      onNotify({ message: '导出备份失败，请检查网络连接', tone: 'error' });
+    } finally {
+      setExportingJson(false);
+    }
+  }
+
+  async function handleExportAllAnkiCsv() {
+    if (exportingAnki) return;
+    setExportingAnki(true);
+    try {
+      const res = await fetch('/api/vocab/export?deck=all', {
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => null)) as
+          | ApiErrorResponse
+          | null;
+        onNotify({
+          message: errData?.error || '导出 Anki CSV 失败（词库可能为空或未连接）',
+          tone: 'info',
+        });
+        return;
+      }
+      const blob = await res.blob();
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `compoundos-anki-all-${dateTag}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      onNotify({
+        message: '已导出全词库 Anki CSV（UTF-8 BOM）',
+        tone: 'success',
+      });
+    } catch {
+      onNotify({ message: '导出 Anki CSV 失败', tone: 'error' });
+    } finally {
+      setExportingAnki(false);
+    }
+  }
+
+  function handleResetDefaults() {
+    const defaults = resetLocalWorkbenchPreferences();
+    setPrefsDraft(defaults);
+    setFocusInputs({
+      english: String(defaults.focus_defaults.english),
+      coding: String(defaults.focus_defaults.coding),
+      reading: String(defaults.focus_defaults.reading),
+      fitness: String(defaults.focus_defaults.fitness),
+      thinking: String(defaults.focus_defaults.thinking),
+    });
+    setTargetInputs({
+      english: String(DEFAULT_DAILY_TARGETS.english),
+      coding: String(DEFAULT_DAILY_TARGETS.coding),
+      reading: String(DEFAULT_DAILY_TARGETS.reading),
+      fitness: String(DEFAULT_DAILY_TARGETS.fitness),
+    });
+    onNotify({
+      message: '已恢复出厂推荐参数，点击底部「保存设置」即可写入',
+      tone: 'info',
+    });
+  }
+
+  function handleResetTimers() {
+    resetLocalTimersStorage();
+    onResetPomodoro?.();
+    onNotify({
+      message: '已重置本地番茄钟与组间休息计时缓存',
+      tone: 'success',
+    });
+  }
+
+  async function handleLockWorkbench() {
+    if (lockingSession) return;
+    setLockingSession(true);
+    try {
+      await fetch('/api/auth', { method: 'DELETE' });
+      onClose();
+      onLocked?.();
+      onNotify({ message: '工作台已安全锁定', tone: 'info' });
+    } catch {
+      onNotify({ message: '锁定请求失败，请重试', tone: 'error' });
+    } finally {
+      setLockingSession(false);
+    }
+  }
+
+  function resolveChannelBadge(id: 'supabase' | SyncChannel): {
+    label: string;
+    tone: 'ok' | 'warn' | 'err' | 'muted';
+    detail?: string | null;
+  } {
+    if (id === 'supabase') {
+      if (diagnostics?.supabase_configured) {
+        return { label: '已连接云端', tone: 'ok' };
+      }
+      return {
+        label: '本地演示模式',
+        tone: 'warn',
+        detail: '尚未配置 SUPABASE_URL，当前设置自动存于浏览器本地',
+      };
+    }
+
+    const live = lastSyncStatus?.[id];
+    if (live?.status === 'ok') {
+      return { label: '同步正常', tone: 'ok', detail: live.ref };
+    }
+    if (live?.status === 'error') {
+      return { label: '同步异常', tone: 'err', detail: live.error };
+    }
+
+    if (id === 'notion') {
+      if (notionProbe?.checked && notionProbe.ok) {
+        return {
+          label: `在线 · ${notionProbe.dueCount} 待复习`,
+          tone: 'ok',
+        };
+      }
+      if (diagnostics?.notion_configured) {
+        return {
+          label: notionProbe?.warning ? '需检查配置' : '密钥已就绪',
+          tone: notionProbe?.warning ? 'warn' : 'ok',
+          detail: notionProbe?.warning,
+        };
+      }
+      return { label: '未配置', tone: 'muted' };
+    }
+
+    const envConfigured =
+      id === 'sheets'
+        ? diagnostics?.google_sheets_configured
+        : id === 'docs'
+          ? diagnostics?.google_docs_configured
+          : diagnostics?.n8n_configured;
+
+    if (envConfigured) {
+      return { label: '密钥已配置', tone: 'ok' };
+    }
+    return { label: '未配置', tone: 'muted' };
+  }
+
+  const configuredChannelsCount = diagnostics
+    ? [
+        diagnostics.supabase_configured,
+        diagnostics.notion_configured,
+        diagnostics.google_sheets_configured,
+        diagnostics.google_docs_configured,
+        diagnostics.n8n_configured,
+      ].filter(Boolean).length
+    : 0;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="工作台设置与通道状态"
+      aria-label="CompoundOS 系统设置与控制中心"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
-        {/* Header */}
+      <form
+        onSubmit={handleSave}
+        className="surface-elevated flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+      >
+        {/* ================================================================ */}
+        {/* Modal Header                                                     */}
+        {/* ================================================================ */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#4da6ff]/30 border-b-[3px] border-b-[#153156] bg-gradient-to-b from-[#1e314f] to-[#16233a] text-[#62b3ff] shadow-[inset_0_1px_0_rgba(180,220,255,0.2)]"
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/35 border-b-[3px] border-b-[#6e4605] bg-gradient-to-b from-[#3d2d14] to-[#281e0e] text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
               aria-hidden="true"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-[#f7f8fc] sm:text-base">
-                工作台设置
-              </h2>
-              <p className="text-[11px] text-[#98a2be]">
-                英语刷词外链、每日目标时长与外部同步通道
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-[#f7f8fc]">
+                  系统设置与控制中心
+                </h2>
+                {loading && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
+                )}
+              </div>
+              <p className="truncate text-xs text-[#98a2be]">
+                管理四支柱目标规则、专注音效外链、外部同步诊断与数据备份
               </p>
             </div>
           </div>
@@ -271,108 +803,1063 @@ export function SettingsModal({
             onClick={onClose}
             title="关闭设置"
             aria-label="关闭设置"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 pb-safe">
-          <form onSubmit={handleSave} className="space-y-5">
-            {/* English Vocab Website URL */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label
-                  htmlFor="english-site-url"
-                  className="text-xs font-semibold text-[#f7f8fc]"
-                >
-                  英语背单词网站 URL
-                </label>
-                {loading && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  ref={urlInputRef}
-                  id="english-site-url"
-                  type="url"
-                  value={englishUrl}
-                  onChange={(e) => {
-                    setEnglishUrl(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="https://你的背单词网站地址"
-                  className="input-obsidian h-10 flex-1 rounded-xl px-3.5 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={handleTestUrl}
-                  disabled={!canTestUrl}
-                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-10"
-                >
-                  <span>测试跳转</span>
-                  <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
-                </button>
-              </div>
-              <p className="mt-1.5 text-[11px] text-[#98a2be]">
-                保存后在英语工作台点击「去四级网站刷词」直接打开该地址。
-              </p>
+        {/* ================================================================ */}
+        {/* 2-Pane Responsive Body (Left Nav on md+ / Top Tabs on Mobile)    */}
+        {/* ================================================================ */}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Section Switcher */}
+          <div className="shrink-0 border-b border-white/[0.08] bg-[#161925] px-3 py-2.5 md:w-[204px] md:border-b-0 md:border-r md:p-3">
+            <div
+              role="tablist"
+              aria-label="设置分区"
+              className="grid grid-cols-4 gap-1.5 md:flex md:flex-col md:gap-1.5"
+            >
+              {SECTION_TABS.map((sec) => {
+                const Icon = sec.icon;
+                const active = activeSection === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveSection(sec.id)}
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center transition md:min-h-[44px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:py-2.5 md:text-left ${
+                      active
+                        ? 'border border-white/[0.12] border-b-2 border-b-black/50 bg-[#23283b] font-bold text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                        : 'border border-transparent font-medium text-[#98a2be] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? 'text-[#ffb627]' : 'text-[#98a2be]'
+                      }`}
+                    />
+                    <span className="truncate text-[11px] md:hidden">
+                      {sec.shortLabel}
+                    </span>
+                    <span className="hidden truncate text-xs md:inline">
+                      {sec.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Daily Targets */}
-            <div className="border-t border-white/[0.08] pt-4">
-              <p className="mb-2.5 text-xs font-semibold text-[#f7f8fc]">
-                每日四大支柱目标时长（分钟）
-              </p>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {CORE_PILLAR_ORDER.map((pillar) => {
-                  const meta = PILLAR_META[pillar];
-                  return (
-                    <div
-                      key={pillar}
-                      className={`tactile-well rounded-xl border p-2.5 ${meta.accentBorder}`}
-                    >
-                      <label
-                        htmlFor={`target-${pillar}`}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f8fc]"
+            {diagnostics && (
+              <div className="tactile-well mt-4 hidden rounded-xl p-3 md:block">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#c4cbe0]">已接入通道</span>
+                  <span className="font-mono font-bold tabular-nums text-[#3de0b6]">
+                    {configuredChannelsCount}/5
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1d202e]">
+                  <div
+                    className="h-full rounded-full bg-[#2dd4a8] transition-all"
+                    style={{ width: `${(configuredChannelsCount / 5) * 100}%` }}
+                  />
+                </div>
+                <p className="mt-2 font-mono text-[10.5px] text-[#98a2be]">
+                  时区 {diagnostics.display_timezone}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Right Scrollable Content Pane */}
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            {error && (
+              <div className="flex items-center gap-2 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#ff5c5c]" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* ============================================================ */}
+            {/* SECTION 1: 目标与规则 (Daily Targets + Fitness & English)     */}
+            {/* ============================================================ */}
+            {activeSection === 'targets' && (
+              <div className="space-y-5">
+                {/* 1A. Daily Pillar Targets + Proportional Allocation Bar */}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#f7f8fc]">
+                        每日四大支柱目标时长
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                        决定首页四环满贯阈值与 90 天热力图的完美日判定
+                      </p>
+                    </div>
+                    <span className="rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                      日总计 {totalDailyMinutes}m（
+                      {(totalDailyMinutes / 60).toFixed(1)}h）
+                    </span>
+                  </div>
+
+                  {/* Quick Target Presets */}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {TARGET_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl.targets)}
+                        className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
                       >
-                        <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
-                        <span>{meta.shortLabel}</span>
+                        <span>{tpl.label}</span>
+                        <span className="font-mono text-[10.5px] text-[#98a2be]">
+                          {tpl.subtitle}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 4 Pillar Inputs */}
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {CORE_PILLAR_ORDER.map((pillar) => {
+                      const meta = PILLAR_META[pillar];
+                      return (
+                        <div
+                          key={pillar}
+                          className={`tactile-well rounded-xl border p-3 ${meta.accentBorder}`}
+                        >
+                          <label
+                            htmlFor={`target-${pillar}`}
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                          >
+                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                            <span>{meta.shortLabel}</span>
+                          </label>
+                          <div className="mt-2 flex items-center gap-1.5">
+                            <input
+                              id={`target-${pillar}`}
+                              type="number"
+                              min={5}
+                              max={300}
+                              value={targetInputs[pillar]}
+                              onChange={(e) =>
+                                setTargetInputs((prev) => ({
+                                  ...prev,
+                                  [pillar]: e.target.value,
+                                }))
+                              }
+                              onBlur={() =>
+                                setTargetInputs((prev) => ({
+                                  ...prev,
+                                  [pillar]: String(
+                                    clampTargetMinutes(
+                                      prev[pillar],
+                                      initialTargets[pillar],
+                                    ),
+                                  ),
+                                }))
+                              }
+                              className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-9"
+                            />
+                            <span
+                              className={`font-mono text-xs font-semibold ${meta.accentText}`}
+                            >
+                              {meta.targetSuffix}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Live Time-Allocation Stacked Bar Visualization */}
+                  {totalDailyMinutes > 0 && (
+                    <div className="tactile-well mt-3 rounded-xl p-3">
+                      <div className="flex items-center justify-between text-[11px] text-[#98a2be]">
+                        <span>每日投入结构配比预览</span>
+                        <span className="font-mono tabular-nums">
+                          周基准 {Math.round((totalDailyMinutes * 7) / 60)}h
+                        </span>
+                      </div>
+                      <div className="mt-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-[#1d202e] p-[1px]">
+                        {CORE_PILLAR_ORDER.map((pillar) => {
+                          const pct =
+                            (liveTargets[pillar] / totalDailyMinutes) * 100;
+                          return (
+                            <div
+                              key={pillar}
+                              style={{ width: `${pct}%` }}
+                              className={`h-full first:rounded-l-full last:rounded-r-full transition-all ${PILLAR_BAR_COLORS[pillar]}`}
+                              title={`${PILLAR_META[pillar].shortLabel} ${liveTargets[pillar]}m (${Math.round(pct)}%)`}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-[#c4cbe0]">
+                        {CORE_PILLAR_ORDER.map((pillar) => (
+                          <span
+                            key={pillar}
+                            className="inline-flex items-center gap-1.5"
+                          >
+                            <span
+                              className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                            />
+                            <span>{PILLAR_META[pillar].shortLabel}</span>
+                            <span className="font-mono text-[#98a2be]">
+                              {Math.round(
+                                (liveTargets[pillar] / totalDailyMinutes) * 100,
+                              )}
+                              %
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 1B. Fitness Rules */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    体能健身默认规则
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    驱动今日智能分化推荐、组间倒计时默认秒数与近 7 天肌群容量目标
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="tactile-well rounded-xl p-3">
+                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                        默认训练分化体系
+                      </span>
+                      <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            { id: 'bro4', label: '四分化·胸背腿肩' },
+                            { id: 'ppl', label: '推拉腿 · PPL' },
+                          ] as Array<{ id: FitnessDefaultScheme; label: string }>
+                        ).map((opt) => {
+                          const active =
+                            prefsDraft.fitness_default_scheme === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setPrefsDraft((p) => ({
+                                  ...p,
+                                  fitness_default_scheme: opt.id,
+                                }))
+                              }
+                              className={`min-h-[40px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:min-h-0 sm:h-8 ${
+                                active
+                                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6]'
+                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="tactile-well rounded-xl p-3">
+                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                        默认组间休息时长
+                      </span>
+                      <div className="mt-2 grid grid-cols-4 gap-1.5">
+                        {REST_SECOND_PRESETS.map((sec) => {
+                          const active =
+                            prefsDraft.fitness_default_rest_seconds === sec;
+                          return (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() =>
+                                setPrefsDraft((p) => ({
+                                  ...p,
+                                  fitness_default_rest_seconds: sec,
+                                }))
+                              }
+                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
+                                active
+                                  ? 'border border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffc44d]'
+                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                              }`}
+                            >
+                              {sec}s
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="tactile-well rounded-xl p-3">
+                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                        单肌群近 7 天目标有效组数
+                      </span>
+                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                        {WEEKLY_MUSCLE_SETS_PRESETS.map((sets) => {
+                          const active =
+                            prefsDraft.fitness_weekly_muscle_target_sets === sets;
+                          return (
+                            <button
+                              key={sets}
+                              type="button"
+                              onClick={() =>
+                                setPrefsDraft((p) => ({
+                                  ...p,
+                                  fitness_weekly_muscle_target_sets: sets,
+                                }))
+                              }
+                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
+                                active
+                                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6]'
+                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                              }`}
+                            >
+                              {sets} 组/周
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={prefsDraft.fitness_auto_rest}
+                      onClick={() =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          fitness_auto_rest: !p.fitness_auto_rest,
+                        }))
+                      }
+                      className="tactile-well flex min-h-[56px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                    >
+                      <div>
+                        <span className="block text-xs font-bold text-[#f7f8fc]">
+                          记完一组自动开启组休
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-[#98a2be]">
+                          保存顶组后无缝启动环形计时器
+                        </span>
+                      </div>
+                      <span
+                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
+                          prefsDraft.fitness_auto_rest
+                            ? 'bg-[#2dd4a8]'
+                            : 'bg-[#252a3d]'
+                        }`}
+                      >
+                        <span
+                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            prefsDraft.fitness_auto_rest
+                              ? 'translate-x-5'
+                              : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 1C. English Practice Defaults */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    英语实战默认参数
+                  </h3>
+                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="tactile-well rounded-xl p-3">
+                      <label
+                        htmlFor="pref-en-words"
+                        className="block text-xs font-semibold text-[#c4cbe0]"
+                      >
+                        速记默认词数
                       </label>
                       <div className="mt-2 flex items-center gap-1.5">
                         <input
-                          id={`target-${pillar}`}
+                          id="pref-en-words"
+                          type="number"
+                          min={5}
+                          max={5000}
+                          value={prefsDraft.english_quick_words}
+                          onChange={(e) =>
+                            setPrefsDraft((p) => ({
+                              ...p,
+                              english_quick_words: Math.max(
+                                5,
+                                Math.min(5000, Number(e.target.value) || 30),
+                              ),
+                            }))
+                          }
+                          className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
+                        />
+                        <span className="text-xs text-[#98a2be]">词</span>
+                      </div>
+                    </div>
+
+                    <div className="tactile-well rounded-xl p-3">
+                      <label
+                        htmlFor="pref-en-mins"
+                        className="block text-xs font-semibold text-[#c4cbe0]"
+                      >
+                        速记默认时长
+                      </label>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <input
+                          id="pref-en-mins"
                           type="number"
                           min={5}
                           max={300}
-                          value={targetInputs[pillar]}
-                          onChange={(e) => updateTargetInput(pillar, e.target.value)}
-                          onBlur={() => normalizeTargetOnBlur(pillar)}
-                          className="input-obsidian h-9 w-full rounded-lg px-2 text-xs font-bold tabular-nums"
+                          value={prefsDraft.english_quick_minutes}
+                          onChange={(e) =>
+                            setPrefsDraft((p) => ({
+                              ...p,
+                              english_quick_minutes: Math.max(
+                                5,
+                                Math.min(300, Number(e.target.value) || 20),
+                              ),
+                            }))
+                          }
+                          className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
                         />
-                        <span className={`font-mono text-[11px] font-semibold ${meta.accentText}`}>
-                          {meta.targetSuffix}
-                        </span>
+                        <span className="text-xs text-[#98a2be]">分</span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {error && (
-              <div className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
-                {error}
+                    <div className="tactile-well rounded-xl p-3">
+                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                        造句机默认抽词量
+                      </span>
+                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                        {DRAW_COUNT_PRESETS.map((cnt) => {
+                          const active = prefsDraft.english_draw_count === cnt;
+                          return (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() =>
+                                setPrefsDraft((p) => ({
+                                  ...p,
+                                  english_draw_count: cnt,
+                                }))
+                              }
+                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
+                                active
+                                  ? 'border border-[#4da6ff]/45 bg-[#4da6ff]/16 text-[#7cc2ff]'
+                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                              }`}
+                            >
+                              {cnt}词
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
+
+            {/* ============================================================ */}
+            {/* SECTION 2: 专注与外链 (Pomodoro Defaults, Sound & Quick URLs)*/}
+            {/* ============================================================ */}
+            {activeSection === 'focus' && (
+              <div className="space-y-5">
+                {/* 2A. Per-Pillar Pomodoro Default Durations */}
+                <div>
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    各支柱默认番茄钟时长（分钟）
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    在首页或各专栏点击「专注」时自动匹配该领域的最佳心流时长
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                    {ALL_PILLARS.map((pillar) => {
+                      const meta = PILLAR_META[pillar];
+                      return (
+                        <div
+                          key={pillar}
+                          className="tactile-well rounded-xl p-2.5"
+                        >
+                          <label
+                            htmlFor={`focus-def-${pillar}`}
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                          >
+                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                            <span>{meta.shortLabel}</span>
+                          </label>
+                          <div className="mt-2 flex items-center gap-1">
+                            <input
+                              id={`focus-def-${pillar}`}
+                              type="number"
+                              min={5}
+                              max={240}
+                              value={focusInputs[pillar]}
+                              onChange={(e) =>
+                                setFocusInputs((prev) => ({
+                                  ...prev,
+                                  [pillar]: e.target.value,
+                                }))
+                              }
+                              onBlur={() =>
+                                setFocusInputs((prev) => ({
+                                  ...prev,
+                                  [pillar]: String(
+                                    clampFocusMinutes(
+                                      prev[pillar],
+                                      DEFAULT_WORKBENCH_PREFERENCES.focus_defaults[
+                                        pillar
+                                      ],
+                                    ),
+                                  ),
+                                }))
+                              }
+                              className="input-obsidian min-h-[40px] w-full rounded-lg px-2 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-8"
+                            />
+                            <span className="font-mono text-[11px] text-[#98a2be]">
+                              m
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2B. Sound & Vibration Switches */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#f7f8fc]">
+                        计时音效与触感反馈
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                        同时作用于全局番茄钟与健身组间休息环形计时器
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => testTimerChime()}
+                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
+                    >
+                      <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
+                      <span>试听和弦提示音</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={prefsDraft.timer_sound_enabled}
+                      onClick={() =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          timer_sound_enabled: !p.timer_sound_enabled,
+                        }))
+                      }
+                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {prefsDraft.timer_sound_enabled ? (
+                          <Volume2 className="h-4 w-4 text-[#2dd4a8]" />
+                        ) : (
+                          <VolumeX className="h-4 w-4 text-[#98a2be]" />
+                        )}
+                        <div>
+                          <span className="block text-xs font-bold text-[#f7f8fc]">
+                            到点播放和弦铃声
+                          </span>
+                          <span className="block text-[11px] text-[#98a2be]">
+                            Web Audio 合成，兼容 iOS 后台唤醒
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
+                          prefsDraft.timer_sound_enabled
+                            ? 'bg-[#2dd4a8]'
+                            : 'bg-[#252a3d]'
+                        }`}
+                      >
+                        <span
+                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            prefsDraft.timer_sound_enabled
+                              ? 'translate-x-5'
+                              : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={prefsDraft.timer_vibration_enabled}
+                      onClick={() =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          timer_vibration_enabled: !p.timer_vibration_enabled,
+                        }))
+                      }
+                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                    >
+                      <div>
+                        <span className="block text-xs font-bold text-[#f7f8fc]">
+                          移动端震动提醒
+                        </span>
+                        <span className="block text-[11px] text-[#98a2be]">
+                          专注结束或破健身 PR 时触发触觉脉冲
+                        </span>
+                      </div>
+                      <span
+                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
+                          prefsDraft.timer_vibration_enabled
+                            ? 'bg-[#2dd4a8]'
+                            : 'bg-[#252a3d]'
+                        }`}
+                      >
+                        <span
+                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            prefsDraft.timer_vibration_enabled
+                              ? 'translate-x-5'
+                              : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2C. Pillar Quick-Launch External URLs */}
+                <div className="border-t border-white/[0.08] pt-4 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#f7f8fc]">
+                      各栏目快捷工作台外链
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#98a2be]">
+                      配置后将在对应栏目顶部展示一键直达按钮
+                    </p>
+                  </div>
+
+                  {/* English URL */}
+                  <div className="tactile-well rounded-xl p-3">
+                    <label
+                      htmlFor="english-site-url"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                    >
+                      <span className="h-2 w-2 rounded-full bg-[#4da6ff]" />
+                      <span>英语刷词 / 外刊精读网站</span>
+                    </label>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        ref={urlInputRef}
+                        id="english-site-url"
+                        type="url"
+                        value={englishUrl}
+                        onChange={(e) => {
+                          setEnglishUrl(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        placeholder="https://www.economist.com 或你的背词网站"
+                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTestExternalUrl(englishUrl, '英语学习网站')
+                        }
+                        disabled={!englishUrl.trim()}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
+                      >
+                        <span>测试跳转</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Coding URL */}
+                  <div className="tactile-well rounded-xl p-3">
+                    <label
+                      htmlFor="coding-site-url"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                    >
+                      <span className="h-2 w-2 rounded-full bg-[#a78bfa]" />
+                      <span>编程刷题 / 靶场外链（选填）</span>
+                    </label>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        id="coding-site-url"
+                        type="url"
+                        value={prefsDraft.coding_site_url}
+                        onChange={(e) => {
+                          setPrefsDraft((p) => ({
+                            ...p,
+                            coding_site_url: e.target.value,
+                          }));
+                          if (error) setError(null);
+                        }}
+                        placeholder="例如 https://leetcode.cn 或 https://github.com"
+                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTestExternalUrl(
+                            prefsDraft.coding_site_url,
+                            '编程快捷外链',
+                          )
+                        }
+                        disabled={!prefsDraft.coding_site_url.trim()}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
+                      >
+                        <span>测试跳转</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#a78bfa]" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Reading URL */}
+                  <div className="tactile-well rounded-xl p-3">
+                    <label
+                      htmlFor="reading-site-url"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                    >
+                      <span className="h-2 w-2 rounded-full bg-[#ffb627]" />
+                      <span>阅读书库 / 笔记源外链（选填）</span>
+                    </label>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        id="reading-site-url"
+                        type="url"
+                        value={prefsDraft.reading_site_url}
+                        onChange={(e) => {
+                          setPrefsDraft((p) => ({
+                            ...p,
+                            reading_site_url: e.target.value,
+                          }));
+                          if (error) setError(null);
+                        }}
+                        placeholder="例如 https://weread.qq.com 或 https://readwise.io"
+                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTestExternalUrl(
+                            prefsDraft.reading_site_url,
+                            '阅读快捷外链',
+                          )
+                        }
+                        disabled={!prefsDraft.reading_site_url.trim()}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
+                      >
+                        <span>测试跳转</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#ffb627]" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================ */}
+            {/* SECTION 3: 同步与连接 (Live Diagnostics & Channel Health)    */}
+            {/* ============================================================ */}
+            {activeSection === 'integrations' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#f7f8fc]">
+                      数据底座与四路同步健康诊断
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#98a2be]">
+                      实时检测服务端环境变量配置与最近一次结账多写状态
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={probing}
+                    onClick={() => {
+                      setProbing(true);
+                      void probeSystemHealth(false);
+                    }}
+                    className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-8"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 text-[#2dd4a8] ${
+                        probing ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>{probing ? '检测中…' : '重新检测'}</span>
+                  </button>
+                </div>
+
+                <div className="tactile-well divide-y divide-white/[0.07] rounded-2xl px-4">
+                  {INTEGRATION_CHANNELS.map((ch) => {
+                    const badge = resolveChannelBadge(ch.id);
+                    const isCopied = copiedEnvKey === ch.envKeys;
+
+                    return (
+                      <div key={ch.id} className="py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#f7f8fc]">
+                            {ch.name}
+                          </span>
+
+                          {badge.tone === 'ok' ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
+                              <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
+                              <span>{badge.label}</span>
+                            </span>
+                          ) : badge.tone === 'warn' ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ffd275]">
+                              <AlertCircle className="h-3 w-3 text-[#ffb627]" />
+                              <span>{badge.label}</span>
+                            </span>
+                          ) : badge.tone === 'err' ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]">
+                              <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
+                              <span>{badge.label}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
+                              <MinusCircle className="h-3 w-3" />
+                              <span>{badge.label}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-1 text-xs leading-relaxed text-[#c4cbe0]">
+                          {ch.desc}
+                        </p>
+
+                        {badge.detail && (
+                          <p className="mt-1 break-all text-[11px] text-[#ffc44d]">
+                            {badge.detail}
+                          </p>
+                        )}
+
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <code className="break-all rounded bg-[#1d202e] px-2 py-1 font-mono text-[10.5px] text-[#98a2be]">
+                            {ch.envKeys}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyEnvKeys(ch.envKeys)}
+                            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] sm:min-h-0 sm:h-7"
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#2dd4a8]" />
+                                <span className="text-[#3de0b6]">已复制</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>复制变量名</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {diagnostics && (
+                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-[#c4cbe0]">
+                    <span>时间与日历结算口径</span>
+                    <span className="font-mono text-[11px] text-[#98a2be]">
+                      展示 {diagnostics.display_timezone} · 服务端{' '}
+                      {diagnostics.server_timezone}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================ */}
+            {/* SECTION 4: 数据与安全 (Backup, Anki Export, Cache & PIN)     */}
+            {/* ============================================================ */}
+            {activeSection === 'data' && (
+              <div className="space-y-5">
+                {/* 4A. Data Export & Snapshot */}
+                <div>
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    个人数据资产导出与快照备份
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    你的所有复利流水、词卡、路线图、书架与力量训练数据均可随时无损迁出
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
+                      <div>
+                        <span className="text-xs font-bold text-[#f7f8fc]">
+                          全站 JSON 数据快照
+                        </span>
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                          打包导出战利品、专注记录、词库、编程课题、书架、健身日志与工作台偏好。
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={exportingJson}
+                        onClick={() => void handleExportFullBackupJson()}
+                        className="btn-secondary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+                      >
+                        {exportingJson ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5 text-[#ffb627]" />
+                        )}
+                        <span>下载 JSON 完整备份</span>
+                      </button>
+                    </div>
+
+                    <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
+                      <div>
+                        <span className="text-xs font-bold text-[#f7f8fc]">
+                          英语全库 Anki 记忆卡包
+                        </span>
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                          导出包含四级、技术、推文与日常全部分池的 UTF-8 BOM 标准 CSV 文件。
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={exportingAnki}
+                        onClick={() => void handleExportAllAnkiCsv()}
+                        className="btn-secondary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+                      >
+                        {exportingAnki ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5 text-[#4da6ff]" />
+                        )}
+                        <span>导出全库 Anki CSV</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4B. Local Maintenance */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    本地缓存维护与恢复默认
+                  </h3>
+                  <div className="mt-2.5 flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleResetTimers}
+                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      <span>重置本地计时器状态</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResetDefaults}
+                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-[#ffb627]" />
+                      <span>恢复推荐默认参数</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4C. PIN Security & Session Lock */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    访问安全与 PIN 会话锁
+                  </h3>
+                  <div className="tactile-well mt-2.5 flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ShieldCheck
+                          className={`h-4 w-4 shrink-0 ${
+                            authInfo?.pinRequired || diagnostics?.pin_enabled
+                              ? 'text-[#2dd4a8]'
+                              : 'text-[#ffb627]'
+                          }`}
+                        />
+                        <span className="text-xs font-bold text-[#f7f8fc]">
+                          {authInfo?.pinRequired || diagnostics?.pin_enabled
+                            ? 'PIN 访问保护已启用（HttpOnly 会话）'
+                            : '当前为免密本地模式（未配置 APP_ACCESS_PIN）'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                        {authInfo?.pinRequired || diagnostics?.pin_enabled
+                          ? '在公共设备上使用完毕后，可随时锁定工作台并清除当前登录凭证。'
+                          : '公网部署时建议在服务端环境变量设置 APP_ACCESS_PIN 开启个人锁屏保护。'}
+                      </p>
+                    </div>
+
+                    {authInfo?.pinRequired || diagnostics?.pin_enabled ? (
+                      <button
+                        type="button"
+                        disabled={lockingSession}
+                        onClick={() => void handleLockWorkbench()}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs text-[#ff9b9b] sm:min-h-0 sm:h-9"
+                      >
+                        {lockingSession ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Lock className="h-3.5 w-3.5 text-[#ff5c5c]" />
+                        )}
+                        <span>立即锁定工作台</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyEnvKeys('APP_ACCESS_PIN')}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+                      >
+                        <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
+                        <span>复制 APP_ACCESS_PIN</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ================================================================ */}
+        {/* Persistent Save Footer                                           */}
+        {/* ================================================================ */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[#161925] px-5 py-3.5 pb-safe">
+          <span className="hidden text-xs text-[#98a2be] sm:inline">
+            保存后实时同步各专栏默认时长、分化规则与外链入口
+          </span>
+
+          <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary inline-flex min-h-[40px] items-center justify-center px-4 text-xs sm:min-h-0 sm:h-10"
+            >
+              取消
+            </button>
 
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold disabled:opacity-45"
+              className="btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 px-5 text-xs font-bold disabled:opacity-45 sm:min-h-0 sm:h-10 sm:flex-none"
             >
               {saving ? (
                 <>
@@ -382,73 +1869,13 @@ export function SettingsModal({
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  <span>保存配置</span>
+                  <span>保存全部设置</span>
                 </>
               )}
             </button>
-          </form>
-
-          {/* 4-Channel Integration Status & Setup Guide */}
-          <div className="border-t border-white/[0.08] pt-4">
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <span className="text-xs font-bold text-[#f7f8fc]">
-                外部同步通道指引
-              </span>
-              <span className="font-mono text-[11px] text-[#98a2be]">
-                服务端环境变量
-              </span>
-            </div>
-
-            <div className="tactile-well divide-y divide-white/[0.07] rounded-2xl px-4">
-              {INTEGRATION_GUIDES.map((guide) => {
-                const live = lastSyncStatus?.[guide.channel];
-                return (
-                  <div key={guide.channel} className="py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#f7f8fc]">
-                        {guide.name}
-                      </span>
-
-                      {live ? (
-                        live.status === 'ok' ? (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
-                            <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
-                            同步成功
-                          </span>
-                        ) : live.status === 'error' ? (
-                          <span
-                            title={live.error ?? undefined}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]"
-                          >
-                            <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
-                            同步异常
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
-                            <MinusCircle className="h-3 w-3" />
-                            未配置
-                          </span>
-                        )
-                      ) : (
-                        <span className="rounded-md border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
-                          首次结账后检测
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#c4cbe0]">
-                      {guide.desc}
-                    </p>
-                    <p className="mt-1.5 break-all font-mono text-[10.5px] text-[#98a2be]">
-                      {guide.envKeys}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
           </div>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

@@ -934,55 +934,106 @@ export function MotivationPanel({
         </div>
       </div>
 
-      {/* Integrated 7-Day Pillar Proportion Bar */}
-      {total7dMinutes > 0 && (
-        <div className="mt-4 border-t border-white/[0.07] pt-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold text-[#f7f8fc]">
-              近 7 日支柱分布
+      {/* Integrated 7-Day 4-Pillar Balance Breakdown (Always Visible & Diagnostic) */}
+      <div className="mt-4 border-t border-white/[0.07] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#f7f8fc]">
+            近 7 日支柱均衡度
+          </span>
+          {total7dMinutes > 0 ? (
+            <span className="font-mono text-[11px] tabular-nums text-[#c4cbe0]">
+              累计 <strong className="text-[#ffb627]">{total7dMinutes}m</strong>
             </span>
+          ) : (
             <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
-              {total7dMinutes}m 总计
+              周目标{' '}
+              {CORE_PILLAR_ORDER.reduce(
+                (acc, p) => acc + (dashboard.pillars[p]?.target_minutes ?? 60) * 7,
+                0,
+              )}
+              m
             </span>
-          </div>
+          )}
+        </div>
 
-          <div className="mt-2.5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] p-[1px]">
-            {sortedWeeklyTotals.map(({ pillar, minutes }) => {
-              const widthPct = (minutes / total7dMinutes) * 100;
+        {total7dMinutes > 0 ? (
+          <>
+            <div className="mt-2.5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] p-[1px]">
+              {sortedWeeklyTotals.map(({ pillar, minutes }) => {
+                const widthPct = (minutes / total7dMinutes) * 100;
+                return (
+                  <div
+                    key={pillar}
+                    style={{ width: `${widthPct}%` }}
+                    className={`h-full first:rounded-l-full last:rounded-r-full ${PILLAR_BAR_COLORS[pillar]}`}
+                    title={`${PILLAR_META[pillar].shortLabel} ${minutes}m`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              {CORE_PILLAR_ORDER.map((pillar) => {
+                const mins = weekly_pillar_totals[pillar] ?? 0;
+                const weeklyTarget =
+                  (dashboard.pillars[pillar]?.target_minutes ?? 60) * 7;
+                const share =
+                  total7dMinutes > 0
+                    ? Math.round((mins / total7dMinutes) * 100)
+                    : 0;
+                const targetCompletion = Math.min(
+                  100,
+                  Math.round((mins / Math.max(1, weeklyTarget)) * 100),
+                );
+                return (
+                  <div key={pillar} className="tactile-well rounded-xl p-2.5">
+                    <div className="flex items-center justify-between gap-1.5 tabular-nums">
+                      <span className="flex items-center gap-1.5 font-semibold text-[#f7f8fc]">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                        />
+                        <span>{PILLAR_META[pillar].shortLabel}</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-[#c4cbe0]">
+                        {mins}m · {share}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1d202e]">
+                      <div
+                        className={`h-full rounded-full ${PILLAR_BAR_COLORS[pillar]}`}
+                        style={{ width: `${targetCompletion}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+            {CORE_PILLAR_ORDER.map((pillar) => {
+              const weeklyTarget =
+                (dashboard.pillars[pillar]?.target_minutes ?? 60) * 7;
               return (
                 <div
                   key={pillar}
-                  style={{ width: `${widthPct}%` }}
-                  className={`h-full first:rounded-l-full last:rounded-r-full ${PILLAR_BAR_COLORS[pillar]}`}
-                  title={`${PILLAR_META[pillar].shortLabel} ${minutes}m`}
-                />
+                  className="tactile-well flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 tabular-nums"
+                >
+                  <span className="flex items-center gap-1.5 font-medium text-[#c4cbe0]">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                    />
+                    <span>{PILLAR_META[pillar].shortLabel}</span>
+                  </span>
+                  <span className="font-mono text-[11px] text-[#98a2be]">
+                    0/{weeklyTarget}m
+                  </span>
+                </div>
               );
             })}
           </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-            {sortedWeeklyTotals.map(({ pillar, minutes, percent }) => (
-              <div
-                key={pillar}
-                className="flex items-center justify-between gap-2 tabular-nums"
-              >
-                <span className="flex items-center gap-2 text-[#c4cbe0]">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
-                  />
-                  <span>{PILLAR_META[pillar].shortLabel}</span>
-                </span>
-                <span className="font-mono text-[11.5px] font-semibold text-[#f7f8fc]">
-                  {minutes}m
-                  <span className="ml-1 font-normal text-[#98a2be]">
-                    {percent}%
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 

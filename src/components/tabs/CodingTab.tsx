@@ -3,20 +3,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   ClipboardPaste,
   Code2,
   Crown,
+  Flame,
   History,
   Layers,
+  Loader2,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   TerminalSquare,
 } from 'lucide-react';
 import { buildInterrogationPrompt } from '@/lib/prompts';
+import { useWorkbenchPreferences } from '@/lib/preferences';
 import type {
   ApiErrorResponse,
   CodingMilestone,
@@ -27,7 +32,7 @@ import type {
   TabCommonProps,
 } from '@/types/compound';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
-import { copyTextToClipboard } from '@/components/ui-meta';
+import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { HistoryImportModal } from '@/components/coding/HistoryImportModal';
 import { MilestoneFormModal } from '@/components/coding/MilestoneFormModal';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
@@ -41,7 +46,7 @@ import {
   type TagCountItem,
 } from '@/components/coding/coding-utils';
 
-type CodingSectionView = 'all' | 'roadmap' | 'museum';
+type CodingSectionView = 'roadmap' | 'museum' | 'all';
 
 const EMPTY_SUMMARY: CodingMilestonesSummary = {
   total: 0,
@@ -51,6 +56,45 @@ const EMPTY_SUMMARY: CodingMilestonesSummary = {
   completion_percent: 0,
 };
 
+const TAG_HEAT_PALETTE = [
+  {
+    bar: 'bg-[#a78bfa]',
+    dot: 'bg-[#a78bfa]',
+    activeBorder: 'border-[#a78bfa]/55 bg-[#a78bfa]/16 text-[#e9e0ff]',
+    text: 'text-[#d0c0ff]',
+  },
+  {
+    bar: 'bg-[#4da6ff]',
+    dot: 'bg-[#4da6ff]',
+    activeBorder: 'border-[#4da6ff]/55 bg-[#4da6ff]/16 text-[#d6ecff]',
+    text: 'text-[#8ac6ff]',
+  },
+  {
+    bar: 'bg-[#2dd4a8]',
+    dot: 'bg-[#2dd4a8]',
+    activeBorder: 'border-[#2dd4a8]/55 bg-[#2dd4a8]/16 text-[#c5faea]',
+    text: 'text-[#74edd0]',
+  },
+  {
+    bar: 'bg-[#ffb627]',
+    dot: 'bg-[#ffb627]',
+    activeBorder: 'border-[#ffb627]/55 bg-[#ffb627]/16 text-[#ffebb8]',
+    text: 'text-[#ffd170]',
+  },
+  {
+    bar: 'bg-[#ff5c5c]',
+    dot: 'bg-[#ff5c5c]',
+    activeBorder: 'border-[#ff5c5c]/55 bg-[#ff5c5c]/16 text-[#ffd6d6]',
+    text: 'text-[#ff9494]',
+  },
+  {
+    bar: 'bg-[#38bdf8]',
+    dot: 'bg-[#38bdf8]',
+    activeBorder: 'border-[#38bdf8]/55 bg-[#38bdf8]/16 text-[#d0f2fe]',
+    text: 'text-[#7dd3fc]',
+  },
+] as const;
+
 export function CodingTab({
   dashboard,
   onRefresh,
@@ -58,6 +102,10 @@ export function CodingTab({
   onOpenCheckout,
   onToast,
 }: TabCommonProps) {
+  const prefs = useWorkbenchPreferences();
+  const codingFocusMinutes = prefs.focus_defaults.coding;
+  const hasCodingSiteUrl = isValidHttpUrl(prefs.coding_site_url);
+
   const progress = dashboard?.pillars.coding;
 
   const [milestones, setMilestones] = useState<CodingMilestone[]>([]);
@@ -75,9 +123,10 @@ export function CodingTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
-  const [sectionView, setSectionView] = useState<CodingSectionView>('all');
+  const [sectionView, setSectionView] = useState<CodingSectionView>('roadmap');
 
   const [copiedMentorPrompt, setCopiedMentorPrompt] = useState(false);
+  const [copiedBossPrompt, setCopiedBossPrompt] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
@@ -245,10 +294,92 @@ export function CodingTab({
     [milestones],
   );
 
+  const activeBoss = useMemo(
+    () =>
+      milestones.find((m) => m.status === 'in_progress') ??
+      milestones.find((m) => m.status === 'todo') ??
+      null,
+    [milestones],
+  );
+
+  const phases = useMemo(() => {
+    const map = new Map<
+      string,
+      { phase: string; done: number; inProgress: number; total: number }
+    >();
+    for (const m of milestones) {
+      const phaseName = m.phase.trim() || '核心阶段';
+      const existing = map.get(phaseName);
+      if (existing) {
+        existing.total += 1;
+        if (m.status === 'done') existing.done += 1;
+        if (m.status === 'in_progress') existing.inProgress += 1;
+      } else {
+        map.set(phaseName, {
+          phase: phaseName,
+          done: m.status === 'done' ? 1 : 0,
+          inProgress: m.status === 'in_progress' ? 1 : 0,
+          total: 1,
+        });
+      }
+    }
+    return Array.from(map.values()).map((item) => ({
+      ...item,
+      percent: item.total > 0 ? Math.round((item.done / item.total) * 100) : 0,
+    }));
+  }, [milestones]);
+
+  const topTagStats = useMemo(() => {
+    const top6 = availableTags.slice(0, 6);
+    const totalTopCount = top6.reduce((acc, item) => acc + item.count, 0);
+    const totalAllTagHits = availableTags.reduce((acc, item) => acc + item.count, 0);
+    return {
+      items: top6.map((item, idx) => ({
+        ...item,
+        barSharePercent:
+          totalTopCount > 0
+            ? Math.max(6, Math.round((item.count / totalTopCount) * 100))
+            : 0,
+        shareOfAllPercent:
+          totalAllTagHits > 0
+            ? Math.round((item.count / totalAllTagHits) * 100)
+            : 0,
+        palette: TAG_HEAT_PALETTE[idx % TAG_HEAT_PALETTE.length],
+      })),
+      totalAllTagHits,
+    };
+  }, [availableTags]);
+
+  const handleSearchQueryChange = useCallback(
+    (val: string) => {
+      setSearchQuery(val);
+      if (hasLoadedOnceRef.current && val.trim() !== debouncedQuery) {
+        setMuseumLoading(true);
+      }
+    },
+    [debouncedQuery],
+  );
+
+  const handleSelectTag = useCallback(
+    (tag: string) => {
+      setSelectedTag(tag);
+      if (hasLoadedOnceRef.current && tag !== selectedTag) {
+        setMuseumLoading(true);
+      }
+    },
+    [selectedTag],
+  );
+
+  const handleToggleTagChip = useCallback(
+    (tag: string) => {
+      const nextTag = selectedTag === tag ? '' : tag;
+      handleSelectTag(nextTag);
+    },
+    [handleSelectTag, selectedTag],
+  );
+
   async function handleCopyStrictMentorPrompt() {
-    const currentTopic =
-      milestones.find((m) => m.status === 'in_progress')?.title ??
-      milestones.find((m) => m.status === 'todo')?.title;
+    const currentTopic = activeBoss?.title;
     const ok = await copyTextToClipboard(
       buildInterrogationPrompt('coding', { topic: currentTopic }),
     );
@@ -260,6 +391,17 @@ export function CodingTab({
           : '已复制「编程复述与踩坑拷问」Gemini 提示词，拷问完发送「结账」粘贴入库',
       );
       window.setTimeout(() => setCopiedMentorPrompt(false), 1800);
+    }
+  }
+
+  async function handleCopyBossPrompt(topic: string) {
+    const ok = await copyTextToClipboard(
+      buildInterrogationPrompt('coding', { topic }),
+    );
+    if (ok) {
+      setCopiedBossPrompt(true);
+      onToast(`已复制课题「${topic}」专属拷问提示词`);
+      window.setTimeout(() => setCopiedBossPrompt(false), 1800);
     }
   }
 
@@ -615,18 +757,31 @@ export function CodingTab({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onStartFocus('coding', 45)}
-              className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs tabular-nums sm:min-h-0 sm:h-9"
+              onClick={() => onStartFocus('coding', codingFocusMinutes)}
+              className="btn-primary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <Play className="h-3 w-3 shrink-0 fill-current" />
-              <span>45m 冲刺</span>
+              <span>{codingFocusMinutes}m 冲刺</span>
             </button>
+
+            {hasCodingSiteUrl && (
+              <a
+                href={prefs.coding_site_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`打开编程站：${prefs.coding_site_url}`}
+                className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+              >
+                <span>打开编程站</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#a78bfa]" />
+              </a>
+            )}
 
             <button
               type="button"
               onClick={() => void handleCopyStrictMentorPrompt()}
               title="复制编程强制输出拷问提示词（脱稿复述 + 踩坑 + 架构追问）粘贴到 Gemini"
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9 ${
+              className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
                 copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
               }`}
             >
@@ -642,7 +797,7 @@ export function CodingTab({
               type="button"
               onClick={() => onOpenCheckout('coding')}
               title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
-              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
               <span>粘贴入库</span>
@@ -651,7 +806,7 @@ export function CodingTab({
             <button
               type="button"
               onClick={() => setCreateModalOpen(true)}
-              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:h-9"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <Plus className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
               <span>新增课题</span>
@@ -661,7 +816,7 @@ export function CodingTab({
               type="button"
               onClick={() => setImportModalOpen(true)}
               title="将过往 Gemini 编程聊天批量提取并同步到知识库与路线图"
-              className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:h-9"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <History className="h-3.5 w-3.5 shrink-0 text-[#aeb6cc]" />
               <span>导入历史</span>
@@ -675,7 +830,7 @@ export function CodingTab({
               }}
               aria-label="刷新编程工作台"
               title="刷新编程工作台数据"
-              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -698,14 +853,14 @@ export function CodingTab({
           <button
             type="button"
             onClick={() => void fetchRoadmapData()}
-            className="btn-secondary min-h-[40px] px-3 text-xs sm:min-h-0 sm:h-8"
+            className="btn-secondary min-h-[40px] min-w-[40px] whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
           >
             重试加载
           </button>
         </div>
       )}
 
-      {/* Clean Tactile Segmented View Switcher (Equal 3-col on mobile, zero 375px clipping) */}
+      {/* Clean Tactile Segmented View Switcher: 闯关路线图 -> 踩坑图鉴 -> 全景 */}
       <div className="min-w-0">
         <div
           role="tablist"
@@ -715,18 +870,12 @@ export function CodingTab({
           {(
             [
               {
-                key: 'all',
-                mobileLabel: '全景',
-                desktopLabel: '全景视图',
-                icon: Layers,
-              },
-              {
                 key: 'roadmap',
-                mobileLabel: '通关路线图',
+                mobileLabel: '闯关路线图',
                 desktopLabel:
                   summary.total > 0
-                    ? `通关路线图 · ${summary.done}/${summary.total}`
-                    : '通关路线图',
+                    ? `闯关路线图 · ${summary.done}/${summary.total}`
+                    : '闯关路线图',
                 icon: Code2,
               },
               {
@@ -737,6 +886,12 @@ export function CodingTab({
                     ? `踩坑图鉴 · ${totalCardsCount}`
                     : '踩坑图鉴',
                 icon: TerminalSquare,
+              },
+              {
+                key: 'all',
+                mobileLabel: '全景',
+                desktopLabel: '全景视图',
+                icon: Layers,
               },
             ] as const
           ).map((item) => {
@@ -749,7 +904,7 @@ export function CodingTab({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSectionView(item.key)}
-                className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:h-8 sm:rounded-full sm:px-3.5 sm:text-xs ${
+                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:rounded-full sm:px-3.5 sm:text-xs ${
                   active
                     ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                     : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
@@ -769,7 +924,197 @@ export function CodingTab({
       </div>
 
       {/* ================================================================== */}
-      {/* 2. BESPOKE SERPENTINE RPG QUEST PATH + STAGE LIST                  */}
+      {/* 2A. BOSS SPOTLIGHT & PHASE COMPLETION MATRIX                       */}
+      {/* ================================================================== */}
+      {(sectionView === 'roadmap' || sectionView === 'all') &&
+        milestones.length > 0 && (
+          <div className="tactile-card rounded-2xl p-4 sm:p-5">
+            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                    当前攻坚课题
+                  </h2>
+
+                  {activeBoss ? (
+                    <>
+                      <span className="rounded-full border border-[#a78bfa]/35 bg-[#a78bfa]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#d0c0ff]">
+                        {activeBoss.phase}
+                      </span>
+                      {activeBoss.status === 'in_progress' ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#ffd170]">
+                          <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]" />
+                          <span>攻坚中</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#4da6ff]/35 bg-[#4da6ff]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
+                          <span>待开启</span>
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/40 bg-[#2dd4a8]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#74edd0]">
+                      <Crown className="h-3 w-3 text-[#ffb627]" />
+                      <span>100% 满星通关</span>
+                    </span>
+                  )}
+                </div>
+
+                {activeBoss ? (
+                  <div className="mt-1.5 min-w-0">
+                    <p className="break-words text-base font-extrabold leading-snug text-white">
+                      {activeBoss.title}
+                    </p>
+                    {activeBoss.description && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-[#aeb6cc]">
+                        {activeBoss.description}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-sm font-bold text-[#e6ebf8]">
+                    全部课题已通关 · 共点亮 {summary.done} 个里程碑节点
+                  </p>
+                )}
+              </div>
+
+              {/* Boss Quick Action Keycaps */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onStartFocus('coding', codingFocusMinutes)}
+                  className="btn-primary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-8"
+                >
+                  <Play className="h-3 w-3 shrink-0 fill-current" />
+                  <span>专注本课 · {codingFocusMinutes}m</span>
+                </button>
+
+                {activeBoss ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyBossPrompt(activeBoss.title)}
+                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                        copiedBossPrompt ? 'btn-mint' : 'btn-secondary'
+                      }`}
+                    >
+                      {copiedBossPrompt ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                      )}
+                      <span>{copiedBossPrompt ? '已复制' : '拷问本课'}</span>
+                    </button>
+
+                    {activeBoss.status === 'in_progress' ? (
+                      <button
+                        type="button"
+                        disabled={busyMilestoneId === activeBoss.id}
+                        onClick={() =>
+                          void handleChangeStatus(activeBoss, 'done', false)
+                        }
+                        className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                      >
+                        {busyMilestoneId === activeBoss.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+                        )}
+                        <span>标记通关</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyMilestoneId === activeBoss.id}
+                        onClick={() =>
+                          void handleChangeStatus(
+                            activeBoss,
+                            'in_progress',
+                            false,
+                          )
+                        }
+                        className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                      >
+                        {busyMilestoneId === activeBoss.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Flame className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span>开始攻坚</span>
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                    <span>新增下一课题</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Phase Completion Matrix */}
+            {phases.length > 0 && (
+              <div className="mt-3.5 border-t border-white/[0.07] pt-3.5">
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  {phases.map((p) => {
+                    const phaseCleared = p.total > 0 && p.done === p.total;
+                    const barWidth =
+                      p.percent > 0
+                        ? `${p.percent}%`
+                        : p.inProgress > 0
+                          ? '14%'
+                          : '0%';
+                    return (
+                      <div
+                        key={p.phase}
+                        className="tactile-well min-w-0 rounded-xl px-3 py-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span
+                            title={p.phase}
+                            className="min-w-0 truncate text-xs font-bold text-[#f7f8fc]"
+                          >
+                            {p.phase}
+                          </span>
+                          <span
+                            className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
+                              phaseCleared
+                                ? 'text-[#3de0b6]'
+                                : 'text-[#c4cbe0]'
+                            }`}
+                          >
+                            {p.done}/{p.total}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              phaseCleared
+                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                                : p.done > 0
+                                  ? 'bg-gradient-to-r from-[#8b6ff5] to-[#2dd4a8]'
+                                  : 'bg-[#a78bfa]/75'
+                            }`}
+                            style={{ width: barWidth }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* ================================================================== */}
+      {/* 2B. BESPOKE SERPENTINE RPG QUEST PATH + STAGE LIST                 */}
       {/* ================================================================== */}
       {(sectionView === 'all' || sectionView === 'roadmap') && (
         <RoadmapTimeline
@@ -788,7 +1133,96 @@ export function CodingTab({
       )}
 
       {/* ================================================================== */}
-      {/* 3. BUG COLLECTOR GALLERY (踩坑图鉴)                                 */}
+      {/* 3A. TECH STACK PITFALL FIREPOWER DISTRIBUTION (踩坑热力标签分布)    */}
+      {/* ================================================================== */}
+      {(sectionView === 'museum' || sectionView === 'all') &&
+        availableTags.length > 0 && (
+          <div className="tactile-card rounded-2xl p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                  踩坑热力标签分布
+                </h2>
+                <span className="rounded-full border border-white/[0.1] bg-[#131621] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                  Top {topTagStats.items.length} 技术栈
+                </span>
+              </div>
+
+              {selectedTag && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTag('')}
+                  className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px]"
+                >
+                  <RotateCcw className="h-3 w-3 text-[#ffb627]" />
+                  <span>已筛 #{selectedTag} · 重置</span>
+                </button>
+              )}
+            </div>
+
+            {/* Proportional Horizontal Stacked Bar */}
+            <div
+              className="tactile-well mt-3 flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full p-0.5"
+              aria-hidden="true"
+            >
+              {topTagStats.items.map((item) => {
+                const isSelected = selectedTag === item.tag;
+                const dimmed = Boolean(selectedTag) && !isSelected;
+                return (
+                  <div
+                    key={item.tag}
+                    title={`${item.tag}: ${item.count} 张 (${item.shareOfAllPercent}%)`}
+                    onClick={() => handleToggleTagChip(item.tag)}
+                    style={{ flexGrow: item.count, flexBasis: 0 }}
+                    className={`h-full min-w-[10px] cursor-pointer rounded-full transition-opacity ${
+                      item.palette.bar
+                    } ${dimmed ? 'opacity-30 hover:opacity-65' : 'opacity-100'}`}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Top-6 Interactive Tag Breakdown Chips */}
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {topTagStats.items.map((item) => {
+                const isSelected = selectedTag === item.tag;
+                return (
+                  <button
+                    key={item.tag}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleToggleTagChip(item.tag)}
+                    className={`flex min-h-[42px] min-w-[40px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition active:translate-y-[1px] sm:min-h-0 sm:py-2 ${
+                      isSelected
+                        ? item.palette.activeBorder
+                        : 'tactile-well text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 shrink-0 rounded-full ${item.palette.dot}`}
+                      />
+                      <span className="truncate text-xs font-bold">
+                        {item.tag}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
+                        isSelected ? 'text-white' : item.palette.text
+                      }`}
+                    >
+                      {item.count} · {item.shareOfAllPercent}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+      {/* ================================================================== */}
+      {/* 3B. BUG COLLECTOR GALLERY (踩坑图鉴)                                */}
       {/* ================================================================== */}
       {(sectionView === 'all' || sectionView === 'museum') && (
         <PitfallMuseum
@@ -798,18 +1232,8 @@ export function CodingTab({
           searchQuery={searchQuery}
           selectedTag={selectedTag}
           loading={initialLoading || museumLoading}
-          onSearchQueryChange={(val) => {
-            setSearchQuery(val);
-            if (hasLoadedOnceRef.current && val.trim() !== debouncedQuery) {
-              setMuseumLoading(true);
-            }
-          }}
-          onSelectTag={(tag) => {
-            setSelectedTag(tag);
-            if (hasLoadedOnceRef.current && tag !== selectedTag) {
-              setMuseumLoading(true);
-            }
-          }}
+          onSearchQueryChange={handleSearchQueryChange}
+          onSelectTag={handleSelectTag}
           onOpenHistoryImport={() => setImportModalOpen(true)}
           onOpenCheckout={() => onOpenCheckout('coding')}
           onToast={(msg) => onToast(msg)}

@@ -11,6 +11,7 @@ import {
   type PillarDailyProgress,
   type UserStatsRecord,
 } from '@/types/compound';
+import { parseWorkbenchPreferencesJson } from '@/lib/preferences-schema';
 
 // ============================================================================
 // 1. 激励数值常量（唯一服务端真相源，防前端篡改）
@@ -213,7 +214,7 @@ export async function getAppSettings(supabase: SupabaseClient): Promise<AppSetti
   const { data } = await supabase
     .from('app_settings')
     .select('key, value')
-    .in('key', ['english_site_url', 'daily_targets_json']);
+    .in('key', ['english_site_url', 'daily_targets_json', 'workbench_preferences_json']);
 
   const map = new Map<string, string>();
   for (const row of data ?? []) {
@@ -225,6 +226,7 @@ export async function getAppSettings(supabase: SupabaseClient): Promise<AppSetti
   return {
     english_site_url: map.get('english_site_url')?.trim() || DEFAULT_ENGLISH_SITE_URL,
     daily_targets: parseDailyTargets(map.get('daily_targets_json')),
+    preferences: parseWorkbenchPreferencesJson(map.get('workbench_preferences_json')),
   };
 }
 

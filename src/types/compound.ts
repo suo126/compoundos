@@ -473,22 +473,92 @@ export interface GetVocabResponse {
 }
 
 // ============================================================================
-// 11. GET /api/settings & PATCH /api/settings
+// 11. GET /api/settings & PATCH /api/settings & Workbench Preferences (V5)
 // ============================================================================
+
+export type FocusDefaultsByPillar = Record<Pillar, number>;
+
+export type FitnessDefaultScheme = 'bro4' | 'ppl';
+
+export type SettingsSectionTab = 'targets' | 'focus' | 'integrations' | 'data';
+
+export interface WorkbenchPreferences {
+  /** 各支柱默认番茄钟专注分钟数 */
+  focus_defaults: FocusDefaultsByPillar;
+  /** 计时器提示音总开关 */
+  timer_sound_enabled: boolean;
+  /** 移动端计时结束震动开关 */
+  timer_vibration_enabled: boolean;
+  /** 健身默认分化体系（四分化 bro4 / 推拉腿 ppl） */
+  fitness_default_scheme: FitnessDefaultScheme;
+  /** 健身默认组间休息秒数（15~600） */
+  fitness_default_rest_seconds: number;
+  /** 记完一组自动开启组间休息倒计时 */
+  fitness_auto_rest: boolean;
+  /** 每周单肌群目标有效组数基准（用于近 7 天肌群负荷热力进度条，如 8/12/16） */
+  fitness_weekly_muscle_target_sets: number;
+  /** 英语「不背单词」3 秒速记默认词数 */
+  english_quick_words: number;
+  /** 英语「不背单词」3 秒速记默认分钟数 */
+  english_quick_minutes: number;
+  /** 英语跨词库抽词造句机默认抽词数（4 / 6 / 8） */
+  english_draw_count: 4 | 6 | 8;
+  /** 编程快捷学习外链（选填，如 LeetCode / GitHub / Roadmap.sh） */
+  coding_site_url: string;
+  /** 阅读快捷外链（选填，如微信读书网页版 / Readwise） */
+  reading_site_url: string;
+}
+
+export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
+  focus_defaults: {
+    english: 25,
+    coding: 45,
+    reading: 30,
+    fitness: 60,
+    thinking: 25,
+  },
+  timer_sound_enabled: true,
+  timer_vibration_enabled: true,
+  fitness_default_scheme: 'bro4',
+  fitness_default_rest_seconds: 90,
+  fitness_auto_rest: false,
+  fitness_weekly_muscle_target_sets: 12,
+  english_quick_words: 30,
+  english_quick_minutes: 20,
+  english_draw_count: 6,
+  coding_site_url: '',
+  reading_site_url: '',
+};
+
+export interface SystemDiagnostics {
+  supabase_configured: boolean;
+  notion_configured: boolean;
+  google_sheets_configured: boolean;
+  google_docs_configured: boolean;
+  n8n_configured: boolean;
+  pin_enabled: boolean;
+  server_timezone: string;
+  display_timezone: string;
+}
 
 export interface AppSettings {
   english_site_url: string;
   daily_targets: DailyTargets;
+  preferences?: WorkbenchPreferences;
 }
 
 export interface GetSettingsResponse {
   ok: true;
   settings: AppSettings;
+  diagnostics?: SystemDiagnostics;
+  configured?: boolean;
+  warning?: string;
 }
 
 export interface PatchSettingsRequest {
   english_site_url?: string;
   daily_targets?: Partial<DailyTargets>;
+  preferences?: Partial<WorkbenchPreferences>;
 }
 
 export interface PatchSettingsResponse {
@@ -536,6 +606,7 @@ export interface TabCommonProps {
   onRefresh: () => Promise<void> | void;
   onStartFocus: (pillar: Pillar, minutes?: number) => void;
   onOpenCheckout: (pillar: Pillar, presetText?: string) => void;
+  onOpenSettings?: (section?: SettingsSectionTab, focusEnglishUrl?: boolean) => void;
   onToast: (msg: string, xp?: number) => void;
 }
 

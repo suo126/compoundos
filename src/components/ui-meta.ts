@@ -8,6 +8,7 @@ import {
   type TodayLootReceipt,
 } from '@/types/compound';
 import { parseCheckoutText } from '@/lib/parser';
+import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import { compareAttemptForPR } from '@/components/fitness/fitness-meta';
 
 // ============================================================================
@@ -771,10 +772,13 @@ export function resumeAudioContextIfNeeded(): void {
 }
 
 /**
- * 兼容振动反馈（Android / 支持 Vibration API 的设备）。
+ * 兼容振动反馈（Android / 支持 Vibration API 的设备，尊重系统设置震动开关）。
  */
-export function triggerTimerVibration(): void {
+export function triggerTimerVibration(options?: { force?: boolean }): void {
   try {
+    if (!options?.force && !getClientWorkbenchPreferences().timer_vibration_enabled) {
+      return;
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([200, 100, 200]);
     }
@@ -871,8 +875,11 @@ function scheduleMultiToneChime(ctx: AudioContext): void {
 /**
  * 播放清晰悦耳的多音提示铃声（约 1.65s，正弦 + 三角谐波，支持 iOS 异步恢复）。
  */
-export function playGentleChime(options?: { userGesture?: boolean }): void {
+export function playGentleChime(options?: { userGesture?: boolean; force?: boolean }): void {
   try {
+    if (!options?.force && !options?.userGesture && !getClientWorkbenchPreferences().timer_sound_enabled) {
+      return;
+    }
     if (options?.userGesture) {
       primeAudioContext();
     }
@@ -905,8 +912,8 @@ export function playGentleChime(options?: { userGesture?: boolean }): void {
  * 「试听提示音」按钮专用：在用户手势内同步解锁并立即播放完整提示音 + 轻震动。
  */
 export function testTimerChime(): void {
-  playGentleChime({ userGesture: true });
-  triggerTimerVibration();
+  playGentleChime({ userGesture: true, force: true });
+  triggerTimerVibration({ force: true });
 }
 
 // ============================================================================

@@ -6,6 +6,7 @@ import {
   Brain,
   Check,
   Compass,
+  Dumbbell,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -15,9 +16,11 @@ import type {
   DailyCorePillar,
   DashboardData,
   NavTab,
+  SettingsSectionTab,
   SyncChannelResult,
   SyncStatus,
 } from '@/types/compound';
+import { SPLIT_META } from '@/components/fitness/fitness-meta';
 import type { PomodoroState } from '@/components/PomodoroTimer';
 import { CompoundBrandGlyph, FlameStreakSvg } from '@/components/TactileIcons';
 import {
@@ -49,7 +52,7 @@ interface DesktopSidebarProps {
   onSelectTab: (tab: NavTab) => void;
   onOpenCheckout: () => void;
   onOpenBlindBox: () => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (section?: SettingsSectionTab) => void;
   context: SidebarContextData;
   sessionSyncStatus: SyncStatus | null;
   persistedSyncStatus: SyncStatus | null;
@@ -741,6 +744,34 @@ export function DesktopSidebar({
                   )}
                 </span>
               </button>
+
+              {/* Row 4: 今日分化与体能 */}
+              <button
+                type="button"
+                onClick={() => onSelectTab('fitness')}
+                title="前往体能健身工作台"
+                className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#1d202e]/70"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#2dd4a8]" />
+                  <span className="truncate text-[12px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                    {context.todaySplit
+                      ? `今日 · ${SPLIT_META[context.todaySplit]?.label ?? '训练'}日`
+                      : `推荐 · ${SPLIT_META[context.recommendedSplit]?.label ?? '胸'}日`}
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 font-mono text-[10.5px] tabular-nums ${
+                    context.todayFitnessSets > 0
+                      ? 'font-semibold text-[#3de0b6]'
+                      : 'text-[#98a2be]'
+                  }`}
+                >
+                  {context.todayFitnessSets > 0
+                    ? `${context.todayFitnessSets} 组`
+                    : '去开练'}
+                </span>
+              </button>
             </div>
           </section>
         )}
@@ -779,7 +810,7 @@ export function DesktopSidebar({
                 <button
                   key={row.id}
                   type="button"
-                  onClick={onOpenSettings}
+                  onClick={() => onOpenSettings('integrations')}
                   title={row.tooltip}
                   className="group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#1d202e]/70"
                 >
@@ -872,9 +903,9 @@ export function DesktopSidebar({
 
           <button
             type="button"
-            onClick={onOpenSettings}
-            aria-label="打开工作台设置与同步状态"
-            title="工作台设置与同步状态"
+            onClick={() => onOpenSettings('targets')}
+            aria-label="打开系统设置与控制中心"
+            title="系统设置与控制中心"
             className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
           >
             <Settings className="h-3.5 w-3.5" />
@@ -892,79 +923,76 @@ export function DesktopSidebar({
           </button>
         </div>
       ) : (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2.5">
-          <div
-            title={xpTooltip}
-            className="flex min-w-0 items-center gap-2"
+        <div className="shrink-0 space-y-2 border-t border-white/[0.08] px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => onOpenSettings('targets')}
+            className="btn-secondary flex h-9 w-full items-center justify-between gap-2 rounded-xl px-3 text-xs font-semibold text-[#c4cbe0] hover:text-[#f7f8fc]"
           >
-            <span
-              aria-hidden="true"
-              className="relative flex h-5 w-5 shrink-0 items-center justify-center"
-            >
-              <svg viewBox="0 0 20 20" className="h-full w-full -rotate-90">
-                <circle
-                  cx="10"
-                  cy="10"
-                  r={xpRingRadius}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.12)"
-                  strokeWidth="2.3"
-                />
-                <circle
-                  cx="10"
-                  cy="10"
-                  r={xpRingRadius}
-                  fill="none"
-                  stroke="#ffb627"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeDasharray={xpRingCircumference}
-                  strokeDashoffset={xpRingOffset}
-                  className="transition-[stroke-dashoffset] duration-500 ease-out"
-                />
-              </svg>
+            <span className="inline-flex items-center gap-2">
+              <Settings className="h-3.5 w-3.5 text-[#ffb627]" />
+              <span>系统设置与偏好</span>
             </span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#98a2be]">
+              {syncIsActive ? (
+                <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]" />
+              ) : syncHasError ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ff5c5c]" />
+              ) : syncHasOnline ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4a8]" />
+              ) : null}
+              <span>4 分区</span>
+            </span>
+          </button>
 
-            <span className="truncate font-mono text-[11.5px] font-semibold tabular-nums text-[#f7f8fc]">
-              Lv.{dashboard.stats.level}
-              <span className="mx-1 text-white/25">·</span>
-              <span className="font-medium text-[#98a2be]">
-                {dashboard.stats.total_xp.toLocaleString()}
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div title={xpTooltip} className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="relative flex h-5 w-5 shrink-0 items-center justify-center"
+              >
+                <svg viewBox="0 0 20 20" className="h-full w-full -rotate-90">
+                  <circle
+                    cx="10"
+                    cy="10"
+                    r={xpRingRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth="2.3"
+                  />
+                  <circle
+                    cx="10"
+                    cy="10"
+                    r={xpRingRadius}
+                    fill="none"
+                    stroke="#ffb627"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeDasharray={xpRingCircumference}
+                    strokeDashoffset={xpRingOffset}
+                    className="transition-[stroke-dashoffset] duration-500 ease-out"
+                  />
+                </svg>
               </span>
-            </span>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+              <span className="truncate font-mono text-[11.5px] font-semibold tabular-nums text-[#f7f8fc]">
+                Lv.{dashboard.stats.level}
+                <span className="mx-1 text-white/25">·</span>
+                <span className="font-medium text-[#98a2be]">
+                  {dashboard.stats.total_xp.toLocaleString()} XP
+                </span>
+              </span>
+            </div>
+
             <span
               title={`当前连胜 ${dashboard.stats.current_streak} 天 · 护盾 ${dashboard.stats.shield_remaining} 枚`}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/24 bg-[#ffb627]/12 px-1.5 py-1"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#ffb627]/24 bg-[#ffb627]/12 px-1.5 py-0.5"
             >
               <FlameStreakSvg className="h-3.5 w-3.5" />
               <span className="font-mono text-[11px] font-bold leading-none tabular-nums text-[#ffb627]">
-                {dashboard.stats.current_streak}
+                {dashboard.stats.current_streak}天
               </span>
             </span>
-
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="打开工作台设置与同步状态"
-              title="工作台设置与同步状态"
-              className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition-colors hover:bg-white/[0.06] hover:text-[#f7f8fc]"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              {syncIsActive ? (
-                <span
-                  aria-hidden="true"
-                  className="live-pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
-                />
-              ) : syncHasError ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff5c5c]"
-                />
-              ) : null}
-            </button>
           </div>
         </div>
       )}

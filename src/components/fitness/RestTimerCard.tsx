@@ -13,6 +13,10 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  getClientWorkbenchPreferences,
+  useWorkbenchPreferences,
+} from '@/lib/preferences';
+import {
   playGentleChime,
   primeAudioContext,
   resumeAudioContextIfNeeded,
@@ -66,15 +70,20 @@ interface PersistedRestState {
   notifiedEndTimestamp: number | null;
 }
 
-const DEFAULT_REST_STATE: PersistedRestState = {
-  status: 'idle',
-  presetSeconds: 90,
-  totalSeconds: 90,
-  endTimestamp: null,
-  remainingMs: 90 * 1000,
-  muted: false,
-  notifiedEndTimestamp: null,
-};
+function buildDefaultRestState(defaultSeconds = 90): PersistedRestState {
+  const safeSec = Math.max(15, Math.min(600, Math.round(defaultSeconds)));
+  return {
+    status: 'idle',
+    presetSeconds: safeSec,
+    totalSeconds: safeSec,
+    endTimestamp: null,
+    remainingMs: safeSec * 1000,
+    muted: false,
+    notifiedEndTimestamp: null,
+  };
+}
+
+const DEFAULT_REST_STATE: PersistedRestState = buildDefaultRestState(90);
 
 function savePersistedRest(state: PersistedRestState): void {
   if (typeof window === 'undefined') return;
@@ -85,11 +94,12 @@ function savePersistedRest(state: PersistedRestState): void {
   }
 }
 
-function loadPersistedRest(): PersistedRestState {
-  if (typeof window === 'undefined') return DEFAULT_REST_STATE;
+function loadPersistedRest(fallbackPresetSeconds = 90): PersistedRestState {
+  const fallbackState = buildDefaultRestState(fallbackPresetSeconds);
+  if (typeof window === 'undefined') return fallbackState;
   try {
     const raw = window.localStorage.getItem(REST_STORAGE_KEY);
-    if (!raw) return DEFAULT_REST_STATE;
+    if (!raw) return fallbackState;
     const parsed = JSON.parse(raw) as Partial<PersistedRestState>;
 
     const presetSeconds =
@@ -97,7 +107,7 @@ function loadPersistedRest(): PersistedRestState {
       parsed.presetSeconds >= 15 &&
       parsed.presetSeconds <= 600
         ? Math.round(parsed.presetSeconds)
-        : 90;
+        : fallbackState.presetSeconds;
 
     const totalSeconds =
       typeof parsed.totalSeconds === 'number' &&
@@ -147,15 +157,18 @@ function loadPersistedRest(): PersistedRestState {
       notifiedEndTimestamp,
     };
   } catch {
-    return DEFAULT_REST_STATE;
+    return fallbackState;
   }
 }
 
 function triggerRestCompleteAlert(muted: boolean): void {
-  if (!muted) {
+  const prefs = getClientWorkbenchPreferences();
+  if (!muted && prefs.timer_sound_enabled) {
     playGentleChime();
   }
-  triggerTimerVibration();
+  if (prefs.timer_vibration_enabled) {
+    triggerTimerVibration();
+  }
 }
 
 export interface RestTimerTrigger {
@@ -180,6 +193,12 @@ export function RestTimerCard({
   onToggleAutoRest,
   onRestFinished,
 }: RestTimerCardProps) {
+  const prefs = useWorkbenchPreferences();
+  const defaultRestSeconds = Math.max(
+    15,
+    Math.min(600, Math.round(prefs.fitness_default_rest_seconds || 90)),
+  );
+
   const uid = useId().replace(/:/g, '');
   const coralGradId = `chrono-coral-${uid}`;
   const mintGradId = `chrono-mint-${uid}`;
@@ -189,6 +208,7 @@ export function RestTimerCard({
   const [hydrated, setHydrated] = useState(false);
 
   const stateRef = useRef<PersistedRestState>(state);
+  const defaultRestSecondsRef = useRef<number>(defaultRestSeconds);
   const lastExternalTriggerIdRef = useRef<number | null>(null);
   const lastSyncedRecRef = useRef<string | null>(null);
   const onRestFinishedRef = useRef(onRestFinished);
@@ -198,12 +218,16 @@ export function RestTimerCard({
   }, [state]);
 
   useEffect(() => {
+    defaultRestSecondsRef.current = defaultRestSeconds;
+  }, [defaultRestSeconds]);
+
+  useEffect(() => {
     onRestFinishedRef.current = onRestFinished;
   }, [onRestFinished]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      const loaded = loadPersistedRest();
+      const loaded = loadPersistedRest(defaultRestSecondsRef.current);
       setState(loaded);
       setHydrated(true);
     }, 0);
@@ -248,42 +272,75 @@ export function RestTimerCard({
   }, [hydrated, externalTrigger, startCountdown]);
 
   // 切换动作时，若计时器处于空闲/已完成态，自动将预设同步为该动作推荐休息秒数；
-  // 若正在计时或已暂停，绝不强行中断，仅更新下次启动预设。
+  // 当 recommendedSeconds 为 null 且计时器处于 idle 态时，使用全局偏好 prefs.fitness_default_rest_seconds。
   useEffect(() => {
-    if (!hydrated || !recommendedSeconds) return;
-    const syncKey = `${recommendedExerciseName ?? ''}::${recommendedSeconds}`;
-    if (lastSyncedRecRef.current === syncKey) return;
-    lastSyncedRecRef.current = syncKey;
+    if (!hydrated) return;
 
-    const safeSec = Math.max(15, Math.min(600, Math.round(recommendedSeconds)));
-    const id = window.setTimeout(() => {
-      setState((prev) => {
-        if (prev.status === 'running' || prev.status === 'paused') {
-          if (prev.presetSeconds === safeSec) return prev;
+    if (recommendedSeconds) {
+      const syncKey = `rec::${recommendedExerciseName ?? ''}::${recommendedSeconds}`;
+      if (lastSyncedRecRef.current === syncKey) return;
+      lastSyncedRecRef.current = syncKey;
+
+      const safeSec = Math.max(15, Math.min(600, Math.round(recommendedSeconds)));
+      const id = window.setTimeout(() => {
+        setState((prev) => {
+          if (prev.status === 'running' || prev.status === 'paused') {
+            if (prev.presetSeconds === safeSec) return prev;
+            const next: PersistedRestState = {
+              ...prev,
+              presetSeconds: safeSec,
+            };
+            savePersistedRest(next);
+            return next;
+          }
+
+          if (
+            prev.presetSeconds === safeSec &&
+            prev.totalSeconds === safeSec &&
+            prev.remainingMs === safeSec * 1000 &&
+            prev.status === 'idle'
+          ) {
+            return prev;
+          }
+
           const next: PersistedRestState = {
             ...prev,
+            status: 'idle',
             presetSeconds: safeSec,
+            totalSeconds: safeSec,
+            endTimestamp: null,
+            remainingMs: safeSec * 1000,
+            notifiedEndTimestamp: null,
           };
           savePersistedRest(next);
           return next;
-        }
+        });
+      }, 0);
 
+      return () => window.clearTimeout(id);
+    }
+
+    const defaultSyncKey = `default::${defaultRestSeconds}`;
+    if (lastSyncedRecRef.current === defaultSyncKey) return;
+    lastSyncedRecRef.current = defaultSyncKey;
+
+    const id = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.status !== 'idle') return prev;
         if (
-          prev.presetSeconds === safeSec &&
-          prev.totalSeconds === safeSec &&
-          prev.remainingMs === safeSec * 1000 &&
-          prev.status === 'idle'
+          prev.presetSeconds === defaultRestSeconds &&
+          prev.totalSeconds === defaultRestSeconds &&
+          prev.remainingMs === defaultRestSeconds * 1000
         ) {
           return prev;
         }
-
         const next: PersistedRestState = {
           ...prev,
           status: 'idle',
-          presetSeconds: safeSec,
-          totalSeconds: safeSec,
+          presetSeconds: defaultRestSeconds,
+          totalSeconds: defaultRestSeconds,
           endTimestamp: null,
-          remainingMs: safeSec * 1000,
+          remainingMs: defaultRestSeconds * 1000,
           notifiedEndTimestamp: null,
         };
         savePersistedRest(next);
@@ -292,7 +349,12 @@ export function RestTimerCard({
     }, 0);
 
     return () => window.clearTimeout(id);
-  }, [hydrated, recommendedSeconds, recommendedExerciseName]);
+  }, [
+    hydrated,
+    recommendedSeconds,
+    recommendedExerciseName,
+    defaultRestSeconds,
+  ]);
 
   useEffect(() => {
     if (!hydrated || state.status !== 'running' || !state.endTimestamp) return;
@@ -597,7 +659,7 @@ export function RestTimerCard({
             onClick={() => testTimerChime()}
             aria-label="试听提示音"
             title="试听提示音（同步解锁 iOS 音频）"
-            className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
             <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>试听</span>
@@ -608,7 +670,7 @@ export function RestTimerCard({
             onClick={onToggleAutoRest}
             aria-pressed={autoRestAfterLog}
             title="记完一组后自动启动组间倒计时"
-            className={`inline-flex min-h-[40px] items-center gap-1 rounded-[11px] px-2.5 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px] ${
+            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[11px] px-2.5 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 sm:text-[11px] ${
               autoRestAfterLog
                 ? 'border border-[#ffb627]/55 border-b-[3px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,235,180,0.2)]'
                 : 'btn-secondary text-[#c4cbe0]'
@@ -627,7 +689,7 @@ export function RestTimerCard({
                 ? '提示音已静音（点击开启）'
                 : '提示音已开启（点击静音）'
             }
-            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
             {state.muted ? (
               <>
@@ -784,7 +846,9 @@ export function RestTimerCard({
               目标 {state.totalSeconds}s
               {recommendedSeconds ? (
                 <span className="text-[#ffc44d]"> · 推荐 {recommendedSeconds}s</span>
-              ) : null}
+              ) : (
+                <span className="text-[#98a2be]"> · 默认 {defaultRestSeconds}s</span>
+              )}
             </span>
 
             <span className="mt-1 max-w-[122px] truncate text-[10.5px] font-medium text-[#98a2be]">
@@ -818,7 +882,7 @@ export function RestTimerCard({
                   ? `当前动作推荐组休 ${sec} 秒`
                   : `设定组间休息为 ${sec} 秒`
               }
-              className={`relative flex min-h-[40px] items-center justify-center gap-1 rounded-[11px] font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:h-9 ${
+              className={`relative flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[11px] font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-9 ${
                 isSelectedPreset
                   ? 'border border-[#ffb627]/60 border-b-[3px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,235,180,0.22)]'
                   : 'btn-secondary text-[#c4cbe0]'
@@ -844,7 +908,7 @@ export function RestTimerCard({
           disabled={state.status === 'idle' || state.status === 'done'}
           aria-label="减少 15 秒"
           title="减少 15 秒"
-          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-10"
+          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 sm:h-10"
         >
           <Minus className="h-3 w-3" />
           <span>15s</span>
@@ -853,7 +917,7 @@ export function RestTimerCard({
         <button
           type="button"
           onClick={handlePauseOrResume}
-          className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold sm:min-h-0 sm:h-10 ${
+          className={`inline-flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold sm:min-h-0 sm:min-w-0 sm:h-10 ${
             isRunning ? 'btn-mint' : 'btn-primary'
           }`}
         >
@@ -875,7 +939,7 @@ export function RestTimerCard({
           onClick={() => handleAdjustSeconds(15)}
           aria-label="增加 15 秒"
           title="增加 15 秒"
-          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-10"
+          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 sm:h-10"
         >
           <Plus className="h-3 w-3" />
           <span>15s</span>
@@ -886,7 +950,7 @@ export function RestTimerCard({
           onClick={handleReset}
           aria-label="重置倒计时"
           title="重置归零"
-          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#c4cbe0] sm:min-h-0 sm:h-10"
+          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-10"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>归零</span>
@@ -894,7 +958,11 @@ export function RestTimerCard({
       </div>
 
       <p className="mt-3 text-center text-[11px] leading-relaxed text-[#98a2be]">
-        iPhone 开启侧边静音拨片时网页音会被静音 · 锁屏零丢秒
+        {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
+          ? '提示音与震动已在设置中关闭 · 锁屏零丢秒'
+          : !prefs.timer_sound_enabled
+            ? '提示音已在设置中关闭 · 震动提醒已开启 · 锁屏零丢秒'
+            : 'iPhone 开启侧边静音拨片时网页音会被静音 · 锁屏零丢秒'}
       </p>
     </section>
   );

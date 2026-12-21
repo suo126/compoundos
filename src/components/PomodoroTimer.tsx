@@ -14,6 +14,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getClientWorkbenchPreferences,
+  useWorkbenchPreferences,
+} from '@/lib/preferences';
+import {
   ALL_PILLARS,
   type ApiErrorResponse,
   type Pillar,
@@ -65,17 +69,18 @@ const INITIAL_STATE: PomodoroState = {
 
 function loadPersistedState(): PomodoroState {
   if (typeof window === 'undefined') return INITIAL_STATE;
+  const prefs = getClientWorkbenchPreferences();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_STATE;
+    if (!raw) {
+      const defaultMinutes = prefs.focus_defaults[INITIAL_STATE.pillar];
+      return {
+        ...INITIAL_STATE,
+        durationMinutes: defaultMinutes,
+        remainingMs: defaultMinutes * 60 * 1000,
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<PomodoroState>;
-    const durationMinutes =
-      typeof parsed.durationMinutes === 'number' &&
-      parsed.durationMinutes >= 1 &&
-      parsed.durationMinutes <= 240
-        ? Math.round(parsed.durationMinutes)
-        : DEFAULT_DURATION_MIN;
-
     const pillar: Pillar =
       typeof parsed.pillar === 'string' &&
       (ALL_PILLARS as readonly string[]).includes(parsed.pillar)
@@ -88,6 +93,14 @@ function loadPersistedState(): PomodoroState {
       parsed.status === 'completed'
         ? parsed.status
         : 'idle';
+
+    const fallbackMinutes = prefs.focus_defaults[pillar] ?? DEFAULT_DURATION_MIN;
+    const durationMinutes =
+      typeof parsed.durationMinutes === 'number' &&
+      parsed.durationMinutes >= 1 &&
+      parsed.durationMinutes <= 240
+        ? Math.round(parsed.durationMinutes)
+        : fallbackMinutes;
 
     const muted = Boolean(parsed.muted);
     const startedAtIso =
@@ -196,10 +209,13 @@ export function usePomodoroTimer({
         endTs !== null && snapshot.notifiedEndTimestamp === endTs;
 
       if (!alreadyNotified) {
-        if (!snapshot.muted) {
+        const prefs = getClientWorkbenchPreferences();
+        if (!snapshot.muted && prefs.timer_sound_enabled) {
           playGentleChime();
         }
-        triggerTimerVibration();
+        if (prefs.timer_vibration_enabled) {
+          triggerTimerVibration();
+        }
       }
 
       setState((prev) => ({
@@ -365,7 +381,9 @@ export function usePomodoroTimer({
     setLastSettled(null);
     settledSessionIdRef.current = null;
     setState((prev) => {
-      const dur = newDurationMinutes ?? prev.durationMinutes;
+      const defaultMinutes =
+        getClientWorkbenchPreferences().focus_defaults[prev.pillar];
+      const dur = newDurationMinutes ?? defaultMinutes;
       return {
         ...prev,
         status: 'idle',
@@ -378,7 +396,21 @@ export function usePomodoroTimer({
   }, []);
 
   const setPillar = useCallback((pillar: Pillar) => {
-    setState((prev) => ({ ...prev, pillar }));
+    const defaultMinutes =
+      getClientWorkbenchPreferences().focus_defaults[pillar];
+    setState((prev) => {
+      if (prev.status === 'idle') {
+        return {
+          ...prev,
+          pillar,
+          durationMinutes: defaultMinutes,
+          startedAtIso: null,
+          endTimestamp: null,
+          remainingMs: defaultMinutes * 60 * 1000,
+        };
+      }
+      return { ...prev, pillar };
+    });
   }, []);
 
   const setDuration = useCallback((minutes: number) => {
@@ -535,12 +567,18 @@ export function PomodoroTimer({
   onToggleMute,
   onGoToCheckout,
 }: PomodoroTimerProps) {
+  const prefs = useWorkbenchPreferences();
   const [customMinutesDraft, setCustomMinutesDraft] = useState<string | null>(
     null,
   );
   const customMinutes = customMinutesDraft ?? String(state.durationMinutes);
 
   if (!open) return null;
+
+  const pillarDefaultMinutes = prefs.focus_defaults[state.pillar];
+  const presetDurations = Array.from(
+    new Set([pillarDefaultMinutes, ...PRESET_DURATIONS]),
+  ).sort((a, b) => a - b);
 
   const totalMs = state.durationMinutes * 60 * 1000;
   const elapsedFraction =
@@ -591,7 +629,7 @@ export function PomodoroTimer({
               type="button"
               onClick={() => testTimerChime()}
               title="立即解锁音频并试听计时结束提示音"
-              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-2.5 text-xs text-[#f7f8fc] sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
             >
               <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
               <span>试听提示音</span>
@@ -633,7 +671,7 @@ export function PomodoroTimer({
                   type="button"
                   disabled={isRunning}
                   onClick={() => onChangePillar(p)}
-                  className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition disabled:opacity-50 sm:min-h-0 sm:h-9 ${
+                  className={`flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 ${
                     selected
                       ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
@@ -747,7 +785,7 @@ export function PomodoroTimer({
         {!isLocked && (
           <div className="tactile-well mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2">
             <div className="flex items-center gap-1.5">
-              {PRESET_DURATIONS.map((mins) => (
+              {presetDurations.map((mins) => (
                 <button
                   key={mins}
                   type="button"
@@ -755,7 +793,12 @@ export function PomodoroTimer({
                     setCustomMinutesDraft(null);
                     onChangeDuration(mins);
                   }}
-                  className={`min-h-[40px] rounded-xl px-3.5 text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
+                  title={
+                    mins === pillarDefaultMinutes
+                      ? `${meta.shortLabel}默认专注时长`
+                      : `设定为 ${mins} 分钟`
+                  }
+                  className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-xl px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-3.5 ${
                     state.durationMinutes === mins
                       ? 'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
                       : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
@@ -786,7 +829,7 @@ export function PomodoroTimer({
               <button
                 type="button"
                 onClick={handleApplyCustom}
-                className="btn-secondary min-h-[40px] px-3 text-xs sm:min-h-0 sm:h-8"
+                className="btn-secondary min-h-[40px] min-w-[40px] whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
               >
                 设定
               </button>
@@ -870,7 +913,11 @@ export function PomodoroTimer({
         </div>
 
         <p className="mt-3 text-center text-[11px] text-[#98a2be]">
-          iPhone 开启侧边静音拨片时网页音会被静音
+          {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
+            ? '提示音与震动已在设置中关闭'
+            : !prefs.timer_sound_enabled
+              ? '提示音已在设置中关闭 · 震动提醒已开启'
+              : 'iPhone 开启侧边静音拨片时网页音会被静音'}
         </p>
       </div>
     </div>

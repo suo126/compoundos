@@ -17,6 +17,7 @@ import { VOCAB_DECK_META, VOCAB_DECK_ORDER } from './vocab-utils';
 interface MultiDeckPromptBuilderProps {
   cards: VocabCard[];
   today: string;
+  defaultTargetCount?: 4 | 6 | 8;
   onOpenCheckout: (pillar: Pillar, presetText?: string) => void;
   onToast: (msg: string, xp?: number) => void;
 }
@@ -50,6 +51,7 @@ function seededOffset<T>(list: readonly T[], seed: number): T[] {
 export function MultiDeckPromptBuilder({
   cards,
   today,
+  defaultTargetCount,
   onOpenCheckout,
   onToast,
 }: MultiDeckPromptBuilderProps) {
@@ -59,7 +61,15 @@ export function MultiDeckPromptBuilder({
     'tweet',
     'daily',
   ]);
-  const [targetCount, setTargetCount] = useState<number>(6);
+  const [targetOverride, setTargetOverride] = useState<{
+    forDefault: 4 | 6 | 8 | undefined;
+    count: 4 | 6 | 8;
+  } | null>(null);
+  const targetCount: 4 | 6 | 8 =
+    targetOverride && targetOverride.forDefault === defaultTargetCount
+      ? targetOverride.count
+      : (defaultTargetCount ?? 6);
+
   const [dueOnly, setDueOnly] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
   const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
@@ -210,8 +220,8 @@ export function MultiDeckPromptBuilder({
             <h2 className="text-[15px] font-extrabold text-[#f7f8fc]">
               跨词库抽词造句机
             </h2>
-            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
-              4词 / 6词 / 8词
+            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#8ac6ff]">
+              预设 {targetCount} 词 · 4/6/8词
             </span>
           </div>
           <p className="mt-1 text-xs text-[#aeb6cc]">
@@ -223,7 +233,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             disabled
-            className="btn-sky inline-flex min-h-[40px] cursor-not-allowed items-center gap-1.5 px-3.5 text-xs opacity-45 sm:min-h-0 sm:h-9"
+            className="btn-sky inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-not-allowed items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs opacity-45 sm:min-h-0 sm:min-w-0 sm:h-9"
           >
             <Copy className="h-3.5 w-3.5" />
             <span>复制 Gemini 造句词</span>
@@ -231,7 +241,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => onOpenCheckout('english')}
-            className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
           >
             <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>练完结账</span>
@@ -276,10 +286,13 @@ export function MultiDeckPromptBuilder({
                   type="button"
                   disabled={drawnWords.length === 0}
                   onClick={() => {
-                    setTargetCount(num);
+                    setTargetOverride({
+                      forDefault: defaultTargetCount,
+                      count: num,
+                    });
                     setDeselectedIds(new Set());
                   }}
-                  className={`min-h-[40px] min-w-[44px] rounded-full px-2.5 font-mono text-xs font-bold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-7 sm:min-w-[42px] ${
+                  className={`min-h-[40px] min-w-[44px] whitespace-nowrap rounded-full px-2.5 font-mono text-xs font-bold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-7 sm:min-w-[42px] ${
                     active
                       ? 'bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
                       : 'text-[#aeb6cc] hover:text-[#f7f8fc]'
@@ -297,7 +310,7 @@ export function MultiDeckPromptBuilder({
               setDueOnly((v) => !v);
               setDeselectedIds(new Set());
             }}
-            className={`min-h-[40px] rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-9 ${
+            className={`min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
               dueOnly ? 'btn-mango' : 'btn-secondary text-[#c4cbe0]'
             }`}
           >
@@ -319,7 +332,7 @@ export function MultiDeckPromptBuilder({
               role="checkbox"
               aria-checked={checked}
               onClick={() => toggleDeck(key)}
-              className={`flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-b-[2.5px] px-3 text-left transition active:translate-y-[1px] sm:h-9 ${
+              className={`flex min-h-[40px] min-w-[40px] items-center justify-between gap-2 rounded-xl border border-b-[2.5px] px-3 text-left transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-9 ${
                 checked
                   ? `${meta.accentBorder} ${meta.accentBg} border-b-black/45 text-[#f7f8fc]`
                   : 'border-white/[0.08] border-b-black/35 bg-[#191c29] text-[#98a2be] hover:bg-[#222638] hover:text-[#c4cbe0]'
@@ -377,10 +390,10 @@ export function MultiDeckPromptBuilder({
                   aria-pressed={isSelected}
                   onClick={() => toggleWordToken(card.id)}
                   title={card.meaning ? `${card.word} · ${card.meaning}` : card.word}
-                  className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                  className={`inline-flex min-h-[40px] min-w-[40px] max-w-full items-center justify-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
                     isSelected
                       ? `${TOKEN_SELECTED_STYLES[card.deck]} border-b-[2.5px]`
-                      : 'border-white/[0.07] border-b border-b-black/40 bg-[#1a1d2a] text-[#98a2be] opacity-65 hover:opacity-90'
+                      : 'border-white/[0.08] border-b border-b-black/40 bg-[#1a1d2a] text-[#aeb6cc] opacity-75 hover:opacity-100'
                   }`}
                 >
                   <span
@@ -420,7 +433,7 @@ export function MultiDeckPromptBuilder({
           <button
             type="button"
             onClick={() => setPreviewOpen((v) => !v)}
-            className="btn-tertiary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2 text-[11px] sm:min-h-0 sm:h-7"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] sm:min-h-0 sm:min-w-0 sm:h-7"
           >
             <span>{previewOpen ? '收起原文' : '完整提示词'}</span>
             {previewOpen ? (
@@ -448,7 +461,7 @@ export function MultiDeckPromptBuilder({
               setShuffleSeed((s) => s + 1);
               setDeselectedIds(new Set());
             }}
-            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
           >
             <Shuffle className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>换一批</span>
@@ -458,7 +471,7 @@ export function MultiDeckPromptBuilder({
             type="button"
             disabled={activeWords.length === 0}
             onClick={() => void handleCopyPrompt()}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-9 ${
+            className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-9 ${
               copied ? 'btn-mint' : 'btn-sky'
             }`}
           >
@@ -479,7 +492,7 @@ export function MultiDeckPromptBuilder({
         <button
           type="button"
           onClick={() => onOpenCheckout('english')}
-          className="btn-tertiary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+          className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
         >
           <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
           <span>练完结账入库</span>

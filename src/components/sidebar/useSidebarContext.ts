@@ -5,12 +5,23 @@ import type {
   ApiErrorResponse,
   BookItem,
   CodingMilestone,
-  GetBooksResponse,
+  FitnessDefaultScheme,
   GetReviewsResponse,
   SyncChannelResult,
   SyncStatus,
+  WorkoutSplitType,
 } from '@/types/compound';
 import type { GetCodingRoadmapResponse } from '@/components/coding/coding-utils';
+import {
+  SPLIT_SCHEME_GROUPS,
+  isWorkoutSplitType,
+  type FitnessOverviewData,
+  type RecentSplitDay,
+} from '@/components/fitness/fitness-meta';
+import {
+  normalizeBookKey,
+  type ReadingOverviewResponse,
+} from '@/components/reading/types';
 
 // ============================================================================
 // Persisted Sidebar Collapse State (Hydration-Safe via useSyncExternalStore)
@@ -178,7 +189,48 @@ export function savePersistedSyncStatus(status: SyncStatus): void {
 }
 
 // ============================================================================
-// Sidebar Read-Only Context Data (Active Book, Next Lesson, Reviews & Sync Proof)
+// Smart Rotation Split Recommender
+// ============================================================================
+
+export function computeRecommendedSplit(
+  scheme: FitnessDefaultScheme,
+  recentDays: readonly RecentSplitDay[],
+  todayDate?: string,
+): WorkoutSplitType {
+  const candidates = SPLIT_SCHEME_GROUPS[scheme];
+  const fallback = candidates[0] ?? 'chest';
+  if (recentDays.length === 0) return fallback;
+
+  // Map each candidate split to the most recent date it was actually trained
+  const lastTrainedDate = new Map<WorkoutSplitType, string>();
+  for (const day of recentDays) {
+    const hasSets = (day.sets_count ?? day.logs_count ?? 0) > 0;
+    if (!day.split_type || !hasSets) continue;
+    if (todayDate && day.date === todayDate) continue;
+    const prev = lastTrainedDate.get(day.split_type);
+    if (!prev || day.date > prev) {
+      lastTrainedDate.set(day.split_type, day.date);
+    }
+  }
+
+  // Pick the first candidate never trained in last 7 days, otherwise the oldest trained
+  let oldestSplit: WorkoutSplitType = fallback;
+  let oldestDate = '9999-99-99';
+  for (const split of candidates) {
+    const trainedAt = lastTrainedDate.get(split);
+    if (!trainedAt) {
+      return split;
+    }
+    if (trainedAt < oldestDate) {
+      oldestDate = trainedAt;
+      oldestSplit = split;
+    }
+  }
+  return oldestSplit;
+}
+
+// ============================================================================
+// Cross-Pillar Read-Only Context (Sidebar + TodayActionDock)
 // ============================================================================
 
 export interface SidebarReviewSummary {
@@ -192,9 +244,18 @@ export interface SidebarContextData {
   reviews: SidebarReviewSummary;
   readingLoading: boolean;
   activeBook: BookItem | null;
+  activeBookChapter: string | null;
+  pendingInboxCount: number;
   codingLoading: boolean;
   nextMilestone: CodingMilestone | null;
+  codingDoneCount: number;
+  codingTotalCount: number;
   allMilestonesDone: boolean;
+  fitnessLoading: boolean;
+  todaySplit: WorkoutSplitType | null;
+  recommendedSplit: WorkoutSplitType;
+  todayFitnessSets: number;
+  supplementsCompletedCount: number;
   hasVerifiedDocRef: boolean;
   hasVerifiedNotionUrl: boolean;
   applyLiveReviewSummary: (summary: {
@@ -213,6 +274,7 @@ interface UseSidebarContextOptions {
   refreshSignal: number;
   /** When true, ReviewBlindBox on Today tab already fetches /api/reviews and reports upward */
   deferReviewsFetch: boolean;
+  preferredSplitScheme?: FitnessDefaultScheme;
   onUnauthorized?: () => void;
 }
 
@@ -220,6 +282,7 @@ export function useSidebarContext({
   enabled,
   refreshSignal,
   deferReviewsFetch,
+  preferredSplitScheme = 'bro4',
   onUnauthorized,
 }: UseSidebarContextOptions): SidebarContextData {
   const [reviews, setReviews] = useState<SidebarReviewSummary>({
@@ -230,11 +293,22 @@ export function useSidebarContext({
   });
   const [readingLoading, setReadingLoading] = useState(true);
   const [activeBook, setActiveBook] = useState<BookItem | null>(null);
+  const [activeBookChapter, setActiveBookChapter] = useState<string | null>(null);
+  const [pendingInboxCount, setPendingInboxCount] = useState(0);
+
   const [codingLoading, setCodingLoading] = useState(true);
-  const [nextMilestone, setNextMilestone] = useState<CodingMilestone | null>(
-    null,
-  );
+  const [nextMilestone, setNextMilestone] = useState<CodingMilestone | null>(null);
+  const [codingDoneCount, setCodingDoneCount] = useState(0);
+  const [codingTotalCount, setCodingTotalCount] = useState(0);
   const [allMilestonesDone, setAllMilestonesDone] = useState(false);
+
+  const [fitnessLoading, setFitnessLoading] = useState(true);
+  const [todaySplit, setTodaySplit] = useState<WorkoutSplitType | null>(null);
+  const [recentSplits7d, setRecentSplits7d] = useState<RecentSplitDay[]>([]);
+  const [fitnessDate, setFitnessDate] = useState<string | undefined>(undefined);
+  const [todayFitnessSets, setTodayFitnessSets] = useState(0);
+  const [supplementsCompletedCount, setSupplementsCompletedCount] = useState(0);
+
   const [hasVerifiedDocRef, setHasVerifiedDocRef] = useState(false);
   const [hasVerifiedNotionUrl, setHasVerifiedNotionUrl] = useState(false);
 
@@ -255,35 +329,50 @@ export function useSidebarContext({
     [],
   );
 
-  // Fetch active reading book + next coding milestone from existing read-only APIs
+  // Fetch cross-pillar snapshots in parallel (reading overview + coding roadmap + fitness overview)
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
 
-    async function loadReadingAndCoding() {
-      const [booksRes, roadmapRes] = await Promise.all([
-        fetch('/api/reading/books', { cache: 'no-store' }).catch(() => null),
+    async function loadPillarSnapshots() {
+      const [readingRes, roadmapRes, fitnessRes] = await Promise.all([
+        fetch('/api/reading/overview', { cache: 'no-store' }).catch(() => null),
         fetch('/api/coding/roadmap', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/fitness/overview', { cache: 'no-store' }).catch(() => null),
       ]);
 
       if (cancelled) return;
 
-      if (booksRes?.status === 401 || roadmapRes?.status === 401) {
+      if (
+        readingRes?.status === 401 ||
+        roadmapRes?.status === 401 ||
+        fitnessRes?.status === 401
+      ) {
         onUnauthorized?.();
         setReadingLoading(false);
         setCodingLoading(false);
+        setFitnessLoading(false);
         return;
       }
 
-      if (booksRes && booksRes.ok) {
-        const booksData = (await booksRes.json().catch(() => null)) as
-          | GetBooksResponse
+      if (readingRes && readingRes.ok) {
+        const readingData = (await readingRes.json().catch(() => null)) as
+          | ReadingOverviewResponse
           | ApiErrorResponse
           | null;
-        if (!cancelled && booksData && booksData.ok && Array.isArray(booksData.books)) {
-          const topReading =
-            booksData.books.find((b) => b.status === 'reading') ?? null;
+        if (!cancelled && readingData && readingData.ok) {
+          const books = Array.isArray(readingData.books) ? readingData.books : [];
+          const topReading = books.find((b) => b.status === 'reading') ?? null;
           setActiveBook(topReading);
+          if (topReading && readingData.book_chapters) {
+            const snap = readingData.book_chapters[normalizeBookKey(topReading.title)];
+            setActiveBookChapter(snap?.chapter ?? null);
+          } else {
+            setActiveBookChapter(null);
+          }
+          setPendingInboxCount(
+            Array.isArray(readingData.inbox) ? readingData.inbox.length : 0,
+          );
         }
       }
       if (!cancelled) {
@@ -305,6 +394,8 @@ export function useSidebarContext({
             milestones.find((m) => m.status === 'todo') ?? null;
           const picked = inProgress ?? firstTodo;
           setNextMilestone(picked);
+          setCodingTotalCount(milestones.length);
+          setCodingDoneCount(milestones.filter((m) => m.status === 'done').length);
           setAllMilestonesDone(milestones.length > 0 && picked === null);
 
           if (Array.isArray(roadmapData.knowledge_cards)) {
@@ -320,9 +411,49 @@ export function useSidebarContext({
       if (!cancelled) {
         setCodingLoading(false);
       }
+
+      if (fitnessRes && fitnessRes.ok) {
+        const fitnessData = (await fitnessRes.json().catch(() => null)) as
+          | FitnessOverviewData
+          | ApiErrorResponse
+          | null;
+        if (!cancelled && fitnessData && fitnessData.ok) {
+          setFitnessDate(fitnessData.date);
+          setRecentSplits7d(
+            Array.isArray(fitnessData.recent_splits_7d)
+              ? fitnessData.recent_splits_7d
+              : [],
+          );
+          const todayLogs = Array.isArray(fitnessData.today_logs)
+            ? fitnessData.today_logs
+            : [];
+          const totalSets = todayLogs.reduce(
+            (sum, log) => sum + (log.sets || 1),
+            0,
+          );
+          setTodayFitnessSets(totalSets);
+
+          const dailySplit = fitnessData.daily?.split_type;
+          if (isWorkoutSplitType(dailySplit)) {
+            setTodaySplit(dailySplit);
+          } else if (todayLogs.length > 0) {
+            setTodaySplit(todayLogs[0].split_type);
+          } else {
+            setTodaySplit(null);
+          }
+
+          const supps =
+            (fitnessData.daily?.protein_taken ? 1 : 0) +
+            (fitnessData.daily?.creatine_taken ? 1 : 0);
+          setSupplementsCompletedCount(supps);
+        }
+      }
+      if (!cancelled) {
+        setFitnessLoading(false);
+      }
     }
 
-    void loadReadingAndCoding();
+    void loadPillarSnapshots();
 
     return () => {
       cancelled = true;
@@ -382,13 +513,28 @@ export function useSidebarContext({
     };
   }, [enabled, deferReviewsFetch, refreshSignal, onUnauthorized]);
 
+  const recommendedSplit = computeRecommendedSplit(
+    preferredSplitScheme,
+    recentSplits7d,
+    fitnessDate,
+  );
+
   return {
     reviews,
     readingLoading,
     activeBook,
+    activeBookChapter,
+    pendingInboxCount,
     codingLoading,
     nextMilestone,
+    codingDoneCount,
+    codingTotalCount,
     allMilestonesDone,
+    fitnessLoading,
+    todaySplit,
+    recommendedSplit,
+    todayFitnessSets,
+    supplementsCompletedCount,
     hasVerifiedDocRef,
     hasVerifiedNotionUrl,
     applyLiveReviewSummary,
