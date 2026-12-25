@@ -1,37 +1,84 @@
 'use client';
 
-import { memo, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import {
   BellRing,
+  Check,
   CheckCircle2,
+  Clock,
+  Flag,
   Loader2,
   Pause,
   Play,
   ReceiptText,
   RotateCcw,
+  Sparkles,
+  Timer,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import {
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  getLiveElapsedMs,
+  getLiveRemainingMs,
+  usePomodoroElapsedMs,
   usePomodoroRemainingMs,
   usePomodoroTimer,
   type LastSettledSession,
+  type PomodoroMode,
   type PomodoroState,
   type PomodoroStatus,
 } from '@/lib/pomodoro-store';
-import { ALL_PILLARS, type Pillar } from '@/types/compound';
+import {
+  ALL_PILLARS,
+  type ApiErrorResponse,
+  type CheckoutResponse,
+  type Pillar,
+  type QuickLootCheckoutRequest,
+} from '@/types/compound';
 import { PillarEmblemSvg } from './TactileIcons';
 import { PILLAR_META, formatClockMs, testTimerChime } from './ui-meta';
 
 export {
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  getLiveElapsedMs,
+  getLiveRemainingMs,
+  usePomodoroElapsedMs,
   usePomodoroRemainingMs,
   usePomodoroTimer,
   type LastSettledSession,
+  type PomodoroMode,
   type PomodoroState,
   type PomodoroStatus,
 };
+
+const PILLAR_QUICK_NOTE_CHIPS: Record<Pillar, readonly string[]> = {
+  english: ['背完一组生词', '精读 1 篇外刊', '造句与跟读实战'],
+  coding: ['排雷修完 1 个 Bug', '完成 1 个功能模块', '源码与文档精读'],
+  reading: ['精读完 1 个章节', '提炼 1 条核心概念', '整理读书闪记笔记'],
+  fitness: ['完成今日力量训练', '有氧燃脂打卡', '核心与拉伸恢复'],
+  thinking: ['拆解 1 条高价值观点', '复盘 1 个决策模型', '梳理今日行动清单'],
+};
+
+function formatElapsedShortLabel(
+  elapsedMs: number,
+  durationMinutes: number,
+  isStopwatch: boolean,
+): string {
+  if (isStopwatch) {
+    return `已专注 ${formatElapsedClockMs(elapsedMs)}`;
+  }
+  const elapsedMins = getElapsedWholeMinutes(elapsedMs);
+  if (elapsedMins >= 1) {
+    return `已专注 ${elapsedMins}m / ${durationMinutes}m`;
+  }
+  const elapsedSecs = Math.max(0, Math.floor(elapsedMs / 1000));
+  return `已专注 ${elapsedSecs}s / ${durationMinutes}m`;
+}
 
 // ============================================================================
 // Reusable Tactile Floating Capsule (Mobile Safe-Area CSS Var Offset)
@@ -42,6 +89,9 @@ export interface PomodoroFloatingCapsuleProps {
   onExpand: () => void;
   onStart: () => void;
   onPause: () => void;
+  onDismiss?: () => void;
+  onFinishEarly?: () => void;
+  modalOpen?: boolean;
 }
 
 export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
@@ -49,72 +99,206 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   onExpand,
   onStart,
   onPause,
+  onDismiss,
+  onFinishEarly,
+  modalOpen,
 }: PomodoroFloatingCapsuleProps) {
-  const liveRemainingMs = usePomodoroRemainingMs(state);
+  const liveElapsedMs = usePomodoroElapsedMs(state);
+  const [localDismissedKey, setLocalDismissedKey] = useState<string | null>(
+    null,
+  );
+
   const isRunning = state.status === 'running';
+  const isPaused = state.status === 'paused';
   const isCompleted = state.status === 'completed';
+  const isStopwatch = state.mode === 'stopwatch';
   const meta = PILLAR_META[state.pillar];
+
+  const completedKey = isCompleted
+    ? `${state.startedAtIso ?? 'done'}-${state.elapsedMs}-${state.pillar}`
+    : null;
+
+  // Auto-dismiss safety: if completed and ignored for 12s while modal is closed, dismiss automatically
+  useEffect(() => {
+    if (!isCompleted || modalOpen) return;
+
+    let timerId: number | null = null;
+    const scheduleDismiss = () => {
+      timerId = window.setTimeout(() => {
+        if (
+          modalOpen === undefined &&
+          typeof document !== 'undefined' &&
+          document.querySelector('[role="dialog"][aria-label="专注番茄钟"]')
+        ) {
+          scheduleDismiss();
+          return;
+        }
+        if (onDismiss) {
+          onDismiss();
+        } else if (completedKey) {
+          setLocalDismissedKey(completedKey);
+        }
+      }, 12_000);
+    };
+
+    scheduleDismiss();
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [isCompleted, modalOpen, onDismiss, completedKey]);
+
+  if (state.status === 'idle') {
+    return null;
+  }
+
+  if (isCompleted && completedKey !== null && localDismissedKey === completedKey) {
+    return null;
+  }
+
+  const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
+  const liveRemainingMs =
+    isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
+  const completedMinutes = Math.max(1, elapsedMinutes);
+  const canFinishEarly =
+    (isRunning || isPaused) && liveElapsedMs >= 60_000 && Boolean(onFinishEarly);
+
+  const progressPercent = isStopwatch
+    ? Math.max(0, Math.min(100, (liveElapsedMs / (60 * 60 * 1000)) * 100))
+    : Math.max(0, Math.min(100, (liveElapsedMs / totalMs) * 100));
+
+  const subtitleText = isCompleted
+    ? isStopwatch
+      ? `已专注 ${completedMinutes}m · 点右侧关闭`
+      : `已专注 ${completedMinutes}m / ${state.durationMinutes}m · 已入库`
+    : formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, isStopwatch);
+
+  function handleDismissCapsule() {
+    if (onDismiss) {
+      onDismiss();
+    } else if (completedKey) {
+      setLocalDismissedKey(completedKey);
+    }
+  }
 
   return (
     <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
-      <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-white/[0.12] border-b-[3px] border-b-black/55 bg-[#1d202e] px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)]">
-        <button
-          type="button"
-          onClick={onExpand}
-          className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left"
-        >
-          <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              isRunning
-                ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
-                : isCompleted
-                  ? 'bg-[#2dd4a8]'
-                  : 'bg-[#98a2be]'
-            }`}
-          />
-
-          <div className="min-w-0">
-            <p className="truncate text-xs font-bold text-[#f7f8fc]">
-              {meta.shortLabel}
-              {isCompleted
-                ? ' · 专注完成'
-                : state.status === 'paused'
-                  ? ' · 已暂停'
-                  : ' · 专注中'}
-            </p>
-          </div>
-        </button>
-
-        <div className="flex shrink-0 items-center gap-2">
+      <div className="pointer-events-auto relative mx-auto max-w-sm overflow-hidden rounded-2xl border border-white/[0.12] border-b-[3px] border-b-black/55 bg-[#1d202e] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)]">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onExpand}
-            title="展开番茄钟面板"
-            className={`min-h-[40px] px-1 font-mono text-sm font-bold tabular-nums ${
-              isCompleted ? 'text-[#2dd4a8]' : 'text-[#ffd275]'
-            }`}
+            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 text-left"
           >
-            {isCompleted ? '完成' : formatClockMs(liveRemainingMs)}
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                isRunning
+                  ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                  : isCompleted
+                    ? 'bg-[#2dd4a8]'
+                    : 'bg-[#98a2be]'
+              }`}
+            />
+
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold leading-tight text-[#f7f8fc]">
+                {meta.shortLabel}
+                {isCompleted
+                  ? ' · 专注完成'
+                  : isPaused
+                    ? ' · 已暂停'
+                    : isStopwatch
+                      ? ' · 正计时'
+                      : ' · 专注中'}
+              </p>
+              <p className="mt-0.5 truncate font-mono text-[11px] leading-tight tabular-nums text-[#98a2be]">
+                {subtitleText}
+              </p>
+            </div>
           </button>
 
-          {!isCompleted && (
-            <button
-              type="button"
-              onClick={() => (isRunning ? onPause() : onStart())}
-              title={isRunning ? '暂停番茄钟' : '继续番茄钟'}
-              aria-label={isRunning ? '暂停番茄钟' : '继续番茄钟'}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                isRunning ? 'btn-secondary' : 'btn-primary'
-              }`}
-            >
-              {isRunning ? (
-                <Pause className="h-4 w-4 text-[#ffb627]" />
-              ) : (
-                <Play className="h-4 w-4 fill-current" />
-              )}
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!isCompleted && (
+              <button
+                type="button"
+                onClick={onExpand}
+                title="展开番茄钟面板"
+                aria-label="展开番茄钟面板"
+                className="min-h-[40px] min-w-[44px] px-1 font-mono text-sm font-bold tabular-nums text-[#ffd275]"
+              >
+                {isStopwatch
+                  ? formatElapsedClockMs(liveElapsedMs)
+                  : formatClockMs(liveRemainingMs)}
+              </button>
+            )}
+
+            {canFinishEarly && onFinishEarly && (
+              <button
+                type="button"
+                onClick={onFinishEarly}
+                title={`提前结算 ${elapsedMinutes} 分钟`}
+                aria-label={`提前结算 ${elapsedMinutes} 分钟`}
+                className="btn-mint flex h-10 w-10 items-center justify-center rounded-xl"
+              >
+                <Check className="h-4 w-4 stroke-[2.5]" />
+              </button>
+            )}
+
+            {isCompleted ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onExpand}
+                  className="btn-mint flex min-h-[40px] min-w-[40px] items-center justify-center whitespace-nowrap rounded-xl px-2.5 text-xs font-bold"
+                >
+                  记一笔
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissCapsule}
+                  title="收下并关闭"
+                  aria-label="收下并关闭"
+                  className="btn-secondary flex h-10 w-10 items-center justify-center rounded-xl text-[#c4cbe0]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => (isRunning ? onPause() : onStart())}
+                title={isRunning ? '暂停番茄钟' : '继续番茄钟'}
+                aria-label={isRunning ? '暂停番茄钟' : '继续番茄钟'}
+                className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                  isRunning ? 'btn-secondary' : 'btn-primary'
+                }`}
+              >
+                {isRunning ? (
+                  <Pause className="h-4 w-4 text-[#ffb627]" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Honest Bottom Elapsed Progress Hairline */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 block h-[2.5px] bg-white/[0.06]"
+        >
+          <span
+            className={`block h-full transition-[width] duration-300 ease-linear ${
+              isCompleted
+                ? 'bg-[#2dd4a8]'
+                : isRunning
+                  ? 'progress-fill'
+                  : 'bg-[#98a2be]/60'
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
+        </span>
       </div>
     </div>
   );
@@ -124,7 +308,7 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
 // PomodoroTimer Modal UI Component (Tactile Dopamine Studio)
 // ============================================================================
 
-interface PomodoroTimerProps {
+export interface PomodoroTimerProps {
   open: boolean;
   state: PomodoroState;
   settling: boolean;
@@ -137,6 +321,15 @@ interface PomodoroTimerProps {
   onChangeDuration: (minutes: number) => void;
   onToggleMute: () => void;
   onGoToCheckout: (pillar: Pillar) => void;
+  onFinishEarly?: () => void;
+  onDismissCompleted?: () => void;
+  onChangeMode?: (mode: PomodoroMode) => void;
+  onLootSaved?: () => void;
+  onNotify?: (payload: {
+    message: string;
+    xp?: number;
+    tone?: 'success' | 'info' | 'error';
+  }) => void;
 }
 
 const PRESET_DURATIONS = [25, 45] as const;
@@ -155,38 +348,190 @@ export function PomodoroTimer({
   onChangeDuration,
   onToggleMute,
   onGoToCheckout,
+  onFinishEarly,
+  onDismissCompleted,
+  onChangeMode,
+  onLootSaved,
+  onNotify,
 }: PomodoroTimerProps) {
   const prefs = useWorkbenchPreferences();
-  const liveRemainingMs = usePomodoroRemainingMs(state, open);
+  const liveElapsedMs = usePomodoroElapsedMs(state, open);
   const [customMinutesDraft, setCustomMinutesDraft] = useState<string | null>(
     null,
   );
-  const customMinutes = customMinutesDraft ?? String(state.durationMinutes);
+  const [quickNote, setQuickNote] = useState('');
+  const [savingLoot, setSavingLoot] = useState(false);
+  const [lootError, setLootError] = useState<string | null>(null);
+
+  const isCompleted = state.status === 'completed';
+
+  const handleDismissAndClose = useCallback(() => {
+    setQuickNote('');
+    setLootError(null);
+    if (isCompleted) {
+      if (onDismissCompleted) {
+        onDismissCompleted();
+      } else {
+        onReset();
+      }
+    }
+    onClose();
+  }, [isCompleted, onClose, onDismissCompleted, onReset]);
+
+  // Escape key cleanly closes & dismisses completed state
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleDismissAndClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, handleDismissAndClose]);
 
   if (!open) return null;
 
+  const customMinutes = customMinutesDraft ?? String(state.durationMinutes);
   const pillarDefaultMinutes = prefs.focus_defaults[state.pillar];
   const presetDurations = Array.from(
     new Set([pillarDefaultMinutes, ...PRESET_DURATIONS]),
   ).sort((a, b) => a - b);
 
-  const totalMs = state.durationMinutes * 60 * 1000;
+  const isStopwatch = state.mode === 'stopwatch';
+  const isLocked = state.status === 'running' || state.status === 'paused';
+  const isRunning = state.status === 'running';
+  const isPaused = state.status === 'paused';
+
+  const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
+  const liveRemainingMs =
+    isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
+  const settledMinutes =
+    lastSettled?.durationMinutes ?? Math.max(1, elapsedMinutes);
+
+  // Honest elapsed progress fraction (NEVER fakes 100% / 25m when only 10m elapsed)
   const elapsedFraction =
-    totalMs > 0 ? Math.max(0, Math.min(1, 1 - liveRemainingMs / totalMs)) : 0;
+    state.status === 'idle'
+      ? 0
+      : isStopwatch
+        ? Math.max(
+            liveElapsedMs > 0 ? 0.02 : 0,
+            Math.min(1, liveElapsedMs / (60 * 60 * 1000)),
+          )
+        : Math.max(0, Math.min(1, liveElapsedMs / totalMs));
+
   const ringRadius = 84;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const strokeDashoffset = ringCircumference * (1 - elapsedFraction);
 
   const meta = PILLAR_META[state.pillar];
-  const isLocked = state.status === 'running' || state.status === 'paused';
-  const isRunning = state.status === 'running';
-  const isCompleted = state.status === 'completed';
+  const quickChips = PILLAR_QUICK_NOTE_CHIPS[state.pillar];
+  const canSettleEarly = isLocked && liveElapsedMs >= 60_000;
+
+  const mainClockText = isStopwatch
+    ? formatElapsedClockMs(liveElapsedMs)
+    : isCompleted
+      ? formatElapsedClockMs(liveElapsedMs)
+      : formatClockMs(liveRemainingMs);
+
+  const dialSubtitle = isStopwatch
+    ? isRunning
+      ? `正计时 · 已专注 ${formatElapsedClockMs(liveElapsedMs)}`
+      : isPaused
+        ? `已暂停 · 已专注 ${formatElapsedClockMs(liveElapsedMs)}`
+        : isCompleted
+          ? `本轮已专注 ${settledMinutes} 分钟`
+          : '自由正计时 · 满 1 分钟可结算'
+    : isRunning
+      ? formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, false)
+      : isPaused
+        ? `已暂停 · ${formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, false)}`
+        : isCompleted
+          ? `已专注 ${settledMinutes}m / ${state.durationMinutes}m`
+          : `目标 ${state.durationMinutes} 分钟`;
 
   function handleApplyCustom() {
     const parsed = Number(customMinutes);
     setCustomMinutesDraft(null);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > 240) return;
     onChangeDuration(Math.round(parsed));
+  }
+
+  async function handleSaveQuickLoot() {
+    const trimmed = quickNote.trim();
+    if (!trimmed || savingLoot) return;
+
+    setSavingLoot(true);
+    setLootError(null);
+    try {
+      // Omit duration_minutes because /api/pomodoro already recorded focus_sessions
+      const body: QuickLootCheckoutRequest = {
+        mode: 'quick_loot',
+        pillar: state.pillar,
+        title: trimmed.slice(0, 60),
+        loot_summary: `${meta.shortLabel}专注 ${settledMinutes}m：${trimmed}`.slice(
+          0,
+          500,
+        ),
+        tags: [state.pillar, 'pomodoro', 'quick_loot'],
+        notes: `来自 ${settledMinutes} 分钟专注番茄钟随手速记。`,
+      };
+
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = (await res.json().catch(() => null)) as
+        | CheckoutResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        setLootError(
+          data && !data.ok && data.error
+            ? data.error
+            : '速记入库失败，请稍后重试',
+        );
+        return;
+      }
+
+      onNotify?.({
+        message: `已顺手记一笔「${meta.shortLabel}」战利品`,
+        xp: data.xp_earned,
+        tone: 'success',
+      });
+      onLootSaved?.();
+      handleDismissAndClose();
+    } catch {
+      setLootError('网络异常，速记暂未保存');
+    } finally {
+      setSavingLoot(false);
+    }
+  }
+
+  function handleOpenFullCheckout() {
+    const targetPillar = state.pillar;
+    setQuickNote('');
+    setLootError(null);
+    if (isCompleted) {
+      if (onDismissCompleted) {
+        onDismissCompleted();
+      } else {
+        onReset();
+      }
+    }
+    onClose();
+    onGoToCheckout(targetPillar);
+  }
+
+  function handleStartOrResume() {
+    setQuickNote('');
+    setLootError(null);
+    onStart();
   }
 
   return (
@@ -196,10 +541,10 @@ export function PomodoroTimer({
       aria-label="专注番茄钟"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleDismissAndClose();
       }}
     >
-      <div className="surface-elevated relative w-full max-w-md rounded-t-3xl p-5 pb-safe sm:rounded-2xl sm:p-6">
+      <div className="surface-elevated relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 pb-safe sm:rounded-2xl sm:p-6">
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -209,7 +554,7 @@ export function PomodoroTimer({
                 专注番茄钟
               </h2>
               <p className="text-[11px] text-[#98a2be]">
-                时间戳持久化 · 切屏与锁屏零漂移
+                真实耗时追踪 · 切屏与锁屏零漂移
               </p>
             </div>
           </div>
@@ -222,7 +567,7 @@ export function PomodoroTimer({
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
             >
               <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
-              <span>试听提示音</span>
+              <span>试听</span>
             </button>
             <button
               type="button"
@@ -239,9 +584,9 @@ export function PomodoroTimer({
             </button>
             <button
               type="button"
-              onClick={onClose}
-              title="收起番茄钟"
-              aria-label="收起番茄钟"
+              onClick={handleDismissAndClose}
+              title={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
+              aria-label={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
               className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
@@ -249,8 +594,40 @@ export function PomodoroTimer({
           </div>
         </div>
 
+        {/* Mode Toggle: Countdown vs Stopwatch (when idle/completed and supported) */}
+        {onChangeMode && !isLocked && (
+          <div className="tactile-well mt-3.5 grid grid-cols-2 gap-1 rounded-2xl p-1">
+            <button
+              type="button"
+              onClick={() => onChangeMode('countdown')}
+              aria-pressed={!isStopwatch}
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
+                !isStopwatch
+                  ? 'border border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
+                  : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+              }`}
+            >
+              <Timer className="h-3.5 w-3.5" />
+              <span>倒计时</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeMode('stopwatch')}
+              aria-pressed={isStopwatch}
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
+                isStopwatch
+                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6] shadow-[inset_0_1px_0_rgba(190,255,238,0.2)]'
+                  : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span>正计时</span>
+            </button>
+          </div>
+        )}
+
         {/* Colorful Pillar Chips */}
-        <div className="mt-4">
+        <div className="mt-3.5">
           <div className="grid grid-cols-5 gap-1.5">
             {ALL_PILLARS.map((p) => {
               const pMeta = PILLAR_META[p];
@@ -267,7 +644,9 @@ export function PomodoroTimer({
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
                   }`}
                 >
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${pMeta.dotColor}`} />
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${pMeta.dotColor}`}
+                  />
                   <span className="truncate">{pMeta.shortLabel}</span>
                 </button>
               );
@@ -276,19 +655,31 @@ export function PomodoroTimer({
         </div>
 
         {/* Sculpted Circular Progress Ring Dial */}
-        <div className="my-5 flex flex-col items-center justify-center">
-          <div className="tactile-well relative flex h-56 w-56 items-center justify-center rounded-full p-2">
+        <div className="my-4 flex flex-col items-center justify-center">
+          <div className="tactile-well relative flex h-52 w-52 items-center justify-center rounded-full p-2 sm:h-56 sm:w-56">
             <svg
               className="h-full w-full -rotate-90"
               viewBox="0 0 200 200"
               aria-hidden="true"
             >
               <defs>
-                <linearGradient id="pomo-ring-active" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient
+                  id="pomo-ring-active"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
                   <stop offset="0%" stopColor="#ffb627" />
                   <stop offset="100%" stopColor="#ff5c5c" />
                 </linearGradient>
-                <linearGradient id="pomo-ring-done" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient
+                  id="pomo-ring-done"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
                   <stop offset="0%" stopColor="#1eb88f" />
                   <stop offset="100%" stopColor="#3de0b6" />
                 </linearGradient>
@@ -319,7 +710,7 @@ export function PomodoroTimer({
                 strokeWidth="8"
               />
 
-              {/* Progress ring */}
+              {/* Honest Elapsed Progress Ring */}
               <circle
                 cx="100"
                 cy="100"
@@ -329,7 +720,9 @@ export function PomodoroTimer({
                   isCompleted
                     ? 'url(#pomo-ring-done)'
                     : isRunning
-                      ? 'url(#pomo-ring-active)'
+                      ? isStopwatch
+                        ? 'url(#pomo-ring-done)'
+                        : 'url(#pomo-ring-active)'
                       : 'rgba(152,162,190,0.48)'
                 }
                 strokeWidth="8"
@@ -340,7 +733,7 @@ export function PomodoroTimer({
               />
             </svg>
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
               <span
                 className={`mb-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText}`}
               >
@@ -354,117 +747,198 @@ export function PomodoroTimer({
                 <span>{meta.shortLabel}</span>
               </span>
 
-              <span className="font-mono text-[42px] font-bold leading-none tracking-tight tabular-nums text-[#f7f8fc]">
-                {formatClockMs(liveRemainingMs)}
+              <span className="font-mono text-[40px] font-bold leading-none tracking-tight tabular-nums text-[#f7f8fc] sm:text-[42px]">
+                {mainClockText}
               </span>
 
-              <span className="mt-2 text-xs font-medium text-[#98a2be]">
-                {isRunning
-                  ? '专注进行中'
-                  : state.status === 'paused'
-                    ? '已暂停'
-                    : isCompleted
-                      ? '本轮专注完成'
-                      : `目标 ${state.durationMinutes} 分钟`}
+              <span className="mt-2 font-mono text-[11.5px] font-medium tabular-nums text-[#c4cbe0]">
+                {dialSubtitle}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Duration Selector */}
-        {!isLocked && (
-          <div className="tactile-well mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2">
-            <div className="flex items-center gap-1.5">
-              {presetDurations.map((mins) => (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => {
-                    setCustomMinutesDraft(null);
-                    onChangeDuration(mins);
-                  }}
-                  title={
-                    mins === pillarDefaultMinutes
-                      ? `${meta.shortLabel}默认专注时长`
-                      : `设定为 ${mins} 分钟`
-                  }
-                  className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-xl px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-3.5 ${
-                    state.durationMinutes === mins
-                      ? 'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
-                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
-                  }`}
-                >
-                  {mins}m
-                </button>
-              ))}
+        {/* Duration Selector (Countdown Idle) or Stopwatch Hint */}
+        {!isLocked && !isCompleted && (
+          isStopwatch ? (
+            <div className="tactile-well mb-4 rounded-2xl px-3.5 py-2.5 text-center text-xs text-[#98a2be]">
+              自由正计时：专注满 1 分钟后随时可点击「结算」按实际分钟入库
             </div>
+          ) : (
+            <div className="tactile-well mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2">
+              <div className="flex items-center gap-1.5">
+                {presetDurations.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => {
+                      setCustomMinutesDraft(null);
+                      onChangeDuration(mins);
+                    }}
+                    title={
+                      mins === pillarDefaultMinutes
+                        ? `${meta.shortLabel}默认专注时长`
+                        : `设定为 ${mins} 分钟`
+                    }
+                    className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-xl px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-3.5 ${
+                      state.durationMinutes === mins
+                        ? 'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
+                        : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
 
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={1}
-                max={240}
-                value={customMinutes}
-                onChange={(e) => setCustomMinutesDraft(e.target.value)}
-                onBlur={handleApplyCustom}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleApplyCustom();
-                  }
-                }}
-                aria-label="自定义专注分钟数"
-                className="input-obsidian h-10 w-16 rounded-xl px-2 text-center font-mono text-xs font-semibold tabular-nums sm:h-8"
-              />
-              <button
-                type="button"
-                onClick={handleApplyCustom}
-                className="btn-secondary min-h-[40px] min-w-[40px] whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
-              >
-                设定
-              </button>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={1}
+                  max={240}
+                  value={customMinutes}
+                  onChange={(e) => setCustomMinutesDraft(e.target.value)}
+                  onBlur={handleApplyCustom}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyCustom();
+                    }
+                  }}
+                  aria-label="自定义专注分钟数"
+                  className="input-obsidian h-10 w-16 rounded-xl px-2 text-center font-mono text-xs font-semibold tabular-nums sm:h-8"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCustom}
+                  className="btn-secondary min-h-[40px] min-w-[40px] whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                >
+                  设定
+                </button>
+              </div>
             </div>
-          </div>
+          )
         )}
 
-        {/* Completion Settlement Banner */}
+        {/* Completion Settlement + Zero-Friction Inline Quick-Loot Banner */}
         {isCompleted && (
           <div className="tactile-card mb-4 rounded-2xl border-[#2dd4a8]/40 p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {settling ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#ffb627]" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#ffb627]" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4 text-[#2dd4a8]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2dd4a8]" />
                 )}
-                <span className="text-xs font-semibold text-[#f7f8fc]">
+                <span className="truncate text-xs font-semibold text-[#f7f8fc]">
                   {settling
-                    ? '正在结算专注时长…'
-                    : `已完成 ${state.durationMinutes}m 专注并入库`}
+                    ? '正在结算实际专注时长…'
+                    : `已完成 ${settledMinutes}m「${meta.shortLabel}」专注并入库`}
                 </span>
               </div>
               {lastSettled && (
-                <span className="rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
                   +{lastSettled.xpEarned} XP
                 </span>
               )}
             </div>
+
+            {/* 1-Tap Pillar Quick-Note Chips */}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {quickChips.map((chip) => {
+                const active = quickNote.trim() === chip;
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setLootError(null);
+                      setQuickNote(active ? '' : chip);
+                    }}
+                    className={`min-h-[40px] min-w-[40px] rounded-xl border px-2.5 text-xs font-medium transition sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px] ${
+                      active
+                        ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc]`
+                        : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Compact 1-Line Quick-Note Input */}
+            <div className="mt-2.5">
+              <input
+                type="text"
+                value={quickNote}
+                onChange={(e) => {
+                  setLootError(null);
+                  setQuickNote(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && quickNote.trim()) {
+                    e.preventDefault();
+                    void handleSaveQuickLoot();
+                  }
+                }}
+                placeholder={`刚才这 ${settledMinutes} 分钟做了什么？选填`}
+                aria-label="顺手记录本次专注战利品"
+                className="input-obsidian h-10 w-full rounded-xl px-3 text-xs"
+              />
+              {lootError && (
+                <p className="mt-1.5 text-[11px] font-medium text-[#ff8080]">
+                  {lootError}
+                </p>
+              )}
+            </div>
+
+            {/* Primary Post-Focus Actions: Save Quick-Loot OR Claim & Close */}
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                disabled={!quickNote.trim() || savingLoot}
+                onClick={() => void handleSaveQuickLoot()}
+                className="btn-mint flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-45 sm:min-h-0 sm:h-9"
+              >
+                {savingLoot ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>顺手记一笔 +30 XP</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={savingLoot}
+                onClick={handleDismissAndClose}
+                className={`${
+                  quickNote.trim() ? 'btn-secondary text-[#f7f8fc]' : 'btn-mango'
+                } flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9`}
+              >
+                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span>
+                  {lastSettled
+                    ? `收下 +${lastSettled.xpEarned} XP 并关闭`
+                    : '收下并关闭'}
+                </span>
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onGoToCheckout(state.pillar);
-              }}
-              className="btn-mint mt-3 flex min-h-[42px] w-full items-center justify-center gap-1.5 text-xs sm:min-h-0 sm:h-9"
+              onClick={handleOpenFullCheckout}
+              className="btn-tertiary mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <ReceiptText className="h-3.5 w-3.5" />
-              <span>打开「{meta.shortLabel}」结账框沉淀战利品</span>
+              <span>打开「{meta.shortLabel}」完整结账框深度复盘</span>
             </button>
           </div>
         )}
 
         {/* Tactile 3D-Lip Controls */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {isRunning ? (
             <button
               type="button"
@@ -477,23 +951,61 @@ export function PomodoroTimer({
           ) : (
             <button
               type="button"
-              onClick={() => onStart()}
-              className="btn-primary flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold"
+              onClick={handleStartOrResume}
+              className={`${
+                isCompleted ? 'btn-secondary text-[#f7f8fc]' : 'btn-primary'
+              } flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold`}
             >
               <Play className="h-4 w-4 fill-current" />
               <span>
-                {state.status === 'paused'
+                {isPaused
                   ? '继续专注'
                   : isCompleted
                     ? '再来一轮'
-                    : `开始 ${state.durationMinutes} 分钟专注`}
+                    : isStopwatch
+                      ? '开始正计时专注'
+                      : `开始 ${state.durationMinutes} 分钟专注`}
+              </span>
+            </button>
+          )}
+
+          {isLocked && onFinishEarly && (
+            <button
+              type="button"
+              onClick={onFinishEarly}
+              title={
+                canSettleEarly
+                  ? `按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`
+                  : '专注不足 1 分钟，点击取消本次计时'
+              }
+              className={`${
+                canSettleEarly
+                  ? 'btn-mint'
+                  : 'btn-secondary text-[#c4cbe0]'
+              } flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold`}
+            >
+              {canSettleEarly ? (
+                <Flag className="h-3.5 w-3.5" />
+              ) : (
+                <X className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {canSettleEarly
+                  ? isStopwatch
+                    ? `结算 ${elapsedMinutes}m`
+                    : `提前结算 ${elapsedMinutes}m`
+                  : '取消计时'}
               </span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              setQuickNote('');
+              setLootError(null);
+              onReset();
+            }}
             title="重置计时器"
             aria-label="重置计时器"
             className="btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[#c4cbe0]"

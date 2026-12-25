@@ -1,9 +1,11 @@
 'use client';
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Check, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import {
-  usePomodoroRemainingMs,
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  usePomodoroElapsedMs,
   type PomodoroState,
 } from '@/lib/pomodoro-store';
 import {
@@ -13,12 +15,14 @@ import {
   testTimerChime,
 } from '@/components/ui-meta';
 
-interface SidebarFocusPlayerProps {
+export interface SidebarFocusPlayerProps {
   state: PomodoroState;
   collapsed: boolean;
   onPlay: () => void;
   onPause: () => void;
   onOpenModal: () => void;
+  onFinishEarly?: () => void;
+  onDismiss?: () => void;
 }
 
 export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
@@ -27,8 +31,10 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   onPlay,
   onPause,
   onOpenModal,
+  onFinishEarly,
+  onDismiss,
 }: SidebarFocusPlayerProps) {
-  const liveRemainingMs = usePomodoroRemainingMs(state);
+  const liveElapsedMs = usePomodoroElapsedMs(state);
   const [chimeFeedback, setChimeFeedback] = useState(false);
   const chimeTimerRef = useRef<number | null>(null);
 
@@ -44,26 +50,51 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   const isPaused = state.status === 'paused';
   const isCompleted = state.status === 'completed';
   const isIdle = state.status === 'idle';
+  const isStopwatch = state.mode === 'stopwatch';
 
   const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
-  const progressPercent = isCompleted
-    ? 100
-    : isIdle
-      ? 0
-      : Math.max(
-          0,
-          Math.min(100, ((totalMs - liveRemainingMs) / totalMs) * 100),
-        );
+  const liveRemainingMs =
+    isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
+  const elapsedSeconds = Math.max(0, Math.floor(liveElapsedMs / 1000));
+  const completedMinutes = Math.max(1, elapsedMinutes);
+  const canFinishEarly =
+    (isRunning || isPaused) && liveElapsedMs >= 60_000 && Boolean(onFinishEarly);
 
-  const clockText = isIdle
-    ? formatClockMs(totalMs)
-    : isCompleted
+  // Honest elapsed progress bar (NEVER fakes 100% / 25m when only 10m elapsed)
+  const progressPercent = isIdle
+    ? 0
+    : isStopwatch
+      ? Math.max(0, Math.min(100, (liveElapsedMs / (60 * 60 * 1000)) * 100))
+      : Math.max(0, Math.min(100, (liveElapsedMs / totalMs) * 100));
+
+  const clockText = isStopwatch
+    ? isIdle
       ? '00:00'
-      : formatClockMs(liveRemainingMs);
+      : formatElapsedClockMs(liveElapsedMs)
+    : isIdle
+      ? formatClockMs(totalMs)
+      : isCompleted
+        ? formatElapsedClockMs(liveElapsedMs)
+        : formatClockMs(liveRemainingMs);
+
+  const elapsedMetaText = isStopwatch
+    ? isIdle
+      ? '正计时'
+      : isCompleted
+        ? `已专注 ${completedMinutes}m`
+        : '正计时'
+    : isIdle
+      ? '倒计时'
+      : isCompleted
+        ? `已专注 ${completedMinutes}m/${state.durationMinutes}m`
+        : elapsedMinutes >= 1
+          ? `已专注 ${elapsedMinutes}m/${state.durationMinutes}m`
+          : `已专注 ${elapsedSeconds}s/${state.durationMinutes}m`;
 
   const pillarMeta = PILLAR_META[state.pillar];
   const statusLabel = isRunning
-    ? `${pillarMeta.shortLabel} · 专注中`
+    ? `${pillarMeta.shortLabel} · ${isStopwatch ? '正计时' : '专注中'}`
     : isPaused
       ? `${pillarMeta.shortLabel} · 已暂停`
       : isCompleted
@@ -119,11 +150,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 cy="20"
                 r={ringRadius}
                 fill="none"
-                stroke={
-                  isRunning || isCompleted
-                    ? '#2dd4a8'
-                    : '#ffb627'
-                }
+                stroke={isRunning || isCompleted ? '#2dd4a8' : '#ffb627'}
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
@@ -139,7 +166,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
             aria-label={isRunning ? '暂停专注番茄钟' : '开始专注番茄钟'}
             title={
               isRunning
-                ? `暂停专注（${pillarMeta.shortLabel} ${clockText}）`
+                ? `暂停专注（${pillarMeta.shortLabel} · ${elapsedMetaText}）`
                 : `开始专注（${pillarMeta.shortLabel} ${clockText}）`
             }
             className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:translate-y-[1px] ${
@@ -175,7 +202,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           type="button"
           onClick={onOpenModal}
           aria-label="打开完整番茄钟面板"
-          title={`${statusLabel} · ${clockText}（点击打开番茄钟）`}
+          title={`${statusLabel} · ${clockText}（${elapsedMetaText}，点击打开面板）`}
           className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums transition hover:bg-white/[0.07] ${
             isRunning || isCompleted
               ? 'text-[#3de0b6]'
@@ -215,7 +242,9 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 ? '暂停当前专注'
                 : isPaused
                   ? '继续当前专注'
-                  : `开始 ${state.durationMinutes} 分钟「${pillarMeta.shortLabel}」专注`
+                  : isStopwatch
+                    ? `开始「${pillarMeta.shortLabel}」正计时专注`
+                    : `开始 ${state.durationMinutes} 分钟「${pillarMeta.shortLabel}」专注`
             }
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:translate-y-[1.5px] active:border-b ${
               isRunning
@@ -236,7 +265,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           <button
             type="button"
             onClick={onOpenModal}
-            title="点击展开完整专注番茄钟（切换支柱 / 自定义时长）"
+            title="点击展开完整专注番茄钟（切换支柱 / 正倒计时 / 提前结算）"
             className="group/body flex min-w-0 flex-1 flex-col rounded-md py-0.5 text-left transition"
           >
             <span className="flex items-center gap-1.5 text-[11px] font-medium leading-tight">
@@ -265,9 +294,9 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               </span>
             </span>
 
-            <span className="mt-1 flex items-baseline gap-1.5">
+            <span className="mt-1 flex items-baseline gap-1.5 overflow-hidden">
               <span
-                className={`font-mono text-[16px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
+                className={`shrink-0 font-mono text-[15px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
                   isRunning || isCompleted
                     ? 'text-[#3de0b6]'
                     : isPaused
@@ -277,44 +306,64 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               >
                 {clockText}
               </span>
-              {!isIdle && !isCompleted && (
-                <span className="font-mono text-[10.5px] leading-none tabular-nums text-[#98a2be]">
-                  /{state.durationMinutes}m
-                </span>
-              )}
+              <span className="truncate font-mono text-[10px] leading-none tabular-nums text-[#98a2be]">
+                {elapsedMetaText}
+              </span>
             </span>
           </button>
 
-          {/* Subtle Sound-Test Icon Button */}
-          <button
-            type="button"
-            onClick={handleSoundTest}
-            aria-label="试听提示音"
-            title={
-              state.muted
-                ? '提示音当前已静音 · 点击试听并解锁音频'
-                : '试听结束提示音（同步解锁音频）'
-            }
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
-              chimeFeedback
-                ? 'bg-[#ffb627]/18 text-[#ffc44d]'
-                : 'text-[#98a2be] hover:bg-white/[0.07] hover:text-[#f7f8fc]'
-            }`}
-          >
-            {state.muted ? (
-              <VolumeX className="h-3.5 w-3.5" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5" />
-            )}
-          </button>
+          {/* Contextual Right Button: Early Finish (when >=1m), Dismiss (when completed), or Sound Test */}
+          {canFinishEarly && onFinishEarly ? (
+            <button
+              type="button"
+              onClick={onFinishEarly}
+              aria-label={`提前结算 ${elapsedMinutes} 分钟`}
+              title={`按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2dd4a8]/16 text-[#3de0b6] transition hover:bg-[#2dd4a8]/28 active:scale-95"
+            >
+              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+            </button>
+          ) : isCompleted && onDismiss ? (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="收下并重置番茄钟"
+              title="收下并重置番茄钟状态"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.08] hover:text-[#f7f8fc] active:scale-95"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSoundTest}
+              aria-label="试听提示音"
+              title={
+                state.muted
+                  ? '提示音当前已静音 · 点击试听并解锁音频'
+                  : '试听结束提示音（同步解锁音频）'
+              }
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
+                chimeFeedback
+                  ? 'bg-[#ffb627]/18 text-[#ffc44d]'
+                  : 'text-[#98a2be] hover:bg-white/[0.07] hover:text-[#f7f8fc]'
+              }`}
+            >
+              {state.muted ? (
+                <VolumeX className="h-3.5 w-3.5" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
         </div>
 
-        {/* Smooth Pill Progress Bar */}
+        {/* Honest Elapsed Pill Progress Bar */}
         <button
           type="button"
           onClick={onOpenModal}
-          aria-label={`番茄钟进度 ${Math.round(progressPercent)}%，点击打开面板`}
-          title="点击打开专注番茄钟面板"
+          aria-label={`番茄钟已专注进度 ${Math.round(progressPercent)}%，${elapsedMetaText}，点击打开面板`}
+          title={`${elapsedMetaText} · 点击打开专注番茄钟面板`}
           className="mt-2.5 block w-full py-0.5 text-left"
         >
           <span className="block h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
