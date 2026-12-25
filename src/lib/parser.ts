@@ -438,6 +438,423 @@ export function parseCheckoutText(
 }
 
 // ============================================================================
+// 3.5 智能容错解析器（严格 JSON 优先 + 任意普通文本/Markdown 自动拆解）
+// ============================================================================
+
+export type SmartCheckoutParseMode = 'json' | 'smart_text';
+
+export type ParseSmartCheckoutResult =
+  | {
+      ok: true;
+      mode: SmartCheckoutParseMode;
+      data: CheckoutPayload;
+      warnings: string[];
+      extractedDurationMinutes?: number;
+      extractedChapter?: string;
+      extractedSourceName?: string;
+    }
+  | { ok: false; error: string; details?: unknown };
+
+const DEFAULT_SMART_TAGS_BY_PILLAR: Record<Pillar, readonly string[]> = {
+  english: ['英语实战', '语感沉淀'],
+  coding: ['编程复盘', '工程实战'],
+  reading: ['深度阅读', '知识提纯'],
+  fitness: ['体能训练', '习惯复利'],
+  thinking: ['思维卡片', '灵感拆解'],
+};
+
+const DEFAULT_SMART_ACTION_BY_PILLAR: Record<Pillar, string> = {
+  english: '在下次英文对话或写作中，主动用今天提炼的表达造 1~2 个真实场景句。',
+  coding: '下次在项目中遇到同类需求或报错时，先复述本卡根因再动手修改代码。',
+  reading: '在未来 7 天的工作或决策中，找一个具体案例套用本次阅读的核心观点。',
+  fitness: '在下次同部位训练前复盘本次动作体感与负荷安排，保持渐进超负荷。',
+  thinking: '下次遇到类似决策或信息噪音时，先用本卡核心结论做一次快速检验。',
+};
+
+const PREAMBLE_LINE_RE =
+  /^(?:好的|没问题|当然|太棒了|很好|明白|收到|下面|以下|这里|为你整理|帮我|这是|总结如下|复盘如下|sure|certainly|great|awesome|of course|here(?:'s| is| are))\b/i;
+
+const ACTION_LABEL_RE =
+  /^(?:行动建议|迁移场景|行动迁移(?:场景)?|应用场景|下一步(?:行动)?|实践建议|action(?:\s*scenario)?|next\s*step)\s*[:：]\s*(.+)$/i;
+
+const QUESTION_LABEL_RE =
+  /^(?:自测题|主动回忆(?:自测题)?|复盘问题|复习问题|思考题|回忆考题|review\s*question|question|q)\s*[:：]\s*(.+)$/i;
+
+const SUMMARY_LABEL_RE =
+  /^(?:一句话摘要|摘要|核心总结|总结|战利品摘要|summary|tl;?dr)\s*[:：]\s*(.+)$/i;
+
+const TITLE_LABEL_RE = /^(?:标题|主题|课题|title|topic)\s*[:：]\s*(.+)$/i;
+
+const PILLAR_LABEL_RE = /^(?:支柱|分类|领域|pillar|category)\s*[:：]\s*(.+)$/i;
+
+const HASHTAG_TOKEN_RE =
+  /(?:^|[\s,，;；(（])#([\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23})/g;
+
+const HEX_COLOR_TAG_RE = /^[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
+
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/^>+\s*/, '')
+    .replace(/^\s*(?:[-*•·+▪▸])\s+/, '')
+    .replace(/^\s*(?:\d{1,2}[.)、]|[一二三四五六七八九十]+[、.])\s+/, '')
+    .replace(/(\*\*|__|~~)(.*?)\1/g, '$2')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripEdgeHashtags(text: string): string {
+  const withoutLeading = text.replace(
+    /^(?:#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}\s+)+/g,
+    '',
+  );
+  return withoutLeading
+    .replace(/(?:\s+#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23})+\s*$/g, '')
+    .replace(/^#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}\s*$/g, '')
+    .trim();
+}
+
+function cleanSentenceFragment(text: string): string {
+  return stripEdgeHashtags(stripInlineMarkdown(text))
+    .replace(/^["'“”‘’「」『』《》:：\-—–\s]+/, '')
+    .replace(/[:：,，;；\s]+$/, '')
+    .trim();
+}
+
+function isPureSyntaxOrDividerLine(line: string): boolean {
+  const t = line.trim();
+  if (!t) return true;
+  if (/^```/.test(t)) return true;
+  if (/^[-*_—=]{3,}$/.test(t)) return true;
+  if (/^[{}\[\],`"'\\]+$/.test(t)) return true;
+  return false;
+}
+
+function isHashtagOnlyLine(line: string): boolean {
+  const stripped = line
+    .trim()
+    .replace(/#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}/g, '')
+    .replace(/[,，;；/|\s]+/g, '');
+  return stripped.length === 0;
+}
+
+function extractHashtags(text: string): string[] {
+  const found: string[] = [];
+  for (const match of text.matchAll(HASHTAG_TOKEN_RE)) {
+    const token = match[1]?.trim();
+    if (!token) continue;
+    if (HEX_COLOR_TAG_RE.test(token)) continue;
+    found.push(token);
+  }
+  return dedupeStrings(found).slice(0, 5);
+}
+
+function extractDurationFromPlainText(text: string): number | undefined {
+  const minuteMatch = text.match(
+    /(?:^|[\s·,，(（:：])(?:耗时|时长|专注|学习|训练|用时|坚持|约|共)?\s*(\d{1,3})\s*(?:分钟|mins?)(?![a-zA-Z\u4e00-\u9fa5])/i,
+  );
+  if (minuteMatch) {
+    const mins = Number(minuteMatch[1]);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return Math.round(mins);
+    }
+  }
+
+  const compactMinMatch = text.match(
+    /(?:耗时|时长|专注|学习|训练|用时|坚持|·)\s*(\d{1,3})\s*m(?![a-zA-Z\u4e00-\u9fa5])/i,
+  );
+  if (compactMinMatch) {
+    const mins = Number(compactMinMatch[1]);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return Math.round(mins);
+    }
+  }
+
+  const hourMatch = text.match(
+    /(?:耗时|时长|专注|学习|训练|用时|坚持|约|共)\s*(\d(?:\.\d)?)\s*(?:小时|hours?|hrs?|h)(?![a-zA-Z\u4e00-\u9fa5])/i,
+  );
+  if (hourMatch) {
+    const mins = Math.round(Number(hourMatch[1]) * 60);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return mins;
+    }
+  }
+
+  return undefined;
+}
+
+function extractFirstSentence(text: string): string {
+  const clean = cleanSentenceFragment(text);
+  if (!clean) return '';
+  const match = clean.match(/^(.+?)(?:[。！？!?]|(?<=\S)\.\s|$)/);
+  return (match?.[1] ?? clean).trim();
+}
+
+function splitProseIntoSentences(text: string): string[] {
+  const parts = text
+    .split(/(?:[。！？!?；;]+|\n+|(?<=[.!?])\s+)/)
+    .map((segment) => cleanSentenceFragment(segment))
+    .filter((segment) => segment.length >= 4);
+  return dedupeStrings(parts);
+}
+
+/**
+ * 智能容错结账解析器：
+ * 1) 优先调用严格 `parseCheckoutText`（命中则返回 `mode: 'json'`，与现有逻辑 100% 兼容）；
+ * 2) 若非严格 JSON 且文本长度 >= 4，则将任意普通笔记、列表或 Gemini 常规 Markdown 回复
+ *    智能拆解为合法的 `CheckoutPayload`（`mode: 'smart_text'`），并在 `full_notes` 完整保留原文。
+ */
+export function parseSmartCheckoutText(
+  rawInput: string,
+  options?: ParseCheckoutOptions,
+): ParseSmartCheckoutResult {
+  if (typeof rawInput !== 'string') {
+    return {
+      ok: false,
+      error: '请粘贴 Gemini 回复、学习笔记或任意灵感文本。',
+    };
+  }
+
+  const trimmed = rawInput.replace(/^\uFEFF/, '').trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: '请粘贴 Gemini 回复、学习笔记或任意灵感文本。',
+    };
+  }
+
+  // 1) 优先尝试严格 JSON 解析（100% 兼容现有 Gemini JSON 契约）
+  const strictResult = parseCheckoutText(trimmed, options);
+  if (strictResult.ok) {
+    return {
+      ...strictResult,
+      mode: 'json',
+    };
+  }
+
+  // 2) 非 JSON 文本：长度至少 4 个字符即进入自由文本智能拆解
+  if (trimmed.length < 4) {
+    return {
+      ok: false,
+      error: '内容少于 4 个字符，请再补充一句核心收获即可自动拆解。',
+    };
+  }
+
+  const normalizedNewlines = trimmed.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  // 剥离代码围栏块用于提取正文结构（若全文都是代码块则退回原文本）
+  const proseWithoutCodeBlocks = normalizedNewlines
+    .replace(/```[\s\S]*?```/g, '\n')
+    .trim();
+  const analysisSource =
+    proseWithoutCodeBlocks.length >= 4 ? proseWithoutCodeBlocks : normalizedNewlines;
+
+  const rawLines = analysisSource
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => !isPureSyntaxOrDividerLine(line));
+
+  let pillar: Pillar = options?.defaultPillar ?? 'thinking';
+  let explicitTitle: string | null = null;
+  let explicitSummary: string | null = null;
+  let explicitAction: string | null = null;
+  let explicitQuestion: string | null = null;
+  let firstHeading: string | null = null;
+
+  const bulletCandidates: string[] = [];
+  const proseCandidates: string[] = [];
+
+  for (const line of rawLines) {
+    if (isHashtagOnlyLine(line)) continue;
+
+    // 兼容半截/断裂 JSON 里的 "title": "..." 片段（含单行 `{ "title": "..."`）
+    const brokenJsonTitle = line.match(/^\{?\s*"?title"?\s*:\s*"([^"]{2,80})"/i);
+    if (brokenJsonTitle && !explicitTitle) {
+      explicitTitle = cleanSentenceFragment(brokenJsonTitle[1] ?? '');
+      const takeawaysMatch = line.match(/"takeaways"\s*:\s*\[([^\]]*)/i);
+      const rawItemsSlice = takeawaysMatch?.[1];
+      if (rawItemsSlice) {
+        for (const itemMatch of rawItemsSlice.matchAll(/"([^"]{2,160})(?:"|$)/g)) {
+          const itemText = cleanSentenceFragment(itemMatch[1] ?? '');
+          if (itemText.length >= 2) {
+            bulletCandidates.push(itemText);
+          }
+        }
+      }
+      continue;
+    }
+
+    const cleanedNoMarkdown = stripInlineMarkdown(line);
+
+    const pillarMatch = cleanedNoMarkdown.match(PILLAR_LABEL_RE);
+    if (pillarMatch) {
+      pillar = normalizePillar(pillarMatch[1], pillar);
+      continue;
+    }
+
+    const titleMatch = cleanedNoMarkdown.match(TITLE_LABEL_RE);
+    if (titleMatch && !explicitTitle) {
+      explicitTitle = cleanSentenceFragment(titleMatch[1] ?? '');
+      continue;
+    }
+
+    const summaryMatch = cleanedNoMarkdown.match(SUMMARY_LABEL_RE);
+    if (summaryMatch && !explicitSummary) {
+      explicitSummary = cleanSentenceFragment(summaryMatch[1] ?? '');
+      continue;
+    }
+
+    const actionMatch = cleanedNoMarkdown.match(ACTION_LABEL_RE);
+    if (actionMatch && !explicitAction) {
+      explicitAction = cleanSentenceFragment(actionMatch[1] ?? '');
+      continue;
+    }
+
+    const questionMatch = cleanedNoMarkdown.match(QUESTION_LABEL_RE);
+    if (questionMatch && !explicitQuestion) {
+      explicitQuestion = cleanSentenceFragment(questionMatch[1] ?? '');
+      continue;
+    }
+
+    // Markdown 标题行优先作为候选标题
+    if (/^#{1,6}\s+/.test(line)) {
+      const headingText = cleanSentenceFragment(line);
+      if (headingText.length >= 2 && !firstHeading) {
+        firstHeading = headingText;
+      }
+      if (headingText.length >= 4) {
+        proseCandidates.push(headingText);
+      }
+      continue;
+    }
+
+    // 显式无序/有序列表项
+    const isBulletLine =
+      /^(?:[-*•·+▪▸])\s+/.test(line) ||
+      /^(?:\d{1,2}[.)、]|[一二三四五六七八九十]+[、.])\s+/.test(line);
+
+    const cleanedContent = cleanSentenceFragment(line);
+    if (cleanedContent.length < 2) continue;
+
+    if (isBulletLine) {
+      bulletCandidates.push(cleanedContent);
+    } else {
+      proseCandidates.push(cleanedContent);
+    }
+  }
+
+  // 选择最优标题：显式标题 > 首个 Markdown 标题 > 首个非寒暄实质行 > 兜底首句
+  const substantiveProse = proseCandidates.filter(
+    (line) =>
+      !(PREAMBLE_LINE_RE.test(line) && (firstHeading || bulletCandidates.length > 0 || proseCandidates.length > 1)),
+  );
+
+  const rawTitleSource =
+    explicitTitle ||
+    firstHeading ||
+    substantiveProse[0] ||
+    bulletCandidates[0] ||
+    proseCandidates[0] ||
+    cleanSentenceFragment(trimmed);
+
+  const titleSentence = extractFirstSentence(rawTitleSource) || rawTitleSource;
+  const title = truncateText(titleSentence.trim() || '自由笔记复利卡片', 40);
+
+  // 提取 1~5 条核心结论：优先列表项，否则拆解正文句子
+  let takeaways: string[] = [];
+  if (bulletCandidates.length > 0) {
+    takeaways = dedupeStrings(
+      bulletCandidates
+        .map((item) => truncateText(item, 160))
+        .filter((item) => item.length >= 2),
+    ).slice(0, 5);
+  } else {
+    const sentencePool = splitProseIntoSentences(
+      (substantiveProse.length > 0 ? substantiveProse : proseCandidates).join('\n'),
+    );
+    const normalizedTitleKey = title.replace(/…$/, '').toLowerCase();
+    const nonTitleSentences = sentencePool.filter(
+      (s) => s.toLowerCase() !== normalizedTitleKey,
+    );
+    const chosen = nonTitleSentences.length > 0 ? nonTitleSentences : sentencePool;
+    takeaways = dedupeStrings(
+      chosen.map((item) => truncateText(item, 160)),
+    ).slice(0, 5);
+  }
+
+  if (takeaways.length === 0) {
+    takeaways = [truncateText(explicitSummary || cleanSentenceFragment(trimmed) || title, 120)];
+  }
+
+  // 若正文未显式标注自测题，尝试抓取文末问句作为主动回忆考题
+  if (!explicitQuestion) {
+    const questionLine = proseCandidates.find(
+      (line) =>
+        line.length >= 6 &&
+        line.length <= 120 &&
+        /[?？]$/.test(line) &&
+        !PREAMBLE_LINE_RE.test(line),
+    );
+    if (questionLine) {
+      explicitQuestion = questionLine;
+    }
+  }
+
+  const extractedTags = extractHashtags(normalizedNewlines);
+  const tags =
+    extractedTags.length > 0
+      ? extractedTags
+      : [...DEFAULT_SMART_TAGS_BY_PILLAR[pillar]];
+
+  const primaryTakeaway =
+    takeaways.find((item) => item.toLowerCase() !== title.toLowerCase()) ??
+    takeaways[0] ??
+    title;
+  const loot_summary = truncateText(explicitSummary || primaryTakeaway, 80);
+
+  const action_scenario =
+    explicitAction || DEFAULT_SMART_ACTION_BY_PILLAR[pillar];
+
+  const review_question =
+    explicitQuestion ||
+    `不看笔记，用自己的话复述「${title}」最核心的要点与适用边界？`;
+
+  const extractedDurationMinutes = extractDurationFromPlainText(normalizedNewlines);
+
+  const candidate: CheckoutPayload = {
+    title,
+    pillar,
+    takeaways,
+    action_scenario,
+    review_question,
+    loot_summary,
+    tags,
+    source_type: defaultSourceTypeForPillar(pillar),
+    full_notes: trimmed,
+  };
+
+  const finalCheck = checkoutPayloadSchema.safeParse(candidate);
+  if (!finalCheck.success) {
+    return {
+      ok: false,
+      error: '自由文本智能拆解结果未通过结构校验，请补充标题或摘要后重试。',
+      details: z.flattenError(finalCheck.error),
+    };
+  }
+
+  return {
+    ok: true,
+    mode: 'smart_text',
+    data: finalCheck.data,
+    warnings: ['已由自由文本自动拆解为结构化卡片，原文已完整保留至笔记'],
+    extractedDurationMinutes,
+  };
+}
+
+// ============================================================================
 // 4. 生词批量文本/CSV 解析器（供 /api/vocab/import 使用）
 // ============================================================================
 

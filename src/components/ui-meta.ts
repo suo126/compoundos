@@ -7,7 +7,11 @@ import {
   type PromptTemplateId,
   type TodayLootReceipt,
 } from '@/types/compound';
-import { parseCheckoutText } from '@/lib/parser';
+import {
+  parseCheckoutText,
+  parseSmartCheckoutText,
+  type SmartCheckoutParseMode,
+} from '@/lib/parser';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import { compareAttemptForPR } from '@/components/fitness/fitness-meta';
 
@@ -928,6 +932,11 @@ export interface ParsedCheckoutResult {
   sourceName?: string;
 }
 
+export interface ParsedSmartCheckoutResult extends ParsedCheckoutResult {
+  mode: SmartCheckoutParseMode;
+  warnings: string[];
+}
+
 export interface ParsedCheckoutError {
   ok: false;
   error: string;
@@ -944,6 +953,27 @@ export function parseGeminiCheckoutJson(
   return {
     ok: true,
     payload: parsed.data,
+    durationMinutes: parsed.extractedDurationMinutes,
+    chapter: parsed.extractedChapter,
+    sourceName: parsed.extractedSourceName,
+  };
+}
+
+export function parseSmartGeminiOrText(
+  rawInput: string,
+  fallbackPillar: Pillar = 'thinking',
+): ParsedSmartCheckoutResult | ParsedCheckoutError {
+  const parsed = parseSmartCheckoutText(rawInput, {
+    defaultPillar: fallbackPillar,
+  });
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error };
+  }
+  return {
+    ok: true,
+    mode: parsed.mode,
+    payload: parsed.data,
+    warnings: parsed.warnings,
     durationMinutes: parsed.extractedDurationMinutes,
     chapter: parsed.extractedChapter,
     sourceName: parsed.extractedSourceName,
