@@ -22,7 +22,7 @@ import {
   type NavTab,
   type Pillar,
 } from '@/types/compound';
-import { SPLIT_META } from '@/components/fitness/fitness-meta';
+import { SPLIT_META } from '@/components/fitness/split-meta';
 import { computeBookProgressPercent } from '@/components/reading/types';
 import type { SidebarContextData } from '@/components/sidebar/useSidebarContext';
 import { PILLAR_META, countTodayFitnessSets } from './ui-meta';
@@ -65,6 +65,73 @@ const QUICK_BAR_PILLAR_ORDER: readonly Pillar[] = [
   'fitness',
   'thinking',
 ] as const;
+
+const CN_HALF_HOUR_NUMERALS: Record<string, number> = {
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+/**
+ * 轻量提取 10 秒快记文本中的专注/运动时长（零 Zod/parser 依赖）。
+ * 支持：30分钟 / 30m / 45min / 1.5h / 2 hours / 半小时 / 1个半小时。
+ */
+function extractInlineDurationMinutes(text: string): number | undefined {
+  const halfAfterHour = text.match(
+    /(?:^|[^\d.])(\d(?:\.\d)?|[一二两三四五六七八九])\s*个半\s*小时/,
+  );
+  if (halfAfterHour) {
+    const rawNum = halfAfterHour[1] ?? '';
+    const base =
+      rawNum in CN_HALF_HOUR_NUMERALS
+        ? CN_HALF_HOUR_NUMERALS[rawNum]!
+        : Number(rawNum);
+    const mins = Math.round((base + 0.5) * 60);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
+  }
+
+  const hourAndMin = text.match(
+    /(?:^|[^\d.])(\d(?:\.\d)?)\s*个?小时\s*(\d{1,2})\s*分钟?/,
+  );
+  if (hourAndMin) {
+    const mins = Math.round(Number(hourAndMin[1]) * 60 + Number(hourAndMin[2]));
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
+  }
+
+  if (/半个?小时/.test(text)) {
+    return 30;
+  }
+
+  for (const m of text.matchAll(
+    /(?:^|[^\d.])(\d{1,3})\s*(?:分钟|minutes?|mins?)(?![a-zA-Z])/gi,
+  )) {
+    const mins = Math.round(Number(m[1]));
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
+  }
+
+  for (const m of text.matchAll(
+    /(?:^|[^\d.a-zA-Z])(\d{1,2}(?:\.\d{1,2})?)\s*(?:个小时|小时|hours?|hrs?|h)(?![a-zA-Z])/gi,
+  )) {
+    const mins = Math.round(Number(m[1]) * 60);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
+  }
+
+  for (const m of text.matchAll(
+    /(?:^|[^\d.a-zA-Z])(\d{1,3})\s*m(?![a-zA-Z])/gi,
+  )) {
+    const mins = Math.round(Number(m[1]));
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
+  }
+
+  return undefined;
+}
 
 export const TodayActionDock = memo(function TodayActionDock({
   dashboard,
@@ -253,6 +320,9 @@ export const TodayActionDock = memo(function TodayActionDock({
   ];
 
   const pendingActionCount = actions.filter((a) => !a.completed).length;
+  const detectedQuickDuration = quickText.trim()
+    ? extractInlineDurationMinutes(quickText)
+    : undefined;
 
   async function handleQuickSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -263,12 +333,15 @@ export const TodayActionDock = memo(function TodayActionDock({
       return;
     }
 
+    const durationMinutes = extractInlineDurationMinutes(summary);
+
     setSubmitting(true);
     setInlineError(null);
     try {
       const res = await onQuickCheckin({
         pillar: quickPillar,
         summary,
+        ...(durationMinutes ? { durationMinutes } : {}),
       });
       if (res.ok) {
         setQuickText('');
@@ -315,89 +388,10 @@ export const TodayActionDock = memo(function TodayActionDock({
         </span>
       </div>
 
-      {/* 4-Pillar Instant Micro-Win Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {actions.map((item) => {
-          const Icon = item.Icon;
-          const pillarMeta = PILLAR_META[item.id];
-          return (
-            <div
-              key={item.id}
-              className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition hover:border-white/[0.15]"
-            >
-              <div className="w-full min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#c4cbe0]">
-                    <span
-                      aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
-                    />
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
-                    <span className="truncate">{item.title}</span>
-                  </span>
-
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${item.badgeClass}`}
-                  >
-                    {item.completed && (
-                      <Check className="h-2.5 w-2.5 stroke-[2.8]" />
-                    )}
-                    <span>{item.badgeText}</span>
-                  </span>
-                </div>
-
-                <p className="mt-2 truncate text-[13.5px] font-bold text-[#f7f8fc]">
-                  {item.primaryText}
-                </p>
-                <p className="mt-0.5 truncate text-[11.5px] text-[#98a2be]">
-                  {item.subText}
-                </p>
-              </div>
-
-              {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
-              <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onStartFocus(item.id, 10)}
-                    title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
-                  >
-                    <Play
-                      className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
-                    />
-                    <span className="truncate">{item.focusLabel}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenQuickCapture(item.id)}
-                    title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
-                  >
-                    <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
-                    <span className="truncate">3 秒直记</span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className="group flex min-h-[40px] w-full items-center justify-between rounded-lg px-2 text-[11.5px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
-                >
-                  <span className="truncate">{item.ctaLabel}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Inline 「10 秒随手记一笔」 Direct Quick-Capture Bar (Zero Modal / Zero Gemini) */}
+      {/* Inline 「10 秒随手记一笔」 Direct Quick-Capture Bar (Top of Dock for Immediate Mobile Reach) */}
       <form
         onSubmit={handleQuickSubmit}
-        className="tactile-well mt-4 rounded-2xl p-3 transition focus-within:border-[#ffb627]/45 sm:p-3.5"
+        className="tactile-well mb-4 rounded-2xl p-3 transition focus-within:border-[#ffb627]/45 sm:p-3.5"
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -408,6 +402,11 @@ export const TodayActionDock = memo(function TodayActionDock({
             <span className="text-[11px] text-[#98a2be]">
               免弹窗免 Gemini，回车直接入账
             </span>
+            {detectedQuickDuration && (
+              <span className="rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#3de0b6]">
+                自动计入 {detectedQuickDuration}m
+              </span>
+            )}
           </div>
 
           {/* 5 Pillar Dot Selector */}
@@ -507,6 +506,85 @@ export const TodayActionDock = memo(function TodayActionDock({
           </div>
         )}
       </form>
+
+      {/* 4-Pillar Instant Micro-Win Cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {actions.map((item) => {
+          const Icon = item.Icon;
+          const pillarMeta = PILLAR_META[item.id];
+          return (
+            <div
+              key={item.id}
+              className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition hover:border-white/[0.15]"
+            >
+              <div className="w-full min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#c4cbe0]">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
+                    />
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
+                    <span className="truncate">{item.title}</span>
+                  </span>
+
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${item.badgeClass}`}
+                  >
+                    {item.completed && (
+                      <Check className="h-2.5 w-2.5 stroke-[2.8]" />
+                    )}
+                    <span>{item.badgeText}</span>
+                  </span>
+                </div>
+
+                <p className="mt-2 truncate text-[13.5px] font-bold text-[#f7f8fc]">
+                  {item.primaryText}
+                </p>
+                <p className="mt-0.5 truncate text-[11.5px] text-[#98a2be]">
+                  {item.subText}
+                </p>
+              </div>
+
+              {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
+              <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onStartFocus(item.id, 10)}
+                    title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
+                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                  >
+                    <Play
+                      className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
+                    />
+                    <span className="truncate">{item.focusLabel}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenQuickCapture(item.id)}
+                    title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
+                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                  >
+                    <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
+                    <span className="truncate">3 秒直记</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className="group flex min-h-[40px] w-full items-center justify-between rounded-lg px-2 text-[11.5px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
+                >
+                  <span className="truncate">{item.ctaLabel}</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 });

@@ -1,14 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import {
-  ALL_PILLARS,
   type ApiErrorResponse,
   type Pillar,
   type PomodoroRequest,
   type PomodoroResponse,
 } from '@/types/compound';
+import {
+  DEFAULT_POMODORO_DURATION_MIN,
+  INITIAL_POMODORO_STATE,
+  MAX_STOPWATCH_MINUTES,
+  MAX_STOPWATCH_MS,
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  getLiveElapsedMs,
+  getLiveRemainingMs,
+  hydratePomodoroState,
+  parsePendingSettlement,
+  type PendingPomodoroSettlement,
+  type PomodoroMode,
+  type PomodoroState,
+  type PomodoroStatus,
+} from '@/lib/pomodoro-math';
 import {
   playGentleChime,
   primeAudioContext,
@@ -29,41 +44,21 @@ import {
 
 const STORAGE_KEY = 'compoundos_pomodoro_v1';
 
-export type PomodoroStatus = 'idle' | 'running' | 'paused' | 'completed';
-export type PomodoroMode = 'countdown' | 'stopwatch';
-
-export interface PomodoroState {
-  status: PomodoroStatus;
-  mode: PomodoroMode;
-  pillar: Pillar;
-  durationMinutes: number;
-  startedAtIso: string | null;
-  endTimestamp: number | null;
-  /** Snapshot remainingMs when idle/paused/started; live countdown is derived from endTimestamp */
-  remainingMs: number;
-  /** Persisted elapsed focus time in ms before the active running segment (or final elapsed when completed) */
-  elapsedMs: number;
-  /** Epoch ms timestamp when the current running segment started/resumed; null when not running */
-  resumedAtTimestamp: number | null;
-  muted: boolean;
-  notifiedEndTimestamp?: number | null;
-}
-
-const DEFAULT_DURATION_MIN = 25;
-
-const INITIAL_STATE: PomodoroState = {
-  status: 'idle',
-  mode: 'countdown',
-  pillar: 'english',
-  durationMinutes: DEFAULT_DURATION_MIN,
-  startedAtIso: null,
-  endTimestamp: null,
-  remainingMs: DEFAULT_DURATION_MIN * 60 * 1000,
-  elapsedMs: 0,
-  resumedAtTimestamp: null,
-  muted: false,
-  notifiedEndTimestamp: null,
+export {
+  MAX_STOPWATCH_MINUTES,
+  MAX_STOPWATCH_MS,
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  getLiveElapsedMs,
+  getLiveRemainingMs,
+  type PendingPomodoroSettlement,
+  type PomodoroMode,
+  type PomodoroState,
+  type PomodoroStatus,
 };
+
+const DEFAULT_DURATION_MIN = DEFAULT_POMODORO_DURATION_MIN;
+const INITIAL_STATE = INITIAL_POMODORO_STATE;
 
 function savePersistedState(state: PomodoroState): void {
   if (typeof window === 'undefined') return;
@@ -74,240 +69,39 @@ function savePersistedState(state: PomodoroState): void {
   }
 }
 
-function loadPersistedState(): PomodoroState {
+function readRawPersistedRecord(): Partial<PomodoroState> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Partial<PomodoroState>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadPersistedState(options?: {
+  fromStorageSync?: boolean;
+}): PomodoroState {
   if (typeof window === 'undefined') return INITIAL_STATE;
   const prefs = getClientWorkbenchPreferences();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const defaultMinutes = prefs.focus_defaults[INITIAL_STATE.pillar];
-      return {
-        ...INITIAL_STATE,
-        durationMinutes: defaultMinutes,
-        remainingMs: defaultMinutes * 60 * 1000,
-      };
-    }
-
-    const parsed = JSON.parse(raw) as Partial<PomodoroState>;
-    const pillar: Pillar =
-      typeof parsed.pillar === 'string' &&
-      (ALL_PILLARS as readonly string[]).includes(parsed.pillar)
-        ? (parsed.pillar as Pillar)
-        : 'english';
-
-    const mode: PomodoroMode =
-      parsed.mode === 'stopwatch' ? 'stopwatch' : 'countdown';
-
-    const status: PomodoroStatus =
-      parsed.status === 'running' ||
-      parsed.status === 'paused' ||
-      parsed.status === 'completed'
-        ? parsed.status
-        : 'idle';
-
-    const fallbackMinutes = prefs.focus_defaults[pillar] ?? DEFAULT_DURATION_MIN;
-    const durationMinutes =
-      typeof parsed.durationMinutes === 'number' &&
-      Number.isFinite(parsed.durationMinutes) &&
-      parsed.durationMinutes >= 1 &&
-      parsed.durationMinutes <= 240
-        ? Math.round(parsed.durationMinutes)
-        : fallbackMinutes;
-
-    const totalMs = durationMinutes * 60 * 1000;
-    const muted = Boolean(parsed.muted);
-    const startedAtIso =
-      typeof parsed.startedAtIso === 'string' ? parsed.startedAtIso : null;
-    const notifiedEndTimestamp =
-      typeof parsed.notifiedEndTimestamp === 'number' &&
-      Number.isFinite(parsed.notifiedEndTimestamp)
-        ? parsed.notifiedEndTimestamp
-        : null;
-
-    const hasValidElapsed =
-      typeof parsed.elapsedMs === 'number' &&
-      Number.isFinite(parsed.elapsedMs) &&
-      parsed.elapsedMs >= 0;
-    const hasValidResumedAt =
-      typeof parsed.resumedAtTimestamp === 'number' &&
-      Number.isFinite(parsed.resumedAtTimestamp) &&
-      parsed.resumedAtTimestamp > 0;
-
-    if (status === 'idle') {
-      return {
-        status: 'idle',
-        mode,
-        pillar,
-        durationMinutes,
-        startedAtIso: null,
-        endTimestamp: null,
-        remainingMs: mode === 'stopwatch' ? 0 : totalMs,
-        elapsedMs: 0,
-        resumedAtTimestamp: null,
-        muted,
-        notifiedEndTimestamp: null,
-      };
-    }
-
-    if (status === 'completed') {
-      return {
-        status: 'completed',
-        mode,
-        pillar,
-        durationMinutes,
-        startedAtIso,
-        endTimestamp: null,
-        remainingMs: 0,
-        elapsedMs: hasValidElapsed ? parsed.elapsedMs! : totalMs,
-        resumedAtTimestamp: null,
-        muted,
-        notifiedEndTimestamp,
-      };
-    }
-
-    if (status === 'running') {
-      const now = Date.now();
-      if (mode === 'stopwatch') {
-        const parsedStartedMs = startedAtIso ? Date.parse(startedAtIso) : Number.NaN;
-        const resumedAtTimestamp = hasValidResumedAt
-          ? parsed.resumedAtTimestamp!
-          : Number.isFinite(parsedStartedMs)
-            ? parsedStartedMs
-            : now;
-        return {
-          status: 'running',
-          mode: 'stopwatch',
-          pillar,
-          durationMinutes,
-          startedAtIso,
-          endTimestamp: null,
-          remainingMs: 0,
-          elapsedMs: hasValidElapsed ? parsed.elapsedMs! : 0,
-          resumedAtTimestamp,
-          muted,
-          notifiedEndTimestamp: null,
-        };
-      }
-
-      if (
-        typeof parsed.endTimestamp === 'number' &&
-        Number.isFinite(parsed.endTimestamp)
-      ) {
-        const remaining = Math.max(0, parsed.endTimestamp - now);
-        // Backward compatibility: synthesize elapsedMs + resumedAtTimestamp for V1 persisted records
-        const elapsedMs =
-          hasValidElapsed && hasValidResumedAt
-            ? parsed.elapsedMs!
-            : Math.max(0, Math.min(totalMs, totalMs - remaining));
-        const resumedAtTimestamp =
-          hasValidElapsed && hasValidResumedAt
-            ? parsed.resumedAtTimestamp!
-            : now;
-
-        return {
-          status: 'running',
-          mode: 'countdown',
-          pillar,
-          durationMinutes,
-          startedAtIso,
-          endTimestamp: parsed.endTimestamp,
-          remainingMs: remaining,
-          elapsedMs,
-          resumedAtTimestamp,
-          muted,
-          notifiedEndTimestamp,
-        };
-      }
-
-      // Corrupt running countdown record without endTimestamp -> safely recover to idle
-      return {
-        status: 'idle',
-        mode: 'countdown',
-        pillar,
-        durationMinutes,
-        startedAtIso: null,
-        endTimestamp: null,
-        remainingMs: totalMs,
-        elapsedMs: 0,
-        resumedAtTimestamp: null,
-        muted,
-        notifiedEndTimestamp: null,
-      };
-    }
-
-    // status === 'paused'
-    const remainingMs =
-      mode === 'stopwatch'
-        ? 0
-        : typeof parsed.remainingMs === 'number' &&
-            Number.isFinite(parsed.remainingMs) &&
-            parsed.remainingMs >= 0
-          ? Math.min(totalMs, parsed.remainingMs)
-          : totalMs;
-
-    const elapsedMs = hasValidElapsed
-      ? mode === 'countdown'
-        ? Math.min(totalMs, parsed.elapsedMs!)
-        : parsed.elapsedMs!
-      : mode === 'countdown'
-        ? Math.max(0, totalMs - remainingMs)
-        : 0;
-
-    return {
-      status: 'paused',
-      mode,
-      pillar,
-      durationMinutes,
-      startedAtIso,
-      endTimestamp: null,
-      remainingMs,
-      elapsedMs,
-      resumedAtTimestamp: null,
-      muted,
-      notifiedEndTimestamp,
-    };
+    return hydratePomodoroState(raw, {
+      fromStorageSync: options?.fromStorageSync,
+      focusDefaults: prefs.focus_defaults,
+    });
   } catch {
     return INITIAL_STATE;
   }
 }
 
-export function getLiveRemainingMs(state: PomodoroState, now = Date.now()): number {
-  if (state.mode === 'stopwatch') return 0;
-  if (state.status === 'completed') return 0;
-  if (state.status === 'idle') return state.durationMinutes * 60 * 1000;
-  if (state.status === 'running' && state.endTimestamp) {
-    return Math.max(0, state.endTimestamp - now);
-  }
-  return Math.max(0, state.remainingMs);
-}
-
-export function getLiveElapsedMs(state: PomodoroState, now = Date.now()): number {
-  if (state.status === 'idle') return 0;
-  const baseElapsed = Math.max(0, state.elapsedMs);
-  if (state.status === 'completed' || state.status === 'paused') {
-    return baseElapsed;
-  }
-  const activeDelta =
-    state.resumedAtTimestamp !== null
-      ? Math.max(0, now - state.resumedAtTimestamp)
-      : 0;
-  const live = baseElapsed + activeDelta;
-  if (state.mode === 'countdown') {
-    return Math.min(state.durationMinutes * 60 * 1000, live);
-  }
-  return live;
-}
-
-export function getElapsedWholeMinutes(elapsedMs: number): number {
-  return Math.max(0, Math.floor(Math.max(0, elapsedMs) / 60_000));
-}
-
-export function formatElapsedClockMs(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
+// Keep parsePendingSettlement referenced for storage conflict diagnostics if needed
+void parsePendingSettlement;
+void DEFAULT_DURATION_MIN;
 
 /**
  * Isolated leaf countdown hook: ONLY subscribe in tiny UI components that render MM:SS.
@@ -390,7 +184,8 @@ export function usePomodoroElapsedMs(
     }
 
     let timeoutId: number | null = null;
-    const maxMs = mode === 'countdown' ? durationMinutes * 60 * 1000 : Infinity;
+    const maxMs =
+      mode === 'countdown' ? durationMinutes * 60 * 1000 : MAX_STOPWATCH_MS;
 
     const scheduleNext = () => {
       const live =
@@ -460,6 +255,7 @@ export function usePomodoroTimer({
   const [lastSettled, setLastSettled] = useState<LastSettledSession | null>(null);
 
   const settledSessionIdRef = useRef<string | null>(null);
+  const inFlightSettlementRef = useRef(false);
   const stateRef = useRef<PomodoroState>(state);
 
   useEffect(() => {
@@ -469,7 +265,15 @@ export function usePomodoroTimer({
   // Hydrate persisted state once on client mount
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const disk = readRawPersistedRecord();
       const loaded = loadPersistedState();
+      if (
+        disk &&
+        ((disk.status === 'completed' && loaded.status === 'idle') ||
+          (disk.status === 'running' && loaded.stopwatchCapped))
+      ) {
+        savePersistedState(loaded);
+      }
       stateRef.current = loaded;
       setState(loaded);
       setHydrated(true);
@@ -477,29 +281,210 @@ export function usePomodoroTimer({
     return () => window.clearTimeout(timer);
   }, []);
 
+  const executeSettlementPost = useCallback(
+    async (pending: PendingPomodoroSettlement) => {
+      if (inFlightSettlementRef.current) return;
+      inFlightSettlementRef.current = true;
+      setSettling(true);
+
+      if (
+        stateRef.current.status === 'completed' &&
+        stateRef.current.pendingSettlement?.sessionId === pending.sessionId &&
+        stateRef.current.syncError !== null
+      ) {
+        const clearingState: PomodoroState = {
+          ...stateRef.current,
+          syncError: null,
+        };
+        stateRef.current = clearingState;
+        savePersistedState(clearingState);
+        setState(clearingState);
+      }
+
+      const recordSyncFailure = (errorMessage: string) => {
+        settledSessionIdRef.current = null;
+        const current = stateRef.current;
+        if (
+          current.status === 'completed' &&
+          current.pendingSettlement?.sessionId === pending.sessionId
+        ) {
+          const failedState: PomodoroState = {
+            ...current,
+            status: 'completed',
+            pendingSettlement: pending,
+            syncError: errorMessage,
+          };
+          stateRef.current = failedState;
+          savePersistedState(failedState);
+          setState(failedState);
+        }
+        onNotify({
+          message: errorMessage,
+          tone: 'error',
+        });
+      };
+
+      try {
+        const body: PomodoroRequest = {
+          pillar: pending.pillar,
+          duration_minutes: pending.durationMinutes,
+          started_at: pending.startedAt,
+          completed_at: pending.completedAt,
+        };
+
+        const res = await fetch('/api/pomodoro', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        if (res.status === 401) {
+          recordSyncFailure('登录已失效，解锁后可重试同步');
+          onUnauthorized();
+          return;
+        }
+
+        const data = (await res.json().catch(() => null)) as
+          | PomodoroResponse
+          | ApiErrorResponse
+          | null;
+
+        if (!res.ok || !data || !data.ok) {
+          const errMsg =
+            data && !data.ok && data.error
+              ? `番茄钟结算失败：${data.error}`
+              : '番茄钟已完成，但时长同步失败，请点击重试同步';
+          recordSyncFailure(errMsg);
+          return;
+        }
+
+        settledSessionIdRef.current = pending.sessionId;
+        const settled: LastSettledSession = {
+          pillar: pending.pillar,
+          durationMinutes: pending.durationMinutes,
+          xpEarned: data.xp_earned,
+          pillarTodayMinutes: data.pillar_today_minutes,
+        };
+
+        // Only update completion UI & invoke onSettled if still showing this completed session
+        const current = stateRef.current;
+        if (
+          current.status === 'completed' &&
+          current.pendingSettlement?.sessionId === pending.sessionId
+        ) {
+          const syncedState: PomodoroState = {
+            ...current,
+            pendingSettlement: null,
+            syncError: null,
+          };
+          stateRef.current = syncedState;
+          savePersistedState(syncedState);
+          setState(syncedState);
+          setLastSettled(settled);
+          onSettled(settled);
+        }
+      } catch {
+        recordSyncFailure('网络异常导致同步失败，联网后可自动或手动重试');
+      } finally {
+        inFlightSettlementRef.current = false;
+        setSettling(false);
+      }
+    },
+    [onNotify, onSettled, onUnauthorized],
+  );
+
+  const retrySettlement = useCallback(async () => {
+    const pending = stateRef.current.pendingSettlement;
+    if (!pending || inFlightSettlementRef.current) return;
+    await executeSettlementPost(pending);
+  }, [executeSettlementPost]);
+
   const settleCompletedSession = useCallback(
     async (
       snapshot: PomodoroState,
       options?: { early?: boolean; actualElapsedMs?: number },
     ) => {
       const isEarly = Boolean(options?.early);
-      const sessionKey =
-        snapshot.startedAtIso ??
-        `${snapshot.pillar}-${snapshot.endTimestamp ?? snapshot.resumedAtTimestamp ?? Date.now()}`;
-      if (settledSessionIdRef.current === sessionKey) return;
-      settledSessionIdRef.current = sessionKey;
 
-      const finalElapsedMs =
+      // Cross-tab race guard: re-read localStorage right before claiming settlement
+      const disk = readRawPersistedRecord();
+      if (disk) {
+        if (disk.status === 'completed' || disk.status === 'idle') {
+          const synced = loadPersistedState({ fromStorageSync: true });
+          stateRef.current = synced;
+          setState(synced);
+          return;
+        }
+        if (
+          !isEarly &&
+          snapshot.endTimestamp &&
+          disk.endTimestamp !== snapshot.endTimestamp
+        ) {
+          const synced = loadPersistedState({ fromStorageSync: true });
+          stateRef.current = synced;
+          setState(synced);
+          return;
+        }
+      }
+
+      const now = Date.now();
+      const completedMs =
+        !isEarly && snapshot.mode === 'countdown' && snapshot.endTimestamp
+          ? Math.min(now, snapshot.endTimestamp)
+          : now;
+      const sessionId =
+        snapshot.startedAtIso ??
+        `${snapshot.pillar}-${snapshot.endTimestamp ?? snapshot.resumedAtTimestamp ?? completedMs}`;
+
+      if (settledSessionIdRef.current === sessionId || inFlightSettlementRef.current) {
+        return;
+      }
+      settledSessionIdRef.current = sessionId;
+
+      const rawElapsedMs =
         typeof options?.actualElapsedMs === 'number'
           ? Math.max(0, options.actualElapsedMs)
           : snapshot.mode === 'countdown' && !isEarly
             ? snapshot.durationMinutes * 60 * 1000
-            : getLiveElapsedMs(snapshot);
+            : getLiveElapsedMs(snapshot, now);
+      const clampedElapsedMs =
+        snapshot.mode === 'stopwatch'
+          ? Math.min(MAX_STOPWATCH_MS, rawElapsedMs)
+          : Math.min(snapshot.durationMinutes * 60 * 1000, rawElapsedMs);
 
       const settledMinutes =
         !isEarly && snapshot.mode === 'countdown'
           ? snapshot.durationMinutes
-          : Math.max(1, Math.min(600, getElapsedWholeMinutes(finalElapsedMs)));
+          : snapshot.mode === 'stopwatch'
+            ? Math.max(
+                1,
+                Math.min(
+                  MAX_STOPWATCH_MINUTES,
+                  getElapsedWholeMinutes(clampedElapsedMs),
+                ),
+              )
+            : Math.max(
+                1,
+                Math.min(
+                  snapshot.durationMinutes,
+                  getElapsedWholeMinutes(clampedElapsedMs),
+                ),
+              );
+
+      const settledElapsedMs = settledMinutes * 60 * 1000;
+      const completedAtIso = new Date(completedMs).toISOString();
+      const startedAtIso =
+        snapshot.startedAtIso ??
+        new Date(completedMs - settledElapsedMs).toISOString();
+
+      const pending: PendingPomodoroSettlement = {
+        sessionId,
+        pillar: snapshot.pillar,
+        durationMinutes: settledMinutes,
+        startedAt: startedAtIso,
+        completedAt: completedAtIso,
+        isEarly,
+      };
 
       const endTs = snapshot.endTimestamp;
       const alreadyNotified =
@@ -518,78 +503,64 @@ export function usePomodoroTimer({
       const completedState: PomodoroState = {
         ...snapshot,
         status: 'completed',
+        startedAtIso,
         endTimestamp: null,
         remainingMs: 0,
-        elapsedMs: finalElapsedMs,
+        elapsedMs: settledElapsedMs,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: endTs ?? snapshot.notifiedEndTimestamp ?? null,
+        pendingSettlement: pending,
+        syncError: null,
+        stopwatchCapped: false,
       };
       stateRef.current = completedState;
       savePersistedState(completedState);
+      setLastSettled(null);
       setState(completedState);
 
-      setSettling(true);
-      try {
-        const completedAtIso = new Date().toISOString();
-        const startedAtIso =
-          snapshot.startedAtIso ??
-          new Date(Date.now() - settledMinutes * 60 * 1000).toISOString();
-
-        const body: PomodoroRequest = {
-          pillar: snapshot.pillar,
-          duration_minutes: settledMinutes,
-          started_at: startedAtIso,
-          completed_at: completedAtIso,
-        };
-
-        const res = await fetch('/api/pomodoro', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-
-        if (res.status === 401) {
-          onUnauthorized();
-          return;
-        }
-
-        const data = (await res.json().catch(() => null)) as
-          | PomodoroResponse
-          | ApiErrorResponse
-          | null;
-
-        if (!res.ok || !data || !data.ok) {
-          onNotify({
-            message:
-              data && !data.ok && data.error
-                ? `番茄钟结算失败：${data.error}`
-                : '番茄钟已完成，但时长同步失败，请稍后重试',
-            tone: 'error',
-          });
-          return;
-        }
-
-        const settled: LastSettledSession = {
-          pillar: snapshot.pillar,
-          durationMinutes: settledMinutes,
-          xpEarned: data.xp_earned,
-          pillarTodayMinutes: data.pillar_today_minutes,
-        };
-        if (stateRef.current.status === 'completed') {
-          setLastSettled(settled);
-        }
-        onSettled(settled);
-      } catch {
-        onNotify({
-          message: '番茄钟已完成，但网络异常导致同步失败',
-          tone: 'error',
-        });
-      } finally {
-        setSettling(false);
-      }
+      await executeSettlementPost(pending);
     },
-    [onNotify, onSettled, onUnauthorized],
+    [executeSettlementPost],
   );
+
+  // Cross-tab synchronization: reload state cleanly whenever another tab updates STORAGE_KEY
+  useEffect(() => {
+    if (!hydrated) return;
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      const synced = loadPersistedState({ fromStorageSync: true });
+      stateRef.current = synced;
+      setState(synced);
+
+      if (synced.status !== 'completed') {
+        setLastSettled(null);
+      }
+      if (synced.status === 'idle') {
+        settledSessionIdRef.current = null;
+      } else if (synced.status === 'completed' && synced.pendingSettlement) {
+        settledSessionIdRef.current = synced.pendingSettlement.sessionId;
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [hydrated]);
+
+  // Auto-retry unsynced session when the browser regains network connectivity
+  useEffect(() => {
+    if (!hydrated) return;
+
+    const handleOnline = () => {
+      const pending = stateRef.current.pendingSettlement;
+      if (pending && !inFlightSettlementRef.current) {
+        void executeSettlementPost(pending);
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [hydrated, executeSettlementPost]);
 
   // Single completion alarm + visibilitychange/focus/pageshow recovery (countdown mode only)
   useEffect(() => {
@@ -615,6 +586,19 @@ export function usePomodoroTimer({
       }
       const remaining = current.endTimestamp - Date.now();
       if (remaining <= 0) {
+        // Re-read localStorage before firing POST to prevent multi-tab double settlement
+        const disk = readRawPersistedRecord();
+        if (
+          !disk ||
+          disk.status !== 'running' ||
+          disk.mode === 'stopwatch' ||
+          disk.endTimestamp !== current.endTimestamp
+        ) {
+          const synced = loadPersistedState({ fromStorageSync: true });
+          stateRef.current = synced;
+          setState(synced);
+          return;
+        }
         void settleCompletedSession(current);
       } else {
         if (completionTimer !== null) window.clearTimeout(completionTimer);
@@ -650,14 +634,94 @@ export function usePomodoroTimer({
     };
   }, [hydrated, state.status, state.mode, state.endTimestamp, settleCompletedSession]);
 
-  // Background Web Push sync: schedule on run/resume, cancel on pause/reset/finish.
-  const prevPushStatusRef = useRef<PomodoroStatus>('idle');
+  // Stopwatch 4-hour overnight safety guard: auto-pause at MAX_STOPWATCH_MS (zero per-second renders)
+  useEffect(() => {
+    if (
+      !hydrated ||
+      state.status !== 'running' ||
+      state.mode !== 'stopwatch' ||
+      state.resumedAtTimestamp === null
+    ) {
+      return;
+    }
+
+    let capTimer: number | null = null;
+
+    const checkStopwatchCap = () => {
+      const current = stateRef.current;
+      if (
+        current.status !== 'running' ||
+        current.mode !== 'stopwatch' ||
+        current.resumedAtTimestamp === null
+      ) {
+        return;
+      }
+      const liveElapsed = getLiveElapsedMs(current, Date.now());
+      const remainingUntilCap = MAX_STOPWATCH_MS - liveElapsed;
+      if (remainingUntilCap <= 0) {
+        const cappedState: PomodoroState = {
+          ...current,
+          status: 'paused',
+          endTimestamp: null,
+          remainingMs: 0,
+          elapsedMs: MAX_STOPWATCH_MS,
+          resumedAtTimestamp: null,
+          stopwatchCapped: true,
+        };
+        stateRef.current = cappedState;
+        savePersistedState(cappedState);
+        setState(cappedState);
+        onNotify({
+          message: '正计时已达 4 小时上限并自动暂停，请确认结算或重置丢弃',
+          tone: 'info',
+        });
+      } else {
+        if (capTimer !== null) window.clearTimeout(capTimer);
+        capTimer = window.setTimeout(
+          checkStopwatchCap,
+          Math.min(remainingUntilCap + 40, 60_000),
+        );
+      }
+    };
+
+    checkStopwatchCap();
+
+    const onWake = () => {
+      if (document.visibilityState !== 'hidden') {
+        checkStopwatchCap();
+      }
+    };
+    window.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    window.addEventListener('pageshow', onWake);
+
+    return () => {
+      if (capTimer !== null) window.clearTimeout(capTimer);
+      window.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+      window.removeEventListener('pageshow', onWake);
+    };
+  }, [
+    hydrated,
+    state.status,
+    state.mode,
+    state.elapsedMs,
+    state.resumedAtTimestamp,
+    onNotify,
+  ]);
+
+  // Background Web Push sync: schedule on countdown run/resume, cancel ONLY when previously scheduled.
+  const hasScheduledPushRef = useRef(false);
   useEffect(() => {
     if (!hydrated) return;
-    const prevStatus = prevPushStatusRef.current;
-    prevPushStatusRef.current = state.status;
 
-    if (state.status === 'running' && state.endTimestamp) {
+    if (
+      state.status === 'running' &&
+      state.mode === 'countdown' &&
+      state.endTimestamp &&
+      state.endTimestamp > Date.now() + 500
+    ) {
+      hasScheduledPushRef.current = true;
       void scheduleTimerPush({
         ...buildPomodoroPushNotification(state.pillar, state.durationMinutes),
         endAt: state.endTimestamp,
@@ -665,94 +729,128 @@ export function usePomodoroTimer({
       return;
     }
 
-    if (prevStatus === 'running' || state.status === 'paused') {
+    if (hasScheduledPushRef.current) {
+      hasScheduledPushRef.current = false;
       void cancelTimerPush(PUSH_TAG_POMODORO);
     }
   }, [
     hydrated,
     state.status,
+    state.mode,
     state.endTimestamp,
     state.pillar,
     state.durationMinutes,
   ]);
 
-  const start = useCallback((overridePillar?: Pillar, overrideMinutes?: number) => {
-    primeAudioContext();
-    setLastSettled(null);
-    settledSessionIdRef.current = null;
-
-    setState((prev) => {
+  const start = useCallback(
+    (overridePillar?: Pillar, overrideMinutes?: number) => {
+      const current = stateRef.current;
       if (
-        prev.status === 'running' &&
-        !overridePillar &&
-        overrideMinutes === undefined
-      ) {
-        return prev;
-      }
-
-      const now = Date.now();
-      const pillar = overridePillar ?? prev.pillar;
-      const mode: PomodoroMode =
-        overrideMinutes !== undefined ? 'countdown' : prev.mode;
-      const durationMinutes = overrideMinutes ?? prev.durationMinutes;
-
-      const isResumingSame =
-        prev.status === 'paused' &&
         !overridePillar &&
         overrideMinutes === undefined &&
-        (prev.mode === 'stopwatch' || prev.remainingMs > 0);
+        current.status === 'paused' &&
+        current.mode === 'stopwatch' &&
+        (current.stopwatchCapped || current.elapsedMs >= MAX_STOPWATCH_MS)
+      ) {
+        onNotify({
+          message: '正计时已达 4 小时上限并自动暂停，请确认结算或重置丢弃',
+          tone: 'info',
+        });
+        return;
+      }
 
-      if (mode === 'stopwatch') {
-        const elapsedMs = isResumingSame ? prev.elapsedMs : 0;
+      primeAudioContext();
+      setLastSettled(null);
+      settledSessionIdRef.current = null;
+
+      setState((prev) => {
+        if (
+          prev.status === 'running' &&
+          !overridePillar &&
+          overrideMinutes === undefined
+        ) {
+          return prev;
+        }
+
+        const now = Date.now();
+        const pillar = overridePillar ?? prev.pillar;
+        const mode: PomodoroMode =
+          overrideMinutes !== undefined ? 'countdown' : prev.mode;
+        const durationMinutes = overrideMinutes ?? prev.durationMinutes;
+
+        const isResumingSame =
+          prev.status === 'paused' &&
+          !overridePillar &&
+          overrideMinutes === undefined &&
+          (prev.mode === 'stopwatch' || prev.remainingMs > 0);
+
+        if (mode === 'stopwatch') {
+          if (
+            isResumingSame &&
+            (prev.stopwatchCapped || prev.elapsedMs >= MAX_STOPWATCH_MS)
+          ) {
+            return prev;
+          }
+          const elapsedMs = isResumingSame
+            ? Math.min(MAX_STOPWATCH_MS, prev.elapsedMs)
+            : 0;
+          const startedAtIso =
+            isResumingSame && prev.startedAtIso
+              ? prev.startedAtIso
+              : new Date(now).toISOString();
+          const next: PomodoroState = {
+            ...prev,
+            status: 'running',
+            mode: 'stopwatch',
+            pillar,
+            durationMinutes,
+            startedAtIso,
+            endTimestamp: null,
+            remainingMs: 0,
+            elapsedMs,
+            resumedAtTimestamp: now,
+            notifiedEndTimestamp: null,
+            pendingSettlement: null,
+            syncError: null,
+            stopwatchCapped: false,
+          };
+          savePersistedState(next);
+          return next;
+        }
+
+        const totalMs = durationMinutes * 60 * 1000;
+        const remainingMs = isResumingSame ? prev.remainingMs : totalMs;
+        const elapsedMs = isResumingSame
+          ? Math.min(totalMs, prev.elapsedMs)
+          : 0;
+        const endTimestamp = now + remainingMs;
         const startedAtIso =
           isResumingSame && prev.startedAtIso
             ? prev.startedAtIso
             : new Date(now).toISOString();
+
         const next: PomodoroState = {
           ...prev,
           status: 'running',
-          mode: 'stopwatch',
+          mode: 'countdown',
           pillar,
           durationMinutes,
           startedAtIso,
-          endTimestamp: null,
-          remainingMs: 0,
+          endTimestamp,
+          remainingMs,
           elapsedMs,
           resumedAtTimestamp: now,
           notifiedEndTimestamp: null,
+          pendingSettlement: null,
+          syncError: null,
+          stopwatchCapped: false,
         };
         savePersistedState(next);
         return next;
-      }
-
-      const totalMs = durationMinutes * 60 * 1000;
-      const remainingMs = isResumingSame ? prev.remainingMs : totalMs;
-      const elapsedMs = isResumingSame
-        ? Math.min(totalMs, prev.elapsedMs)
-        : 0;
-      const endTimestamp = now + remainingMs;
-      const startedAtIso =
-        isResumingSame && prev.startedAtIso
-          ? prev.startedAtIso
-          : new Date(now).toISOString();
-
-      const next: PomodoroState = {
-        ...prev,
-        status: 'running',
-        mode: 'countdown',
-        pillar,
-        durationMinutes,
-        startedAtIso,
-        endTimestamp,
-        remainingMs,
-        elapsedMs,
-        resumedAtTimestamp: now,
-        notifiedEndTimestamp: null,
-      };
-      savePersistedState(next);
-      return next;
-    });
-  }, []);
+      });
+    },
+    [onNotify],
+  );
 
   const pause = useCallback(() => {
     setState((prev) => {
@@ -762,6 +860,8 @@ export function usePomodoroTimer({
       const totalMs = prev.durationMinutes * 60 * 1000;
       const remainingMs =
         prev.mode === 'stopwatch' ? 0 : Math.max(0, totalMs - elapsedMs);
+      const stopwatchCapped =
+        prev.mode === 'stopwatch' && elapsedMs >= MAX_STOPWATCH_MS;
       const next: PomodoroState = {
         ...prev,
         status: 'paused',
@@ -769,6 +869,7 @@ export function usePomodoroTimer({
         remainingMs,
         elapsedMs,
         resumedAtTimestamp: null,
+        stopwatchCapped,
       };
       savePersistedState(next);
       return next;
@@ -796,6 +897,9 @@ export function usePomodoroTimer({
         elapsedMs: 0,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: null,
+        pendingSettlement: null,
+        syncError: null,
+        stopwatchCapped: false,
       };
       stateRef.current = resetState;
       savePersistedState(resetState);
@@ -828,6 +932,9 @@ export function usePomodoroTimer({
         elapsedMs: 0,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: null,
+        pendingSettlement: null,
+        syncError: null,
+        stopwatchCapped: false,
       };
       stateRef.current = next;
       savePersistedState(next);
@@ -838,14 +945,21 @@ export function usePomodoroTimer({
   const setMode = useCallback((mode: PomodoroMode) => {
     if (
       stateRef.current.status === 'running' ||
-      stateRef.current.status === 'paused'
+      stateRef.current.status === 'paused' ||
+      stateRef.current.status === 'completed'
     ) {
       return;
     }
     setLastSettled(null);
     settledSessionIdRef.current = null;
     setState((prev) => {
-      if (prev.status === 'running' || prev.status === 'paused') return prev;
+      if (
+        prev.status === 'running' ||
+        prev.status === 'paused' ||
+        prev.status === 'completed'
+      ) {
+        return prev;
+      }
       const next: PomodoroState = {
         ...prev,
         status: 'idle',
@@ -857,6 +971,9 @@ export function usePomodoroTimer({
         elapsedMs: 0,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: null,
+        pendingSettlement: null,
+        syncError: null,
+        stopwatchCapped: false,
       };
       savePersistedState(next);
       return next;
@@ -880,7 +997,11 @@ export function usePomodoroTimer({
         elapsedMs: 0,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: null,
+        pendingSettlement: null,
+        syncError: null,
+        stopwatchCapped: false,
       };
+      stateRef.current = next;
       savePersistedState(next);
       return next;
     });
@@ -890,6 +1011,7 @@ export function usePomodoroTimer({
     const defaultMinutes =
       getClientWorkbenchPreferences().focus_defaults[pillar];
     setState((prev) => {
+      if (prev.status === 'running' || prev.status === 'completed') return prev;
       const next: PomodoroState =
         prev.status === 'idle'
           ? {
@@ -902,6 +1024,9 @@ export function usePomodoroTimer({
                 prev.mode === 'stopwatch' ? 0 : defaultMinutes * 60 * 1000,
               elapsedMs: 0,
               resumedAtTimestamp: null,
+              pendingSettlement: null,
+              syncError: null,
+              stopwatchCapped: false,
             }
           : { ...prev, pillar };
       savePersistedState(next);
@@ -925,6 +1050,9 @@ export function usePomodoroTimer({
         elapsedMs: 0,
         resumedAtTimestamp: null,
         notifiedEndTimestamp: null,
+        pendingSettlement: null,
+        syncError: null,
+        stopwatchCapped: false,
       };
       savePersistedState(next);
       return next;
@@ -940,18 +1068,40 @@ export function usePomodoroTimer({
     });
   }, []);
 
-  return {
-    state,
-    settling,
-    lastSettled,
-    start,
-    pause,
-    reset,
-    finishEarly,
-    dismissCompleted,
-    setMode,
-    setPillar,
-    setDuration,
-    toggleMute,
-  };
+  const syncError = state.syncError ?? null;
+
+  return useMemo(
+    () => ({
+      state,
+      settling,
+      lastSettled,
+      syncError,
+      retrySettlement,
+      start,
+      pause,
+      reset,
+      finishEarly,
+      dismissCompleted,
+      setMode,
+      setPillar,
+      setDuration,
+      toggleMute,
+    }),
+    [
+      state,
+      settling,
+      lastSettled,
+      syncError,
+      retrySettlement,
+      start,
+      pause,
+      reset,
+      finishEarly,
+      dismissCompleted,
+      setMode,
+      setPillar,
+      setDuration,
+      toggleMute,
+    ],
+  );
 }

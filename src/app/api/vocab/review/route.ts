@@ -245,6 +245,7 @@ export async function POST(request: NextRequest) {
   const { deck, reviewed_count, know_count, fuzzy_count, forgot_count, duration_seconds } =
     parsed.data;
   const deckName = deck === 'all' ? '全词库联合' : VOCAB_DECK_META[deck].name;
+  const cardsXp = reviewed_count * V2_XP_REWARDS.VOCAB_CARD_REVIEW;
   const batchBonusXp =
     reviewed_count >= 3
       ? V2_XP_REWARDS.VOCAB_DECK_BATCH
@@ -259,7 +260,7 @@ export async function POST(request: NextRequest) {
       supabase,
       pillar: 'english',
       title: `英语滑卡冲刺 · ${deckName}（${reviewed_count} 词）`,
-      lootSummary: `完成 ${deckName} ${reviewed_count} 词主动回忆：秒认 ${know_count} · 模糊 ${fuzzy_count} · 忘记 ${forgot_count}`,
+      lootSummary: `完成 ${deckName} ${reviewed_count} 词主动回忆：秒认 ${know_count} · 模糊 ${fuzzy_count} · 忘记 ${forgot_count}（含翻卡 +${cardsXp} 与完赛 +${batchBonusXp} XP）`,
       xp: batchBonusXp,
       focusMinutes,
       rawPayload: {
@@ -270,8 +271,29 @@ export async function POST(request: NextRequest) {
         fuzzy_count,
         forgot_count,
         duration_seconds: duration_seconds ?? 0,
+        cards_xp: cardsXp,
+        batch_bonus_xp: batchBonusXp,
+        sprint_total_xp: cardsXp + batchBonusXp,
       },
     });
+
+    // PATCH /api/vocab/review 已逐卡累加 cardsXp 到 user_stats.total_xp，
+    // recordCompoundActivity 只对 user_stats 叠加 batchBonusXp（+ 全满贯）避免双计；
+    // 此处回填 daily_logs.xp_earned 为本轮完整 XP（cardsXp + result.xpEarned），
+    // 确保首页「今日总 XP」与 user_stats.total_xp 增量严格一致。
+    const totalSprintXp = result.xpEarned + cardsXp;
+    if (cardsXp > 0 && result.log?.id) {
+      const { error: syncLogError } = await supabase
+        .from('daily_logs')
+        .update({ xp_earned: totalSprintXp })
+        .eq('id', result.log.id);
+      if (syncLogError) {
+        console.error(
+          '同步英语滑卡单卡 XP 至 daily_logs 失败:',
+          syncLogError.message,
+        );
+      }
+    }
 
     return NextResponse.json<PostVocabReviewSessionResponse>({
       ok: true,

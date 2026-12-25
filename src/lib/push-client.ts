@@ -15,9 +15,12 @@ export const PUSH_TAG_POMODORO = 'pomodoro';
 export const PUSH_TAG_FITNESS_REST = 'fitness-rest';
 
 const PUSH_ENABLED_FLAG_KEY = 'compoundos_push_enabled_v1';
+const PUSH_SUBSCRIPTION_ID_KEY = 'compoundos_push_subscription_id_v1';
 const POMODORO_STORAGE_KEY = 'compoundos_pomodoro_v1';
 const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
 const MIN_SCHEDULE_LEAD_MS = 1500;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PILLAR_LABELS: Record<string, string> = {
   english: '英语',
@@ -53,6 +56,25 @@ export type PushActionResult =
   | { ok: true; message: string }
   | { ok: false; error: string };
 
+export type PushConfigStatus =
+  | (PushConfigResponse & { unauthorized?: false })
+  | (ApiErrorResponse & {
+      enabled: false;
+      publicKey: null;
+      vapidConfigured: false;
+      schedulerConfigured: false;
+      unauthorized?: boolean;
+    });
+
+const DEFAULT_UNCONFIGURED_PUSH_CONFIG = {
+  ok: false as const,
+  error: '读取推送配置失败',
+  enabled: false as const,
+  publicKey: null,
+  vapidConfigured: false as const,
+  schedulerConfigured: false as const,
+};
+
 function getLocalFlag(): boolean {
   try {
     return window.localStorage.getItem(PUSH_ENABLED_FLAG_KEY) === '1';
@@ -65,6 +87,27 @@ function setLocalFlag(enabled: boolean): void {
   try {
     if (enabled) window.localStorage.setItem(PUSH_ENABLED_FLAG_KEY, '1');
     else window.localStorage.removeItem(PUSH_ENABLED_FLAG_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getLocalSubscriptionId(): string | null {
+  try {
+    const raw = window.localStorage.getItem(PUSH_SUBSCRIPTION_ID_KEY)?.trim();
+    return raw && UUID_PATTERN.test(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function setLocalSubscriptionId(id: string | null): void {
+  try {
+    if (id && UUID_PATTERN.test(id)) {
+      window.localStorage.setItem(PUSH_SUBSCRIPTION_ID_KEY, id);
+    } else {
+      window.localStorage.removeItem(PUSH_SUBSCRIPTION_ID_KEY);
+    }
   } catch {
     // ignore storage errors
   }
@@ -205,16 +248,38 @@ function requestNotificationPermission(): Promise<NotificationPermission> {
   });
 }
 
-export async function fetchPushConfig(): Promise<
-  PushConfigResponse | ApiErrorResponse | null
-> {
+export async function fetchPushConfig(): Promise<PushConfigStatus | null> {
   try {
     const res = await fetch('/api/push/config', { cache: 'no-store' });
     const data = (await res.json().catch(() => null)) as
       | PushConfigResponse
       | ApiErrorResponse
       | null;
-    return data;
+
+    if (res.status === 401) {
+      return {
+        ...DEFAULT_UNCONFIGURED_PUSH_CONFIG,
+        error:
+          data && !data.ok && data.error
+            ? data.error
+            : '登录已失效，请重新输入 PIN 解锁后再读取推送配置',
+        code: 'UNAUTHORIZED',
+        unauthorized: true,
+      };
+    }
+
+    if (res.ok && data && data.ok) {
+      return { ...data, unauthorized: false };
+    }
+
+    if (data && !data.ok) {
+      return {
+        ...DEFAULT_UNCONFIGURED_PUSH_CONFIG,
+        ...data,
+      };
+    }
+
+    return null;
   } catch {
     return null;
   }
@@ -252,6 +317,9 @@ export async function inspectPushStatus(): Promise<PushInspection> {
       if (subscription) {
         subscribed = true;
         endpointTail = subscription.endpoint.slice(-8);
+        if (permission === 'granted') {
+          setLocalFlag(true);
+        }
       }
     } catch {
       // ignore
@@ -320,9 +388,15 @@ export async function enableBackgroundPush(): Promise<PushActionResult> {
     };
   }
 
-  const configData = config as (PushConfigResponse | ApiErrorResponse) | null;
+  const configData = config;
   if (!configData) {
     return { ok: false, error: '无法连接服务器读取推送配置' };
+  }
+  if (configData.unauthorized) {
+    return {
+      ok: false,
+      error: configData.error || '登录已失效，请重新输入 PIN 解锁后再开启后台推送',
+    };
   }
   if (!configData.ok) {
     return { ok: false, error: configData.error || '读取推送配置失败' };
@@ -380,6 +454,7 @@ export async function enableBackgroundPush(): Promise<PushActionResult> {
         data && !data.ok && data.error ? data.error : '保存推送订阅失败';
       return { ok: false, error: message };
     }
+    setLocalSubscriptionId(data.id);
   } catch {
     return { ok: false, error: '网络异常，未能把订阅保存到服务器' };
   }
@@ -420,6 +495,7 @@ export async function disableBackgroundPush(): Promise<PushActionResult> {
   }
 
   setLocalFlag(false);
+  setLocalSubscriptionId(null);
   return {
     ok: true,
     message: endpoint ? '后台提醒已取消' : '本地后台提醒标记已清理',
@@ -472,7 +548,24 @@ export async function syncCurrentSubscriptionToServer(): Promise<boolean> {
       }),
       keepalive: true,
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const data = (await res.json().catch(() => null)) as
+      | { ok: true; id?: string; count?: number }
+      | ApiErrorResponse
+      | null;
+    if (data && data.ok) {
+      if (typeof data.id === 'string') {
+        setLocalSubscriptionId(data.id);
+      }
+      if (
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        setLocalFlag(true);
+      }
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -523,10 +616,15 @@ export async function scheduleTimerPush(
     return false;
   }
   try {
+    const subscriptionId =
+      input.subscription_id ?? getLocalSubscriptionId() ?? undefined;
+    const body: PushScheduleRequest = subscriptionId
+      ? { ...input, subscription_id: subscriptionId }
+      : input;
     const res = await fetch('/api/push/schedule', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify(body),
       keepalive: true,
     });
     return res.ok;
@@ -563,12 +661,14 @@ export async function rescheduleActiveTimersFromStorage(): Promise<void> {
     if (raw) {
       const parsed = JSON.parse(raw) as {
         status?: string;
+        mode?: string;
         pillar?: string;
         durationMinutes?: number;
         endTimestamp?: number;
       };
       if (
         parsed?.status === 'running' &&
+        parsed.mode !== 'stopwatch' &&
         typeof parsed.endTimestamp === 'number' &&
         parsed.endTimestamp > Date.now() + MIN_SCHEDULE_LEAD_MS
       ) {
@@ -623,18 +723,34 @@ export async function rescheduleActiveTimersFromStorage(): Promise<void> {
  */
 export function initPushOnLoad(): void {
   if (typeof window === 'undefined') return;
-  if (!isPushSchedulingActive()) {
-    if (
-      getLocalFlag() &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission !== 'granted'
-    ) {
-      setLocalFlag(false);
-    }
+  if (
+    getLocalFlag() &&
+    typeof Notification !== 'undefined' &&
+    Notification.permission !== 'granted'
+  ) {
+    setLocalFlag(false);
+    setLocalSubscriptionId(null);
     return;
   }
   if (!('serviceWorker' in navigator)) return;
-  void navigator.serviceWorker
-    .register('/sw.js', { scope: '/' })
-    .catch(() => undefined);
+  if (isPushSchedulingActive()) {
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .catch(() => undefined);
+    return;
+  }
+  if (
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  ) {
+    void navigator.serviceWorker
+      .getRegistration('/')
+      .then((reg) => reg?.pushManager?.getSubscription() ?? null)
+      .then((sub) => {
+        if (sub) {
+          setLocalFlag(true);
+        }
+      })
+      .catch(() => undefined);
+  }
 }

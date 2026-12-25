@@ -71,7 +71,7 @@ function normalizePillar(value: unknown, defaultPillar: Pillar = 'thinking'): Pi
   return defaultPillar;
 }
 
-function defaultSourceTypeForPillar(pillar: Pillar): CheckoutSourceType {
+export function defaultSourceTypeForPillar(pillar: Pillar): CheckoutSourceType {
   if (pillar === 'thinking') return 'tweet';
   if (SOURCE_TYPE_SET.has(pillar)) return pillar as CheckoutSourceType;
   return 'other';
@@ -187,48 +187,252 @@ export type ParseCheckoutResult =
 // ============================================================================
 
 /**
- * 自动剥离 Markdown 代码围栏与前后解释文字，优先提取最后一个包含 JSON 对象的围栏块，
- * 兜底切片第一个 `{` 到最后一个 `}` 之间的 JSON 片段。
+ * 在不破坏双引号字符串内容的前提下，剥离 JSONC 中的 `//` 行注释与 `/* ... *\/` 块注释。
  */
-export function extractJsonObjectSlice(rawText: string): string | null {
-  let cleaned = rawText.replace(/^\uFEFF/, '').trim();
-  if (!cleaned) return null;
+function stripJsonComments(input: string): string {
+  let out = '';
+  let inString = false;
+  let i = 0;
+  const len = input.length;
 
-  // 若存在完整的代码围栏块（如 ```json ... ```），优先从最后一个块往前寻找含 JSON 对象的块
-  const fencedMatches = [...cleaned.matchAll(/```(?:json|jsonc|javascript|js)?\s*([\s\S]*?)```/gi)];
-  if (fencedMatches.length > 0) {
-    for (let i = fencedMatches.length - 1; i >= 0; i -= 1) {
-      const inner = fencedMatches[i]?.[1]?.trim() ?? '';
-      const firstBrace = inner.indexOf('{');
-      const lastBrace = inner.lastIndexOf('}');
-      if (firstBrace !== -1 && lastBrace > firstBrace) {
-        return inner.slice(firstBrace, lastBrace + 1);
+  while (i < len) {
+    const ch = input[i]!;
+    const next = input[i + 1];
+
+    if (inString) {
+      out += ch;
+      if (ch === '\\' && i + 1 < len) {
+        out += next!;
+        i += 2;
+        continue;
       }
+      if (ch === '"') {
+        inString = false;
+      }
+      i += 1;
+      continue;
     }
-    // 兜底剥离所有围栏标记
-    cleaned = cleaned.replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '').trim();
+
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && input[i] !== '\n' && input[i] !== '\r') {
+        i += 1;
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < len && !(input[i] === '*' && input[i + 1] === '/')) {
+        i += 1;
+      }
+      if (i < len) {
+        i += 2;
+      }
+      continue;
+    }
+
+    out += ch;
+    i += 1;
   }
 
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
+  return out;
+}
+
+/**
+ * 在不破坏双引号字符串内容的前提下，剥离对象/数组末尾多余的尾随逗号（例如 `, }` 或 `, ]`）。
+ */
+function stripTrailingCommasOutsideStrings(input: string): string {
+  let out = '';
+  let inString = false;
+  let i = 0;
+  const len = input.length;
+
+  while (i < len) {
+    const ch = input[i]!;
+
+    if (inString) {
+      out += ch;
+      if (ch === '\\' && i + 1 < len) {
+        out += input[i + 1]!;
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < len && /\s/.test(input[j]!)) {
+        j += 1;
+      }
+      if (j < len && (input[j] === '}' || input[j] === ']')) {
+        i += 1;
+        continue;
+      }
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
+interface ExtractedJsonCandidate {
+  slice: string;
+  isExplicitJsonFence: boolean;
+  isCodeFence: boolean;
+  beforeText: string;
+  afterText: string;
+}
+
+function extractJsonCandidate(rawText: string): ExtractedJsonCandidate | null {
+  const cleaned = rawText.replace(/^\uFEFF/, '').trim();
+  if (!cleaned) return null;
+
+  // 1) 优先扫描所有完整的代码围栏块：json / jsonc / 无语言标记优先于 js / javascript
+  const fencedMatches = [...cleaned.matchAll(/```([a-zA-Z0-9_-]*)\s*([\s\S]*?)```/g)];
+  if (fencedMatches.length > 0) {
+    const explicitBlocks: Array<RegExpMatchArray> = [];
+    const untaggedBlocks: Array<RegExpMatchArray> = [];
+    const codeBlocks: Array<RegExpMatchArray> = [];
+
+    for (const match of fencedMatches) {
+      const lang = (match[1] ?? '').trim().toLowerCase();
+      if (lang === 'json' || lang === 'jsonc') {
+        explicitBlocks.push(match);
+      } else if (!lang) {
+        untaggedBlocks.push(match);
+      } else if (lang === 'javascript' || lang === 'js') {
+        codeBlocks.push(match);
+      }
+    }
+
+    const orderedGroups: Array<{
+      list: Array<RegExpMatchArray>;
+      isExplicitJsonFence: boolean;
+      isCodeFence: boolean;
+    }> = [
+      { list: explicitBlocks, isExplicitJsonFence: true, isCodeFence: false },
+      { list: untaggedBlocks, isExplicitJsonFence: false, isCodeFence: false },
+      { list: codeBlocks, isExplicitJsonFence: false, isCodeFence: true },
+    ];
+
+    for (const group of orderedGroups) {
+      for (let i = group.list.length - 1; i >= 0; i -= 1) {
+        const match = group.list[i]!;
+        const inner = match[2] ?? '';
+        const inspectInner = group.isCodeFence ? inner : stripJsonComments(inner);
+        const firstBrace = inspectInner.indexOf('{');
+        const lastBrace = inspectInner.lastIndexOf('}');
+        const matchIndex = match.index ?? 0;
+        const matchEnd = matchIndex + match[0].length;
+
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          return {
+            slice: inspectInner.slice(firstBrace, lastBrace + 1),
+            isExplicitJsonFence: group.isExplicitJsonFence,
+            isCodeFence: group.isCodeFence,
+            beforeText: `${cleaned.slice(0, matchIndex)}\n${inspectInner.slice(0, firstBrace)}`,
+            afterText: `${inspectInner.slice(lastBrace + 1)}\n${cleaned.slice(matchEnd)}`,
+          };
+        }
+
+        // 显式 ```json / ```jsonc 块即便花括号不完整，也保留候选供抢救或报错
+        if (group.isExplicitJsonFence && inner.trim().length > 0) {
+          return {
+            slice: inner.trim(),
+            isExplicitJsonFence: true,
+            isCodeFence: false,
+            beforeText: cleaned.slice(0, matchIndex),
+            afterText: cleaned.slice(matchEnd),
+          };
+        }
+      }
+    }
+  }
+
+  // 2) 检测未闭合的显式 ```json / ```jsonc 围栏（例如 AI 输出中途被截断）
+  const unclosedJsonFence = cleaned.match(/```(json|jsonc)\s*([\s\S]+)$/i);
+  if (unclosedJsonFence && unclosedJsonFence.index !== undefined) {
+    const inner = (unclosedJsonFence[2] ?? '').trim();
+    if (inner.length > 0) {
+      return {
+        slice: inner,
+        isExplicitJsonFence: true,
+        isCodeFence: false,
+        beforeText: cleaned.slice(0, unclosedJsonFence.index),
+        afterText: '',
+      };
+    }
+  }
+
+  // 3) 若存在非 JSON 语言代码围栏（如 ```ts / ```python），不要穿透其内部抓散落 `{...}` 当裸 JSON 覆盖检查
+  const withoutFenceMarkers = cleaned
+    .replace(/```[a-zA-Z0-9_-]*\s*/g, '')
+    .replace(/```/g, '')
+    .trim();
+
+  const firstBrace = withoutFenceMarkers.indexOf('{');
+  const lastBrace = withoutFenceMarkers.lastIndexOf('}');
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
     return null;
   }
 
-  return cleaned.slice(firstBrace, lastBrace + 1);
+  return {
+    slice: withoutFenceMarkers.slice(firstBrace, lastBrace + 1),
+    isExplicitJsonFence: false,
+    isCodeFence: false,
+    beforeText: withoutFenceMarkers.slice(0, firstBrace),
+    afterText: withoutFenceMarkers.slice(lastBrace + 1),
+  };
 }
 
 /**
- * 解析可能带有轻微尾随逗号等 LLM 常见瑕疵的 JSON 字符串。
+ * 自动剥离 Markdown 代码围栏与前后解释文字，优先提取最后一个包含 JSON 对象的围栏块，
+ * 兜底切片第一个 `{` 到最后一个 `}` 之间的 JSON 片段。
+ */
+export function extractJsonObjectSlice(rawText: string): string | null {
+  const candidate = extractJsonCandidate(rawText);
+  if (!candidate) return null;
+  const firstBrace = candidate.slice.indexOf('{');
+  const lastBrace = candidate.slice.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    return null;
+  }
+  return candidate.slice.slice(firstBrace, lastBrace + 1);
+}
+
+/**
+ * 解析可能带有 JSONC 注释（`//`、`/* ... *\/`）或轻微尾随逗号等 LLM 常见瑕疵的 JSON 字符串。
  */
 function parseJsonLenient(jsonSlice: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
     return { ok: true, value: JSON.parse(jsonSlice) };
   } catch (firstErr) {
-    // 二次兜底：清理对象/数组末尾多余的尾随逗号（例如 `, }` 或 `, ]`）以及零宽字符
-    const sanitized = jsonSlice
-      .replace(/[\u200B-\u200D\uFEFF]/g, '')
-      .replace(/,\s*([}\]])/g, '$1');
+    // 二次兜底：清理零宽字符、安全剥离字符串外的 JSONC 注释与尾随逗号
+    const withoutZeroWidth = jsonSlice.replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const withoutComments = stripJsonComments(withoutZeroWidth);
+    const sanitized = stripTrailingCommasOutsideStrings(withoutComments).trim();
     try {
       return { ok: true, value: JSON.parse(sanitized) };
     } catch {
@@ -471,8 +675,44 @@ const DEFAULT_SMART_ACTION_BY_PILLAR: Record<Pillar, string> = {
   thinking: '下次遇到类似决策或信息噪音时，先用本卡核心结论做一次快速检验。',
 };
 
-const PREAMBLE_LINE_RE =
-  /^(?:好的|没问题|当然|太棒了|很好|明白|收到|下面|以下|这里|为你整理|帮我|这是|总结如下|复盘如下|sure|certainly|great|awesome|of course|here(?:'s| is| are))\b/i;
+// 已知 CompoundOS 结账字段（用于区分真正结账 JSON 与普通笔记里内嵌的 {"title":"demo"} 代码示例）
+const KNOWN_COMPOUNDOS_CHECKOUT_KEYS = [
+  'pillar',
+  'takeaways',
+  'loot_summary',
+  'review_question',
+  'action_scenario',
+  'cards',
+  'topic',
+  'source_type',
+  'duration_minutes',
+  'full_notes',
+] as const;
+
+// 中文寒暄/开场白模式（不使用 ASCII \b，避免在 CJK 字符边界失效）
+const ZH_PREAMBLE_LINE_RE =
+  /^(?:(?:好的|没问题|当然(?:可以)?|太棒了|很好|明白|收到)(?:[，,。.！!、\s]|$)|(?:下面|以下|这里)(?:是|为|给|整理|总结|复盘|列出)?|(?:已)?(?:为你|给你)(?:整理|总结|提炼|生成|准备)|(?:帮你|帮我)(?:整理|总结|提炼)|(?:总结|复盘|整理|要点|笔记|JSON)如下|这是(?:今天|今日|本次|本轮|此次|为你|给你|帮你|整理|复盘|总结|结账|一份|你的))/i;
+
+// 英文寒暄/开场白模式（保留 \b 边界）
+const EN_PREAMBLE_LINE_RE =
+  /^(?:sure|certainly|great|awesome|of course|absolutely|no problem|ok|okay|here(?:'s| is| are)|below(?:\s+is|\s+are)?)\b/i;
+
+// 简短 AI 结束语（用于计算 JSON 覆盖率与判断围栏外是否有实质正文）
+const CLOSING_COURTESY_LINE_RE =
+  /^(?:(?:希望|如有|如果(?:有|需要)|请查收|祝|以上(?:就是|为)|欢迎继续)|(?:hope|feel free|let me know|please let me know)\b)/i;
+
+function isPreambleLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (trimmed.length > 80 && !/[：:]$/.test(trimmed)) return false;
+  return ZH_PREAMBLE_LINE_RE.test(trimmed) || EN_PREAMBLE_LINE_RE.test(trimmed);
+}
+
+function isCourtesyClosingLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 80) return false;
+  return CLOSING_COURTESY_LINE_RE.test(trimmed);
+}
 
 const ACTION_LABEL_RE =
   /^(?:行动建议|迁移场景|行动迁移(?:场景)?|应用场景|下一步(?:行动)?|实践建议|action(?:\s*scenario)?|next\s*step)\s*[:：]\s*(.+)$/i;
@@ -492,14 +732,68 @@ const HASHTAG_TOKEN_RE =
 
 const HEX_COLOR_TAG_RE = /^[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 
+const UNORDERED_BULLET_PREFIX_RE = /^\s*(?:[-*•·+▪▸])\s+/;
+const ORDERED_BULLET_PREFIX_RE =
+  /^\s*(?:(?:\d{1,2}|[一二三四五六七八九十]+)、\s*|(?:\d{1,2}[.)]|[一二三四五六七八九十]+\.)\s+)/;
+
+const MATCHED_WRAPPER_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['"', '"'],
+  ["'", "'"],
+  ['“', '”'],
+  ['‘', '’'],
+  ['「', '」'],
+  ['『', '』'],
+  ['《', '》'],
+];
+
+function unwrapMatchedOuterPairs(text: string): string {
+  let current = text.trim();
+  let changed = true;
+
+  while (changed && current.length >= 2) {
+    changed = false;
+    for (const [open, close] of MATCHED_WRAPPER_PAIRS) {
+      if (current.startsWith(open) && current.endsWith(close)) {
+        const inner = current.slice(open.length, current.length - close.length);
+        if (open === close) {
+          if (!inner.includes(open)) {
+            current = inner.trim();
+            changed = true;
+            break;
+          }
+        } else {
+          // 仅当成对符号完整包裹整段文本（未在中途提前闭合，如 "《A》与《B》"）时才剥离
+          let depth = 0;
+          let closesEarly = false;
+          for (let i = 0; i < current.length - 1; i += 1) {
+            if (current[i] === open) depth += 1;
+            else if (current[i] === close) depth -= 1;
+            if (depth === 0) {
+              closesEarly = true;
+              break;
+            }
+          }
+          if (!closesEarly && depth === 1) {
+            current = inner.trim();
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return current;
+}
+
 function stripInlineMarkdown(text: string): string {
   return text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/^#{1,6}\s+/, '')
     .replace(/^>+\s*/, '')
-    .replace(/^\s*(?:[-*•·+▪▸])\s+/, '')
-    .replace(/^\s*(?:\d{1,2}[.)、]|[一二三四五六七八九十]+[、.])\s+/, '')
+    .replace(UNORDERED_BULLET_PREFIX_RE, '')
+    .replace(ORDERED_BULLET_PREFIX_RE, '')
     .replace(/(\*\*|__|~~)(.*?)\1/g, '$2')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\s+/g, ' ')
@@ -508,18 +802,22 @@ function stripInlineMarkdown(text: string): string {
 
 function stripEdgeHashtags(text: string): string {
   const withoutLeading = text.replace(
-    /^(?:#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}\s+)+/g,
+    /^(?:#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{0,23}\s+)+/g,
     '',
   );
   return withoutLeading
-    .replace(/(?:\s+#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23})+\s*$/g, '')
-    .replace(/^#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}\s*$/g, '')
+    .replace(/(?:\s+#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{0,23})+\s*$/g, '')
+    .replace(/^#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{0,23}\s*$/g, '')
     .trim();
 }
 
 function cleanSentenceFragment(text: string): string {
-  return stripEdgeHashtags(stripInlineMarkdown(text))
-    .replace(/^["'“”‘’「」『』《》:：\-—–\s]+/, '')
+  const base = stripEdgeHashtags(stripInlineMarkdown(text))
+    .replace(/^[:：\-—–\s]+/, '')
+    .replace(/[:：,，;；\s]+$/, '')
+    .trim();
+  return unwrapMatchedOuterPairs(base)
+    .replace(/^[:：\-—–\s]+/, '')
     .replace(/[:：,，;；\s]+$/, '')
     .trim();
 }
@@ -528,15 +826,16 @@ function isPureSyntaxOrDividerLine(line: string): boolean {
   const t = line.trim();
   if (!t) return true;
   if (/^```/.test(t)) return true;
-  if (/^[-*_—=]{3,}$/.test(t)) return true;
+  if (/^[-*_—=~·•\s]{3,}$/.test(t)) return true;
   if (/^[{}\[\],`"'\\]+$/.test(t)) return true;
+  if (!/[\u4e00-\u9fa5a-zA-Z0-9]/.test(t)) return true;
   return false;
 }
 
 function isHashtagOnlyLine(line: string): boolean {
   const stripped = line
     .trim()
-    .replace(/#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{1,23}/g, '')
+    .replace(/#[\u4e00-\u9fa5a-zA-Z][\u4e00-\u9fa5a-zA-Z0-9_-]{0,23}/g, '')
     .replace(/[,，;；/|\s]+/g, '');
   return stripped.length === 0;
 }
@@ -552,38 +851,252 @@ function extractHashtags(text: string): string[] {
   return dedupeStrings(found).slice(0, 5);
 }
 
+const CN_HALF_HOUR_NUMERALS: Record<string, number> = {
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
 function extractDurationFromPlainText(text: string): number | undefined {
-  const minuteMatch = text.match(
-    /(?:^|[\s·,，(（:：])(?:耗时|时长|专注|学习|训练|用时|坚持|约|共)?\s*(\d{1,3})\s*(?:分钟|mins?)(?![a-zA-Z\u4e00-\u9fa5])/i,
+  // 1) "1个半小时" / "一个半小时" / "2个半小时"
+  const halfAfterHour = text.match(
+    /(?:^|[^\d.])(\d(?:\.\d)?|[一二两三四五六七八九])\s*个半\s*小时/,
   );
-  if (minuteMatch) {
+  if (halfAfterHour) {
+    const rawNum = halfAfterHour[1] ?? '';
+    const base =
+      rawNum in CN_HALF_HOUR_NUMERALS
+        ? CN_HALF_HOUR_NUMERALS[rawNum]!
+        : Number(rawNum);
+    const mins = Math.round((base + 0.5) * 60);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return mins;
+    }
+  }
+
+  // 2) "1小时30分钟" / "1小时30分"
+  const hourAndMin = text.match(
+    /(?:^|[^\d.])(\d(?:\.\d)?)\s*个?小时\s*(\d{1,2})\s*分钟?/,
+  );
+  if (hourAndMin) {
+    const mins = Math.round(Number(hourAndMin[1]) * 60 + Number(hourAndMin[2]));
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return mins;
+    }
+  }
+
+  // 3) "半小时" / "半个小时"
+  if (/半个?小时/.test(text)) {
+    return 30;
+  }
+
+  // 4) 中文/英文分钟（支持 "今天学习30分钟英语"、"专注45分钟代码"、"45min"、"30 mins"）
+  for (const minuteMatch of text.matchAll(
+    /(?:^|[^\d.])(\d{1,3})\s*(?:分钟|minutes?|mins?)(?![a-zA-Z])/gi,
+  )) {
     const mins = Number(minuteMatch[1]);
     if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
       return Math.round(mins);
     }
   }
 
-  const compactMinMatch = text.match(
-    /(?:耗时|时长|专注|学习|训练|用时|坚持|·)\s*(\d{1,3})\s*m(?![a-zA-Z\u4e00-\u9fa5])/i,
-  );
-  if (compactMinMatch) {
-    const mins = Number(compactMinMatch[1]);
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
-      return Math.round(mins);
-    }
-  }
-
-  const hourMatch = text.match(
-    /(?:耗时|时长|专注|学习|训练|用时|坚持|约|共)\s*(\d(?:\.\d)?)\s*(?:小时|hours?|hrs?|h)(?![a-zA-Z\u4e00-\u9fa5])/i,
-  );
-  if (hourMatch) {
+  // 5) 中文/英文小时（支持 "1.5h"、"2h"、"1.5 hours"、"2 hrs"、"1.5小时"、"2个小时"）
+  for (const hourMatch of text.matchAll(
+    /(?:^|[^\d.a-zA-Z])(\d{1,2}(?:\.\d{1,2})?)\s*(?:个小时|小时|hours?|hrs?|h)(?![a-zA-Z])/gi,
+  )) {
     const mins = Math.round(Number(hourMatch[1]) * 60);
     if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
       return mins;
     }
   }
 
+  // 6) 独立紧凑英文分钟简写（支持 "30m"、"45 m"、"· 20m"，排除 "100ms" / "1.5m" / "16mb"）
+  for (const compactMinMatch of text.matchAll(
+    /(?:^|[^\d.a-zA-Z])(\d{1,3})\s*m(?![a-zA-Z])/gi,
+  )) {
+    const mins = Number(compactMinMatch[1]);
+    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) {
+      return Math.round(mins);
+    }
+  }
+
   return undefined;
+}
+
+function getSubstantiveSurroundingLines(beforeText: string, afterText: string): string[] {
+  const filterPart = (raw: string, stripClosing: boolean): string[] =>
+    raw
+      .replace(/```[a-zA-Z0-9_-]*/g, '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => {
+        if (isPureSyntaxOrDividerLine(l)) return false;
+        if (isHashtagOnlyLine(l)) return false;
+        if (isPreambleLine(l)) return false;
+        if (stripClosing && isCourtesyClosingLine(l)) return false;
+        return true;
+      });
+
+  return [...filterPart(beforeText, false), ...filterPart(afterText, true)];
+}
+
+/**
+ * 判断候选 JSON 对象是否应进入严格 `mode: 'json'`，防止普通笔记里嵌了一段
+ * `{"title":"My App"}` 或 `const cfg = {"title":"demo"}` 就劫持整篇笔记。
+ */
+function shouldAcceptSmartJsonMode(
+  candidate: ExtractedJsonCandidate,
+  parsedObject: Record<string, unknown>,
+): boolean {
+  // (b) 包含至少 2 个已知 CompoundOS 结账字段，可直接确认是结账 JSON
+  let knownKeyCount = 0;
+  for (const key of KNOWN_COMPOUNDOS_CHECKOUT_KEYS) {
+    if (
+      Object.prototype.hasOwnProperty.call(parsedObject, key) &&
+      parsedObject[key] !== undefined
+    ) {
+      knownKeyCount += 1;
+    }
+  }
+  if (knownKeyCount >= 2) {
+    return true;
+  }
+
+  // (a) 否则要求提取出的 JSON 覆盖绝大部分非空白输入（剔除围栏与简短寒暄前后语），
+  //     且不是 JS/TS 赋值表达式（如 `const cfg = {"title":"demo"}`）
+  if (candidate.isCodeFence) {
+    return false;
+  }
+
+  const trimmedBefore = candidate.beforeText.trimEnd();
+  if (/(?:=|=>|\(|\[|\b(?:const|let|var|return|export\s+default))\s*$/i.test(trimmedBefore)) {
+    return false;
+  }
+
+  const residualLines = getSubstantiveSurroundingLines(
+    candidate.beforeText,
+    candidate.afterText,
+  );
+  const residualNonWs = residualLines.join('').replace(/\s+/g, '').length;
+  if (residualNonWs === 0) {
+    return true;
+  }
+
+  const jsonNonWs = candidate.slice.replace(/\s+/g, '').length;
+  return residualNonWs <= 24 && jsonNonWs / (jsonNonWs + residualNonWs) >= 0.85;
+}
+
+function unescapeJsonFragment(raw: string): string {
+  return raw
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '')
+    .replace(/\\t/g, ' ')
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, '\\')
+    .trim();
+}
+
+/**
+ * 当显式 ```json / ```jsonc 围栏块语法损坏且外部仅有寒暄开场白时，
+ * 尝试按键值抢救核心字段，避免把围栏丢弃后错把「好的，以下是 JSON：」当成卡片标题。
+ */
+function rescueBrokenJsonBlock(
+  brokenJson: string,
+  fullOriginalText: string,
+  defaultPillar: Pillar,
+): ParseSmartCheckoutResult | null {
+  const cleanJson = stripJsonComments(brokenJson);
+
+  const matchStringField = (key: string): string | null => {
+    const re = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)+)"`, 'i');
+    const m = cleanJson.match(re);
+    if (!m?.[1]) return null;
+    const val = unescapeJsonFragment(m[1]);
+    return val.length > 0 ? val : null;
+  };
+
+  const matchStringArrayField = (key: string): string[] => {
+    const re = new RegExp(`"${key}"\\s*:\\s*\\[([\\s\\S]*?)(?:\\]|$)`, 'i');
+    const m = cleanJson.match(re);
+    if (!m?.[1]) return [];
+    const items: string[] = [];
+    for (const itemMatch of m[1].matchAll(/"((?:[^"\\]|\\.)+)"/g)) {
+      const val = unescapeJsonFragment(itemMatch[1] ?? '');
+      if (val.length >= 2) {
+        items.push(val);
+      }
+    }
+    return dedupeStrings(items);
+  };
+
+  const rawTitle = matchStringField('title') ?? matchStringField('topic');
+  const rawSummary = matchStringField('loot_summary');
+  const rawPillar = matchStringField('pillar');
+  const rawAction = matchStringField('action_scenario');
+  const rawQuestion = matchStringField('review_question');
+  const takeaways = matchStringArrayField('takeaways').slice(0, 5);
+  const rawTags = matchStringArrayField('tags').slice(0, 6);
+
+  const durMatch = cleanJson.match(/"duration_minutes"\s*:\s*(\d{1,3})/i);
+  let extractedDurationMinutes: number | undefined;
+  if (durMatch?.[1]) {
+    const parsedDur = Number(durMatch[1]);
+    if (Number.isFinite(parsedDur) && parsedDur >= 1 && parsedDur <= 600) {
+      extractedDurationMinutes = Math.round(parsedDur);
+    }
+  }
+
+  if (!rawTitle && !rawSummary && takeaways.length === 0) {
+    return null;
+  }
+
+  const pillar = normalizePillar(rawPillar, defaultPillar);
+  const title = truncateText(
+    cleanSentenceFragment(rawTitle || rawSummary || takeaways[0] || '') || '未命名复盘卡片',
+    40,
+  );
+  const resolvedTakeaways =
+    takeaways.length > 0
+      ? takeaways.map((t) => truncateText(t, 160))
+      : [truncateText(rawSummary || title, 120)];
+  const loot_summary = truncateText(rawSummary || resolvedTakeaways[0] || title, 80);
+  const action_scenario = rawAction || DEFAULT_SMART_ACTION_BY_PILLAR[pillar];
+  const review_question =
+    rawQuestion || `不看笔记，用自己的话复述「${title}」最核心的要点与适用边界？`;
+  const tags =
+    rawTags.length > 0 ? rawTags : [...DEFAULT_SMART_TAGS_BY_PILLAR[pillar]];
+
+  const candidate: CheckoutPayload = {
+    title,
+    pillar,
+    takeaways: resolvedTakeaways,
+    action_scenario,
+    review_question,
+    loot_summary,
+    tags,
+    source_type: defaultSourceTypeForPillar(pillar),
+    full_notes: fullOriginalText,
+  };
+
+  const finalCheck = checkoutPayloadSchema.safeParse(candidate);
+  if (!finalCheck.success) {
+    return null;
+  }
+
+  return {
+    ok: true,
+    mode: 'smart_text',
+    data: finalCheck.data,
+    warnings: ['检测到不完整的 JSON 代码块，已自动抢救提取关键字段，原文已完整保留'],
+    extractedDurationMinutes,
+  };
 }
 
 function extractFirstSentence(text: string): string {
@@ -626,13 +1139,50 @@ export function parseSmartCheckoutText(
     };
   }
 
-  // 1) 优先尝试严格 JSON 解析（100% 兼容现有 Gemini JSON 契约）
-  const strictResult = parseCheckoutText(trimmed, options);
-  if (strictResult.ok) {
-    return {
-      ...strictResult,
-      mode: 'json',
-    };
+  // 1) 优先尝试严格 JSON 解析（防普通笔记里嵌的 `{"title":"demo"}` 片段劫持，同时支持 jsonc 注释与破损围栏抢救）
+  const jsonCandidate = extractJsonCandidate(trimmed);
+  if (jsonCandidate) {
+    const parsedJson = parseJsonLenient(jsonCandidate.slice);
+    if (
+      parsedJson.ok &&
+      parsedJson.value &&
+      typeof parsedJson.value === 'object' &&
+      !Array.isArray(parsedJson.value)
+    ) {
+      const parsedObj = parsedJson.value as Record<string, unknown>;
+      if (shouldAcceptSmartJsonMode(jsonCandidate, parsedObj)) {
+        const normalized = normalizeCheckoutPayload(parsedObj, options);
+        if (normalized.ok) {
+          return {
+            ...normalized,
+            mode: 'json',
+          };
+        }
+      }
+    } else if (jsonCandidate.isExplicitJsonFence) {
+      // 显式 ```json / ```jsonc 围栏解析失败，且围栏外只有简短寒暄语：绝不丢弃围栏变成寒暄卡片
+      const surroundingSubstantive = getSubstantiveSurroundingLines(
+        jsonCandidate.beforeText,
+        jsonCandidate.afterText,
+      );
+      const surroundingChars = surroundingSubstantive.join('').replace(/\s+/g, '').length;
+      if (surroundingChars < 4) {
+        const rescued = rescueBrokenJsonBlock(
+          jsonCandidate.slice,
+          trimmed,
+          options?.defaultPillar ?? 'thinking',
+        );
+        if (rescued) {
+          return rescued;
+        }
+        return {
+          ok: false,
+          error: !parsedJson.ok
+            ? parsedJson.error
+            : 'JSON 代码块格式不完整，请检查引号、逗号或花括号后重试。',
+        };
+      }
+    }
   }
 
   // 2) 非 JSON 文本：长度至少 4 个字符即进入自由文本智能拆解
@@ -645,12 +1195,24 @@ export function parseSmartCheckoutText(
 
   const normalizedNewlines = trimmed.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-  // 剥离代码围栏块用于提取正文结构（若全文都是代码块则退回原文本）
+  // 剥离代码围栏块用于提取正文结构（若围栏外没有实质正文，仅剩寒暄/空白，则退回原文本）
   const proseWithoutCodeBlocks = normalizedNewlines
     .replace(/```[\s\S]*?```/g, '\n')
     .trim();
+  const substantiveOutsideFences = proseWithoutCodeBlocks
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        !isPureSyntaxOrDividerLine(l) &&
+        !isHashtagOnlyLine(l) &&
+        !isPreambleLine(l) &&
+        !isCourtesyClosingLine(l),
+    );
   const analysisSource =
-    proseWithoutCodeBlocks.length >= 4 ? proseWithoutCodeBlocks : normalizedNewlines;
+    substantiveOutsideFences.join('').length >= 4
+      ? proseWithoutCodeBlocks
+      : normalizedNewlines;
 
   const rawLines = analysisSource
     .split('\n')
@@ -731,10 +1293,10 @@ export function parseSmartCheckoutText(
       continue;
     }
 
-    // 显式无序/有序列表项
+    // 显式无序/有序列表项（支持中文 "1、..." / "一、..." 无需空格）
     const isBulletLine =
-      /^(?:[-*•·+▪▸])\s+/.test(line) ||
-      /^(?:\d{1,2}[.)、]|[一二三四五六七八九十]+[、.])\s+/.test(line);
+      UNORDERED_BULLET_PREFIX_RE.test(line) ||
+      ORDERED_BULLET_PREFIX_RE.test(line);
 
     const cleanedContent = cleanSentenceFragment(line);
     if (cleanedContent.length < 2) continue;
@@ -746,10 +1308,27 @@ export function parseSmartCheckoutText(
     }
   }
 
+  // 拦截纯分隔符（---- / === / ***）或纯标签（#react #nextjs）等无实质正文输入
+  if (
+    !explicitTitle &&
+    !explicitSummary &&
+    !firstHeading &&
+    bulletCandidates.length === 0 &&
+    proseCandidates.length === 0
+  ) {
+    return {
+      ok: false,
+      error: '未检测到有效正文内容（请勿仅输入分隔符或 #标签），补充一句核心收获即可自动拆解。',
+    };
+  }
+
   // 选择最优标题：显式标题 > 首个 Markdown 标题 > 首个非寒暄实质行 > 兜底首句
   const substantiveProse = proseCandidates.filter(
     (line) =>
-      !(PREAMBLE_LINE_RE.test(line) && (firstHeading || bulletCandidates.length > 0 || proseCandidates.length > 1)),
+      !(
+        isPreambleLine(line) &&
+        (firstHeading || bulletCandidates.length > 0 || proseCandidates.length > 1)
+      ),
   );
 
   const rawTitleSource =
@@ -758,10 +1337,17 @@ export function parseSmartCheckoutText(
     substantiveProse[0] ||
     bulletCandidates[0] ||
     proseCandidates[0] ||
+    explicitSummary ||
     cleanSentenceFragment(trimmed);
 
   const titleSentence = extractFirstSentence(rawTitleSource) || rawTitleSource;
-  const title = truncateText(titleSentence.trim() || '自由笔记复利卡片', 40);
+  if (!titleSentence.trim()) {
+    return {
+      ok: false,
+      error: '未检测到有效标题或正文，请补充一句核心收获后重试。',
+    };
+  }
+  const title = truncateText(titleSentence.trim(), 40);
 
   // 提取 1~5 条核心结论：优先列表项，否则拆解正文句子
   let takeaways: string[] = [];
@@ -796,7 +1382,7 @@ export function parseSmartCheckoutText(
         line.length >= 6 &&
         line.length <= 120 &&
         /[?？]$/.test(line) &&
-        !PREAMBLE_LINE_RE.test(line),
+        !isPreambleLine(line),
     );
     if (questionLine) {
       explicitQuestion = questionLine;
@@ -823,6 +1409,12 @@ export function parseSmartCheckoutText(
     `不看笔记，用自己的话复述「${title}」最核心的要点与适用边界？`;
 
   const extractedDurationMinutes = extractDurationFromPlainText(normalizedNewlines);
+  const bookTitleMatch = normalizedNewlines.match(/《([^《》\n]{1,40})》/);
+  const extractedSourceName = bookTitleMatch?.[1]?.trim() || undefined;
+  const chapterMatch = normalizedNewlines.match(
+    /(第\s*[0-9一二三四五六七八九十百两]+\s*[章回节讲课篇]|ch(?:apter)?\.?\s*\d+)/i,
+  );
+  const extractedChapter = chapterMatch?.[1]?.replace(/\s+/g, '') || undefined;
 
   const candidate: CheckoutPayload = {
     title,
@@ -851,6 +1443,8 @@ export function parseSmartCheckoutText(
     data: finalCheck.data,
     warnings: ['已由自由文本自动拆解为结构化卡片，原文已完整保留至笔记'],
     extractedDurationMinutes,
+    extractedSourceName,
+    extractedChapter,
   };
 }
 

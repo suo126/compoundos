@@ -19,7 +19,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import { buildReadingInboxPrompt } from '@/lib/prompts';
+import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import type {
   ApiErrorResponse,
   BookItem,
@@ -283,6 +285,10 @@ export function InsightInbox({
         return;
       }
 
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        API_CACHE_KEYS.dashboard,
+      ]);
       setContent('');
       onItemCreated(data);
       onToast('已存入闪记箱，可继续看书！', data.xp_earned ?? INBOX_CAPTURE_XP);
@@ -353,9 +359,20 @@ export function InsightInbox({
         return;
       }
 
-      // 2) 自动将对应闪记条目标记为已归档
+      if (checkoutData.sync_status) {
+        savePersistedSyncStatus(checkoutData.sync_status);
+      }
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.reviews,
+      ]);
+
+      // 2) 自动将对应闪记条目标记为已归档，严格检查响应与 401，避免静默失败导致刷新后重复升格
+      let archiveSucceeded = false;
+      let archiveErrorMsg: string | null = null;
       try {
-        await fetch('/api/reading/inbox', {
+        const archiveRes = await fetch('/api/reading/inbox', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -363,25 +380,58 @@ export function InsightInbox({
             processed: true,
           }),
         });
+
+        if (archiveRes.status === 401) {
+          onToast(
+            '思维模型已入库，但会话已失效导致闪记归档未完成，请重新解锁后手动归档（勿重复升格）',
+            checkoutData.xp_earned,
+          );
+          onUnauthorized();
+          return;
+        }
+
+        const archiveData = (await archiveRes.json().catch(() => null)) as
+          | PatchReadingInboxResponse
+          | ApiErrorResponse
+          | null;
+
+        if (archiveRes.ok && archiveData && archiveData.ok) {
+          archiveSucceeded = true;
+        } else {
+          archiveErrorMsg =
+            archiveData && !archiveData.ok && archiveData.error
+              ? archiveData.error
+              : `HTTP ${archiveRes.status}`;
+        }
       } catch {
-        // 主模型已入库，归档偶发网络抖动不阻断结果刷新
+        archiveErrorMsg = '网络异常';
       }
 
-      const promotedSet = new Set(targetIds);
-      setSelectedIds((prev) => prev.filter((id) => !promotedSet.has(id)));
+      if (archiveSucceeded) {
+        const promotedSet = new Set(targetIds);
+        setSelectedIds((prev) => prev.filter((id) => !promotedSet.has(id)));
 
-      if (onInboxPromoted) {
-        await Promise.resolve(onInboxPromoted(targetIds, checkoutData));
+        if (onInboxPromoted) {
+          await Promise.resolve(onInboxPromoted(targetIds, checkoutData));
+        } else {
+          onItemsArchived(targetIds);
+        }
+
+        onToast(
+          targetIds.length === 1
+            ? '已直接升格为永久思维模型并收录至陈列墙！'
+            : `已将 ${targetIds.length} 条闪记合并升格为思维模型！`,
+          checkoutData.xp_earned,
+        );
       } else {
-        onItemsArchived(targetIds);
+        if (onInboxPromoted) {
+          await Promise.resolve(onInboxPromoted([], checkoutData));
+        }
+        onToast(
+          `思维模型已入库，但原闪记自动归档失败（${archiveErrorMsg ?? '请重试'}），请勿重复升格，勾选后点「已结账归档」即可`,
+          checkoutData.xp_earned,
+        );
       }
-
-      onToast(
-        targetIds.length === 1
-          ? '已直接升格为永久思维模型并收录至陈列墙！'
-          : `已将 ${targetIds.length} 条闪记合并升格为思维模型！`,
-        checkoutData.xp_earned,
-      );
     } catch {
       onToast('网络异常，升格思维模型未完成');
     } finally {
@@ -423,6 +473,7 @@ export function InsightInbox({
       }
 
       const archivedSnapshot = [...activeSelectedIds];
+      invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       setSelectedIds([]);
       onItemsArchived(archivedSnapshot);
       onToast(`已结账归档 ${data.updated_count || archivedSnapshot.length} 条闪记`);
@@ -459,6 +510,7 @@ export function InsightInbox({
         return;
       }
 
+      invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       setSelectedIds((prev) => prev.filter((x) => x !== id));
       onItemDeleted(id);
       onToast('已删除该条闪记');

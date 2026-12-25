@@ -154,7 +154,7 @@ function loadPersistedRest(fallbackPresetSeconds = 90): PersistedRestState {
         : presetSeconds * 1000;
 
     return {
-      status,
+      status: status === 'running' ? 'idle' : status,
       presetSeconds,
       totalSeconds,
       endTimestamp: null,
@@ -416,14 +416,17 @@ export const RestTimerCard = memo(function RestTimerCard({
     };
   }, [hydrated, state.status, state.endTimestamp]);
 
-  // Background Web Push sync: schedule on run/resume/adjust, cancel on pause/reset.
-  const prevRestPushStatusRef = useRef<RestStatus>('idle');
+  // Background Web Push sync: schedule on run/resume/adjust, cancel ONLY when previously scheduled.
+  const hasScheduledPushRef = useRef(false);
   useEffect(() => {
     if (!hydrated) return;
-    const prevStatus = prevRestPushStatusRef.current;
-    prevRestPushStatusRef.current = state.status;
 
-    if (state.status === 'running' && state.endTimestamp) {
+    if (
+      state.status === 'running' &&
+      state.endTimestamp &&
+      state.endTimestamp > Date.now() + 500
+    ) {
+      hasScheduledPushRef.current = true;
       void scheduleTimerPush({
         ...buildRestPushNotification(state.totalSeconds, recommendedExerciseName),
         endAt: state.endTimestamp,
@@ -431,11 +434,8 @@ export const RestTimerCard = memo(function RestTimerCard({
       return;
     }
 
-    if (
-      prevStatus === 'running' ||
-      state.status === 'paused' ||
-      state.status === 'done'
-    ) {
+    if (hasScheduledPushRef.current) {
+      hasScheduledPushRef.current = false;
       void cancelTimerPush(PUSH_TAG_FITNESS_REST);
     }
   }, [
@@ -445,6 +445,26 @@ export const RestTimerCard = memo(function RestTimerCard({
     state.totalSeconds,
     recommendedExerciseName,
   ]);
+
+  // Listen for Settings "重置计时缓存" event to immediately reset mounted card & cancel pending rest push.
+  useEffect(() => {
+    const handleResetTimersEvent = () => {
+      lastSyncedRecRef.current = null;
+      const fresh = buildDefaultRestState(defaultRestSecondsRef.current);
+      stateRef.current = fresh;
+      setState(fresh);
+      hasScheduledPushRef.current = false;
+      void cancelTimerPush(PUSH_TAG_FITNESS_REST);
+    };
+
+    window.addEventListener('compoundos:reset-timers', handleResetTimersEvent);
+    return () => {
+      window.removeEventListener(
+        'compoundos:reset-timers',
+        handleResetTimersEvent,
+      );
+    };
+  }, []);
 
   const handleAdjustSeconds = useCallback((deltaSeconds: number) => {
     primeAudioContext();

@@ -618,8 +618,10 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
+      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
 
       if (data.xp_earned && data.xp_earned > 0) {
+        invalidateApiCache([API_CACHE_KEYS.dashboard]);
         onToast(
           data.grand_slam_triggered
             ? `已新增通关节点「${data.milestone.title}」并触发今日全满贯！`
@@ -627,7 +629,7 @@ export const CodingTab = memo(function CodingTab({
           data.xp_earned,
         );
         void onRefresh();
-        void fetchRoadmapData();
+        void fetchRoadmapData({ silentStart: true, force: true });
       } else {
         onToast(`已新增里程碑「${data.milestone.title}」`);
       }
@@ -678,9 +680,11 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
+      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
 
       if (nextStatus === 'done') {
         if (data.xp_earned && data.xp_earned > 0) {
+          invalidateApiCache([API_CACHE_KEYS.dashboard]);
           const prefix = data.is_backfill ? '历史补勾通关' : '恭喜通关';
           onToast(
             data.grand_slam_triggered
@@ -690,7 +694,7 @@ export const CodingTab = memo(function CodingTab({
           );
           void onRefresh();
           if (data.milestone.key_takeaway) {
-            void fetchRoadmapData();
+            void fetchRoadmapData({ silentStart: true, force: true });
           }
         } else {
           onToast(`已重新点亮「${data.milestone.title}」（该节点已领过首次通关 XP）`);
@@ -768,11 +772,13 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
+      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
 
       if (data.xp_earned && data.xp_earned > 0) {
+        invalidateApiCache([API_CACHE_KEYS.dashboard]);
         onToast(`已保存并点亮「${data.milestone.title}」`, data.xp_earned);
         void onRefresh();
-        void fetchRoadmapData();
+        void fetchRoadmapData({ silentStart: true, force: true });
       } else {
         onToast(`已保存节点「${data.milestone.title}」`);
       }
@@ -817,6 +823,7 @@ export const CodingTab = memo(function CodingTab({
 
       setMilestones(data.milestones);
       setSummary(computeRoadmapSummary(data.milestones));
+      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
       onToast('已更新路线图节点顺序');
     } catch {
       onToast('网络异常，调整顺序失败');
@@ -852,6 +859,7 @@ export const CodingTab = memo(function CodingTab({
       const nextList = milestones.filter((item) => item.id !== id);
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
+      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
       onToast('已删除里程碑节点');
     } catch {
       onToast('网络异常，删除节点失败');
@@ -874,7 +882,14 @@ export const CodingTab = memo(function CodingTab({
       onToast(`本次同步未成功入库（失败 ${res.failedCount} 条），请查看详情`);
     }
 
-    await Promise.all([fetchRoadmapData(), onRefresh()]);
+    invalidateApiCache([
+      API_CACHE_KEYS.codingRoadmap,
+      API_CACHE_KEYS.dashboard,
+    ]);
+    await Promise.all([
+      fetchRoadmapData({ silentStart: true, force: true }),
+      onRefresh(),
+    ]);
   }
 
   const focusedMinutes = progress?.focused_minutes ?? 0;
@@ -982,7 +997,7 @@ export const CodingTab = memo(function CodingTab({
 
             <button
               type="button"
-              onClick={() => onOpenCheckout('coding')}
+              onClick={() => onOpenCheckout('coding', undefined, 'gemini_json')}
               title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >

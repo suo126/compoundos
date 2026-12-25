@@ -18,6 +18,8 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
+import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import type {
   ApiErrorResponse,
   BookItem,
@@ -586,6 +588,14 @@ function BookRowCard({
         log_id: data.log.id,
       };
       saveLocalBookChapter(snapshot);
+      if (data.sync_status) {
+        savePersistedSyncStatus(data.sync_status);
+      }
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.reviews,
+      ]);
       setLastSyncStatus(data.sync_status);
       onChapterLogged(snapshot, data);
       onToast(`速推《${book.title}》${nextLabel}！`, data.xp_earned);
@@ -631,6 +641,12 @@ function BookRowCard({
         return;
       }
 
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        ...(data.xp_earned && data.xp_earned > 0
+          ? [API_CACHE_KEYS.dashboard]
+          : []),
+      ]);
       setDraftPage(data.book.current_page);
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
@@ -745,6 +761,15 @@ function BookRowCard({
         return;
       }
 
+      if (data.sync_status) {
+        savePersistedSyncStatus(data.sync_status);
+      }
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.reviews,
+      ]);
+
       // 若同时填了选填页码，静默更新 books.current_page（skip_activity_log 避免重复记账）
       if (validOptPage !== undefined && validOptPage !== book.current_page) {
         const patchRes = await fetch('/api/reading/books', {
@@ -756,6 +781,10 @@ function BookRowCard({
             skip_activity_log: true,
           }),
         });
+        if (patchRes.status === 401) {
+          onUnauthorized();
+          return;
+        }
         if (patchRes.ok) {
           const patchData = (await patchRes.json().catch(() => null)) as
             | PatchBookExtendedResponse
@@ -867,6 +896,12 @@ function BookRowCard({
         return;
       }
 
+      invalidateApiCache([
+        API_CACHE_KEYS.readingOverview,
+        ...(data.xp_earned && data.xp_earned > 0
+          ? [API_CACHE_KEYS.dashboard]
+          : []),
+      ]);
       setDraftPage(data.book.current_page);
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
@@ -915,6 +950,7 @@ function BookRowCard({
         onToast(data && !data.ok && data.error ? data.error : '切换状态失败');
         return;
       }
+      invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       onUpdated(data);
       onToast(`《${data.book.title}》已移入在读书架`);
     } catch {

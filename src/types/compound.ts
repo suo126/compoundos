@@ -607,7 +607,11 @@ export interface TabCommonProps {
   dashboard: DashboardData | null;
   onRefresh: () => Promise<void> | void;
   onStartFocus: (pillar: Pillar, minutes?: number) => void;
-  onOpenCheckout: (pillar: Pillar, presetText?: string) => void;
+  onOpenCheckout: (
+    pillar: Pillar,
+    presetText?: string,
+    preferredTab?: 'quick_loot' | 'gemini_json',
+  ) => void;
   onOpenSettings?: (section?: SettingsSectionTab, focusEnglishUrl?: boolean) => void;
   onToast: (msg: string, xp?: number) => void;
 }

@@ -1,5 +1,4 @@
 import {
-  type CheckoutPayload,
   type DailyCorePillar,
   type DashboardResponse,
   type Pillar,
@@ -7,13 +6,8 @@ import {
   type PromptTemplateId,
   type TodayLootReceipt,
 } from '@/types/compound';
-import {
-  parseCheckoutText,
-  parseSmartCheckoutText,
-  type SmartCheckoutParseMode,
-} from '@/lib/parser';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
-import { compareAttemptForPR } from '@/components/fitness/fitness-meta';
+import { compareAttemptForPR } from '@/components/fitness/split-meta';
 
 // ============================================================================
 // Display Timezone (Unified Asia/Singapore — UTC+8)
@@ -918,66 +912,6 @@ export function playGentleChime(options?: { userGesture?: boolean; force?: boole
 export function testTimerChime(): void {
   playGentleChime({ userGesture: true, force: true });
   triggerTimerVibration({ force: true });
-}
-
-// ============================================================================
-// Client-side Gemini Checkout JSON Parser
-// ============================================================================
-
-export interface ParsedCheckoutResult {
-  ok: true;
-  payload: CheckoutPayload;
-  durationMinutes?: number;
-  chapter?: string;
-  sourceName?: string;
-}
-
-export interface ParsedSmartCheckoutResult extends ParsedCheckoutResult {
-  mode: SmartCheckoutParseMode;
-  warnings: string[];
-}
-
-export interface ParsedCheckoutError {
-  ok: false;
-  error: string;
-}
-
-export function parseGeminiCheckoutJson(
-  rawInput: string,
-  fallbackPillar: Pillar = 'thinking',
-): ParsedCheckoutResult | ParsedCheckoutError {
-  const parsed = parseCheckoutText(rawInput, { defaultPillar: fallbackPillar });
-  if (!parsed.ok) {
-    return { ok: false, error: parsed.error };
-  }
-  return {
-    ok: true,
-    payload: parsed.data,
-    durationMinutes: parsed.extractedDurationMinutes,
-    chapter: parsed.extractedChapter,
-    sourceName: parsed.extractedSourceName,
-  };
-}
-
-export function parseSmartGeminiOrText(
-  rawInput: string,
-  fallbackPillar: Pillar = 'thinking',
-): ParsedSmartCheckoutResult | ParsedCheckoutError {
-  const parsed = parseSmartCheckoutText(rawInput, {
-    defaultPillar: fallbackPillar,
-  });
-  if (!parsed.ok) {
-    return { ok: false, error: parsed.error };
-  }
-  return {
-    ok: true,
-    mode: parsed.mode,
-    payload: parsed.data,
-    warnings: parsed.warnings,
-    durationMinutes: parsed.extractedDurationMinutes,
-    chapter: parsed.extractedChapter,
-    sourceName: parsed.extractedSourceName,
-  };
 }
 
 export function isValidHttpUrl(raw: string): boolean {

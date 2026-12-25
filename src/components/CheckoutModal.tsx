@@ -27,18 +27,24 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { SmartCheckoutParseMode } from '@/lib/parser';
+import {
+  parseSmartCheckoutText,
+  type SmartCheckoutParseMode,
+} from '@/lib/parser';
+import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
 import {
   buildInterrogationPrompt,
   buildPrompt,
   type InterrogationPillar,
 } from '@/lib/prompts';
+import type { GetVocabDecksResponse } from '@/components/english/vocab-utils';
 import {
   ALL_PILLARS,
   type ApiErrorResponse,
   type CheckoutPayload,
   type CheckoutRequest,
   type CheckoutResponse,
+  type CheckoutSourceType,
   type Pillar,
   type VocabQueueRecord,
 } from '@/types/compound';
@@ -46,7 +52,7 @@ import { SyncStatusBadges, SyncThinkingLoader } from './SyncStatusBadges';
 import {
   PILLAR_META,
   copyTextToClipboard,
-  parseSmartGeminiOrText,
+  getTodaySGT,
 } from './ui-meta';
 
 export type CheckoutTab = 'gemini_json' | 'quick_loot';
@@ -77,6 +83,14 @@ interface QuickSceneChip {
   summary: string;
   duration?: number;
   tags: string;
+}
+
+function pillarToSourceType(pillar: Pillar): CheckoutSourceType {
+  return pillar === 'thinking' ? 'tweet' : pillar;
+}
+
+function parseSmartInput(rawInput: string, fallbackPillar: Pillar) {
+  return parseSmartCheckoutText(rawInput, { defaultPillar: fallbackPillar });
 }
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
@@ -281,7 +295,7 @@ export function CheckoutModal({
   const trimmedPreset = initialPresetText?.trim() ?? '';
   const initialSmartParse =
     initialTab === 'gemini_json' && trimmedPreset
-      ? parseSmartGeminiOrText(trimmedPreset, initialPillar)
+      ? parseSmartInput(trimmedPreset, initialPillar)
       : null;
 
   const [tab, setTab] = useState<ModalTab>(initialTab);
@@ -309,18 +323,18 @@ export function CheckoutModal({
     initialSmartParse && !initialSmartParse.ok ? initialSmartParse.error : null,
   );
   const [draftPayload, setDraftPayload] = useState<CheckoutPayload | null>(
-    initialSmartParse && initialSmartParse.ok ? initialSmartParse.payload : null,
+    initialSmartParse && initialSmartParse.ok ? initialSmartParse.data : null,
   );
   const [draftTagsText, setDraftTagsText] = useState(
     initialSmartParse && initialSmartParse.ok
-      ? initialSmartParse.payload.tags.join(' ')
+      ? initialSmartParse.data.tags.join(' ')
       : '',
   );
   const [geminiDuration, setGeminiDuration] = useState(
     initialSmartParse &&
       initialSmartParse.ok &&
-      initialSmartParse.durationMinutes
-      ? String(initialSmartParse.durationMinutes)
+      initialSmartParse.extractedDurationMinutes
+      ? String(initialSmartParse.extractedDurationMinutes)
       : '',
   );
   const [selectedVocabIds, setSelectedVocabIds] = useState<string[]>([]);
@@ -332,6 +346,7 @@ export function CheckoutModal({
   const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
     useState(false);
   const [launchedGemini, setLaunchedGemini] = useState(false);
+  const [geminiPopupBlocked, setGeminiPopupBlocked] = useState(false);
 
   // Shared submit/result state
   const [submitting, setSubmitting] = useState(false);
@@ -345,16 +360,30 @@ export function CheckoutModal({
   const progressPanelRef = useRef<HTMLDivElement | null>(null);
   const quickSummaryRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const generatedInterrogationPrompt = useMemo(
-    () =>
-      buildInterrogationPrompt(promptPillar, {
-        vocabWords:
-          promptPillar === 'english'
-            ? pendingVocab.slice(0, 8).map((v) => v.word)
-            : undefined,
-      }),
-    [promptPillar, pendingVocab],
-  );
+  const generatedInterrogationPrompt = useMemo(() => {
+    let vocabWords: string[] | undefined;
+    if (promptPillar === 'english') {
+      if (pendingVocab.length > 0) {
+        vocabWords = pendingVocab.slice(0, 8).map((v) => v.word);
+      } else {
+        const cachedDecks = getCachedApiData<GetVocabDecksResponse>(
+          API_CACHE_KEYS.vocabDecksAll,
+        );
+        if (cachedDecks?.ok && cachedDecks.cards.length > 0) {
+          const today = getTodaySGT();
+          const due = cachedDecks.cards.filter(
+            (card) => card.next_review_date <= today,
+          );
+          const pool =
+            due.length > 0
+              ? due
+              : [...cachedDecks.cards].sort((a, b) => a.stage - b.stage);
+          vocabWords = pool.slice(0, 8).map((card) => card.word);
+        }
+      }
+    }
+    return buildInterrogationPrompt(promptPillar, { vocabWords });
+  }, [promptPillar, pendingVocab]);
 
   const quickTagsCount = useMemo(
     () => parseTagsInput(quickTagsText).length,
@@ -417,14 +446,14 @@ export function CheckoutModal({
       return;
     }
 
-    const parsed = parseSmartGeminiOrText(value, promptPillar);
+    const parsed = parseSmartInput(value, quickPillar);
     if (parsed.ok) {
-      setDraftPayload(parsed.payload);
+      setDraftPayload(parsed.data);
       setParseMode(parsed.mode);
       setParseHint(null);
-      setDraftTagsText(parsed.payload.tags.join(' '));
-      if (parsed.durationMinutes && !geminiDuration.trim()) {
-        setGeminiDuration(String(parsed.durationMinutes));
+      setDraftTagsText(parsed.data.tags.join(' '));
+      if (parsed.extractedDurationMinutes && !geminiDuration.trim()) {
+        setGeminiDuration(String(parsed.extractedDurationMinutes));
       }
     } else {
       setDraftPayload(null);
@@ -447,20 +476,36 @@ export function CheckoutModal({
   }
 
   async function handleCopyAndOpenGemini() {
+    // Open Gemini synchronously inside the click gesture so iOS Safari does not block it
+    const popup =
+      typeof window !== 'undefined'
+        ? window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer')
+        : null;
+    setGeminiPopupBlocked(!popup);
+
     const ok = await copyTextToClipboard(generatedInterrogationPrompt);
-    if (typeof window !== 'undefined') {
-      window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer');
-    }
-    if (ok) {
+    if (ok && popup) {
       setLaunchedGemini(true);
       onNotify({
         message: `已复制「${PILLAR_META[promptPillar].shortLabel}」提示词并直开 Gemini，聊完直接粘贴回来即可智能入库`,
         tone: 'success',
       });
       window.setTimeout(() => setLaunchedGemini(false), 2000);
-    } else {
+    } else if (ok && !popup) {
+      setCopiedInterrogationPrompt(true);
+      onNotify({
+        message: '已复制提示词，浏览器拦截了自动弹窗，请点下方直达链接打开 Gemini',
+        tone: 'info',
+      });
+      window.setTimeout(() => setCopiedInterrogationPrompt(false), 2000);
+    } else if (popup) {
       onNotify({
         message: '已打开 Gemini，请顺手复制下方提示词粘贴使用',
+        tone: 'info',
+      });
+    } else {
+      onNotify({
+        message: '请先复制提示词，再点击下方直达链接打开 Gemini',
         tone: 'info',
       });
     }
@@ -493,7 +538,18 @@ export function CheckoutModal({
     key: K,
     value: CheckoutPayload[K],
   ) {
-    setDraftPayload((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setDraftPayload((prev) => {
+      if (!prev) return prev;
+      if (key === 'pillar') {
+        const nextPillar = value as Pillar;
+        return {
+          ...prev,
+          pillar: nextPillar,
+          source_type: pillarToSourceType(nextPillar),
+        };
+      }
+      return { ...prev, [key]: value };
+    });
   }
 
   function updateTakeaway(index: number, value: string) {
@@ -1547,6 +1603,19 @@ export function CheckoutModal({
                     </span>
                     {!launchedGemini && <ExternalLink className="h-3.5 w-3.5" />}
                   </button>
+
+                  {geminiPopupBlocked && (
+                    <a
+                      href={GEMINI_APP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setGeminiPopupBlocked(false)}
+                      className="btn-mint flex h-11 w-full items-center justify-center gap-2 px-4 text-xs font-bold"
+                    >
+                      <span>浏览器拦截了自动弹窗，点此直接前往 Gemini</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
 
                   {/* Secondary Prompt Copy Actions */}
                   <div className="flex flex-col gap-2 sm:flex-row">

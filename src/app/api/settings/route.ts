@@ -61,7 +61,7 @@ const preferencesSchema = z
 
 const patchSettingsSchema = z
   .object({
-    english_site_url: z.string().trim().min(1, '英语学习网站 URL 不能为空').optional(),
+    english_site_url: z.string().trim().max(500, '英语学习网站 URL 不能超过 500 字符').optional(),
     daily_targets: z
       .object({
         english: targetMinutesSchema.optional(),
@@ -193,19 +193,26 @@ export async function PATCH(request: NextRequest) {
 
     let nextEnglishUrl = current.english_site_url;
     if (parsed.data.english_site_url !== undefined) {
-      const validUrl = normalizeHttpUrl(parsed.data.english_site_url);
-      if (!validUrl) {
-        return NextResponse.json<ApiErrorResponse>(
-          {
-            ok: false,
-            error: 'english_site_url 必须是合法的 http:// 或 https:// 网址',
-            code: 'VALIDATION_ERROR',
-          },
-          { status: 400 },
-        );
+      const trimmedEnglishUrl = parsed.data.english_site_url.trim();
+      if (trimmedEnglishUrl === '') {
+        // 允许传空字符串清除自定义外链，恢复默认推荐外链
+        nextEnglishUrl = DEFAULT_ENGLISH_SITE_URL;
+        upserts.push({ key: 'english_site_url', value: '' });
+      } else {
+        const validUrl = normalizeHttpUrl(trimmedEnglishUrl);
+        if (!validUrl) {
+          return NextResponse.json<ApiErrorResponse>(
+            {
+              ok: false,
+              error: 'english_site_url 必须是合法的 http:// 或 https:// 网址',
+              code: 'VALIDATION_ERROR',
+            },
+            { status: 400 },
+          );
+        }
+        nextEnglishUrl = validUrl;
+        upserts.push({ key: 'english_site_url', value: validUrl });
       }
-      nextEnglishUrl = validUrl;
-      upserts.push({ key: 'english_site_url', value: validUrl });
     }
 
     let nextTargets = { ...current.daily_targets };

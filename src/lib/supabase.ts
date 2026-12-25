@@ -86,7 +86,7 @@ export function supabaseNotConfiguredResponse(
 // ============================================================================
 
 export function getAppTimeZone(): string {
-  return process.env.APP_TIMEZONE?.trim() || 'Asia/Shanghai';
+  return process.env.APP_TIMEZONE?.trim() || 'Asia/Singapore';
 }
 
 const localDateFormatterCache = new Map<string, Intl.DateTimeFormat>();

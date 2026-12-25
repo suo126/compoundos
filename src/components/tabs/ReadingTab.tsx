@@ -378,6 +378,7 @@ export const ReadingTab = memo(function ReadingTab({
     xpEarned?: number,
     justFinished?: boolean,
   ) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     setBooks((prev) => {
       const exists = prev.some((b) => b.id === savedBook.id);
       const next = exists
@@ -397,6 +398,7 @@ export const ReadingTab = memo(function ReadingTab({
     }
 
     if (xpEarned && xpEarned > 0) {
+      invalidateApiCache([API_CACHE_KEYS.dashboard]);
       void onRefresh();
     }
   }
@@ -405,6 +407,10 @@ export const ReadingTab = memo(function ReadingTab({
     snapshot: BookChapterSnapshot,
     res: CheckoutResponse,
   ) {
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.dashboard,
+    ]);
     const key = normalizeBookKey(snapshot.book_title);
     if (key) {
       setBookChapters((prev) => ({ ...prev, [key]: snapshot }));
@@ -412,7 +418,7 @@ export const ReadingTab = memo(function ReadingTab({
     if (res.xp_earned > 0) {
       void onRefresh();
     }
-    void fetchOverview({ silent: true });
+    void fetchOverview({ silent: true, force: true });
   }
 
   async function handleCopyReadingInterrogationPrompt(
@@ -440,16 +446,19 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleBookModalDeleted(bookId: string) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     setBooks((prev) => prev.filter((b) => b.id !== bookId));
     onToast('已从书架移除该书籍');
   }
 
   function handleInboxCreated(res: CreateReadingInboxExtendedResponse) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     setInbox((prev) => [res.item, ...prev]);
     void onRefresh();
   }
 
   function handleInboxArchived(archivedIds: string[]) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     const idSet = new Set(archivedIds);
     setInbox((prev) => prev.filter((item) => !idSet.has(item.id)));
     setProcessedInboxCount((c) => c + archivedIds.length);
@@ -467,6 +476,7 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleInboxDeleted(deletedId: string) {
+    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
     setInbox((prev) => prev.filter((item) => item.id !== deletedId));
   }
 
@@ -615,7 +625,7 @@ export const ReadingTab = memo(function ReadingTab({
 
             <button
               type="button"
-              onClick={() => onOpenCheckout('reading')}
+              onClick={() => onOpenCheckout('reading', undefined, 'gemini_json')}
               title="粘贴 Gemini 结账 JSON 一键入库并同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >

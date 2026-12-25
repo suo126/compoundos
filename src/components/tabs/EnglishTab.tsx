@@ -64,7 +64,11 @@ import type {
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import { PillarEmblemSvg, VocabDeckEmblemSvg } from '@/components/TactileIcons';
-import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
+import {
+  copyTextToClipboard,
+  getTodaySGT,
+  isValidHttpUrl,
+} from '@/components/ui-meta';
 import { MultiDeckPromptBuilder } from '@/components/english/MultiDeckPromptBuilder';
 import {
   MASTERED_STAGE_THRESHOLD,
@@ -210,17 +214,16 @@ const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
 
-interface StarterVocabPack {
+interface StarterVocabPackMeta {
   deck: VocabDeckKey;
   label: string;
   shortLabel: string;
   preview: string;
   btnClass: string;
   accentDot: string;
-  cards: CreateVocabCardInput[];
 }
 
-const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
+const STARTER_VOCAB_PACK_META: Record<VocabDeckKey, StarterVocabPackMeta> = {
   cet4: {
     deck: 'cet4',
     label: '四级高频 12 词',
@@ -228,92 +231,6 @@ const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
     preview: 'ubiquitous · inevitable · incentive',
     btnClass: 'btn-mango',
     accentDot: 'bg-[#ffb627]',
-    cards: [
-      {
-        word: 'ubiquitous',
-        phonetic: '/juːˈbɪk.wɪ.təs/',
-        meaning: 'adj. 无处不在的，普遍存在的',
-        example: 'Mobile payments have become ubiquitous in everyday life.',
-        deck: 'cet4',
-      },
-      {
-        word: 'inevitable',
-        phonetic: '/ɪnˈev.ɪ.tə.bəl/',
-        meaning: 'adj. 不可避免的，必然发生的',
-        example: 'Minor setbacks are inevitable when learning a new skill.',
-        deck: 'cet4',
-      },
-      {
-        word: 'substantial',
-        phonetic: '/səbˈstæn.ʃəl/',
-        meaning: 'adj. 大量的，实质性的，可观的',
-        example: 'She made substantial progress after practicing every morning.',
-        deck: 'cet4',
-      },
-      {
-        word: 'ambiguous',
-        phonetic: '/æmˈbɪɡ.ju.əs/',
-        meaning: 'adj. 模棱两可的，含糊不清的',
-        example: 'The instructions were too ambiguous to follow without examples.',
-        deck: 'cet4',
-      },
-      {
-        word: 'compromise',
-        phonetic: '/ˈkɒm.prə.maɪz/',
-        meaning: 'v./n. 妥协，折中；损害',
-        example: 'We refused to compromise on quality even under a tight deadline.',
-        deck: 'cet4',
-      },
-      {
-        word: 'deteriorate',
-        phonetic: '/dɪˈtɪə.ri.ə.reɪt/',
-        meaning: 'v. 恶化，变坏，退化',
-        example: 'Air quality tends to deteriorate rapidly during winter inversions.',
-        deck: 'cet4',
-      },
-      {
-        word: 'incentive',
-        phonetic: '/ɪnˈsen.tɪv/',
-        meaning: 'n. 激励，动机，刺激因素',
-        example: 'Instant visual feedback creates a strong incentive to stay consistent.',
-        deck: 'cet4',
-      },
-      {
-        word: 'allocate',
-        phonetic: '/ˈæl.ə.keɪt/',
-        meaning: 'v. 分配，划拨（时间、资金等）',
-        example: 'Try to allocate thirty focused minutes to reading before bed.',
-        deck: 'cet4',
-      },
-      {
-        word: 'vulnerable',
-        phonetic: '/ˈvʌl.nər.ə.bəl/',
-        meaning: 'adj. 脆弱的，易受伤害的',
-        example: 'Systems without proper validation are vulnerable to edge-case bugs.',
-        deck: 'cet4',
-      },
-      {
-        word: 'coherent',
-        phonetic: '/kəʊˈhɪə.rənt/',
-        meaning: 'adj. 连贯的，条理清晰的',
-        example: 'A clear outline helps you write a coherent essay under pressure.',
-        deck: 'cet4',
-      },
-      {
-        word: 'fluctuate',
-        phonetic: '/ˈflʌk.tʃu.eɪt/',
-        meaning: 'v. 波动，起伏不定',
-        example: 'Energy levels naturally fluctuate throughout the workday.',
-        deck: 'cet4',
-      },
-      {
-        word: 'advocate',
-        phonetic: '/ˈæd.və.keɪt/',
-        meaning: 'v. 提倡，拥护；n. 倡导者',
-        example: 'Many engineers advocate writing small, testable functions.',
-        deck: 'cet4',
-      },
-    ],
   },
   coding: {
     deck: 'coding',
@@ -322,92 +239,6 @@ const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
     preview: 'idempotent · latency · hydration',
     btnClass: 'btn-sky',
     accentDot: 'bg-[#4da6ff]',
-    cards: [
-      {
-        word: 'idempotent',
-        phonetic: '/ˌaɪ.demˈpəʊ.tənt/',
-        meaning: 'adj. 幂等的（重复执行结果不变）',
-        example: 'Payment retry endpoints must be idempotent to prevent double charges.',
-        deck: 'coding',
-      },
-      {
-        word: 'deprecate',
-        phonetic: '/ˈdep.rə.keɪt/',
-        meaning: 'v. 弃用，标记为过时不推荐使用',
-        example: 'The legacy auth header will be deprecated in the next major release.',
-        deck: 'coding',
-      },
-      {
-        word: 'bottleneck',
-        phonetic: '/ˈbɒt.əl.nek/',
-        meaning: 'n. 性能瓶颈，关键卡点',
-        example: 'Profiling revealed that database lock contention was the real bottleneck.',
-        deck: 'coding',
-      },
-      {
-        word: 'throughput',
-        phonetic: '/ˈθruː.pʊt/',
-        meaning: 'n. 吞吐量，单位时间处理能力',
-        example: 'Batching writes doubled our ingestion throughput without extra RAM.',
-        deck: 'coding',
-      },
-      {
-        word: 'concurrency',
-        phonetic: '/kənˈkʌr.ən.si/',
-        meaning: 'n. 并发，多任务交替/并行处理',
-        example: 'Good concurrency control prevents race conditions on shared state.',
-        deck: 'coding',
-      },
-      {
-        word: 'serialize',
-        phonetic: '/ˈsɪə.ri.ə.laɪz/',
-        meaning: 'v. 序列化（转为可传输/存储格式）',
-        example: 'Always validate inputs before you serialize them into JSON payloads.',
-        deck: 'coding',
-      },
-      {
-        word: 'immutable',
-        phonetic: '/ɪˈmjuː.tə.bəl/',
-        meaning: 'adj. 不可变的，只读的',
-        example: 'Keeping React state immutable makes updates predictable and easy to debug.',
-        deck: 'coding',
-      },
-      {
-        word: 'latency',
-        phonetic: '/ˈleɪ.tən.si/',
-        meaning: 'n. 延迟，响应耗时',
-        example: 'Caching hot queries at the edge cut P95 latency below 40ms.',
-        deck: 'coding',
-      },
-      {
-        word: 'hydration',
-        phonetic: '/haɪˈdreɪ.ʃən/',
-        meaning: 'n. 水合（SSR 静态 HTML 绑定交互）',
-        example: 'Date formatting differences between server and client can trigger hydration warnings.',
-        deck: 'coding',
-      },
-      {
-        word: 'heuristic',
-        phonetic: '/hjʊəˈrɪs.tɪk/',
-        meaning: 'n./adj. 启发式（方法/规则）',
-        example: 'The search engine uses a simple heuristic to rank recent matches first.',
-        deck: 'coding',
-      },
-      {
-        word: 'regression',
-        phonetic: '/rɪˈɡreʃ.ən/',
-        meaning: 'n. 回归缺陷（改动导致旧功能失效）',
-        example: 'Adding an automated test locks in the fix and prevents regressions.',
-        deck: 'coding',
-      },
-      {
-        word: 'orchestrate',
-        phonetic: '/ˈɔː.kɪ.streɪt/',
-        meaning: 'v. 编排，协调调度多个服务/任务',
-        example: 'Background workers orchestrate syncing across Notion and Google Docs.',
-        deck: 'coding',
-      },
-    ],
   },
   tweet: {
     deck: 'tweet',
@@ -416,92 +247,6 @@ const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
     preview: 'ship fast · skin in the game · rule of thumb',
     btnClass: 'btn-primary',
     accentDot: 'bg-[#ff5c5c]',
-    cards: [
-      {
-        word: 'ship fast',
-        phonetic: '/ʃɪp fɑːst/',
-        meaning: 'phr. 快速上线交付，小步快跑',
-        example: 'Small teams win when they ship fast and listen closely to real users.',
-        deck: 'tweet',
-      },
-      {
-        word: 'skin in the game',
-        phonetic: '/skɪn ɪn ðə ɡeɪm/',
-        meaning: 'phr. 利益绑定，亲身入局担责',
-        example: 'Trust advice from builders who actually have skin in the game.',
-        deck: 'tweet',
-      },
-      {
-        word: 'low-hanging fruit',
-        phonetic: '/ˌləʊˌhæŋ.ɪŋ ˈfruːt/',
-        meaning: 'phr. 易摘果子（低成本高回报项）',
-        example: 'Fixing onboarding friction was the biggest low-hanging fruit this week.',
-        deck: 'tweet',
-      },
-      {
-        word: 'compound effect',
-        phonetic: '/ˈkɒm.paʊnd ɪˈfekt/',
-        meaning: 'phr. 复利效应，持续微进步的累积',
-        example: 'Ten minutes of flashcards a day looks tiny until the compound effect kicks in.',
-        deck: 'tweet',
-      },
-      {
-        word: 'cut corners',
-        phonetic: '/kʌt ˈkɔː.nəz/',
-        meaning: 'phr. 偷工减料，走捷径牺牲质量',
-        example: 'Never cut corners on error handling in critical checkout flows.',
-        deck: 'tweet',
-      },
-      {
-        word: 'ballpark figure',
-        phonetic: '/ˈbɔːl.pɑːk ˈfɪɡ.ər/',
-        meaning: 'phr. 大致估算数字，粗略范围',
-        example: 'Give me a ballpark figure for the monthly hosting cost before we scale.',
-        deck: 'tweet',
-      },
-      {
-        word: 'move the needle',
-        phonetic: '/muːv ðə ˈniː.dəl/',
-        meaning: 'phr. 产生实质性推动，真正见效',
-        example: 'Focus on the two habits that genuinely move the needle this quarter.',
-        deck: 'tweet',
-      },
-      {
-        word: 'second nature',
-        phonetic: '/ˌsek.ənd ˈneɪ.tʃər/',
-        meaning: 'phr. 第二天性，习以为常的本能',
-        example: 'After a month of daily logging, tracking progress feels like second nature.',
-        deck: 'tweet',
-      },
-      {
-        word: 'rule of thumb',
-        phonetic: '/ˌruːl əv ˈθʌm/',
-        meaning: 'phr. 经验法则，实用粗略标准',
-        example: 'As a rule of thumb, keep each pull request focused on a single goal.',
-        deck: 'tweet',
-      },
-      {
-        word: 'rabbit hole',
-        phonetic: '/ˈræb.ɪt həʊl/',
-        meaning: 'phr. 兔子洞（越挖越深的枝节话题）',
-        example: 'Set a 25-minute timer so debugging CSS does not turn into a rabbit hole.',
-        deck: 'tweet',
-      },
-      {
-        word: 'sanity check',
-        phonetic: '/ˈsæn.ə.ti tʃek/',
-        meaning: 'phr. 常识核查，快速合理性检查',
-        example: 'Run a quick sanity check on mobile width before pushing the UI update.',
-        deck: 'tweet',
-      },
-      {
-        word: 'bite the bullet',
-        phonetic: '/baɪt ðə ˈbʊl.ɪt/',
-        meaning: 'phr. 咬牙硬上，果断面对难事',
-        example: 'I finally bit the bullet and refactored the legacy state module today.',
-        deck: 'tweet',
-      },
-    ],
   },
   daily: {
     deck: 'daily',
@@ -510,92 +255,6 @@ const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
     preview: 'resilient · momentum · straightforward',
     btnClass: 'btn-mint',
     accentDot: 'bg-[#2dd4a8]',
-    cards: [
-      {
-        word: 'resilient',
-        phonetic: '/rɪˈzɪl.jənt/',
-        meaning: 'adj. 有韧性的，能迅速恢复的',
-        example: 'Daily routines help you stay resilient during busy weeks.',
-        deck: 'daily',
-      },
-      {
-        word: 'straightforward',
-        phonetic: '/ˌstreɪtˈfɔː.wəd/',
-        meaning: 'adj. 直截了当的，简单明了的',
-        example: 'The setup wizard is straightforward and takes less than a minute.',
-        deck: 'daily',
-      },
-      {
-        word: 'figure out',
-        phonetic: '/ˈfɪɡ.ər aʊt/',
-        meaning: 'phr. 弄明白，想出解决办法',
-        example: 'Give me five minutes to figure out why the layout shifted.',
-        deck: 'daily',
-      },
-      {
-        word: 'momentum',
-        phonetic: '/məˈmen.təm/',
-        meaning: 'n. 势头，冲劲，前进动力',
-        example: 'Finishing one small win early in the morning builds momentum all day.',
-        deck: 'daily',
-      },
-      {
-        word: 'versatile',
-        phonetic: '/ˈvɜː.sə.taɪl/',
-        meaning: 'adj. 多才多艺的，用途广泛的',
-        example: 'A cast-iron pan is one of the most versatile tools in any kitchen.',
-        deck: 'daily',
-      },
-      {
-        word: 'tackle',
-        phonetic: '/ˈtæk.əl/',
-        meaning: 'v. 着手处理，攻克（难题）',
-        example: 'Let us tackle the hardest task while our energy is still fresh.',
-        deck: 'daily',
-      },
-      {
-        word: 'consistent',
-        phonetic: '/kənˈsɪs.tənt/',
-        meaning: 'adj. 持续稳定的，始终如一的',
-        example: 'Being consistent beats occasional bursts of intense effort.',
-        deck: 'daily',
-      },
-      {
-        word: 'clarity',
-        phonetic: '/ˈklær.ə.ti/',
-        meaning: 'n. 清晰度，思路明晰',
-        example: 'Writing one sentence about what you learned brings instant clarity.',
-        deck: 'daily',
-      },
-      {
-        word: 'unwind',
-        phonetic: '/ʌnˈwaɪnd/',
-        meaning: 'v. 放松下来，缓解压力',
-        example: 'Reading twenty pages of fiction helps me unwind after work.',
-        deck: 'daily',
-      },
-      {
-        word: 'pay off',
-        phonetic: '/peɪ ɒf/',
-        meaning: 'phr. 见效，得到回报',
-        example: 'Quiet daily practice always pays off when it matters most.',
-        deck: 'daily',
-      },
-      {
-        word: 'overwhelming',
-        phonetic: '/ˌəʊ.vəˈwel.mɪŋ/',
-        meaning: 'adj. 令人难以承受的，压倒性的',
-        example: 'Break an overwhelming goal into a single two-minute first step.',
-        deck: 'daily',
-      },
-      {
-        word: 'wrap up',
-        phonetic: '/ræp ʌp/',
-        meaning: 'phr. 圆满收尾，结束工作',
-        example: 'Let us wrap up this review session and log our progress.',
-        deck: 'daily',
-      },
-    ],
   },
 };
 
@@ -685,6 +344,7 @@ export const EnglishTab = memo(function EnglishTab({
     'know' | 'forgot' | null
   >(null);
   const [sprintSettling, setSprintSettling] = useState<boolean>(false);
+  const [sprintSettleError, setSprintSettleError] = useState<string | null>(null);
   const [sprintReviewedIds, setSprintReviewedIds] = useState<string[]>([]);
   const [sprintCombo, setSprintCombo] = useState<number>(0);
   const [sprintMaxCombo, setSprintMaxCombo] = useState<number>(0);
@@ -788,8 +448,7 @@ export const EnglishTab = memo(function EnglishTab({
   const hasEnglishUrl = isValidHttpUrl(englishSiteUrl);
   const englishSiteHost = hasEnglishUrl ? extractHostname(englishSiteUrl) : null;
 
-  const today =
-    decksData?.today ?? dashboard?.date ?? new Date().toISOString().slice(0, 10);
+  const today = decksData?.today ?? dashboard?.date ?? getTodaySGT();
   const allCards = useMemo(() => decksData?.cards ?? [], [decksData]);
 
   const deckSummaries: VocabDeckSummary[] = useMemo(() => {
@@ -1282,14 +941,18 @@ export const EnglishTab = memo(function EnglishTab({
 
     const isBundle = target === 'bundle';
     const deckKey: VocabDeckKey = isBundle ? 'cet4' : target;
-    const cardsToLoad: CreateVocabCardInput[] = isBundle
-      ? FEATURED_STARTER_DECKS.flatMap((k) => STARTER_VOCAB_PACKS[k].cards)
-      : STARTER_VOCAB_PACKS[target].cards;
     const packTitle = isBundle
       ? '全部精选 36 词'
-      : STARTER_VOCAB_PACKS[target].label;
+      : STARTER_VOCAB_PACK_META[target].label;
 
     try {
+      const { STARTER_VOCAB_PACK_CARDS } = await import(
+        '@/components/english/starter-vocab-packs'
+      );
+      const cardsToLoad: CreateVocabCardInput[] = isBundle
+        ? FEATURED_STARTER_DECKS.flatMap((k) => STARTER_VOCAB_PACK_CARDS[k])
+        : STARTER_VOCAB_PACK_CARDS[target];
+
       const res = await fetch('/api/vocab/cards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1347,6 +1010,7 @@ export const EnglishTab = memo(function EnglishTab({
   ): Promise<number> {
     if (batch.reviewed <= 0 || sprintSettling) return 0;
     setSprintSettling(true);
+    setSprintSettleError(null);
     try {
       const startedAt = sprintStartedAtRef.current ?? Date.now();
       const durationSeconds = Math.max(
@@ -1367,6 +1031,7 @@ export const EnglishTab = memo(function EnglishTab({
       });
 
       if (res.status === 401) {
+        setSprintSettleError('会话已失效，解锁 PIN 后点「重试结算」入账');
         onToast('访问会话已失效，请重新输入 PIN 解锁');
         void onRefresh();
         return 0;
@@ -1378,11 +1043,18 @@ export const EnglishTab = memo(function EnglishTab({
         | null;
 
       if (!res.ok || !data || !data.ok) {
+        const errMsg =
+          data && !data.ok && data.error
+            ? data.error
+            : `冲刺结算入账失败（HTTP ${res.status}）`;
+        setSprintSettleError(errMsg);
+        onToast(`${errMsg}，已保留本轮进度可点击重试`);
         return 0;
       }
 
       sprintStartedAtRef.current = Date.now();
       setSprintUnsettled({ reviewed: 0, know: 0, forgot: 0 });
+      setSprintSettleError(null);
       setSprintSessionXp((xp) => xp + data.xp_earned);
       invalidateApiCache([API_CACHE_KEYS.dashboard]);
       void onRefresh();
@@ -1396,6 +1068,8 @@ export const EnglishTab = memo(function EnglishTab({
       );
       return data.xp_earned;
     } catch {
+      setSprintSettleError('网络异常，本轮翻卡结算未入账，请稍后重试');
+      onToast('网络异常，冲刺结算未入账，已保留待结算词数');
       return 0;
     } finally {
       setSprintSettling(false);
@@ -1462,21 +1136,7 @@ export const EnglishTab = memo(function EnglishTab({
 
       const shouldAutoSettle = nextUnsettled.reviewed >= 3 || isLastInQueue;
       if (shouldAutoSettle) {
-        const bonusXp = await settleInlineSprintBatch(
-          nextUnsettled,
-          data.xp_earned,
-          nextCombo,
-        );
-        if (bonusXp === 0) {
-          onToast(
-            rating === 'know'
-              ? `「${card.word}」记住了 · 连击 ×${nextCombo}（+${data.interval_days}天）`
-              : `「${card.word}」已标为再记一次 · 明天巩固`,
-            data.xp_earned,
-          );
-          invalidateApiCache([API_CACHE_KEYS.dashboard]);
-          void onRefresh();
-        }
+        await settleInlineSprintBatch(nextUnsettled, data.xp_earned, nextCombo);
       } else {
         onToast(
           rating === 'know'
@@ -1484,8 +1144,6 @@ export const EnglishTab = memo(function EnglishTab({
             : `「${card.word}」已标为再记一次 · 明天巩固`,
           data.xp_earned,
         );
-        invalidateApiCache([API_CACHE_KEYS.dashboard]);
-        void onRefresh();
       }
     } catch {
       onToast('网络异常，未能提交翻卡进度');
@@ -1622,7 +1280,7 @@ export const EnglishTab = memo(function EnglishTab({
 
             <button
               type="button"
-              onClick={() => onOpenCheckout('english')}
+              onClick={() => onOpenCheckout('english', undefined, 'gemini_json')}
               title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
@@ -1816,7 +1474,7 @@ export const EnglishTab = memo(function EnglishTab({
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {FEATURED_STARTER_DECKS.map((deckKey) => {
-                  const pack = STARTER_VOCAB_PACKS[deckKey];
+                  const pack = STARTER_VOCAB_PACK_META[deckKey];
                   const isBusy = loadingStarterKey === deckKey;
                   return (
                     <div
@@ -1896,28 +1554,35 @@ export const EnglishTab = memo(function EnglishTab({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {sprintUnsettled.reviewed > 0 &&
-                    sprintUnsettled.reviewed < 3 && (
-                      <button
-                        type="button"
-                        disabled={sprintSettling}
-                        onClick={() =>
-                          void settleInlineSprintBatch(
-                            sprintUnsettled,
-                            0,
-                            sprintCombo,
-                          )
-                        }
-                        className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-2.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8"
-                      >
-                        {sprintSettling ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                        )}
-                        <span>结算 {sprintUnsettled.reviewed} 词</span>
-                      </button>
-                    )}
+                  {sprintUnsettled.reviewed > 0 && (
+                    <button
+                      type="button"
+                      disabled={sprintSettling}
+                      onClick={() =>
+                        void settleInlineSprintBatch(
+                          sprintUnsettled,
+                          0,
+                          sprintCombo,
+                        )
+                      }
+                      className={`${
+                        sprintSettleError ? 'btn-mango' : 'btn-mint'
+                      } inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-2.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8`}
+                    >
+                      {sprintSettling ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : sprintSettleError ? (
+                        <RotateCcw className="h-3.5 w-3.5 stroke-[2.4]" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+                      )}
+                      <span>
+                        {sprintSettleError
+                          ? `重试结算 ${sprintUnsettled.reviewed} 词`
+                          : `结算 ${sprintUnsettled.reviewed} 词`}
+                      </span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1930,6 +1595,16 @@ export const EnglishTab = memo(function EnglishTab({
                   </button>
                 </div>
               </div>
+
+              {sprintSettleError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-2 text-xs text-[#ffd275]"
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                  <span>{sprintSettleError}</span>
+                </div>
+              )}
 
               {currentSprintCard ? (
                 <div className="space-y-3">
@@ -2396,7 +2071,7 @@ export const EnglishTab = memo(function EnglishTab({
                           type="button"
                           disabled={loadingStarterKey !== null}
                           onClick={() => void handleLoadStarterPack(deck.key)}
-                          className={`${STARTER_VOCAB_PACKS[deck.key].btnClass} flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
+                          className={`${STARTER_VOCAB_PACK_META[deck.key].btnClass} flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
                         >
                           {loadingStarterKey === deck.key ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />

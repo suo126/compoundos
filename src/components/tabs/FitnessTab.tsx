@@ -25,10 +25,12 @@ import {
 import type {
   ApiErrorResponse,
   FitnessDaily,
+  SyncStatus,
   TabCommonProps,
   WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
+import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import { formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
 import { FlameStreakSvg, PillarEmblemSvg } from '@/components/TactileIcons';
 import { MuscleAnatomySvg } from '@/components/fitness/MuscleAnatomySvg';
@@ -292,10 +294,40 @@ export const FitnessTab = memo(function FitnessTab({
     }
   }, []);
 
+  const handleRestFinished = useCallback(() => {
+    onToast('组间休息结束，准备下一组');
+  }, [onToast]);
+
+  const handleStartRestTimer = useCallback(() => {
+    triggerRestTimer(true);
+  }, [triggerRestTimer]);
+
+  const handleSelectInspectedMuscle = useCallback(
+    (group: ExerciseMuscleGroup) => {
+      setManualInspectedMuscle(group);
+    },
+    [],
+  );
+
   const handleSelectSplit = async (split: WorkoutSplitType) => {
     const previousManualSplit = manualSplit;
     const previousManualScheme = manualScheme;
     const previousDaily = overview?.daily ?? null;
+    const previousRecentSplits = overview?.recent_splits_7d ?? null;
+    const rollbackSplit = () => {
+      setManualSplit(previousManualSplit);
+      setManualScheme(previousManualScheme);
+      setOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              daily: previousDaily,
+              recent_splits_7d: previousRecentSplits ?? prev.recent_splits_7d,
+            }
+          : prev,
+      );
+    };
+
     setManualSplit(split);
     setManualScheme(getSplitSchemeForType(split));
 
@@ -332,6 +364,7 @@ export const FitnessTab = memo(function FitnessTab({
       });
 
       if (res.status === 401) {
+        rollbackSplit();
         void onRefresh();
         return;
       }
@@ -342,11 +375,7 @@ export const FitnessTab = memo(function FitnessTab({
         | null;
 
       if (!res.ok || !data || !data.ok) {
-        setManualSplit(previousManualSplit);
-        setManualScheme(previousManualScheme);
-        setOverview((prev) =>
-          prev ? { ...prev, daily: previousDaily } : prev,
-        );
+        rollbackSplit();
         onToast(
           data && !data.ok && data.error
             ? `保存分化失败：${data.error}`
@@ -355,12 +384,29 @@ export const FitnessTab = memo(function FitnessTab({
         return;
       }
 
-      setOverview((prev) => (prev ? { ...prev, daily: data.daily } : prev));
+      setOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              daily: data.daily,
+              recent_splits_7d: prev.recent_splits_7d.map((d) =>
+                d.date === prev.date
+                  ? {
+                      ...d,
+                      split_type: isWorkoutSplitType(data.daily.split_type)
+                        ? data.daily.split_type
+                        : split,
+                    }
+                  : d,
+              ),
+            }
+          : prev,
+      );
+      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
+      void onRefresh();
       onToast(`今日分化已保存：${SPLIT_META[split].label}日`);
     } catch {
-      setManualSplit(previousManualSplit);
-      setManualScheme(previousManualScheme);
-      setOverview((prev) => (prev ? { ...prev, daily: previousDaily } : prev));
+      rollbackSplit();
       onToast('网络异常，今日分化保存失败');
     } finally {
       setSavingSplit(false);
@@ -371,9 +417,21 @@ export const FitnessTab = memo(function FitnessTab({
     field: 'protein_taken' | 'creatine_taken',
   ) => {
     const previousDaily = overview?.daily ?? null;
+    const previousRecentSplits = overview?.recent_splits_7d ?? null;
     const currentVal = Boolean(previousDaily?.[field]);
     const nextVal = !currentVal;
     const label = field === 'protein_taken' ? '蛋白粉' : '肌酸';
+    const rollbackSupplement = () => {
+      setOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              daily: previousDaily,
+              recent_splits_7d: previousRecentSplits ?? prev.recent_splits_7d,
+            }
+          : prev,
+      );
+    };
 
     setOverview((prev) => {
       if (!prev) return prev;
@@ -388,6 +446,9 @@ export const FitnessTab = memo(function FitnessTab({
       return {
         ...prev,
         daily: { ...baseDaily, [field]: nextVal },
+        recent_splits_7d: prev.recent_splits_7d.map((d) =>
+          d.date === prev.date ? { ...d, [field]: nextVal } : d,
+        ),
       };
     });
 
@@ -405,6 +466,7 @@ export const FitnessTab = memo(function FitnessTab({
       });
 
       if (res.status === 401) {
+        rollbackSupplement();
         void onRefresh();
         return;
       }
@@ -415,9 +477,7 @@ export const FitnessTab = memo(function FitnessTab({
         | null;
 
       if (!res.ok || !data || !data.ok) {
-        setOverview((prev) =>
-          prev ? { ...prev, daily: previousDaily } : prev,
-        );
+        rollbackSupplement();
         onToast(
           data && !data.ok && data.error
             ? `补剂同步失败：${data.error}`
@@ -426,16 +486,39 @@ export const FitnessTab = memo(function FitnessTab({
         return;
       }
 
-      setOverview((prev) => (prev ? { ...prev, daily: data.daily } : prev));
+      setOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              daily: data.daily,
+              recent_splits_7d: prev.recent_splits_7d.map((d) =>
+                d.date === prev.date
+                  ? {
+                      ...d,
+                      protein_taken: data.daily.protein_taken,
+                      creatine_taken: data.daily.creatine_taken,
+                    }
+                  : d,
+              ),
+            }
+          : prev,
+      );
+
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        ...(data.supplement_bonus_awarded && data.xp_earned
+          ? [API_CACHE_KEYS.dashboard]
+          : []),
+      ]);
+      void onRefresh();
 
       if (data.supplement_bonus_awarded && data.xp_earned) {
         onToast('蛋白粉 + 肌酸双补剂达成', data.xp_earned);
-        void onRefresh();
       } else {
         onToast(`${label}${nextVal ? '打卡成功' : '已取消'}`);
       }
     } catch {
-      setOverview((prev) => (prev ? { ...prev, daily: previousDaily } : prev));
+      rollbackSupplement();
       onToast('网络异常，补剂状态未能同步');
     } finally {
       setSavingSupps(false);
@@ -470,8 +553,9 @@ export const FitnessTab = memo(function FitnessTab({
         return;
       }
 
+      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
       onToast(`今日体重已记录：${formatKg(kg)} kg`);
-      await fetchOverview(true);
+      await fetchOverview(true, true);
     } catch {
       onToast('网络异常，体重保存失败');
     } finally {
@@ -487,8 +571,17 @@ export const FitnessTab = memo(function FitnessTab({
       if (res.grand_slam_triggered) {
         onToast('四大支柱全满贯达成，额外 +50 XP');
       }
-      invalidateApiCache([API_CACHE_KEYS.fitnessOverview, API_CACHE_KEYS.dashboard]);
-      await Promise.all([fetchOverview(true, true), Promise.resolve(onRefresh())]);
+      const maybeSyncStatus = (res as { sync_status?: SyncStatus }).sync_status;
+      if (maybeSyncStatus) {
+        savePersistedSyncStatus(maybeSyncStatus);
+      }
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.reviews,
+      ]);
+      await Promise.resolve(onRefresh());
+      await fetchOverview(true, false);
     },
     [autoRestAfterLog, fetchOverview, onRefresh, onToast, triggerRestTimer],
   );
@@ -521,8 +614,13 @@ export const FitnessTab = memo(function FitnessTab({
         }
 
         onToast('已删除该条训练记录');
-        invalidateApiCache([API_CACHE_KEYS.fitnessOverview, API_CACHE_KEYS.dashboard]);
-        await Promise.all([fetchOverview(true, true), Promise.resolve(onRefresh())]);
+        invalidateApiCache([
+          API_CACHE_KEYS.fitnessOverview,
+          API_CACHE_KEYS.dashboard,
+          API_CACHE_KEYS.reviews,
+        ]);
+        await Promise.resolve(onRefresh());
+        await fetchOverview(true, false);
       } catch {
         onToast('网络异常，删除失败');
       }
@@ -796,8 +894,11 @@ export const FitnessTab = memo(function FitnessTab({
             <button
               type="button"
               onClick={() => {
-                void fetchOverview(false);
-                void onRefresh();
+                void (async () => {
+                  setRefreshing(true);
+                  await Promise.resolve(onRefresh());
+                  await fetchOverview(false, false);
+                })();
               }}
               disabled={refreshing}
               title="刷新健身数据"
@@ -1025,24 +1126,12 @@ export const FitnessTab = memo(function FitnessTab({
       {/* SUB-VIEW 1: 今日训练舱 ('workout')                                 */}
       {/* ================================================================== */}
       {subView === 'workout' ? (
-        loading && !overview ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-            <div ref={restSectionRef} className="lg:col-span-5 lg:sticky lg:top-6">
-              <RestTimerCard
-                externalTrigger={restTrigger}
-                autoRestAfterLog={autoRestAfterLog}
-                onToggleAutoRest={handleToggleAutoRest}
-                onRestFinished={() => onToast('组间休息结束，准备下一组')}
-              />
-            </div>
-            <div className="space-y-4 lg:col-span-7">
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+          {/* Right Column on Desktop / First on Mobile */}
+          <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
+            {loading && !overview ? (
               <div className="tactile-card h-80 animate-pulse rounded-2xl" />
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start">
-            {/* Right Column on Desktop / First on Mobile */}
-            <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
+            ) : (
               <LiftPRLogger
                 selectedSplit={selectedSplit}
                 todayLogs={todayLogs}
@@ -1050,27 +1139,37 @@ export const FitnessTab = memo(function FitnessTab({
                 exerciseHistoryMap={overview?.exerciseHistoryMap ?? {}}
                 autoRestAfterLog={autoRestAfterLog}
                 onActiveExerciseChange={handleActiveExerciseChange}
-                onStartRestTimer={() => triggerRestTimer(true)}
+                onStartRestTimer={handleStartRestTimer}
                 onLogSubmitted={handleLogSubmitted}
                 onDeleteLog={handleDeleteLog}
                 onToast={onToast}
               />
+            )}
+          </div>
+
+          {/* Left Sticky Column on Desktop: Single Stable RestTimerCard Mount */}
+          <div className="order-2 min-w-0 space-y-3.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-6">
+            <div ref={restSectionRef}>
+              <RestTimerCard
+                externalTrigger={restTrigger}
+                recommendedSeconds={
+                  loading && !overview
+                    ? null
+                    : (activeExerciseInfo.spec?.restSeconds ?? null)
+                }
+                recommendedExerciseName={
+                  loading && !overview
+                    ? null
+                    : (activeExerciseInfo.spec?.name ?? null)
+                }
+                autoRestAfterLog={autoRestAfterLog}
+                onToggleAutoRest={handleToggleAutoRest}
+                onRestFinished={handleRestFinished}
+              />
             </div>
 
-            {/* Left Sticky Column on Desktop: RestTimer + 1-Row Quick Supps & Analytics Strip */}
-            <div className="order-2 min-w-0 space-y-3.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-6">
-              <div ref={restSectionRef}>
-                <RestTimerCard
-                  externalTrigger={restTrigger}
-                  recommendedSeconds={activeExerciseInfo.spec?.restSeconds ?? null}
-                  recommendedExerciseName={activeExerciseInfo.spec?.name ?? null}
-                  autoRestAfterLog={autoRestAfterLog}
-                  onToggleAutoRest={handleToggleAutoRest}
-                  onRestFinished={() => onToast('组间休息结束，准备下一组')}
-                />
-              </div>
-
-              {/* Compact 1-Row Quick Supplements & Bodyweight Status Strip */}
+            {/* Compact 1-Row Quick Supplements & Bodyweight Status Strip */}
+            {!(loading && !overview) && (
               <div
                 aria-label="快捷补剂打卡与身体数据入口"
                 className="tactile-card flex items-center gap-2 rounded-2xl p-2.5 sm:p-3"
@@ -1132,9 +1231,9 @@ export const FitnessTab = memo(function FitnessTab({
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
                 </button>
               </div>
-            </div>
+            )}
           </div>
-        )
+        </div>
       ) : (
         /* ================================================================== */
         /* SUB-VIEW 2: 肌群热力 & PR 殿堂 ('analytics')                        */
@@ -1166,7 +1265,7 @@ export const FitnessTab = memo(function FitnessTab({
                 <MuscleAnatomySvg
                   exerciseSpec={null}
                   fallbackGroup={inspectedMuscle}
-                  onSelectMuscleGroup={(group) => setManualInspectedMuscle(group)}
+                  onSelectMuscleGroup={handleSelectInspectedMuscle}
                 />
 
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#1d202e] px-3 py-2 text-xs">

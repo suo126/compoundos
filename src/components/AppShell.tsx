@@ -78,7 +78,6 @@ import {
   getPillarMetricDisplay,
   getTodaySGT,
   getTodayXpSummary,
-  parseGeminiCheckoutJson,
   primeAudioContext,
 } from './ui-meta';
 import { DesktopSidebar, type SidebarNavItem } from './sidebar/DesktopSidebar';
@@ -553,7 +552,7 @@ export function AppShell() {
         const looksLikeJson =
           preset.startsWith('{') ||
           preset.includes('```json') ||
-          parseGeminiCheckoutJson(preset, pillar).ok;
+          (preset.includes('"title"') && preset.includes('"pillar"'));
         resolvedTab = looksLikeJson ? 'gemini_json' : 'quick_loot';
       } else {
         resolvedTab = 'quick_loot';
@@ -651,11 +650,19 @@ export function AppShell() {
   );
 
   const handleTabOpenCheckout = useCallback(
-    (pillar: Pillar, presetText?: string) => {
-      openCheckoutModal(pillar, { presetText });
+    (pillar: Pillar, presetText?: string, preferredTab?: CheckoutTab) => {
+      openCheckoutModal(pillar, { presetText, tab: preferredTab });
     },
     [openCheckoutModal],
   );
+
+  const handleOpenIntegrationsSettings = useCallback(() => {
+    handleOpenSettings('integrations');
+  }, [handleOpenSettings]);
+
+  const handleOpenQuickFitnessLoot = useCallback(() => {
+    openCheckoutModal('fitness', { tab: 'quick_loot' });
+  }, [openCheckoutModal]);
 
   const handleCheckoutSuccess = useCallback(
     async (res: CheckoutResponse) => {
@@ -692,9 +699,10 @@ export function AppShell() {
     setRequiresPin(false);
     setLoading(true);
     void refreshAll();
+    void pomodoro.retrySettlement();
     setReviewsRefreshSignal((n) => n + 1);
     pushToast({ message: '工作台已解锁', tone: 'success' });
-  }, [pushToast, refreshAll]);
+  }, [pomodoro, pushToast, refreshAll]);
 
   // ==========================================================================
   // Derived Telemetry
@@ -1557,7 +1565,7 @@ export function AppShell() {
                       onReviewed={handleReviewDone}
                       onSummaryChange={sidebarContext.applyLiveReviewSummary}
                       onUnauthorized={handleUnauthorized}
-                      onOpenSettings={() => handleOpenSettings('integrations')}
+                      onOpenSettings={handleOpenIntegrationsSettings}
                       onNotify={pushToast}
                     />
 
@@ -1570,18 +1578,14 @@ export function AppShell() {
                         <MotivationPanel
                           dashboard={effectiveDashboard}
                           sections="loot"
-                          onOpenQuickLoot={() =>
-                            openCheckoutModal('fitness', { tab: 'quick_loot' })
-                          }
+                          onOpenQuickLoot={handleOpenQuickFitnessLoot}
                         />
 
                         <div className="hidden lg:block">
                           <MotivationPanel
                             dashboard={effectiveDashboard}
                             sections="weekly"
-                            onOpenQuickLoot={() =>
-                              openCheckoutModal('fitness', { tab: 'quick_loot' })
-                            }
+                            onOpenQuickLoot={handleOpenQuickFitnessLoot}
                           />
                         </div>
                       </div>
@@ -1591,9 +1595,7 @@ export function AppShell() {
                         dashboard={effectiveDashboard}
                         sections="heatmap_studio"
                         collapsibleAnalyticsOnMobile
-                        onOpenQuickLoot={() =>
-                          openCheckoutModal('fitness', { tab: 'quick_loot' })
-                        }
+                        onOpenQuickLoot={handleOpenQuickFitnessLoot}
                       />
                     </div>
                   </div>
@@ -1614,6 +1616,9 @@ export function AppShell() {
           {showFloatingCapsule && (
             <PomodoroFloatingCapsule
               state={pomodoro.state}
+              settling={pomodoro.settling}
+              syncError={pomodoro.syncError}
+              onRetrySettlement={pomodoro.retrySettlement}
               onExpand={handleOpenPomodoroModal}
               onStart={handlePomodoroPlay}
               onPause={pomodoro.pause}
@@ -1689,6 +1694,9 @@ export function AppShell() {
               state={pomodoro.state}
               settling={pomodoro.settling}
               lastSettled={pomodoro.lastSettled}
+              syncError={pomodoro.syncError}
+              onRetrySettlement={pomodoro.retrySettlement}
+              onUnauthorized={handleUnauthorized}
               onClose={() => setPomodoroOpen(false)}
               onStart={pomodoro.start}
               onPause={pomodoro.pause}

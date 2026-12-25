@@ -1,13 +1,54 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
-import { Check, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  AlertTriangle,
+  Check,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  MAX_STOPWATCH_MS,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   usePomodoroElapsedMs,
   type PomodoroState,
 } from '@/lib/pomodoro-store';
+
+const DESKTOP_VIEWPORT_QUERY = '(min-width: 1024px)';
+
+function subscribeDesktopViewport(callback: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mql = window.matchMedia(DESKTOP_VIEWPORT_QUERY);
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', callback);
+    return () => mql.removeEventListener('change', callback);
+  }
+  mql.addListener(callback);
+  return () => mql.removeListener(callback);
+}
+
+function getDesktopViewportSnapshot(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return true;
+  return window.matchMedia(DESKTOP_VIEWPORT_QUERY).matches;
+}
+
+function getDesktopViewportServerSnapshot(): boolean {
+  return true;
+}
+
+function useIsDesktopViewport(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktopViewport,
+    getDesktopViewportSnapshot,
+    getDesktopViewportServerSnapshot,
+  );
+}
 import {
   PILLAR_META,
   formatClockMs,
@@ -34,7 +75,8 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   onFinishEarly,
   onDismiss,
 }: SidebarFocusPlayerProps) {
-  const liveElapsedMs = usePomodoroElapsedMs(state);
+  const isDesktopViewport = useIsDesktopViewport();
+  const liveElapsedMs = usePomodoroElapsedMs(state, isDesktopViewport);
   const [chimeFeedback, setChimeFeedback] = useState(false);
   const chimeTimerRef = useRef<number | null>(null);
 
@@ -51,6 +93,13 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   const isCompleted = state.status === 'completed';
   const isIdle = state.status === 'idle';
   const isStopwatch = state.mode === 'stopwatch';
+  const hasSyncError = isCompleted && Boolean(state.syncError);
+  const hasPendingSettlement = isCompleted && Boolean(state.pendingSettlement);
+  const isUnsyncedCompleted = hasSyncError || hasPendingSettlement;
+  const isStopwatchCapped =
+    isStopwatch &&
+    isPaused &&
+    (Boolean(state.stopwatchCapped) || liveElapsedMs >= MAX_STOPWATCH_MS);
 
   const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
   const liveRemainingMs =
@@ -95,13 +144,23 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   const pillarMeta = PILLAR_META[state.pillar];
   const statusLabel = isRunning
     ? `${pillarMeta.shortLabel} · ${isStopwatch ? '正计时' : '专注中'}`
-    : isPaused
-      ? `${pillarMeta.shortLabel} · 已暂停`
-      : isCompleted
-        ? `${pillarMeta.shortLabel} · 已完成`
-        : `专注 · ${pillarMeta.shortLabel}`;
+    : isStopwatchCapped
+      ? `${pillarMeta.shortLabel} · 已达4h上限`
+      : isPaused
+        ? `${pillarMeta.shortLabel} · 已暂停`
+        : isCompleted
+          ? hasSyncError
+            ? `${pillarMeta.shortLabel} · 同步失败`
+            : hasPendingSettlement
+              ? `${pillarMeta.shortLabel} · 待同步`
+              : `${pillarMeta.shortLabel} · 已完成`
+          : `专注 · ${pillarMeta.shortLabel}`;
 
   function handleTogglePlay() {
+    if (isUnsyncedCompleted || isStopwatchCapped) {
+      onOpenModal();
+      return;
+    }
     if (isRunning) {
       onPause();
       return;
@@ -222,13 +281,15 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
     <div className="px-3 pb-2.5 pt-2.5">
       <div
         className={`rounded-2xl border border-b-[3px] border-b-black/55 bg-[#1d202e] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] transition-colors ${
-          isRunning
-            ? 'border-[#2dd4a8]/35'
-            : isCompleted
-              ? 'border-[#2dd4a8]/40'
-              : isPaused
-                ? 'border-[#ffb627]/35'
-                : 'border-white/[0.1] hover:border-white/[0.15]'
+          hasSyncError
+            ? 'border-[#ff5c5c]/45'
+            : isRunning
+              ? 'border-[#2dd4a8]/35'
+              : isCompleted && !hasPendingSettlement
+                ? 'border-[#2dd4a8]/40'
+                : isPaused || hasPendingSettlement
+                  ? 'border-[#ffb627]/35'
+                  : 'border-white/[0.1] hover:border-white/[0.15]'
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -312,7 +373,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
             </span>
           </button>
 
-          {/* Contextual Right Button: Early Finish (when >=1m), Dismiss (when completed), or Sound Test */}
+          {/* Contextual Right Button: Early Finish (when >=1m), Unsynced Alert, Dismiss (when cleanly completed), or Sound Test */}
           {canFinishEarly && onFinishEarly ? (
             <button
               type="button"
@@ -322,6 +383,20 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2dd4a8]/16 text-[#3de0b6] transition hover:bg-[#2dd4a8]/28 active:scale-95"
             >
               <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+            </button>
+          ) : isUnsyncedCompleted ? (
+            <button
+              type="button"
+              onClick={onOpenModal}
+              aria-label="打开面板重试同步专注记录"
+              title={
+                state.syncError
+                  ? `同步失败：${state.syncError}（点击打开面板重试）`
+                  : '等待同步确认（点击打开面板）'
+              }
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#ff5c5c]/16 text-[#ff8080] transition hover:bg-[#ff5c5c]/26 active:scale-95"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
             </button>
           ) : isCompleted && onDismiss ? (
             <button

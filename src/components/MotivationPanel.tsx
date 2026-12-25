@@ -154,28 +154,51 @@ export const MotivationPanel = memo(function MotivationPanel({
     weekly_pillar_totals,
   } = dashboard;
 
+  const includeLoot = sections === 'all' || sections === 'loot';
+  const includeWeekly =
+    sections === 'all' ||
+    sections === 'weekly' ||
+    sections === 'heatmap_studio' ||
+    sections === 'analytics';
+  const includeHeatmap =
+    sections === 'all' ||
+    sections === 'heatmap_studio' ||
+    sections === 'analytics';
+
   const isGrandSlam = Math.round(overall_progress_percent) >= 100;
 
-  const groupedLoot = useMemo(() => groupTodayLoot(today_loot), [today_loot]);
+  const groupedLoot = useMemo(
+    () => (includeLoot ? groupTodayLoot(today_loot) : []),
+    [includeLoot, today_loot],
+  );
 
-  const todayXp = useMemo(() => getTodayXpSummary(dashboard), [dashboard]);
+  const todayXp = useMemo(
+    () =>
+      includeLoot || includeWeekly
+        ? getTodayXpSummary(dashboard)
+        : { lootXp: 0, focusXp: 0, totalTodayXp: 0 },
+    [dashboard, includeLoot, includeWeekly],
+  );
 
   const todayFocusedMinutes = useMemo(
     () =>
-      CORE_PILLAR_ORDER.reduce(
-        (sum, p) => sum + (dashboard.pillars[p]?.focused_minutes ?? 0),
-        0,
-      ),
-    [dashboard.pillars],
+      includeLoot
+        ? CORE_PILLAR_ORDER.reduce(
+            (sum, p) => sum + (dashboard.pillars[p]?.focused_minutes ?? 0),
+            0,
+          )
+        : 0,
+    [dashboard.pillars, includeLoot],
   );
 
   const heatmapByDate = useMemo(() => {
     const map = new Map<string, HeatmapDay>();
+    if (!includeWeekly) return map;
     for (const day of heatmap_90d) {
       map.set(day.date, day);
     }
     return map;
-  }, [heatmap_90d]);
+  }, [heatmap_90d, includeWeekly]);
 
   function toggleExpandGroup(key: string) {
     setExpandedGroupKeys((prev) => {
@@ -188,6 +211,7 @@ export const MotivationPanel = memo(function MotivationPanel({
 
   // Organize 90 days into columns of 7 rows (aligned to weekday, compact proportion)
   const heatmapColumns = useMemo(() => {
+    if (!includeHeatmap) return [] as Array<Array<HeatmapDay | null>>;
     const days = heatmap_90d.slice(-90);
     if (days.length === 0) return [] as Array<Array<HeatmapDay | null>>;
 
@@ -211,38 +235,43 @@ export const MotivationPanel = memo(function MotivationPanel({
       cols.push(col);
     }
     return cols;
-  }, [heatmap_90d]);
+  }, [heatmap_90d, includeHeatmap]);
 
   const perfectDays90 = useMemo(
-    () => heatmap_90d.filter((d) => d.level === 4).length,
-    [heatmap_90d],
+    () => (includeHeatmap ? heatmap_90d.filter((d) => d.level === 4).length : 0),
+    [heatmap_90d, includeHeatmap],
   );
   const activeDays90 = useMemo(
-    () => heatmap_90d.filter((d) => d.level > 0).length,
-    [heatmap_90d],
+    () => (includeHeatmap ? heatmap_90d.filter((d) => d.level > 0).length : 0),
+    [heatmap_90d, includeHeatmap],
   );
 
   const defaultSelectedHeatmapDay = useMemo(() => {
-    if (heatmap_90d.length === 0) return null;
+    if (!includeHeatmap || heatmap_90d.length === 0) return null;
     return (
       heatmap_90d.find((d) => d.date === dashboard.date) ??
       heatmap_90d[heatmap_90d.length - 1]
     );
-  }, [dashboard.date, heatmap_90d]);
+  }, [dashboard.date, heatmap_90d, includeHeatmap]);
 
   const [inspectedDay, setInspectedDay] = useState<HeatmapDay | null>(null);
-  const activeHeatmapDay = inspectedDay ?? defaultSelectedHeatmapDay;
+  const activeHeatmapDay = includeHeatmap
+    ? (inspectedDay ?? defaultSelectedHeatmapDay)
+    : null;
 
   const [selectedWeekDay, setSelectedWeekDay] =
     useState<WeeklyPillarDay | null>(null);
 
   const total7dMinutes = useMemo(
     () =>
-      ALL_PILLARS.reduce((acc, p) => acc + (weekly_pillar_totals[p] ?? 0), 0),
-    [weekly_pillar_totals],
+      includeWeekly || includeHeatmap
+        ? ALL_PILLARS.reduce((acc, p) => acc + (weekly_pillar_totals[p] ?? 0), 0)
+        : 0,
+    [includeHeatmap, includeWeekly, weekly_pillar_totals],
   );
 
   const sortedWeeklyTotals = useMemo(() => {
+    if (!includeHeatmap) return [];
     return PILLAR_STACK_ORDER.map((pillar) => ({
       pillar,
       minutes: weekly_pillar_totals[pillar] ?? 0,
@@ -253,16 +282,18 @@ export const MotivationPanel = memo(function MotivationPanel({
     }))
       .filter((entry) => entry.minutes > 0)
       .sort((a, b) => b.minutes - a.minutes);
-  }, [weekly_pillar_totals, total7dMinutes]);
+  }, [includeHeatmap, weekly_pillar_totals, total7dMinutes]);
 
-  const activeWeekDay =
-    selectedWeekDay ??
-    (weekly_pillar_distribution.length > 0
-      ? weekly_pillar_distribution[weekly_pillar_distribution.length - 1]
-      : null);
+  const activeWeekDay = includeWeekly
+    ? (selectedWeekDay ??
+      (weekly_pillar_distribution.length > 0
+        ? weekly_pillar_distribution[weekly_pillar_distribution.length - 1]
+        : null))
+    : null;
 
   // Build SVG Area Curve Geometry for Near 7-Day Trend
   const weeklyChartGeometry = useMemo(() => {
+    if (!includeWeekly) return null;
     const days = weekly_pillar_distribution;
     const width = 360;
     const height = 148;
@@ -338,25 +369,26 @@ export const MotivationPanel = memo(function MotivationPanel({
     dashboard.date,
     dashboard.pillars,
     heatmapByDate,
+    includeWeekly,
     todayXp.totalTodayXp,
     weekly_pillar_distribution,
   ]);
 
   const activeWeekNode = useMemo(() => {
-    if (!activeWeekDay) return null;
+    if (!includeWeekly || !activeWeekDay || !weeklyChartGeometry) return null;
     return (
       weeklyChartGeometry.nodes.find((n) => n.day.date === activeWeekDay.date) ??
       weeklyChartGeometry.nodes[weeklyChartGeometry.nodes.length - 1] ??
       null
     );
-  }, [activeWeekDay, weeklyChartGeometry.nodes]);
+  }, [activeWeekDay, includeWeekly, weeklyChartGeometry]);
 
   const activeWeekXp = activeWeekNode?.xp ?? 0;
 
   // ==========================================================================
   // 1. Tactile Today Loot Ledger
   // ==========================================================================
-  const lootSection = (
+  const lootSection = includeLoot ? (
     <section aria-label="今日战利品" className="tactile-card min-w-0 rounded-2xl p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2 pb-3.5">
         <div className="flex items-center gap-2.5">
@@ -543,7 +575,7 @@ export const MotivationPanel = memo(function MotivationPanel({
         </span>
       </div>
     </section>
-  );
+  ) : null;
 
   // ==========================================================================
   // 2. Smooth Fey/Gentler-Style 7-Day SVG Area Curve + Interactive Nodes
@@ -551,7 +583,8 @@ export const MotivationPanel = memo(function MotivationPanel({
   const areaGradId = `weeklyAreaGrad-${chartUid}`;
   const strokeGradId = `weeklyStrokeGrad-${chartUid}`;
 
-  const weeklySection = (
+  const weeklySection =
+    includeWeekly && weeklyChartGeometry ? (
     <section aria-label="近 7 日投入" className="tactile-card min-w-0 rounded-2xl p-4 sm:p-5">
       <div className="mb-3.5 flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
@@ -812,12 +845,12 @@ export const MotivationPanel = memo(function MotivationPanel({
         </div>
       )}
     </section>
-  );
+  ) : null;
 
   // ==========================================================================
   // 3. 90-Day Compounding Heatmap (.tactile-card + Mango/Coral 5-Step Ramp)
   // ==========================================================================
-  const heatmapStudioCard = (
+  const heatmapStudioCard = includeHeatmap ? (
     <section aria-label="90 天复利热力图" className="tactile-card rounded-2xl p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -1035,7 +1068,7 @@ export const MotivationPanel = memo(function MotivationPanel({
         )}
       </div>
     </section>
-  );
+  ) : null;
 
   // Render tailored slice according to `sections`
   if (sections === 'loot') {

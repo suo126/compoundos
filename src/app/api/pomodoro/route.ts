@@ -13,6 +13,7 @@ import {
   addDaysToDateString,
   applyXpAndCheckGrandSlam,
   calculateLevelInfo,
+  getOrInitUserStats,
   getSupabaseClient,
   getTodayDateString,
   supabaseNotConfiguredResponse,
@@ -33,6 +34,30 @@ const pomodoroBodySchema = z.object({
 });
 
 const CORE_PILLAR_SET = new Set<string>(DAILY_CORE_PILLARS);
+const IDEMPOTENT_DUPLICATE_WINDOW_MS = 10_000;
+
+async function computePillarTodayMinutes(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  pillar: string,
+  sessionLocalDate: string,
+): Promise<number> {
+  const windowStartIso = `${addDaysToDateString(sessionLocalDate, -1)}T00:00:00.000Z`;
+  const windowEndIso = `${addDaysToDateString(sessionLocalDate, 2)}T00:00:00.000Z`;
+  const { data: rows } = await supabase
+    .from('focus_sessions')
+    .select('duration_minutes, created_at')
+    .eq('pillar', pillar)
+    .gte('created_at', windowStartIso)
+    .lt('created_at', windowEndIso);
+
+  let total = 0;
+  for (const row of rows ?? []) {
+    if (toLocalDateString(row.created_at) === sessionLocalDate) {
+      total += Number(row.duration_minutes) || 0;
+    }
+  }
+  return total;
+}
 
 /**
  * POST /api/pomodoro — 番茄钟结算（服务端强制 +15 XP，触发全满贯额外 +50 XP 与连胜推进）
@@ -78,6 +103,46 @@ export async function POST(request: NextRequest) {
   const sessionLocalDate = toLocalDateString(completedDate) || getTodayDateString();
 
   try {
+    // 0) 幂等去重：拦截多标签页竞态或重试导致的重复写入（同支柱 + 同分钟 + ±10s 时间窗）
+    const dedupStartIso = new Date(
+      completedDate.getTime() - IDEMPOTENT_DUPLICATE_WINDOW_MS,
+    ).toISOString();
+    const dedupEndIso = new Date(
+      completedDate.getTime() + IDEMPOTENT_DUPLICATE_WINDOW_MS,
+    ).toISOString();
+
+    const { data: duplicateRows, error: duplicateCheckError } = await supabase
+      .from('focus_sessions')
+      .select('id, pillar, duration_minutes, xp_earned, created_at')
+      .eq('pillar', pillar)
+      .eq('duration_minutes', duration_minutes)
+      .gte('created_at', dedupStartIso)
+      .lte('created_at', dedupEndIso)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (duplicateCheckError) {
+      throw new Error(`检查重复 focus_sessions 失败: ${duplicateCheckError.message}`);
+    }
+
+    const existingSession = (duplicateRows?.[0] ?? null) as FocusSessionRecord | null;
+    if (existingSession) {
+      const [stats, pillarTodayMinutes] = await Promise.all([
+        getOrInitUserStats(supabase, sessionLocalDate),
+        computePillarTodayMinutes(supabase, pillar, sessionLocalDate),
+      ]);
+      const levelInfo = calculateLevelInfo(stats.total_xp);
+
+      return NextResponse.json<PomodoroResponse>({
+        ok: true,
+        session: existingSession,
+        xp_earned: Number(existingSession.xp_earned) || XP_REWARDS.POMODORO,
+        total_xp: stats.total_xp,
+        level: levelInfo.level,
+        pillar_today_minutes: pillarTodayMinutes,
+      });
+    }
+
     // 1) 写入 focus_sessions（XP 严格由服务端赋值，防前端作弊）
     const { data: session, error: insertError } = await supabase
       .from('focus_sessions')
@@ -101,32 +166,32 @@ export async function POST(request: NextRequest) {
       XP_REWARDS.POMODORO,
     );
 
-    // 3) 计算该支柱今日累计专注分钟
-    let pillarTodayMinutes = 0;
-    if (CORE_PILLAR_SET.has(pillar)) {
-      pillarTodayMinutes = pillarMinutes[pillar as DailyCorePillar];
-    } else {
-      const windowStartIso = `${addDaysToDateString(sessionLocalDate, -1)}T00:00:00.000Z`;
-      const windowEndIso = `${addDaysToDateString(sessionLocalDate, 2)}T00:00:00.000Z`;
-      const { data: thinkingSessions } = await supabase
+    // 2.5) 若触发全满贯追加 XP，回填 focus_sessions.xp_earned（与 /api/checkout 对齐）
+    let finalSession: FocusSessionRecord = session;
+    if (totalXpAwarded > XP_REWARDS.POMODORO) {
+      const { data: updatedSession } = await supabase
         .from('focus_sessions')
-        .select('duration_minutes, created_at')
-        .eq('pillar', pillar)
-        .gte('created_at', windowStartIso)
-        .lt('created_at', windowEndIso);
+        .update({ xp_earned: totalXpAwarded })
+        .eq('id', session.id)
+        .select('id, pillar, duration_minutes, xp_earned, created_at')
+        .single<FocusSessionRecord>();
 
-      for (const row of thinkingSessions ?? []) {
-        if (toLocalDateString(row.created_at) === sessionLocalDate) {
-          pillarTodayMinutes += Number(row.duration_minutes) || 0;
-        }
-      }
+      finalSession = updatedSession ?? {
+        ...session,
+        xp_earned: totalXpAwarded,
+      };
     }
+
+    // 3) 计算该支柱今日累计专注分钟
+    const pillarTodayMinutes = CORE_PILLAR_SET.has(pillar)
+      ? pillarMinutes[pillar as DailyCorePillar]
+      : await computePillarTodayMinutes(supabase, pillar, sessionLocalDate);
 
     const levelInfo = calculateLevelInfo(stats.total_xp);
 
     return NextResponse.json<PomodoroResponse>({
       ok: true,
-      session,
+      session: finalSession,
       xp_earned: totalXpAwarded,
       total_xp: stats.total_xp,
       level: levelInfo.level,

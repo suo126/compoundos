@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -19,8 +26,10 @@ import type { GetCodingRoadmapResponse } from '@/components/coding/coding-utils'
 import {
   SPLIT_SCHEME_GROUPS,
   isWorkoutSplitType,
-  type FitnessOverviewData,
-  type RecentSplitDay,
+} from '@/components/fitness/split-meta';
+import type {
+  FitnessOverviewData,
+  RecentSplitDay,
 } from '@/components/fitness/fitness-meta';
 import {
   normalizeBookKey,
@@ -94,7 +103,10 @@ export function useSidebarCollapsed(): {
     setCollapsed(!getCollapseSnapshot());
   }, [setCollapsed]);
 
-  return { collapsed, toggleCollapsed, setCollapsed };
+  return useMemo(
+    () => ({ collapsed, toggleCollapsed, setCollapsed }),
+    [collapsed, toggleCollapsed, setCollapsed],
+  );
 }
 
 // ============================================================================
@@ -510,30 +522,56 @@ export function useSidebarContext({
     };
   }, [enabled, deferReviewsFetch, refreshSignal, onUnauthorized]);
 
-  const recommendedSplit = computeRecommendedSplit(
-    preferredSplitScheme,
-    recentSplits7d,
-    fitnessDate,
+  const recommendedSplit = useMemo(
+    () =>
+      computeRecommendedSplit(
+        preferredSplitScheme,
+        recentSplits7d,
+        fitnessDate,
+      ),
+    [preferredSplitScheme, recentSplits7d, fitnessDate],
   );
 
-  return {
-    reviews,
-    readingLoading,
-    activeBook,
-    activeBookChapter,
-    pendingInboxCount,
-    codingLoading,
-    nextMilestone,
-    codingDoneCount,
-    codingTotalCount,
-    allMilestonesDone,
-    fitnessLoading,
-    todaySplit,
-    recommendedSplit,
-    todayFitnessSets,
-    supplementsCompletedCount,
-    hasVerifiedDocRef,
-    hasVerifiedNotionUrl,
-    applyLiveReviewSummary,
-  };
+  return useMemo<SidebarContextData>(
+    () => ({
+      reviews,
+      readingLoading,
+      activeBook,
+      activeBookChapter,
+      pendingInboxCount,
+      codingLoading,
+      nextMilestone,
+      codingDoneCount,
+      codingTotalCount,
+      allMilestonesDone,
+      fitnessLoading,
+      todaySplit,
+      recommendedSplit,
+      todayFitnessSets,
+      supplementsCompletedCount,
+      hasVerifiedDocRef,
+      hasVerifiedNotionUrl,
+      applyLiveReviewSummary,
+    }),
+    [
+      reviews,
+      readingLoading,
+      activeBook,
+      activeBookChapter,
+      pendingInboxCount,
+      codingLoading,
+      nextMilestone,
+      codingDoneCount,
+      codingTotalCount,
+      allMilestonesDone,
+      fitnessLoading,
+      todaySplit,
+      recommendedSplit,
+      todayFitnessSets,
+      supplementsCompletedCount,
+      hasVerifiedDocRef,
+      hasVerifiedNotionUrl,
+      applyLiveReviewSummary,
+    ],
+  );
 }

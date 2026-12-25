@@ -1,7 +1,14 @@
 'use client';
 
-import { memo, useCallback, useEffect, useState } from 'react';
 import {
+  memo,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  AlertTriangle,
   BellRing,
   Check,
   CheckCircle2,
@@ -11,6 +18,7 @@ import {
   Pause,
   Play,
   ReceiptText,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Timer,
@@ -20,6 +28,8 @@ import {
 } from 'lucide-react';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import {
+  MAX_STOPWATCH_MINUTES,
+  MAX_STOPWATCH_MS,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   getLiveElapsedMs,
@@ -28,6 +38,7 @@ import {
   usePomodoroRemainingMs,
   usePomodoroTimer,
   type LastSettledSession,
+  type PendingPomodoroSettlement,
   type PomodoroMode,
   type PomodoroState,
   type PomodoroStatus,
@@ -43,6 +54,8 @@ import { PillarEmblemSvg } from './TactileIcons';
 import { PILLAR_META, formatClockMs, testTimerChime } from './ui-meta';
 
 export {
+  MAX_STOPWATCH_MINUTES,
+  MAX_STOPWATCH_MS,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   getLiveElapsedMs,
@@ -51,10 +64,43 @@ export {
   usePomodoroRemainingMs,
   usePomodoroTimer,
   type LastSettledSession,
+  type PendingPomodoroSettlement,
   type PomodoroMode,
   type PomodoroState,
   type PomodoroStatus,
 };
+
+const MOBILE_VIEWPORT_QUERY = '(max-width: 1023px)';
+
+function subscribeMobileViewport(callback: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mql = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', callback);
+    return () => mql.removeEventListener('change', callback);
+  }
+  mql.addListener(callback);
+  return () => mql.removeListener(callback);
+}
+
+function getMobileViewportSnapshot(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+}
+
+function getMobileViewportServerSnapshot(): boolean {
+  return false;
+}
+
+function useIsMobileViewport(): boolean {
+  return useSyncExternalStore(
+    subscribeMobileViewport,
+    getMobileViewportSnapshot,
+    getMobileViewportServerSnapshot,
+  );
+}
 
 const PILLAR_QUICK_NOTE_CHIPS: Record<Pillar, readonly string[]> = {
   english: ['背完一组生词', '精读 1 篇外刊', '造句与跟读实战'],
@@ -86,6 +132,9 @@ function formatElapsedShortLabel(
 
 export interface PomodoroFloatingCapsuleProps {
   state: PomodoroState;
+  settling?: boolean;
+  syncError?: string | null;
+  onRetrySettlement?: () => void;
   onExpand: () => void;
   onStart: () => void;
   onPause: () => void;
@@ -96,6 +145,9 @@ export interface PomodoroFloatingCapsuleProps {
 
 export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   state,
+  settling,
+  syncError,
+  onRetrySettlement,
   onExpand,
   onStart,
   onPause,
@@ -103,7 +155,8 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   onFinishEarly,
   modalOpen,
 }: PomodoroFloatingCapsuleProps) {
-  const liveElapsedMs = usePomodoroElapsedMs(state);
+  const isMobileViewport = useIsMobileViewport();
+  const liveElapsedMs = usePomodoroElapsedMs(state, isMobileViewport);
   const [localDismissedKey, setLocalDismissedKey] = useState<string | null>(
     null,
   );
@@ -112,15 +165,34 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   const isPaused = state.status === 'paused';
   const isCompleted = state.status === 'completed';
   const isStopwatch = state.mode === 'stopwatch';
+  const effectiveSyncError =
+    syncError !== undefined ? syncError : (state.syncError ?? null);
+  const hasPendingSettlement = Boolean(state.pendingSettlement);
+  const isUnsyncedCompleted =
+    isCompleted &&
+    (Boolean(settling) || Boolean(effectiveSyncError) || hasPendingSettlement);
+  const isStopwatchCapped =
+    isStopwatch &&
+    isPaused &&
+    (Boolean(state.stopwatchCapped) || liveElapsedMs >= MAX_STOPWATCH_MS);
   const meta = PILLAR_META[state.pillar];
 
   const completedKey = isCompleted
     ? `${state.startedAtIso ?? 'done'}-${state.elapsedMs}-${state.pillar}`
     : null;
 
-  // Auto-dismiss safety: if completed and ignored for 12s while modal is closed, dismiss automatically
+  // Auto-dismiss safety: ONLY on mobile viewport, when cleanly synced & ignored for 12s while modal is closed
   useEffect(() => {
-    if (!isCompleted || modalOpen) return;
+    if (
+      !isMobileViewport ||
+      !isCompleted ||
+      modalOpen ||
+      settling ||
+      effectiveSyncError ||
+      hasPendingSettlement
+    ) {
+      return;
+    }
 
     let timerId: number | null = null;
     const scheduleDismiss = () => {
@@ -145,13 +217,28 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [isCompleted, modalOpen, onDismiss, completedKey]);
+  }, [
+    isMobileViewport,
+    isCompleted,
+    modalOpen,
+    settling,
+    effectiveSyncError,
+    hasPendingSettlement,
+    onDismiss,
+    completedKey,
+  ]);
 
-  if (state.status === 'idle') {
+  // Do not mount hidden mobile capsule on desktop (>= 1024px)
+  if (!isMobileViewport || state.status === 'idle') {
     return null;
   }
 
-  if (isCompleted && completedKey !== null && localDismissedKey === completedKey) {
+  if (
+    isCompleted &&
+    !isUnsyncedCompleted &&
+    completedKey !== null &&
+    localDismissedKey === completedKey
+  ) {
     return null;
   }
 
@@ -168,12 +255,24 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
     : Math.max(0, Math.min(100, (liveElapsedMs / totalMs) * 100));
 
   const subtitleText = isCompleted
-    ? isStopwatch
-      ? `已专注 ${completedMinutes}m · 点右侧关闭`
-      : `已专注 ${completedMinutes}m / ${state.durationMinutes}m · 已入库`
-    : formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, isStopwatch);
+    ? effectiveSyncError
+      ? `未入库 · ${effectiveSyncError}`
+      : settling
+        ? `正在同步 ${completedMinutes}m 专注时长…`
+        : hasPendingSettlement
+          ? `已完成 ${completedMinutes}m · 待同步确认`
+          : isStopwatch
+            ? `已专注 ${completedMinutes}m · 已入库`
+            : `已专注 ${completedMinutes}m / ${state.durationMinutes}m · 已入库`
+    : isStopwatchCapped
+      ? '已达 4 小时上限自动暂停 · 请确认结算'
+      : formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, isStopwatch);
 
   function handleDismissCapsule() {
+    if (isUnsyncedCompleted) {
+      onExpand();
+      return;
+    }
     if (onDismiss) {
       onDismiss();
     } else if (completedKey) {
@@ -183,7 +282,15 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
 
   return (
     <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
-      <div className="pointer-events-auto relative mx-auto max-w-sm overflow-hidden rounded-2xl border border-white/[0.12] border-b-[3px] border-b-black/55 bg-[#1d202e] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)]">
+      <div
+        className={`pointer-events-auto relative mx-auto max-w-sm overflow-hidden rounded-2xl border border-b-[3px] border-b-black/55 bg-[#1d202e] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)] ${
+          isCompleted && effectiveSyncError
+            ? 'border-[#ff5c5c]/45'
+            : isStopwatchCapped
+              ? 'border-[#ffb627]/45'
+              : 'border-white/[0.12]'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -195,8 +302,14 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
                 isRunning
                   ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
                   : isCompleted
-                    ? 'bg-[#2dd4a8]'
-                    : 'bg-[#98a2be]'
+                    ? effectiveSyncError
+                      ? 'bg-[#ff5c5c]'
+                      : settling || hasPendingSettlement
+                        ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                        : 'bg-[#2dd4a8]'
+                    : isStopwatchCapped
+                      ? 'bg-[#ffb627]'
+                      : 'bg-[#98a2be]'
               }`}
             />
 
@@ -204,14 +317,30 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
               <p className="truncate text-xs font-bold leading-tight text-[#f7f8fc]">
                 {meta.shortLabel}
                 {isCompleted
-                  ? ' · 专注完成'
-                  : isPaused
-                    ? ' · 已暂停'
-                    : isStopwatch
-                      ? ' · 正计时'
-                      : ' · 专注中'}
+                  ? effectiveSyncError
+                    ? ' · 同步失败'
+                    : settling
+                      ? ' · 同步中'
+                      : hasPendingSettlement
+                        ? ' · 待同步'
+                        : ' · 专注完成'
+                  : isStopwatchCapped
+                    ? ' · 已达 4h 上限'
+                    : isPaused
+                      ? ' · 已暂停'
+                      : isStopwatch
+                        ? ' · 正计时'
+                        : ' · 专注中'}
               </p>
-              <p className="mt-0.5 truncate font-mono text-[11px] leading-tight tabular-nums text-[#98a2be]">
+              <p
+                className={`mt-0.5 truncate font-mono text-[11px] leading-tight tabular-nums ${
+                  isCompleted && effectiveSyncError
+                    ? 'text-[#ff9c9c]'
+                    : isStopwatchCapped
+                      ? 'text-[#ffd275]'
+                      : 'text-[#98a2be]'
+                }`}
+              >
                 {subtitleText}
               </p>
             </div>
@@ -245,36 +374,85 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
             )}
 
             {isCompleted ? (
-              <>
+              effectiveSyncError || hasPendingSettlement ? (
                 <button
                   type="button"
-                  onClick={onExpand}
-                  className="btn-mint flex min-h-[40px] min-w-[40px] items-center justify-center whitespace-nowrap rounded-xl px-2.5 text-xs font-bold"
+                  disabled={Boolean(settling)}
+                  onClick={() => {
+                    if (onRetrySettlement) {
+                      onRetrySettlement();
+                    } else {
+                      onExpand();
+                    }
+                  }}
+                  className="btn-mango flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold disabled:opacity-50"
                 >
-                  记一笔
+                  {settling ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span>{settling ? '同步中' : '重试同步'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDismissCapsule}
-                  title="收下并关闭"
-                  aria-label="收下并关闭"
-                  className="btn-secondary flex h-10 w-10 items-center justify-center rounded-xl text-[#c4cbe0]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </>
+              ) : settling ? (
+                <span className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/14 px-2.5 text-xs font-semibold text-[#ffd275]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>同步中</span>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onExpand}
+                    className="btn-mint flex min-h-[40px] min-w-[40px] items-center justify-center whitespace-nowrap rounded-xl px-2.5 text-xs font-bold"
+                  >
+                    记一笔
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissCapsule}
+                    title="收下并关闭"
+                    aria-label="收下并关闭"
+                    className="btn-secondary flex h-10 w-10 items-center justify-center rounded-xl text-[#c4cbe0]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </>
+              )
             ) : (
               <button
                 type="button"
-                onClick={() => (isRunning ? onPause() : onStart())}
-                title={isRunning ? '暂停番茄钟' : '继续番茄钟'}
-                aria-label={isRunning ? '暂停番茄钟' : '继续番茄钟'}
+                onClick={() =>
+                  isRunning
+                    ? onPause()
+                    : isStopwatchCapped
+                      ? onExpand()
+                      : onStart()
+                }
+                title={
+                  isRunning
+                    ? '暂停番茄钟'
+                    : isStopwatchCapped
+                      ? '已达 4 小时上限，点击展开确认结算或重置'
+                      : '继续番茄钟'
+                }
+                aria-label={
+                  isRunning
+                    ? '暂停番茄钟'
+                    : isStopwatchCapped
+                      ? '展开确认结算或重置'
+                      : '继续番茄钟'
+                }
                 className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                  isRunning ? 'btn-secondary' : 'btn-primary'
+                  isRunning || isStopwatchCapped
+                    ? 'btn-secondary'
+                    : 'btn-primary'
                 }`}
               >
                 {isRunning ? (
                   <Pause className="h-4 w-4 text-[#ffb627]" />
+                ) : isStopwatchCapped ? (
+                  <AlertTriangle className="h-4 w-4 text-[#ffb627]" />
                 ) : (
                   <Play className="h-4 w-4 fill-current" />
                 )}
@@ -291,10 +469,16 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
           <span
             className={`block h-full transition-[width] duration-300 ease-linear ${
               isCompleted
-                ? 'bg-[#2dd4a8]'
+                ? effectiveSyncError
+                  ? 'bg-[#ff5c5c]'
+                  : settling || hasPendingSettlement
+                    ? 'bg-[#ffb627]'
+                    : 'bg-[#2dd4a8]'
                 : isRunning
                   ? 'progress-fill'
-                  : 'bg-[#98a2be]/60'
+                  : isStopwatchCapped
+                    ? 'bg-[#ffb627]'
+                    : 'bg-[#98a2be]/60'
             }`}
             style={{ width: `${progressPercent}%` }}
           />
@@ -313,6 +497,9 @@ export interface PomodoroTimerProps {
   state: PomodoroState;
   settling: boolean;
   lastSettled: LastSettledSession | null;
+  syncError?: string | null;
+  onRetrySettlement?: () => void;
+  onUnauthorized?: () => void;
   onClose: () => void;
   onStart: (pillar?: Pillar, minutes?: number) => void;
   onPause: () => void;
@@ -340,6 +527,9 @@ export function PomodoroTimer({
   state,
   settling,
   lastSettled,
+  syncError,
+  onRetrySettlement,
+  onUnauthorized,
   onClose,
   onStart,
   onPause,
@@ -364,11 +554,23 @@ export function PomodoroTimer({
   const [lootError, setLootError] = useState<string | null>(null);
 
   const isCompleted = state.status === 'completed';
+  const effectiveSyncError =
+    syncError !== undefined ? syncError : (state.syncError ?? null);
+  const hasPendingSettlement = Boolean(state.pendingSettlement);
+  const isSynced =
+    isCompleted &&
+    !settling &&
+    !effectiveSyncError &&
+    !hasPendingSettlement &&
+    Boolean(lastSettled);
+  const preservePendingOnClose =
+    isCompleted &&
+    (settling || Boolean(effectiveSyncError) || hasPendingSettlement);
 
   const handleDismissAndClose = useCallback(() => {
     setQuickNote('');
     setLootError(null);
-    if (isCompleted) {
+    if (isCompleted && !preservePendingOnClose) {
       if (onDismissCompleted) {
         onDismissCompleted();
       } else {
@@ -376,7 +578,13 @@ export function PomodoroTimer({
       }
     }
     onClose();
-  }, [isCompleted, onClose, onDismissCompleted, onReset]);
+  }, [
+    isCompleted,
+    preservePendingOnClose,
+    onClose,
+    onDismissCompleted,
+    onReset,
+  ]);
 
   // Escape key cleanly closes & dismisses completed state
   useEffect(() => {
@@ -403,13 +611,19 @@ export function PomodoroTimer({
   const isLocked = state.status === 'running' || state.status === 'paused';
   const isRunning = state.status === 'running';
   const isPaused = state.status === 'paused';
+  const isStopwatchCapped =
+    isStopwatch &&
+    isPaused &&
+    (Boolean(state.stopwatchCapped) || liveElapsedMs >= MAX_STOPWATCH_MS);
 
   const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
   const liveRemainingMs =
     isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
   const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
   const settledMinutes =
-    lastSettled?.durationMinutes ?? Math.max(1, elapsedMinutes);
+    lastSettled?.durationMinutes ??
+    state.pendingSettlement?.durationMinutes ??
+    Math.max(1, elapsedMinutes);
 
   // Honest elapsed progress fraction (NEVER fakes 100% / 25m when only 10m elapsed)
   const elapsedFraction =
@@ -439,11 +653,13 @@ export function PomodoroTimer({
   const dialSubtitle = isStopwatch
     ? isRunning
       ? `正计时 · 已专注 ${formatElapsedClockMs(liveElapsedMs)}`
-      : isPaused
-        ? `已暂停 · 已专注 ${formatElapsedClockMs(liveElapsedMs)}`
-        : isCompleted
-          ? `本轮已专注 ${settledMinutes} 分钟`
-          : '自由正计时 · 满 1 分钟可结算'
+      : isStopwatchCapped
+        ? `已达 4 小时上限 · ${formatElapsedClockMs(liveElapsedMs)}`
+        : isPaused
+          ? `已暂停 · 已专注 ${formatElapsedClockMs(liveElapsedMs)}`
+          : isCompleted
+            ? `本轮已专注 ${settledMinutes} 分钟`
+            : '自由正计时 · 满 1 分钟可结算'
     : isRunning
       ? formatElapsedShortLabel(liveElapsedMs, state.durationMinutes, false)
       : isPaused
@@ -484,6 +700,12 @@ export function PomodoroTimer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+
+      if (res.status === 401) {
+        setLootError('登录已失效，解锁后可继续保存速记');
+        onUnauthorized?.();
+        return;
+      }
 
       const data = (await res.json().catch(() => null)) as
         | CheckoutResponse
@@ -594,14 +816,15 @@ export function PomodoroTimer({
           </div>
         </div>
 
-        {/* Mode Toggle: Countdown vs Stopwatch (when idle/completed and supported) */}
-        {onChangeMode && !isLocked && (
+        {/* Mode Toggle: Countdown vs Stopwatch (disabled when running, paused, or completed) */}
+        {onChangeMode && !isLocked && !isCompleted && (
           <div className="tactile-well mt-3.5 grid grid-cols-2 gap-1 rounded-2xl p-1">
             <button
               type="button"
+              disabled={isLocked || isCompleted}
               onClick={() => onChangeMode('countdown')}
               aria-pressed={!isStopwatch}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition disabled:opacity-50 sm:min-h-0 sm:h-8 ${
                 !isStopwatch
                   ? 'border border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
                   : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
@@ -612,9 +835,10 @@ export function PomodoroTimer({
             </button>
             <button
               type="button"
+              disabled={isLocked || isCompleted}
               onClick={() => onChangeMode('stopwatch')}
               aria-pressed={isStopwatch}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition disabled:opacity-50 sm:min-h-0 sm:h-8 ${
                 isStopwatch
                   ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6] shadow-[inset_0_1px_0_rgba(190,255,238,0.2)]'
                   : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
@@ -636,7 +860,7 @@ export function PomodoroTimer({
                 <button
                   key={p}
                   type="button"
-                  disabled={isRunning}
+                  disabled={isRunning || isCompleted}
                   onClick={() => onChangePillar(p)}
                   className={`flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 ${
                     selected
@@ -718,12 +942,18 @@ export function PomodoroTimer({
                 fill="none"
                 stroke={
                   isCompleted
-                    ? 'url(#pomo-ring-done)'
+                    ? effectiveSyncError
+                      ? '#ff5c5c'
+                      : isSynced
+                        ? 'url(#pomo-ring-done)'
+                        : '#ffb627'
                     : isRunning
                       ? isStopwatch
                         ? 'url(#pomo-ring-done)'
                         : 'url(#pomo-ring-active)'
-                      : 'rgba(152,162,190,0.48)'
+                      : isStopwatchCapped
+                        ? '#ffb627'
+                        : 'rgba(152,162,190,0.48)'
                 }
                 strokeWidth="8"
                 strokeLinecap="round"
@@ -820,120 +1050,199 @@ export function PomodoroTimer({
           )
         )}
 
-        {/* Completion Settlement + Zero-Friction Inline Quick-Loot Banner */}
+        {/* Stopwatch 4-Hour Overnight Cap Inline Notice */}
+        {isStopwatchCapped && (
+          <div
+            role="status"
+            className="mb-4 flex items-start gap-2 rounded-2xl border border-[#ffb627]/45 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs text-[#ffd275]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627]" />
+            <span className="leading-relaxed">
+              正计时已达 4 小时上限并自动暂停，请确认结算或重置丢弃
+            </span>
+          </div>
+        )}
+
+        {/* Completion Settlement + Sync Retry OR Zero-Friction Inline Quick-Loot Banner */}
         {isCompleted && (
-          <div className="tactile-card mb-4 rounded-2xl border-[#2dd4a8]/40 p-3.5">
+          <div
+            className={`tactile-card mb-4 rounded-2xl p-3.5 ${
+              effectiveSyncError
+                ? 'border-[#ff5c5c]/45'
+                : isSynced
+                  ? 'border-[#2dd4a8]/40'
+                  : 'border-[#ffb627]/40'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {settling ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#ffb627]" />
-                ) : (
+                ) : effectiveSyncError ? (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#ff8080]" />
+                ) : isSynced ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2dd4a8]" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#ffc44d]" />
                 )}
                 <span className="truncate text-xs font-semibold text-[#f7f8fc]">
                   {settling
                     ? '正在结算实际专注时长…'
-                    : `已完成 ${settledMinutes}m「${meta.shortLabel}」专注并入库`}
+                    : effectiveSyncError
+                      ? `${settledMinutes}m「${meta.shortLabel}」专注尚未同步`
+                      : isSynced
+                        ? `已完成 ${settledMinutes}m「${meta.shortLabel}」专注并入库`
+                        : `${settledMinutes}m「${meta.shortLabel}」专注待同步确认`}
                 </span>
               </div>
-              {lastSettled && (
+
+              {effectiveSyncError ? (
+                <span className="shrink-0 rounded-lg border border-[#ff5c5c]/40 bg-[#ff5c5c]/16 px-2 py-0.5 text-[11px] font-bold text-[#ff8080]">
+                  未入库
+                </span>
+              ) : isSynced && lastSettled ? (
                 <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
                   +{lastSettled.xpEarned} XP
                 </span>
-              )}
-            </div>
-
-            {/* 1-Tap Pillar Quick-Note Chips */}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {quickChips.map((chip) => {
-                const active = quickNote.trim() === chip;
-                return (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      setLootError(null);
-                      setQuickNote(active ? '' : chip);
-                    }}
-                    className={`min-h-[40px] min-w-[40px] rounded-xl border px-2.5 text-xs font-medium transition sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px] ${
-                      active
-                        ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc]`
-                        : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Compact 1-Line Quick-Note Input */}
-            <div className="mt-2.5">
-              <input
-                type="text"
-                value={quickNote}
-                onChange={(e) => {
-                  setLootError(null);
-                  setQuickNote(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && quickNote.trim()) {
-                    e.preventDefault();
-                    void handleSaveQuickLoot();
-                  }
-                }}
-                placeholder={`刚才这 ${settledMinutes} 分钟做了什么？选填`}
-                aria-label="顺手记录本次专注战利品"
-                className="input-obsidian h-10 w-full rounded-xl px-3 text-xs"
-              />
-              {lootError && (
-                <p className="mt-1.5 text-[11px] font-medium text-[#ff8080]">
-                  {lootError}
-                </p>
-              )}
-            </div>
-
-            {/* Primary Post-Focus Actions: Save Quick-Loot OR Claim & Close */}
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                disabled={!quickNote.trim() || savingLoot}
-                onClick={() => void handleSaveQuickLoot()}
-                className="btn-mint flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-45 sm:min-h-0 sm:h-9"
-              >
-                {savingLoot ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span>顺手记一笔 +30 XP</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={savingLoot}
-                onClick={handleDismissAndClose}
-                className={`${
-                  quickNote.trim() ? 'btn-secondary text-[#f7f8fc]' : 'btn-mango'
-                } flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9`}
-              >
-                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                <span>
-                  {lastSettled
-                    ? `收下 +${lastSettled.xpEarned} XP 并关闭`
-                    : '收下并关闭'}
+              ) : !settling ? (
+                <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-bold text-[#ffd275]">
+                  待同步
                 </span>
-              </button>
+              ) : null}
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenFullCheckout}
-              className="btn-tertiary mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
-            >
-              <ReceiptText className="h-3.5 w-3.5" />
-              <span>打开「{meta.shortLabel}」完整结账框深度复盘</span>
-            </button>
+            {(effectiveSyncError || (!settling && !isSynced)) && (
+              <div className="mt-2.5 space-y-2.5">
+                {effectiveSyncError && (
+                  <p className="rounded-xl border border-[#ff5c5c]/25 bg-[#ff5c5c]/10 px-3 py-2 text-xs leading-relaxed text-[#ffb3b3]">
+                    {effectiveSyncError}
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {onRetrySettlement && (
+                    <button
+                      type="button"
+                      disabled={settling}
+                      onClick={() => void onRetrySettlement()}
+                      className="btn-mango flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-bold disabled:opacity-50 sm:min-h-0 sm:h-9"
+                    >
+                      {settling ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                      <span>重试同步</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="btn-secondary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-9"
+                  >
+                    <span>先收起（保留记录）</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isSynced && (
+              <>
+                {/* 1-Tap Pillar Quick-Note Chips */}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {quickChips.map((chip) => {
+                    const active = quickNote.trim() === chip;
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          setLootError(null);
+                          setQuickNote(active ? '' : chip);
+                        }}
+                        className={`min-h-[40px] min-w-[40px] rounded-xl border px-2.5 text-xs font-medium transition sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px] ${
+                          active
+                            ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc]`
+                            : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                        }`}
+                      >
+                        {chip}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Compact 1-Line Quick-Note Input */}
+                <div className="mt-2.5">
+                  <input
+                    type="text"
+                    value={quickNote}
+                    onChange={(e) => {
+                      setLootError(null);
+                      setQuickNote(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && quickNote.trim()) {
+                        e.preventDefault();
+                        void handleSaveQuickLoot();
+                      }
+                    }}
+                    placeholder={`刚才这 ${settledMinutes} 分钟做了什么？选填`}
+                    aria-label="顺手记录本次专注战利品"
+                    className="input-obsidian h-10 w-full rounded-xl px-3 text-xs"
+                  />
+                  {lootError && (
+                    <p className="mt-1.5 text-[11px] font-medium text-[#ff8080]">
+                      {lootError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Primary Post-Focus Actions: Save Quick-Loot OR Claim & Close */}
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={!quickNote.trim() || savingLoot}
+                    onClick={() => void handleSaveQuickLoot()}
+                    className="btn-mint flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-45 sm:min-h-0 sm:h-9"
+                  >
+                    {savingLoot ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>顺手记一笔 +30 XP</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={savingLoot}
+                    onClick={handleDismissAndClose}
+                    className={`${
+                      quickNote.trim()
+                        ? 'btn-secondary text-[#f7f8fc]'
+                        : 'btn-mango'
+                    } flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9`}
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <span>
+                      {lastSettled
+                        ? `收下 +${lastSettled.xpEarned} XP 并关闭`
+                        : '收下并关闭'}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenFullCheckout}
+                  className="btn-tertiary mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+                >
+                  <ReceiptText className="h-3.5 w-3.5" />
+                  <span>打开「{meta.shortLabel}」完整结账框深度复盘</span>
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -951,20 +1260,25 @@ export function PomodoroTimer({
           ) : (
             <button
               type="button"
+              disabled={isStopwatchCapped || preservePendingOnClose}
               onClick={handleStartOrResume}
               className={`${
-                isCompleted ? 'btn-secondary text-[#f7f8fc]' : 'btn-primary'
-              } flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold`}
+                isCompleted || isStopwatchCapped
+                  ? 'btn-secondary text-[#f7f8fc]'
+                  : 'btn-primary'
+              } flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold disabled:opacity-45`}
             >
               <Play className="h-4 w-4 fill-current" />
               <span>
-                {isPaused
-                  ? '继续专注'
-                  : isCompleted
-                    ? '再来一轮'
-                    : isStopwatch
-                      ? '开始正计时专注'
-                      : `开始 ${state.durationMinutes} 分钟专注`}
+                {isStopwatchCapped
+                  ? '已达 4 小时上限'
+                  : isPaused
+                    ? '继续专注'
+                    : isCompleted
+                      ? '再来一轮'
+                      : isStopwatch
+                        ? '开始正计时专注'
+                        : `开始 ${state.durationMinutes} 分钟专注`}
               </span>
             </button>
           )}

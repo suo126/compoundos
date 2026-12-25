@@ -55,11 +55,14 @@ import {
 import {
   getClientWorkbenchPreferences,
   resetLocalTimersStorage,
-  resetLocalWorkbenchPreferences,
+  sanitizeWorkbenchPreferences,
   saveLocalCoreSettingsOverride,
   saveLocalWorkbenchPreferences,
 } from '@/lib/preferences';
 import {
+  PUSH_TAG_FITNESS_REST,
+  PUSH_TAG_POMODORO,
+  cancelTimerPush,
   disableBackgroundPush,
   enableBackgroundPush,
   fetchPushConfig,
@@ -72,6 +75,7 @@ import {
   CORE_PILLAR_ORDER,
   PILLAR_META,
   copyTextToClipboard,
+  getTodaySGT,
   isValidHttpUrl,
   testTimerChime,
 } from './ui-meta';
@@ -256,6 +260,12 @@ export function SettingsModal({
       thinking: String(p.focus_defaults.thinking),
     };
   });
+  const [englishQuickWordsInput, setEnglishQuickWordsInput] = useState(() =>
+    String(getClientWorkbenchPreferences().english_quick_words),
+  );
+  const [englishQuickMinutesInput, setEnglishQuickMinutesInput] = useState(() =>
+    String(getClientWorkbenchPreferences().english_quick_minutes),
+  );
 
   // Diagnostics & Auth state
   const [diagnostics, setDiagnostics] = useState<SystemDiagnostics | null>(null);
@@ -328,6 +338,10 @@ export function SettingsModal({
                 : localPrefs;
 
             setPrefsDraft(resolvedPrefs);
+            setEnglishQuickWordsInput(String(resolvedPrefs.english_quick_words));
+            setEnglishQuickMinutesInput(
+              String(resolvedPrefs.english_quick_minutes),
+            );
             setFocusInputs({
               english: String(resolvedPrefs.focus_defaults.english),
               coding: String(resolvedPrefs.focus_defaults.coding),
@@ -416,6 +430,10 @@ export function SettingsModal({
           inspectPushStatus(),
           fetchPushConfig(),
         ]);
+        if (config?.unauthorized) {
+          onUnauthorized();
+          return;
+        }
         setPushInspection(inspection);
         if (config && config.ok) {
           setPushServer({
@@ -442,7 +460,7 @@ export function SettingsModal({
         setPushLoading(false);
       }
     },
-    [],
+    [onUnauthorized],
   );
 
   useEffect(() => {
@@ -463,6 +481,18 @@ export function SettingsModal({
     const num = Number(raw);
     if (!raw.trim() || !Number.isFinite(num)) return fallback;
     return Math.max(5, Math.min(240, Math.round(num)));
+  }, []);
+
+  const clampQuickWords = useCallback((raw: string, fallback: number): number => {
+    const num = Number(raw);
+    if (!raw.trim() || !Number.isFinite(num)) return fallback;
+    return Math.max(5, Math.min(5000, Math.round(num)));
+  }, []);
+
+  const clampQuickMinutes = useCallback((raw: string, fallback: number): number => {
+    const num = Number(raw);
+    if (!raw.trim() || !Number.isFinite(num)) return fallback;
+    return Math.max(5, Math.min(300, Math.round(num)));
   }, []);
 
   const liveTargets: DailyTargets = useMemo(
@@ -512,7 +542,7 @@ export function SettingsModal({
       pushBadgeLabel = '通知权限被拒绝';
       pushBadgeTone = 'err';
       pushHint =
-        '通知权限已被拒绝：请到 iPhone「设置 → 通知 → CompoundOS」手动允许，再回来点「开启后台提醒」。';
+        '通知权限已被拒绝：请到 iPhone「设置 → 通知 → CompoundOS」手动允许，再回来点「刷新状态」后开启后台提醒。';
     } else if (pushSubscribed) {
       pushBadgeLabel = '已开启';
       pushBadgeTone = 'ok';
@@ -522,7 +552,10 @@ export function SettingsModal({
     }
   }
   const pushCanEnable = Boolean(
-    pushCaps?.supported && !pushCaps.installRequired && pushServer?.enabled,
+    pushCaps?.supported &&
+      !pushCaps.installRequired &&
+      pushServer?.enabled &&
+      pushInspection?.permission !== 'denied',
   );
 
   async function handleEnableBackgroundPush() {
@@ -658,8 +691,19 @@ export function SettingsModal({
       ),
     };
 
+    const normalizedQuickWords = clampQuickWords(
+      englishQuickWordsInput,
+      DEFAULT_WORKBENCH_PREFERENCES.english_quick_words,
+    );
+    const normalizedQuickMinutes = clampQuickMinutes(
+      englishQuickMinutesInput,
+      DEFAULT_WORKBENCH_PREFERENCES.english_quick_minutes,
+    );
+
     const nextPrefs: WorkbenchPreferences = {
       ...prefsDraft,
+      english_quick_words: normalizedQuickWords,
+      english_quick_minutes: normalizedQuickMinutes,
       focus_defaults: normalizedFocus,
       coding_site_url: cleanCodingUrl,
       reading_site_url: cleanReadingUrl,
@@ -677,7 +721,7 @@ export function SettingsModal({
 
     try {
       const body: PatchSettingsRequest = {
-        ...(cleanEnglishUrl ? { english_site_url: cleanEnglishUrl } : {}),
+        english_site_url: cleanEnglishUrl,
         daily_targets: liveTargets,
         preferences: nextPrefs,
       };
@@ -759,7 +803,7 @@ export function SettingsModal({
       const blob = new Blob([JSON.stringify(enriched, null, 2)], {
         type: 'application/json;charset=utf-8',
       });
-      const dateTag = new Date().toISOString().slice(0, 10);
+      const dateTag = getTodaySGT();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -802,7 +846,7 @@ export function SettingsModal({
         return;
       }
       const blob = await res.blob();
-      const dateTag = new Date().toISOString().slice(0, 10);
+      const dateTag = getTodaySGT();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -824,8 +868,10 @@ export function SettingsModal({
   }
 
   function handleResetDefaults() {
-    const defaults = resetLocalWorkbenchPreferences();
+    const defaults = sanitizeWorkbenchPreferences(undefined);
     setPrefsDraft(defaults);
+    setEnglishQuickWordsInput(String(defaults.english_quick_words));
+    setEnglishQuickMinutesInput(String(defaults.english_quick_minutes));
     setFocusInputs({
       english: String(defaults.focus_defaults.english),
       coding: String(defaults.focus_defaults.coding),
@@ -848,8 +894,10 @@ export function SettingsModal({
   function handleResetTimers() {
     resetLocalTimersStorage();
     onResetPomodoro?.();
+    void cancelTimerPush(PUSH_TAG_POMODORO);
+    void cancelTimerPush(PUSH_TAG_FITNESS_REST);
     onNotify({
-      message: '已重置本地番茄钟与组间休息计时缓存',
+      message: '已重置本地番茄钟、组间休息计时与云端定时推送',
       tone: 'success',
     });
   }
@@ -1361,18 +1409,24 @@ export function SettingsModal({
                         <input
                           id="pref-en-words"
                           type="number"
+                          inputMode="numeric"
                           min={5}
                           max={5000}
-                          value={prefsDraft.english_quick_words}
+                          value={englishQuickWordsInput}
                           onChange={(e) =>
+                            setEnglishQuickWordsInput(e.target.value)
+                          }
+                          onBlur={() => {
+                            const clamped = clampQuickWords(
+                              englishQuickWordsInput,
+                              DEFAULT_WORKBENCH_PREFERENCES.english_quick_words,
+                            );
+                            setEnglishQuickWordsInput(String(clamped));
                             setPrefsDraft((p) => ({
                               ...p,
-                              english_quick_words: Math.max(
-                                5,
-                                Math.min(5000, Number(e.target.value) || 30),
-                              ),
-                            }))
-                          }
+                              english_quick_words: clamped,
+                            }));
+                          }}
                           className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
                         />
                         <span className="text-xs text-[#98a2be]">词</span>
@@ -1390,18 +1444,24 @@ export function SettingsModal({
                         <input
                           id="pref-en-mins"
                           type="number"
+                          inputMode="numeric"
                           min={5}
                           max={300}
-                          value={prefsDraft.english_quick_minutes}
+                          value={englishQuickMinutesInput}
                           onChange={(e) =>
+                            setEnglishQuickMinutesInput(e.target.value)
+                          }
+                          onBlur={() => {
+                            const clamped = clampQuickMinutes(
+                              englishQuickMinutesInput,
+                              DEFAULT_WORKBENCH_PREFERENCES.english_quick_minutes,
+                            );
+                            setEnglishQuickMinutesInput(String(clamped));
                             setPrefsDraft((p) => ({
                               ...p,
-                              english_quick_minutes: Math.max(
-                                5,
-                                Math.min(300, Number(e.target.value) || 20),
-                              ),
-                            }))
-                          }
+                              english_quick_minutes: clamped,
+                            }));
+                          }}
                           className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
                         />
                         <span className="text-xs text-[#98a2be]">分</span>

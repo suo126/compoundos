@@ -21,7 +21,7 @@ import type {
   SyncChannelResult,
   SyncStatus,
 } from '@/types/compound';
-import { SPLIT_META } from '@/components/fitness/fitness-meta';
+import { SPLIT_META } from '@/components/fitness/split-meta';
 import type { PomodoroState } from '@/lib/pomodoro-store';
 import { CompoundBrandGlyph, FlameStreakSvg } from '@/components/TactileIcons';
 import {
