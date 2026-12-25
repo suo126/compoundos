@@ -291,6 +291,12 @@
   border-bottom-width: 1px;
 }
 
+.btn-mint:disabled {
+  opacity: 0.48;
+  filter: saturate(0.6);
+  cursor: not-allowed;
+}
+
 .btn-sky {
   background-color: #4da6ff;
   background-image: linear-gradient(180deg, #62b3ff 0%, #3a91eb 100%);
@@ -311,6 +317,12 @@
   border-bottom-width: 1px;
 }
 
+.btn-sky:disabled {
+  opacity: 0.48;
+  filter: saturate(0.6);
+  cursor: not-allowed;
+}
+
 .btn-mango {
   background-color: #ffb627;
   background-image: linear-gradient(180deg, #ffc44d 0%, #eb9f0e 100%);
@@ -329,6 +341,12 @@
 .btn-mango:active:not(:disabled) {
   transform: translateY(2px);
   border-bottom-width: 1px;
+}
+
+.btn-mango:disabled {
+  opacity: 0.48;
+  filter: saturate(0.6);
+  cursor: not-allowed;
 }
 
 /* Recessed Tactile Input */
@@ -356,6 +374,11 @@
   background: linear-gradient(90deg, #ffb627 0%, #ff7357 100%);
 }
 
+.level-progress-fill {
+  background: linear-gradient(90deg, #eb9f0e 0%, #ffb627 58%, #ffd275 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.45);
+}
+
 .hairline-t {
   border-top: 1px solid var(--hairline);
 }
@@ -370,13 +393,33 @@
 
 /* Tactile XP Pop & Boss Halo Keyframes */
 @keyframes xp-pop {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.08); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .animate-xp-pop {
-  animation: xp-pop 340ms var(--ease-spring);
+  animation: xp-pop 380ms var(--ease-spring);
+}
+
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-timer {
+  transform-origin: left center;
+  animation: toast-timer var(--toast-duration, 3800ms) linear forwards;
 }
 
 @keyframes boss-pulse {
@@ -567,6 +610,11 @@
   .animate-boss-pulse,
   .sync-stage-enter {
     animation: none;
+  }
+
+  .animate-toast-timer {
+    animation: none;
+    opacity: 0.55;
   }
 
   .live-pulse-dot::after {
