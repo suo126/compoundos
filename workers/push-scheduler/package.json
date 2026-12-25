@@ -1,0 +1,12 @@
+{
+  "name": "compoundos-push-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CompoundOS companion Worker: SQLite Durable Object alarm scheduler + pure Web Crypto Web Push sender",
+  "scripts": {
+    "test": "node test/webpush.test.mjs",
+    "vapid:generate": "node scripts/generate-vapid-keys.mjs",
+    "deploy": "wrangler deploy"
+  }
+}

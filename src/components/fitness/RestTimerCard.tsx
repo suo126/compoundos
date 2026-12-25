@@ -23,6 +23,12 @@ import {
   testTimerChime,
   triggerTimerVibration,
 } from '@/components/ui-meta';
+import {
+  PUSH_TAG_FITNESS_REST,
+  buildRestPushNotification,
+  cancelTimerPush,
+  scheduleTimerPush,
+} from '@/lib/push-client';
 import { formatRestClockMs } from './fitness-meta';
 
 const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
@@ -409,6 +415,36 @@ export const RestTimerCard = memo(function RestTimerCard({
       window.removeEventListener('pageshow', onFocusOrShow);
     };
   }, [hydrated, state.status, state.endTimestamp]);
+
+  // Background Web Push sync: schedule on run/resume/adjust, cancel on pause/reset.
+  const prevRestPushStatusRef = useRef<RestStatus>('idle');
+  useEffect(() => {
+    if (!hydrated) return;
+    const prevStatus = prevRestPushStatusRef.current;
+    prevRestPushStatusRef.current = state.status;
+
+    if (state.status === 'running' && state.endTimestamp) {
+      void scheduleTimerPush({
+        ...buildRestPushNotification(state.totalSeconds, recommendedExerciseName),
+        endAt: state.endTimestamp,
+      });
+      return;
+    }
+
+    if (
+      prevStatus === 'running' ||
+      state.status === 'paused' ||
+      state.status === 'done'
+    ) {
+      void cancelTimerPush(PUSH_TAG_FITNESS_REST);
+    }
+  }, [
+    hydrated,
+    state.status,
+    state.endTimestamp,
+    state.totalSeconds,
+    recommendedExerciseName,
+  ]);
 
   const handleAdjustSeconds = useCallback((deltaSeconds: number) => {
     primeAudioContext();

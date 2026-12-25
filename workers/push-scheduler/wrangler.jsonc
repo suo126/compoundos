@@ -1,0 +1,27 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "compoundos-push-scheduler",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PUSH_SCHEDULER",
+        "class_name": "PushScheduler"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PushScheduler"]
+    }
+  ],
+  "vars": {
+    "VAPID_SUBJECT": "https://compoundos.suobai.dpdns.org"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

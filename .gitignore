@@ -42,3 +42,7 @@ next-env.d.ts
 # Cloudflare Workers (OpenNext)
 .open-next/
 .wrangler/
+
+# iOS Web Push local secrets (never commit)
+workers/push-scheduler/.dev.vars*
+workers/push-scheduler/.push-*.json
