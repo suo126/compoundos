@@ -63,6 +63,8 @@ interface DesktopSidebarProps {
   pomodoroState: PomodoroState;
   onPomodoroPlay: () => void;
   onPomodoroPause: () => void;
+  onPomodoroFinishEarly?: () => void;
+  onPomodoroDismiss?: () => void;
   onOpenPomodoroModal: () => void;
 }
 
@@ -342,6 +344,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   pomodoroState,
   onPomodoroPlay,
   onPomodoroPause,
+  onPomodoroFinishEarly,
+  onPomodoroDismiss,
   onOpenPomodoroModal,
 }: DesktopSidebarProps) {
   const syncRows = resolveSyncRows({
@@ -853,6 +857,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           collapsed={collapsed}
           onPlay={onPomodoroPlay}
           onPause={onPomodoroPause}
+          onFinishEarly={onPomodoroFinishEarly}
+          onDismiss={onPomodoroDismiss}
           onOpenModal={onOpenPomodoroModal}
         />
       </div>

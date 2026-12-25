@@ -853,6 +853,12 @@ export function AppShell() {
     setPomodoroOpen(true);
   }, []);
 
+  const handlePomodoroLootSaved = useCallback(() => {
+    invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.vocabDecksAll]);
+    void refreshAll();
+    setReviewsRefreshSignal((n) => n + 1);
+  }, [refreshAll]);
+
   const handleSettingsSaved = useCallback(async () => {
     await fetchDashboard(true);
   }, [fetchDashboard]);
@@ -1004,6 +1010,8 @@ export function AppShell() {
             pomodoroState={pomodoro.state}
             onPomodoroPlay={handlePomodoroPlay}
             onPomodoroPause={pomodoro.pause}
+            onPomodoroFinishEarly={pomodoro.finishEarly}
+            onPomodoroDismiss={pomodoro.dismissCompleted}
             onOpenPomodoroModal={handleOpenPomodoroModal}
           />
 
@@ -1603,6 +1611,9 @@ export function AppShell() {
               onExpand={handleOpenPomodoroModal}
               onStart={handlePomodoroPlay}
               onPause={pomodoro.pause}
+              onDismiss={pomodoro.dismissCompleted}
+              onFinishEarly={pomodoro.finishEarly}
+              modalOpen={pomodoroOpen}
             />
           )}
 
@@ -1685,6 +1696,11 @@ export function AppShell() {
                   fromPomodoro: true,
                 })
               }
+              onFinishEarly={pomodoro.finishEarly}
+              onDismissCompleted={pomodoro.dismissCompleted}
+              onChangeMode={pomodoro.setMode}
+              onLootSaved={handlePomodoroLootSaved}
+              onNotify={pushToast}
             />
           )}
 
