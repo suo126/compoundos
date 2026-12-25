@@ -3,7 +3,9 @@
 import { useState, type FormEvent, type RefObject } from 'react';
 import {
   Archive,
+  ArrowUpRight,
   BookOpen,
+  BrainCircuit,
   Check,
   CheckSquare,
   ClipboardPaste,
@@ -21,6 +23,8 @@ import { buildReadingInboxPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   BookItem,
+  CheckoutPayload,
+  CheckoutResponse,
   DeleteReadingInboxResponse,
   PatchReadingInboxResponse,
   ReadingInboxItem,
@@ -42,9 +46,131 @@ interface InsightInboxProps {
   composerTextareaRef: RefObject<HTMLTextAreaElement | null>;
   onItemCreated: (res: CreateReadingInboxExtendedResponse) => void;
   onItemsArchived: (archivedIds: string[]) => void;
+  onInboxPromoted?: (
+    promotedIds: string[],
+    res: CheckoutResponse,
+  ) => Promise<void> | void;
   onItemDeleted: (deletedId: string) => void;
   onUnauthorized: () => void;
   onToast: (msg: string, xp?: number) => void;
+}
+
+const GEMINI_APP_URL = 'https://gemini.google.com/app';
+
+function truncateInline(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function buildMentalModelPayloadFromInbox(
+  targetItems: readonly ReadingInboxItem[],
+): CheckoutPayload {
+  const allFromBooks = targetItems.every((item) => item.source_type === 'book');
+  const pillar = allFromBooks ? 'reading' : 'thinking';
+  const sourceType = allFromBooks ? 'reading' : 'tweet';
+
+  const sourceTitles = Array.from(
+    new Set(
+      targetItems
+        .map((item) => item.source_title?.trim() ?? '')
+        .filter(Boolean),
+    ),
+  );
+
+  let title: string;
+  if (targetItems.length === 1) {
+    const only = targetItems[0]!;
+    const snippet = truncateInline(only.content, 26);
+    if (only.source_title?.trim()) {
+      const prefix =
+        only.source_type === 'book'
+          ? `《${only.source_title.trim()}》`
+          : only.source_title.trim();
+      title = truncateInline(`${prefix} · ${snippet}`, 48);
+    } else {
+      title = truncateInline(only.content, 36);
+    }
+  } else if (sourceTitles.length === 1) {
+    const src = sourceTitles[0]!;
+    const prefix = allFromBooks ? `《${src}》` : src;
+    title = truncateInline(`${prefix} · 核心洞见提纯（${targetItems.length} 条）`, 48);
+  } else {
+    title = truncateInline(
+      `思维模型提纯 · ${truncateInline(targetItems[0]?.content ?? '闪记汇总', 20)} 等 ${targetItems.length} 条`,
+      48,
+    );
+  }
+
+  const takeaways = targetItems
+    .map((item) => {
+      const clean = item.content.replace(/\s+/g, ' ').trim();
+      if (targetItems.length > 1 && item.source_title?.trim()) {
+        const label =
+          item.source_type === 'book'
+            ? `《${item.source_title.trim()}》`
+            : item.source_title.trim();
+        return `${label}：${truncateInline(clean, 140)}`;
+      }
+      return truncateInline(clean, 160);
+    })
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const primaryContent = targetItems[0]?.content.trim() ?? title;
+  const lootSummary =
+    targetItems.length === 1
+      ? truncateInline(primaryContent, 110)
+      : truncateInline(
+          `从 ${targetItems.length} 条闪记升格：${truncateInline(primaryContent, 80)}`,
+          110,
+        );
+
+  const tags = Array.from(
+    new Set([
+      ...sourceTitles.slice(0, 3),
+      allFromBooks ? '书籍洞见' : '思维模型',
+      '闪记升格',
+    ]),
+  ).slice(0, 5);
+
+  const actionScenario = allFromBooks
+    ? '下次遇到相关判断或写作沟通时，先对照这条书摘原则校准自己的直觉与方案。'
+    : '下次面对同类决策、信息噪音或产品取舍时，主动调用该思维模型做一次反向检验。';
+
+  const reviewQuestion = `不看原文，请用自己的话复述「${title}」的核心机制，并举一个它在现实中失效或适用的具体例子？`;
+
+  const notesSections = targetItems.map((item, idx) => {
+    const metaLabel = INBOX_SOURCE_META[item.source_type]?.label ?? '灵感';
+    const srcPart = item.source_title?.trim()
+      ? ` · ${item.source_type === 'book' ? `《${item.source_title.trim()}》` : item.source_title.trim()}`
+      : '';
+    return `### 摘录 ${idx + 1}（${metaLabel}${srcPart}）\n${item.content.trim()}`;
+  });
+
+  const fullNotes = [
+    `## ${title}`,
+    '',
+    ...notesSections,
+    '',
+    '### 迁移应用场景',
+    actionScenario,
+    '',
+    '### 主动回忆自测题',
+    reviewQuestion,
+  ].join('\n');
+
+  return {
+    title,
+    pillar,
+    takeaways: takeaways.length > 0 ? takeaways : [lootSummary],
+    action_scenario: actionScenario,
+    review_question: reviewQuestion,
+    loot_summary: lootSummary,
+    tags,
+    source_type: sourceType,
+    full_notes: fullNotes,
+  };
 }
 
 const SOURCE_OPTIONS: Array<{
@@ -66,6 +192,7 @@ export function InsightInbox({
   composerTextareaRef,
   onItemCreated,
   onItemsArchived,
+  onInboxPromoted,
   onItemDeleted,
   onUnauthorized,
   onToast,
@@ -77,6 +204,9 @@ export function InsightInbox({
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [archiving, setArchiving] = useState(false);
+  const [promotingKey, setPromotingKey] = useState<string | 'batch' | null>(
+    null,
+  );
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -175,11 +305,87 @@ export function InsightInbox({
     if (ok) {
       setCopiedPrompt(true);
       onToast(
-        `已打包 ${selectedItems.length} 条闪记为 Gemini 深度拷问提示词，快去粘贴深挖！`,
+        `已打包 ${selectedItems.length} 条闪记为 Gemini 拷问提示词，点击「去 Gemini」即可粘贴深挖`,
       );
-      window.setTimeout(() => setCopiedPrompt(false), 2200);
+      window.setTimeout(() => setCopiedPrompt(false), 6000);
     } else {
       onToast('复制失败，请检查浏览器剪贴板权限');
+    }
+  }
+
+  async function handlePromoteItems(
+    targetItems: ReadingInboxItem[],
+    key: string | 'batch',
+  ) {
+    if (targetItems.length === 0 || promotingKey !== null || archiving) return;
+    setPromotingKey(key);
+
+    const targetIds = targetItems.map((item) => item.id);
+    const payload = buildMentalModelPayloadFromInbox(targetItems);
+
+    try {
+      // 1) 直接以标准思维模型载荷写入 /api/checkout（+30 XP，立即进入思维模型陈列墙）
+      const checkoutRes = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'gemini_json',
+          payload,
+        }),
+      });
+
+      if (checkoutRes.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const checkoutData = (await checkoutRes.json().catch(() => null)) as
+        | CheckoutResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!checkoutRes.ok || !checkoutData || !checkoutData.ok) {
+        onToast(
+          checkoutData && !checkoutData.ok && checkoutData.error
+            ? checkoutData.error
+            : '升格思维模型失败，请稍后重试',
+        );
+        return;
+      }
+
+      // 2) 自动将对应闪记条目标记为已归档
+      try {
+        await fetch('/api/reading/inbox', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ids: targetIds,
+            processed: true,
+          }),
+        });
+      } catch {
+        // 主模型已入库，归档偶发网络抖动不阻断结果刷新
+      }
+
+      const promotedSet = new Set(targetIds);
+      setSelectedIds((prev) => prev.filter((id) => !promotedSet.has(id)));
+
+      if (onInboxPromoted) {
+        await Promise.resolve(onInboxPromoted(targetIds, checkoutData));
+      } else {
+        onItemsArchived(targetIds);
+      }
+
+      onToast(
+        targetIds.length === 1
+          ? '已直接升格为永久思维模型并收录至陈列墙！'
+          : `已将 ${targetIds.length} 条闪记合并升格为思维模型！`,
+        checkoutData.xp_earned,
+      );
+    } catch {
+      onToast('网络异常，升格思维模型未完成');
+    } finally {
+      setPromotingKey(null);
     }
   }
 
@@ -283,7 +489,7 @@ export function InsightInbox({
             )}
           </div>
           <p className="mt-0.5 text-xs text-[#98a2be]">
-            随手存入即奖 +{INBOX_CAPTURE_XP} XP · 积攒后勾选打包发给 Gemini 交叉拷问
+            随手存入即奖 +{INBOX_CAPTURE_XP} XP · 可 1 键直接升格为思维模型 (+30 XP)，也支持勾选发给 Gemini 深挖
           </p>
         </div>
 
@@ -541,6 +747,29 @@ export function InsightInbox({
                 <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#f7f8fc] sm:text-sm">
                   {item.content}
                 </p>
+
+                {/* Instant 1-Tap Promote to Mental Model Footer */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+                  <span className="text-[11px] text-[#98a2be]">
+                    {selected ? '已勾选 · 可在底部批量操作' : '点击卡片勾选'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={promotingKey !== null || archiving}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handlePromoteItems([item], item.id);
+                    }}
+                    className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
+                  >
+                    {promotingKey === item.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>直接升格为思维模型 (+30 XP)</span>
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -570,28 +799,55 @@ export function InsightInbox({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => void handleCopyGeminiPrompt()}
-                className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9 sm:flex-none ${
-                  copiedPrompt ? 'btn-mint' : 'btn-primary'
-                }`}
+                disabled={promotingKey !== null || archiving}
+                onClick={() => void handlePromoteItems(selectedItems, 'batch')}
+                className="btn-mint inline-flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 sm:flex-none"
               >
-                {copiedPrompt ? (
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                {promotingKey === 'batch' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
                 )}
-                <span>
-                  {copiedPrompt
-                    ? '已复制深度拷问提示词'
-                    : '打包发给 Gemini 深挖（复制提示词）'}
-                </span>
+                <span>直接升格为思维模型 (+30 XP)</span>
               </button>
+
+              <div className="inline-flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyGeminiPrompt()}
+                  className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                    copiedPrompt ? 'btn-sky' : 'btn-secondary'
+                  }`}
+                >
+                  {copiedPrompt ? (
+                    <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {copiedPrompt ? '已复制提示词' : '打包发给 Gemini 深挖'}
+                  </span>
+                </button>
+                <a
+                  href={GEMINI_APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="在新标签页打开 Gemini"
+                  aria-label="打开 Gemini"
+                  className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                    copiedPrompt ? 'btn-sky' : 'btn-secondary'
+                  }`}
+                >
+                  {copiedPrompt && <span>去 Gemini</span>}
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              </div>
 
               <button
                 type="button"
-                disabled={archiving}
+                disabled={archiving || promotingKey !== null}
                 onClick={() => void handleArchiveSelected()}
-                className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
+                className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
               >
                 {archiving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

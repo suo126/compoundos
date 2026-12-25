@@ -60,6 +60,8 @@ const BookFormModal = dynamic(
 
 type ReadingSectionView = 'all' | 'shelf' | 'models';
 
+const GEMINI_APP_URL = 'https://gemini.google.com/app';
+
 function extractHostname(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl.trim());
@@ -339,11 +341,19 @@ export const ReadingTab = memo(function ReadingTab({
       setSectionView('shelf');
       return;
     }
+    if (target === 'inbox') {
+      setSectionView('shelf');
+      window.setTimeout(() => {
+        inboxSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 60);
+      return;
+    }
     setSectionView('models');
     window.setTimeout(() => {
-      const el =
-        target === 'inbox' ? inboxSectionRef.current : modelsSectionRef.current;
-      el?.scrollIntoView({
+      modelsSectionRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
       });
@@ -422,10 +432,10 @@ export const ReadingTab = memo(function ReadingTab({
       setCopiedPrompt(true);
       onToast(
         book
-          ? `已复制《${book.title}》${chapter ? `· ${chapter} ` : ''}Gemini 拷问提示词，拷问后发送「结账」粘贴入库`
-          : '已复制「阅读章节拷问」Gemini 提示词，拷问后发送「结账」粘贴入库',
+          ? `已复制《${book.title}》${chapter ? `· ${chapter} ` : ''}拷问提示词，点「去 Gemini」可直接粘贴`
+          : '已复制阅读章节拷问提示词，点「去 Gemini」可直接粘贴',
       );
-      window.setTimeout(() => setCopiedPrompt(false), 1800);
+      window.setTimeout(() => setCopiedPrompt(false), 6000);
     }
   }
 
@@ -443,6 +453,17 @@ export const ReadingTab = memo(function ReadingTab({
     const idSet = new Set(archivedIds);
     setInbox((prev) => prev.filter((item) => !idSet.has(item.id)));
     setProcessedInboxCount((c) => c + archivedIds.length);
+  }
+
+  async function handleInboxPromoted(promotedIds: string[]) {
+    const idSet = new Set(promotedIds);
+    setInbox((prev) => prev.filter((item) => !idSet.has(item.id)));
+    setProcessedInboxCount((c) => c + promotedIds.length);
+    invalidateApiCache([API_CACHE_KEYS.readingOverview, API_CACHE_KEYS.dashboard]);
+    await Promise.all([
+      fetchOverview({ silent: true, force: true }),
+      Promise.resolve(onRefresh()),
+    ]);
   }
 
   function handleInboxDeleted(deletedId: string) {
@@ -561,21 +582,36 @@ export const ReadingTab = memo(function ReadingTab({
               <span>专注 {readingFocusDefault}m</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleCopyReadingInterrogationPrompt()}
-              title="复制本章 Gemini 拷问提示词，拷问后发送「结账」粘贴入库"
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                copiedPrompt ? 'btn-mint' : 'btn-secondary'
-              }`}
-            >
-              {copiedPrompt ? (
-                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-              )}
-              <span>{copiedPrompt ? '已复制拷问' : '复制 Gemini 拷问'}</span>
-            </button>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void handleCopyReadingInterrogationPrompt()}
+                title="可选辅助：复制本章 Gemini 拷问提示词，粘贴到 Gemini 对话"
+                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedPrompt ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                )}
+                <span>{copiedPrompt ? '已复制拷问' : 'Gemini 拷问'}</span>
+              </button>
+              <a
+                href={GEMINI_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="在新标签页打开 Gemini"
+                aria-label="打开 Gemini"
+                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedPrompt && <span>去 Gemini</span>}
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            </div>
 
             <button
               type="button"
@@ -838,31 +874,31 @@ export const ReadingTab = memo(function ReadingTab({
           {(
             [
               {
-                key: 'all',
-                mobileLabel: '全景',
-                desktopLabel: '全景工作台',
-                icon: Layers,
-                activeIconClass: 'text-[#2dd4a8]',
-              },
-              {
                 key: 'shelf',
-                mobileLabel: '在读书架',
+                mobileLabel: '书架闪记',
                 desktopLabel:
-                  readingBooks.length > 0
-                    ? `在读书架 · ${readingBooks.length}`
-                    : '在读书架',
+                  readingBooks.length + inbox.length > 0
+                    ? `书架与闪记 · ${readingBooks.length}/${inbox.length}`
+                    : '书架与闪记',
                 icon: BookOpen,
                 activeIconClass: 'text-[#ffb627]',
               },
               {
                 key: 'models',
-                mobileLabel: '闪记模型',
+                mobileLabel: '思维模型',
                 desktopLabel:
-                  inbox.length + distilledModelsCount > 0
-                    ? `闪记与模型 · ${inbox.length}/${distilledModelsCount}`
-                    : '闪记与模型',
+                  distilledModelsCount > 0
+                    ? `思维模型馆 · ${distilledModelsCount}`
+                    : '思维模型馆',
                 icon: BrainCircuit,
                 activeIconClass: 'text-[#a78bfa]',
+              },
+              {
+                key: 'all',
+                mobileLabel: '全景',
+                desktopLabel: '全景',
+                icon: Layers,
+                activeIconClass: 'text-[#2dd4a8]',
               },
             ] as const
           ).map((tab) => {
@@ -895,34 +931,29 @@ export const ReadingTab = memo(function ReadingTab({
       </div>
 
       {/* ================================================================== */}
-      {/* 4. 在读书架 ('shelf' | 'all')                                       */}
+      {/* 4. 书架与闪记 ('shelf' | 'all')                                     */}
       {/* ================================================================== */}
       {(sectionView === 'shelf' || sectionView === 'all') && (
-        <BookshelfSection
-          books={books}
-          bookChapters={bookChapters}
-          loading={loading}
-          onAddBook={() =>
-            setBookModalState({ open: true, editingBook: null })
-          }
-          onEditBook={(book) =>
-            setBookModalState({ open: true, editingBook: book })
-          }
-          onBookUpdated={handleBookUpdated}
-          onChapterLogged={handleChapterLogged}
-          onCopyChapterPrompt={(book, chapter) =>
-            void handleCopyReadingInterrogationPrompt(book, chapter)
-          }
-          onUnauthorized={handleUnauthorized}
-          onToast={onToast}
-        />
-      )}
-
-      {/* ================================================================== */}
-      {/* 5. 闪记箱 + 思维模型陈列墙 ('models' | 'all')                        */}
-      {/* ================================================================== */}
-      {(sectionView === 'models' || sectionView === 'all') && (
         <div className="min-w-0 space-y-6">
+          <BookshelfSection
+            books={books}
+            bookChapters={bookChapters}
+            loading={loading}
+            onAddBook={() =>
+              setBookModalState({ open: true, editingBook: null })
+            }
+            onEditBook={(book) =>
+              setBookModalState({ open: true, editingBook: book })
+            }
+            onBookUpdated={handleBookUpdated}
+            onChapterLogged={handleChapterLogged}
+            onCopyChapterPrompt={(book, chapter) =>
+              void handleCopyReadingInterrogationPrompt(book, chapter)
+            }
+            onUnauthorized={handleUnauthorized}
+            onToast={onToast}
+          />
+
           <div ref={inboxSectionRef}>
             <InsightInbox
               items={inbox}
@@ -932,19 +963,25 @@ export const ReadingTab = memo(function ReadingTab({
               composerTextareaRef={composerTextareaRef}
               onItemCreated={handleInboxCreated}
               onItemsArchived={handleInboxArchived}
+              onInboxPromoted={handleInboxPromoted}
               onItemDeleted={handleInboxDeleted}
               onUnauthorized={handleUnauthorized}
               onToast={onToast}
             />
           </div>
+        </div>
+      )}
 
-          <div ref={modelsSectionRef}>
-            <MentalModelsWall
-              models={models}
-              loading={loading}
-              onOpenCheckout={(pillar) => onOpenCheckout(pillar)}
-            />
-          </div>
+      {/* ================================================================== */}
+      {/* 5. 思维模型馆 ('models' | 'all')                                    */}
+      {/* ================================================================== */}
+      {(sectionView === 'models' || sectionView === 'all') && (
+        <div ref={modelsSectionRef} className="min-w-0">
+          <MentalModelsWall
+            models={models}
+            loading={loading}
+            onOpenCheckout={(pillar) => onOpenCheckout(pillar)}
+          />
         </div>
       )}
 

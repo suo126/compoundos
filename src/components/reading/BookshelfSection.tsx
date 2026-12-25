@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Sparkles,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import type {
   ApiErrorResponse,
@@ -484,6 +485,8 @@ function BookRowCard({
   const [optionalMinutesInput, setOptionalMinutesInput] = useState('');
   const [optionalPageInput, setOptionalPageInput] = useState('');
   const [submittingChapter, setSubmittingChapter] = useState(false);
+  const [quickPushingChapter, setQuickPushingChapter] = useState(false);
+  const [quickPushingPages, setQuickPushingPages] = useState(false);
   const [lastSyncStatus, setLastSyncStatus] = useState<SyncStatus | null>(null);
   const takeawayRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -528,6 +531,126 @@ function BookRowCard({
   function handleQuickNextChapter() {
     const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
     openChapterComposer(nextLabel);
+  }
+
+  async function handleInstantNextChapter() {
+    if (quickPushingChapter || submittingChapter) return;
+    const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
+    const checkoutTitle = `《${book.title}》${nextLabel}`;
+    const lootSummary = `速推完成 ${nextLabel}`;
+    const tags = [
+      '阅读进度',
+      `book:${book.title}`,
+      `chapter:${nextLabel}`,
+      ...(book.category ? [book.category] : []),
+    ];
+
+    setQuickPushingChapter(true);
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'quick_loot',
+          pillar: 'reading',
+          title: checkoutTitle,
+          loot_summary: lootSummary,
+          tags,
+        }),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | CheckoutResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '速推章节失败，请稍后重试',
+        );
+        return;
+      }
+
+      const snapshot: BookChapterSnapshot = {
+        book_title: book.title,
+        chapter: nextLabel,
+        summary: lootSummary,
+        updated_at: data.log.created_at || new Date().toISOString(),
+        log_id: data.log.id,
+      };
+      saveLocalBookChapter(snapshot);
+      setLastSyncStatus(data.sync_status);
+      onChapterLogged(snapshot, data);
+      onToast(`速推《${book.title}》${nextLabel}！`, data.xp_earned);
+    } catch {
+      onToast('网络异常，未能速推下一章');
+    } finally {
+      setQuickPushingChapter(false);
+    }
+  }
+
+  async function handleInstantPlusTenPages() {
+    if (quickPushingPages || savingPage) return;
+    const targetPage = Math.min(safeTotal, book.current_page + 10);
+    if (targetPage <= book.current_page) return;
+
+    setQuickPushingPages(true);
+    try {
+      const res = await fetch('/api/reading/books', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: book.id,
+          current_page: targetPage,
+        }),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | PatchBookExtendedResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '速推页码失败，请稍后重试',
+        );
+        return;
+      }
+
+      setDraftPage(data.book.current_page);
+      setTrackedSavedPage(data.book.current_page);
+      onUpdated(data);
+
+      if (data.just_finished) {
+        onToast(
+          `恭喜完读《${data.book.title}》！解锁完读成就并归入已读书架`,
+          data.xp_earned ?? BOOK_PROGRESS_XP + BOOK_FINISHED_BONUS_XP,
+        );
+      } else {
+        onToast(
+          `速推《${data.book.title}》+${data.delta_pages} 页 (${data.progress_percent}%)`,
+          data.xp_earned ?? BOOK_PROGRESS_XP,
+        );
+      }
+    } catch {
+      onToast('网络异常，未能速推页码');
+    } finally {
+      setQuickPushingPages(false);
+    }
   }
 
   function handleToggleTakeawayComposer() {
@@ -913,21 +1036,57 @@ function BookRowCard({
 
           {/* Primary Chapter-First Action Strip */}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleQuickNextChapter}
-              title="章节号 +1 并记录本章核心收获"
-              className="btn-mango inline-flex min-h-[40px] items-center gap-1 px-3 text-xs sm:min-h-0 sm:h-8 sm:px-2.5"
-            >
-              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span>+1 章</span>
-            </button>
+            {book.status === 'reading' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={quickPushingChapter || submittingChapter}
+                  onClick={() => void handleInstantNextChapter()}
+                  title={`1 键速推至「${suggestNextChapterLabel(chapterInfo?.chapter)}」并立即获得 +30 XP`}
+                  className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
+                >
+                  {quickPushingChapter ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="h-3.5 w-3.5 fill-current" />
+                  )}
+                  <span>+1 章速推</span>
+                </button>
+
+                {book.current_page < safeTotal && (
+                  <button
+                    type="button"
+                    disabled={quickPushingPages || savingPage}
+                    onClick={() => void handleInstantPlusTenPages()}
+                    title={`1 键速推 +10 页并立即获得 +${BOOK_PROGRESS_XP} XP`}
+                    className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs tabular-nums disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
+                  >
+                    {quickPushingPages ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
+                    )}
+                    <span>+10 页</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleQuickNextChapter}
+                title="章节号 +1 并记录本章核心收获"
+                className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span>+1 章</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={handleToggleTakeawayComposer}
               aria-expanded={composerOpen}
-              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
             >
               <NotebookPen className="h-3.5 w-3.5 text-[#2dd4a8]" />
               <span>{composerOpen ? '收起记录' : '记本章收获'}</span>
@@ -937,8 +1096,8 @@ function BookRowCard({
               <button
                 type="button"
                 onClick={() => onCopyChapterPrompt(book, chapterInfo?.chapter)}
-                title="复制本章 Gemini 苏格拉底拷问提示词（含反例与应用追问）"
-                className="btn-tertiary inline-flex min-h-[40px] items-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:h-8"
+                title="可选辅助：复制本章 Gemini 苏格拉底拷问提示词"
+                className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
               >
                 <Copy className="h-3.5 w-3.5 text-[#4da6ff]" />
                 <span>拷问本章</span>
@@ -950,7 +1109,7 @@ function BookRowCard({
                 type="button"
                 disabled={savingPage}
                 onClick={() => void handleStartReadingWishlist()}
-                className="btn-mint ml-auto inline-flex min-h-[40px] items-center gap-1 px-3 text-xs sm:min-h-0 sm:h-8"
+                className="btn-mint ml-auto inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
               >
                 <Play className="h-3 w-3 fill-current" />
                 <span>移入在读</span>
@@ -1073,7 +1232,7 @@ function BookRowCard({
             <button
               type="button"
               onClick={() => setShowPageSlider((v) => !v)}
-              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-xs tabular-nums sm:min-h-0 sm:h-7 sm:text-[11px]"
+              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center gap-1 rounded-lg px-2 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px]"
             >
               <span>
                 页码(选填):{' '}
@@ -1096,13 +1255,18 @@ function BookRowCard({
 
             {book.status !== 'finished' && draftPage < safeTotal && (
               <div className="flex items-center gap-1.5">
-                {(unitMode === 'percent' ? [5, 10] : [10, 25]).map((step) => (
+                {(unitMode === 'percent'
+                  ? [5, 10]
+                  : book.status === 'reading'
+                    ? [25]
+                    : [10, 25]
+                ).map((step) => (
                   <button
                     key={step}
                     type="button"
                     disabled={savingPage}
                     onClick={() => bumpProgress(step)}
-                    className="btn-secondary inline-flex min-h-[40px] items-center px-2.5 text-xs font-semibold tabular-nums disabled:opacity-40 sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px]"
+                    className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center px-2.5 text-xs font-semibold tabular-nums disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-7 sm:px-2 sm:text-[11px]"
                   >
                     +{step}
                     {unitMode === 'percent' ? '%' : '页'}

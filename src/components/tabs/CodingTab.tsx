@@ -8,11 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
 } from 'react';
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
+  Bug,
   Check,
   ClipboardPaste,
   Code2,
@@ -24,27 +27,34 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Rocket,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   TerminalSquare,
+  Wrench,
+  Zap,
 } from 'lucide-react';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
   getCachedApiData,
+  invalidateApiCache,
 } from '@/lib/client-cache';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import type {
   ApiErrorResponse,
+  CheckoutResponse,
   CodingMilestone,
   CodingMilestoneStatus,
   CodingMilestonesSummary,
   CreateCodingMilestoneResponse,
   DeleteCodingMilestoneResponse,
+  SyncStatus,
   TabCommonProps,
 } from '@/types/compound';
+import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
@@ -77,6 +87,82 @@ const MilestoneFormModal = dynamic(
 );
 
 type CodingSectionView = 'roadmap' | 'museum' | 'all';
+type CodingQuickLogTypeId = 'bug' | 'feature' | 'refactor' | 'source';
+
+const GEMINI_APP_URL = 'https://gemini.google.com/app';
+
+const CODING_QUICK_LOG_TYPES: ReadonlyArray<{
+  id: CodingQuickLogTypeId;
+  label: string;
+  tags: string[];
+  icon: typeof Bug;
+  activeClass: string;
+  dotClass: string;
+}> = [
+  {
+    id: 'bug',
+    label: 'Bug 排雷',
+    tags: ['报错排查', 'Bug 排雷'],
+    icon: Bug,
+    activeClass:
+      'border-[#ff5c5c]/60 border-b-[#841b24] bg-gradient-to-b from-[#3d1e27] to-[#2b151c] text-[#ffc0c0]',
+    dotClass: 'bg-[#ff5c5c]',
+  },
+  {
+    id: 'feature',
+    label: '新功能',
+    tags: ['新功能'],
+    icon: Rocket,
+    activeClass:
+      'border-[#2dd4a8]/60 border-b-[#12785d] bg-gradient-to-b from-[#173b32] to-[#122b25] text-[#8ef5d8]',
+    dotClass: 'bg-[#2dd4a8]',
+  },
+  {
+    id: 'refactor',
+    label: '重构优化',
+    tags: ['重构优化'],
+    icon: Wrench,
+    activeClass:
+      'border-[#4da6ff]/60 border-b-[#1c5ba1] bg-gradient-to-b from-[#192f4d] to-[#13233a] text-[#a3d4ff]',
+    dotClass: 'bg-[#4da6ff]',
+  },
+  {
+    id: 'source',
+    label: '源码笔记',
+    tags: ['源码笔记'],
+    icon: BookOpen,
+    activeClass:
+      'border-[#a78bfa]/60 border-b-[#553da8] bg-gradient-to-b from-[#2c224c] to-[#201938] text-[#dcd0ff]',
+    dotClass: 'bg-[#a78bfa]',
+  },
+] as const;
+
+const QUICK_MINUTES_OPTIONS = [
+  { value: 0, label: '无' },
+  { value: 15, label: '15m' },
+  { value: 30, label: '30m' },
+  { value: 45, label: '45m' },
+] as const;
+
+function detectTechTags(text: string): string[] {
+  const tags: string[] = [];
+  if (/(next\.?js|react|tailwind|css|html|vue|dom|前端|水合|组件|typescript|\bts\b)/i.test(text)) {
+    tags.push('前端');
+  }
+  if (/(python|\bpy\b|pip|fastapi|django|flask|pandas|pydantic)/i.test(text)) {
+    tags.push('Python');
+  }
+  if (/(\bjson\b|schema|zod|序列化|反序列化)/i.test(text)) {
+    tags.push('JSON');
+  }
+  if (/(\bn8n\b|webhook|workflow)/i.test(text)) {
+    tags.push('n8n');
+  }
+  if (/(sql|supabase|postgres|rls|数据库)/i.test(text)) {
+    tags.push('SQL');
+  }
+  return tags;
+}
 
 const EMPTY_SUMMARY: CodingMilestonesSummary = {
   total: 0,
@@ -175,6 +261,15 @@ export const CodingTab = memo(function CodingTab({
   const [copiedBossPrompt, setCopiedBossPrompt] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  // Inline 3-Second Pitfall / Progress Quick-Log state
+  const [quickLogType, setQuickLogType] = useState<CodingQuickLogTypeId>('bug');
+  const [quickLogText, setQuickLogText] = useState('');
+  const [quickLogMinutes, setQuickLogMinutes] = useState<number>(0);
+  const [submittingQuickLog, setSubmittingQuickLog] = useState(false);
+  const [quickLogSyncStatus, setQuickLogSyncStatus] = useState<SyncStatus | null>(
+    null,
+  );
 
   const hasLoadedOnceRef = useRef(Boolean(initialCached));
 
@@ -389,10 +484,10 @@ export const CodingTab = memo(function CodingTab({
       setCopiedMentorPrompt(true);
       onToast(
         currentTopic
-          ? `已复制「${currentTopic}」Gemini 拷问提示词，拷问完发送「结账」即可粘贴入库`
-          : '已复制「编程复述与踩坑拷问」Gemini 提示词，拷问完发送「结账」粘贴入库',
+          ? `已复制「${currentTopic}」拷问提示词，点右侧「去 Gemini」可直接粘贴对话`
+          : '已复制编程复述与排雷拷问提示词，点右侧「去 Gemini」可直接粘贴对话',
       );
-      window.setTimeout(() => setCopiedMentorPrompt(false), 1800);
+      window.setTimeout(() => setCopiedMentorPrompt(false), 6000);
     }
   }
 
@@ -402,8 +497,83 @@ export const CodingTab = memo(function CodingTab({
     );
     if (ok) {
       setCopiedBossPrompt(true);
-      onToast(`已复制课题「${topic}」专属拷问提示词`);
-      window.setTimeout(() => setCopiedBossPrompt(false), 1800);
+      onToast(`已复制课题「${topic}」专属拷问提示词，可前往 Gemini 粘贴提问`);
+      window.setTimeout(() => setCopiedBossPrompt(false), 6000);
+    }
+  }
+
+  async function handleQuickLogSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (submittingQuickLog) return;
+
+    const cleanText = quickLogText.trim();
+    if (!cleanText) {
+      onToast('先写一句话记下今天修的坑、新模块或源码结论吧');
+      return;
+    }
+
+    const typeMeta =
+      CODING_QUICK_LOG_TYPES.find((item) => item.id === quickLogType) ??
+      CODING_QUICK_LOG_TYPES[0];
+    const shortHeadline =
+      cleanText.length > 34 ? `${cleanText.slice(0, 34)}…` : cleanText;
+    const title = `${typeMeta.label} · ${shortHeadline}`;
+    const mergedTags = Array.from(
+      new Set([...typeMeta.tags, ...detectTechTags(cleanText)]),
+    );
+
+    setSubmittingQuickLog(true);
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'quick_loot',
+          pillar: 'coding',
+          title,
+          loot_summary: cleanText,
+          duration_minutes: quickLogMinutes > 0 ? quickLogMinutes : undefined,
+          tags: mergedTags,
+        }),
+      });
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | CheckoutResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '极速记录失败，请稍后重试',
+        );
+        return;
+      }
+
+      setQuickLogText('');
+      setQuickLogSyncStatus(data.sync_status);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.dashboard,
+      ]);
+      await Promise.all([
+        fetchRoadmapData({ silentStart: true, force: true }),
+        Promise.resolve(onRefresh()),
+      ]);
+      onToast(
+        `已记入「${typeMeta.label}」并收入踩坑图鉴${quickLogMinutes > 0 ? ` · ${quickLogMinutes}m` : ''}`,
+        data.xp_earned,
+      );
+    } catch {
+      onToast('网络异常，未能提交编程极速记录');
+    } finally {
+      setSubmittingQuickLog(false);
     }
   }
 
@@ -779,21 +949,36 @@ export const CodingTab = memo(function CodingTab({
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => void handleCopyStrictMentorPrompt()}
-              title="复制编程强制输出拷问提示词（脱稿复述 + 踩坑 + 架构追问）粘贴到 Gemini"
-              className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
-              }`}
-            >
-              {copiedMentorPrompt ? (
-                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
-              )}
-              <span>{copiedMentorPrompt ? '已复制拷问词' : 'Gemini 拷问'}</span>
-            </button>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void handleCopyStrictMentorPrompt()}
+                title="可选辅助：复制编程强制输出拷问提示词粘贴到 Gemini"
+                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedMentorPrompt ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                )}
+                <span>{copiedMentorPrompt ? '已复制拷问词' : 'Gemini 拷问'}</span>
+              </button>
+              <a
+                href={GEMINI_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="在新标签页打开 Gemini"
+                aria-label="打开 Gemini"
+                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedMentorPrompt && <span>去 Gemini</span>}
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            </div>
 
             <button
               type="button"
@@ -926,6 +1111,124 @@ export const CodingTab = memo(function CodingTab({
       </div>
 
       {/* ================================================================== */}
+      {/* 2.0 INLINE 3-SECOND PITFALL / PROGRESS QUICK-LOG BAR               */}
+      {/* ================================================================== */}
+      <div className="space-y-2.5">
+        <form
+          onSubmit={(e) => void handleQuickLogSubmit(e)}
+          aria-label="3 秒开发与排雷速记"
+          className="tactile-card space-y-3 rounded-2xl p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+              3 秒排雷与进展速记
+            </h2>
+            <span className="rounded-full border border-[#2dd4a8]/28 bg-[#2dd4a8]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#7df0d0]">
+              直入踩坑图鉴 · 点亮今日编程
+            </span>
+          </div>
+
+          {/* 4 Clickable Type Chips */}
+          <div
+            role="radiogroup"
+            aria-label="选择本次记录类型"
+            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+          >
+            {CODING_QUICK_LOG_TYPES.map((item) => {
+              const Icon = item.icon;
+              const active = quickLogType === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setQuickLogType(item.id)}
+                  className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                    active
+                      ? item.activeClass
+                      : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
+                  />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 1-Line Input + Optional Quick Minutes Pill + Coral Primary Keycap */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+            <input
+              type="text"
+              value={quickLogText}
+              onChange={(e) => setQuickLogText(e.target.value)}
+              maxLength={280}
+              placeholder="一句话记下今天修的坑或完成的模块…"
+              aria-label="一句话记下今天修的坑或完成的模块"
+              className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-xs sm:h-10 sm:text-[13px]"
+            />
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+              <div
+                role="group"
+                aria-label="可选记录耗时"
+                className="tactile-well grid grid-cols-4 items-center gap-1 rounded-xl p-1 sm:inline-flex"
+              >
+                {QUICK_MINUTES_OPTIONS.map((opt) => {
+                  const active = quickLogMinutes === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setQuickLogMinutes(opt.value)}
+                      className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                        active
+                          ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
+                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submittingQuickLog || !quickLogText.trim()}
+                className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-10 sm:w-auto"
+              >
+                {submittingQuickLog ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
+                )}
+                <span>记一笔 (+30 XP)</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {quickLogSyncStatus && (
+          <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+            <span className="text-[11.5px] font-semibold text-[#aeb6cc]">
+              速记同步回执
+            </span>
+            <SyncStatusBadges
+              syncStatus={quickLogSyncStatus}
+              variant="compact"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* ================================================================== */}
       {/* 2A. BOSS SPOTLIGHT & PHASE COMPLETION MATRIX                       */}
       {/* ================================================================== */}
       {(sectionView === 'roadmap' || sectionView === 'all') &&
@@ -993,20 +1296,33 @@ export const CodingTab = memo(function CodingTab({
 
                 {activeBoss ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyBossPrompt(activeBoss.title)}
-                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 ${
-                        copiedBossPrompt ? 'btn-mint' : 'btn-secondary'
-                      }`}
-                    >
-                      {copiedBossPrompt ? (
-                        <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyBossPrompt(activeBoss.title)}
+                        className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                          copiedBossPrompt ? 'btn-mint' : 'btn-secondary'
+                        }`}
+                      >
+                        {copiedBossPrompt ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                        )}
+                        <span>{copiedBossPrompt ? '已复制' : '拷问本课'}</span>
+                      </button>
+                      {copiedBossPrompt && (
+                        <a
+                          href={GEMINI_APP_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                        >
+                          <span>去 Gemini</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                        </a>
                       )}
-                      <span>{copiedBossPrompt ? '已复制' : '拷问本课'}</span>
-                    </button>
+                    </div>
 
                     {activeBoss.status === 'in_progress' ? (
                       <button

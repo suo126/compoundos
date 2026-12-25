@@ -19,17 +19,23 @@ import {
   ClipboardPaste,
   Clock3,
   Download,
+  Eye,
+  Flame,
   Layers,
   Loader2,
+  Maximize2,
   Minus,
+  PackagePlus,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings2,
   Sparkles,
   Trash2,
   Upload,
+  Volume2,
   X,
   Zap,
 } from 'lucide-react';
@@ -48,6 +54,8 @@ import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
+  CreateVocabCardInput,
+  CreateVocabCardsResponse,
   DeleteVocabCardResponse,
   SyncStatus,
   TabCommonProps,
@@ -62,8 +70,11 @@ import {
   MASTERED_STAGE_THRESHOLD,
   VOCAB_DECK_META,
   VOCAB_DECK_ORDER,
+  computeNextSrsStep,
   getVocabStageLabel,
   type GetVocabDecksResponse,
+  type PatchVocabReviewResponse,
+  type PostVocabReviewSessionResponse,
   type VocabDeckSummary,
 } from '@/components/english/vocab-utils';
 
@@ -197,6 +208,403 @@ const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
   daily: 'border-[#2dd4a8]/55',
 };
 
+const GEMINI_APP_URL = 'https://gemini.google.com/app';
+
+interface StarterVocabPack {
+  deck: VocabDeckKey;
+  label: string;
+  shortLabel: string;
+  preview: string;
+  btnClass: string;
+  accentDot: string;
+  cards: CreateVocabCardInput[];
+}
+
+const STARTER_VOCAB_PACKS: Record<VocabDeckKey, StarterVocabPack> = {
+  cet4: {
+    deck: 'cet4',
+    label: '四级高频 12 词',
+    shortLabel: '四级高频',
+    preview: 'ubiquitous · inevitable · incentive',
+    btnClass: 'btn-mango',
+    accentDot: 'bg-[#ffb627]',
+    cards: [
+      {
+        word: 'ubiquitous',
+        phonetic: '/juːˈbɪk.wɪ.təs/',
+        meaning: 'adj. 无处不在的，普遍存在的',
+        example: 'Mobile payments have become ubiquitous in everyday life.',
+        deck: 'cet4',
+      },
+      {
+        word: 'inevitable',
+        phonetic: '/ɪnˈev.ɪ.tə.bəl/',
+        meaning: 'adj. 不可避免的，必然发生的',
+        example: 'Minor setbacks are inevitable when learning a new skill.',
+        deck: 'cet4',
+      },
+      {
+        word: 'substantial',
+        phonetic: '/səbˈstæn.ʃəl/',
+        meaning: 'adj. 大量的，实质性的，可观的',
+        example: 'She made substantial progress after practicing every morning.',
+        deck: 'cet4',
+      },
+      {
+        word: 'ambiguous',
+        phonetic: '/æmˈbɪɡ.ju.əs/',
+        meaning: 'adj. 模棱两可的，含糊不清的',
+        example: 'The instructions were too ambiguous to follow without examples.',
+        deck: 'cet4',
+      },
+      {
+        word: 'compromise',
+        phonetic: '/ˈkɒm.prə.maɪz/',
+        meaning: 'v./n. 妥协，折中；损害',
+        example: 'We refused to compromise on quality even under a tight deadline.',
+        deck: 'cet4',
+      },
+      {
+        word: 'deteriorate',
+        phonetic: '/dɪˈtɪə.ri.ə.reɪt/',
+        meaning: 'v. 恶化，变坏，退化',
+        example: 'Air quality tends to deteriorate rapidly during winter inversions.',
+        deck: 'cet4',
+      },
+      {
+        word: 'incentive',
+        phonetic: '/ɪnˈsen.tɪv/',
+        meaning: 'n. 激励，动机，刺激因素',
+        example: 'Instant visual feedback creates a strong incentive to stay consistent.',
+        deck: 'cet4',
+      },
+      {
+        word: 'allocate',
+        phonetic: '/ˈæl.ə.keɪt/',
+        meaning: 'v. 分配，划拨（时间、资金等）',
+        example: 'Try to allocate thirty focused minutes to reading before bed.',
+        deck: 'cet4',
+      },
+      {
+        word: 'vulnerable',
+        phonetic: '/ˈvʌl.nər.ə.bəl/',
+        meaning: 'adj. 脆弱的，易受伤害的',
+        example: 'Systems without proper validation are vulnerable to edge-case bugs.',
+        deck: 'cet4',
+      },
+      {
+        word: 'coherent',
+        phonetic: '/kəʊˈhɪə.rənt/',
+        meaning: 'adj. 连贯的，条理清晰的',
+        example: 'A clear outline helps you write a coherent essay under pressure.',
+        deck: 'cet4',
+      },
+      {
+        word: 'fluctuate',
+        phonetic: '/ˈflʌk.tʃu.eɪt/',
+        meaning: 'v. 波动，起伏不定',
+        example: 'Energy levels naturally fluctuate throughout the workday.',
+        deck: 'cet4',
+      },
+      {
+        word: 'advocate',
+        phonetic: '/ˈæd.və.keɪt/',
+        meaning: 'v. 提倡，拥护；n. 倡导者',
+        example: 'Many engineers advocate writing small, testable functions.',
+        deck: 'cet4',
+      },
+    ],
+  },
+  coding: {
+    deck: 'coding',
+    label: '程序员技术 12 词',
+    shortLabel: '程序员技术',
+    preview: 'idempotent · latency · hydration',
+    btnClass: 'btn-sky',
+    accentDot: 'bg-[#4da6ff]',
+    cards: [
+      {
+        word: 'idempotent',
+        phonetic: '/ˌaɪ.demˈpəʊ.tənt/',
+        meaning: 'adj. 幂等的（重复执行结果不变）',
+        example: 'Payment retry endpoints must be idempotent to prevent double charges.',
+        deck: 'coding',
+      },
+      {
+        word: 'deprecate',
+        phonetic: '/ˈdep.rə.keɪt/',
+        meaning: 'v. 弃用，标记为过时不推荐使用',
+        example: 'The legacy auth header will be deprecated in the next major release.',
+        deck: 'coding',
+      },
+      {
+        word: 'bottleneck',
+        phonetic: '/ˈbɒt.əl.nek/',
+        meaning: 'n. 性能瓶颈，关键卡点',
+        example: 'Profiling revealed that database lock contention was the real bottleneck.',
+        deck: 'coding',
+      },
+      {
+        word: 'throughput',
+        phonetic: '/ˈθruː.pʊt/',
+        meaning: 'n. 吞吐量，单位时间处理能力',
+        example: 'Batching writes doubled our ingestion throughput without extra RAM.',
+        deck: 'coding',
+      },
+      {
+        word: 'concurrency',
+        phonetic: '/kənˈkʌr.ən.si/',
+        meaning: 'n. 并发，多任务交替/并行处理',
+        example: 'Good concurrency control prevents race conditions on shared state.',
+        deck: 'coding',
+      },
+      {
+        word: 'serialize',
+        phonetic: '/ˈsɪə.ri.ə.laɪz/',
+        meaning: 'v. 序列化（转为可传输/存储格式）',
+        example: 'Always validate inputs before you serialize them into JSON payloads.',
+        deck: 'coding',
+      },
+      {
+        word: 'immutable',
+        phonetic: '/ɪˈmjuː.tə.bəl/',
+        meaning: 'adj. 不可变的，只读的',
+        example: 'Keeping React state immutable makes updates predictable and easy to debug.',
+        deck: 'coding',
+      },
+      {
+        word: 'latency',
+        phonetic: '/ˈleɪ.tən.si/',
+        meaning: 'n. 延迟，响应耗时',
+        example: 'Caching hot queries at the edge cut P95 latency below 40ms.',
+        deck: 'coding',
+      },
+      {
+        word: 'hydration',
+        phonetic: '/haɪˈdreɪ.ʃən/',
+        meaning: 'n. 水合（SSR 静态 HTML 绑定交互）',
+        example: 'Date formatting differences between server and client can trigger hydration warnings.',
+        deck: 'coding',
+      },
+      {
+        word: 'heuristic',
+        phonetic: '/hjʊəˈrɪs.tɪk/',
+        meaning: 'n./adj. 启发式（方法/规则）',
+        example: 'The search engine uses a simple heuristic to rank recent matches first.',
+        deck: 'coding',
+      },
+      {
+        word: 'regression',
+        phonetic: '/rɪˈɡreʃ.ən/',
+        meaning: 'n. 回归缺陷（改动导致旧功能失效）',
+        example: 'Adding an automated test locks in the fix and prevents regressions.',
+        deck: 'coding',
+      },
+      {
+        word: 'orchestrate',
+        phonetic: '/ˈɔː.kɪ.streɪt/',
+        meaning: 'v. 编排，协调调度多个服务/任务',
+        example: 'Background workers orchestrate syncing across Notion and Google Docs.',
+        deck: 'coding',
+      },
+    ],
+  },
+  tweet: {
+    deck: 'tweet',
+    label: '地道表达 12 词',
+    shortLabel: '地道表达',
+    preview: 'ship fast · skin in the game · rule of thumb',
+    btnClass: 'btn-primary',
+    accentDot: 'bg-[#ff5c5c]',
+    cards: [
+      {
+        word: 'ship fast',
+        phonetic: '/ʃɪp fɑːst/',
+        meaning: 'phr. 快速上线交付，小步快跑',
+        example: 'Small teams win when they ship fast and listen closely to real users.',
+        deck: 'tweet',
+      },
+      {
+        word: 'skin in the game',
+        phonetic: '/skɪn ɪn ðə ɡeɪm/',
+        meaning: 'phr. 利益绑定，亲身入局担责',
+        example: 'Trust advice from builders who actually have skin in the game.',
+        deck: 'tweet',
+      },
+      {
+        word: 'low-hanging fruit',
+        phonetic: '/ˌləʊˌhæŋ.ɪŋ ˈfruːt/',
+        meaning: 'phr. 易摘果子（低成本高回报项）',
+        example: 'Fixing onboarding friction was the biggest low-hanging fruit this week.',
+        deck: 'tweet',
+      },
+      {
+        word: 'compound effect',
+        phonetic: '/ˈkɒm.paʊnd ɪˈfekt/',
+        meaning: 'phr. 复利效应，持续微进步的累积',
+        example: 'Ten minutes of flashcards a day looks tiny until the compound effect kicks in.',
+        deck: 'tweet',
+      },
+      {
+        word: 'cut corners',
+        phonetic: '/kʌt ˈkɔː.nəz/',
+        meaning: 'phr. 偷工减料，走捷径牺牲质量',
+        example: 'Never cut corners on error handling in critical checkout flows.',
+        deck: 'tweet',
+      },
+      {
+        word: 'ballpark figure',
+        phonetic: '/ˈbɔːl.pɑːk ˈfɪɡ.ər/',
+        meaning: 'phr. 大致估算数字，粗略范围',
+        example: 'Give me a ballpark figure for the monthly hosting cost before we scale.',
+        deck: 'tweet',
+      },
+      {
+        word: 'move the needle',
+        phonetic: '/muːv ðə ˈniː.dəl/',
+        meaning: 'phr. 产生实质性推动，真正见效',
+        example: 'Focus on the two habits that genuinely move the needle this quarter.',
+        deck: 'tweet',
+      },
+      {
+        word: 'second nature',
+        phonetic: '/ˌsek.ənd ˈneɪ.tʃər/',
+        meaning: 'phr. 第二天性，习以为常的本能',
+        example: 'After a month of daily logging, tracking progress feels like second nature.',
+        deck: 'tweet',
+      },
+      {
+        word: 'rule of thumb',
+        phonetic: '/ˌruːl əv ˈθʌm/',
+        meaning: 'phr. 经验法则，实用粗略标准',
+        example: 'As a rule of thumb, keep each pull request focused on a single goal.',
+        deck: 'tweet',
+      },
+      {
+        word: 'rabbit hole',
+        phonetic: '/ˈræb.ɪt həʊl/',
+        meaning: 'phr. 兔子洞（越挖越深的枝节话题）',
+        example: 'Set a 25-minute timer so debugging CSS does not turn into a rabbit hole.',
+        deck: 'tweet',
+      },
+      {
+        word: 'sanity check',
+        phonetic: '/ˈsæn.ə.ti tʃek/',
+        meaning: 'phr. 常识核查，快速合理性检查',
+        example: 'Run a quick sanity check on mobile width before pushing the UI update.',
+        deck: 'tweet',
+      },
+      {
+        word: 'bite the bullet',
+        phonetic: '/baɪt ðə ˈbʊl.ɪt/',
+        meaning: 'phr. 咬牙硬上，果断面对难事',
+        example: 'I finally bit the bullet and refactored the legacy state module today.',
+        deck: 'tweet',
+      },
+    ],
+  },
+  daily: {
+    deck: 'daily',
+    label: '日常高频 12 词',
+    shortLabel: '日常高频',
+    preview: 'resilient · momentum · straightforward',
+    btnClass: 'btn-mint',
+    accentDot: 'bg-[#2dd4a8]',
+    cards: [
+      {
+        word: 'resilient',
+        phonetic: '/rɪˈzɪl.jənt/',
+        meaning: 'adj. 有韧性的，能迅速恢复的',
+        example: 'Daily routines help you stay resilient during busy weeks.',
+        deck: 'daily',
+      },
+      {
+        word: 'straightforward',
+        phonetic: '/ˌstreɪtˈfɔː.wəd/',
+        meaning: 'adj. 直截了当的，简单明了的',
+        example: 'The setup wizard is straightforward and takes less than a minute.',
+        deck: 'daily',
+      },
+      {
+        word: 'figure out',
+        phonetic: '/ˈfɪɡ.ər aʊt/',
+        meaning: 'phr. 弄明白，想出解决办法',
+        example: 'Give me five minutes to figure out why the layout shifted.',
+        deck: 'daily',
+      },
+      {
+        word: 'momentum',
+        phonetic: '/məˈmen.təm/',
+        meaning: 'n. 势头，冲劲，前进动力',
+        example: 'Finishing one small win early in the morning builds momentum all day.',
+        deck: 'daily',
+      },
+      {
+        word: 'versatile',
+        phonetic: '/ˈvɜː.sə.taɪl/',
+        meaning: 'adj. 多才多艺的，用途广泛的',
+        example: 'A cast-iron pan is one of the most versatile tools in any kitchen.',
+        deck: 'daily',
+      },
+      {
+        word: 'tackle',
+        phonetic: '/ˈtæk.əl/',
+        meaning: 'v. 着手处理，攻克（难题）',
+        example: 'Let us tackle the hardest task while our energy is still fresh.',
+        deck: 'daily',
+      },
+      {
+        word: 'consistent',
+        phonetic: '/kənˈsɪs.tənt/',
+        meaning: 'adj. 持续稳定的，始终如一的',
+        example: 'Being consistent beats occasional bursts of intense effort.',
+        deck: 'daily',
+      },
+      {
+        word: 'clarity',
+        phonetic: '/ˈklær.ə.ti/',
+        meaning: 'n. 清晰度，思路明晰',
+        example: 'Writing one sentence about what you learned brings instant clarity.',
+        deck: 'daily',
+      },
+      {
+        word: 'unwind',
+        phonetic: '/ʌnˈwaɪnd/',
+        meaning: 'v. 放松下来，缓解压力',
+        example: 'Reading twenty pages of fiction helps me unwind after work.',
+        deck: 'daily',
+      },
+      {
+        word: 'pay off',
+        phonetic: '/peɪ ɒf/',
+        meaning: 'phr. 见效，得到回报',
+        example: 'Quiet daily practice always pays off when it matters most.',
+        deck: 'daily',
+      },
+      {
+        word: 'overwhelming',
+        phonetic: '/ˌəʊ.vəˈwel.mɪŋ/',
+        meaning: 'adj. 令人难以承受的，压倒性的',
+        example: 'Break an overwhelming goal into a single two-minute first step.',
+        deck: 'daily',
+      },
+      {
+        word: 'wrap up',
+        phonetic: '/ræp ʌp/',
+        meaning: 'phr. 圆满收尾，结束工作',
+        example: 'Let us wrap up this review session and log our progress.',
+        deck: 'daily',
+      },
+    ],
+  },
+};
+
+const FEATURED_STARTER_DECKS: readonly VocabDeckKey[] = [
+  'cet4',
+  'coding',
+  'tweet',
+] as const;
+
 export const EnglishTab = memo(function EnglishTab({
   dashboard,
   onRefresh,
@@ -265,6 +673,29 @@ export const EnglishTab = memo(function EnglishTab({
   const [bbdcSyncStatus, setBbdcSyncStatus] = useState<SyncStatus | null>(null);
   const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
     useState<boolean>(false);
+
+  // One-Tap Starter Pack Loader state
+  const [loadingStarterKey, setLoadingStarterKey] = useState<
+    VocabDeckKey | 'bundle' | null
+  >(null);
+
+  // Inline 1-Minute Sprint Flashcard state
+  const [sprintFlipped, setSprintFlipped] = useState<boolean>(false);
+  const [sprintSubmitting, setSprintSubmitting] = useState<
+    'know' | 'forgot' | null
+  >(null);
+  const [sprintSettling, setSprintSettling] = useState<boolean>(false);
+  const [sprintReviewedIds, setSprintReviewedIds] = useState<string[]>([]);
+  const [sprintCombo, setSprintCombo] = useState<number>(0);
+  const [sprintMaxCombo, setSprintMaxCombo] = useState<number>(0);
+  const [sprintSessionReviewed, setSprintSessionReviewed] = useState<number>(0);
+  const [sprintSessionXp, setSprintSessionXp] = useState<number>(0);
+  const [sprintUnsettled, setSprintUnsettled] = useState<{
+    reviewed: number;
+    know: number;
+    forgot: number;
+  }>({ reviewed: 0, know: 0, forgot: 0 });
+  const sprintStartedAtRef = useRef<number | null>(null);
 
   // ==========================================================================
   // Fetch Decks & Cards
@@ -462,6 +893,42 @@ export const EnglishTab = memo(function EnglishTab({
       return true;
     });
   }, [activeListDeck, activeStageBucket, allCards, deferredSearchQuery, listDueOnly, today]);
+
+  // Inline 1-Minute Sprint Flashcard queue (due cards first, fallback to lowest-stage practice)
+  const sprintQueueInfo = useMemo(() => {
+    if (allCards.length === 0) {
+      return {
+        currentCard: null as VocabCard | null,
+        remainingCount: 0,
+        isPracticeAhead: false,
+      };
+    }
+
+    const doneSet = new Set(sprintReviewedIds);
+    const dueCandidates = allCards.filter(
+      (c) =>
+        (!c.next_review_date || c.next_review_date <= today) &&
+        !doneSet.has(c.id),
+    );
+    if (dueCandidates.length > 0) {
+      return {
+        currentCard: dueCandidates[0] ?? null,
+        remainingCount: dueCandidates.length,
+        isPracticeAhead: false,
+      };
+    }
+
+    const practiceCandidates = allCards
+      .filter((c) => !doneSet.has(c.id))
+      .sort((a, b) => a.stage - b.stage);
+    return {
+      currentCard: practiceCandidates[0] ?? null,
+      remainingCount: practiceCandidates.length,
+      isPracticeAhead: true,
+    };
+  }, [allCards, sprintReviewedIds, today]);
+
+  const currentSprintCard = sprintQueueInfo.currentCard;
 
   // ==========================================================================
   // Handlers
@@ -789,11 +1256,248 @@ export const EnglishTab = memo(function EnglishTab({
       setCopiedInterrogationPrompt(true);
       onToast(
         fallbackWords.length > 0
-          ? `已复制「英语用法/搭配拷问」提示词（含 ${fallbackWords.length} 词），拷问完发送「结账」粘贴入库`
-          : '已复制「不背单词用法/搭配拷问」提示词，粘贴到 Gemini 拷问后发送「结账」入库',
+          ? `已复制拷问提示词（含 ${fallbackWords.length} 词），点击「去 Gemini」可直接打开粘贴`
+          : '已复制英语拷问提示词，点击「去 Gemini」可直接打开粘贴',
       );
-      window.setTimeout(() => setCopiedInterrogationPrompt(false), 1800);
+      window.setTimeout(() => setCopiedInterrogationPrompt(false), 6000);
     }
+  }
+
+  function speakSprintWord(word: string) {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.94;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Gracefully ignore restricted speech synthesis environments
+    }
+  }
+
+  async function handleLoadStarterPack(target: VocabDeckKey | 'bundle') {
+    if (loadingStarterKey) return;
+    setLoadingStarterKey(target);
+
+    const isBundle = target === 'bundle';
+    const deckKey: VocabDeckKey = isBundle ? 'cet4' : target;
+    const cardsToLoad: CreateVocabCardInput[] = isBundle
+      ? FEATURED_STARTER_DECKS.flatMap((k) => STARTER_VOCAB_PACKS[k].cards)
+      : STARTER_VOCAB_PACKS[target].cards;
+    const packTitle = isBundle
+      ? '全部精选 36 词'
+      : STARTER_VOCAB_PACKS[target].label;
+
+    try {
+      const res = await fetch('/api/vocab/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deck: deckKey,
+          cards: cardsToLoad,
+        }),
+      });
+
+      if (res.status === 401) {
+        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        void onRefresh();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | CreateVocabCardsResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : `载入「${packTitle}」失败，请稍后重试`,
+        );
+        return;
+      }
+
+      invalidateApiCache([
+        API_CACHE_KEYS.vocabDecksAll,
+        API_CACHE_KEYS.dashboard,
+      ]);
+      await fetchDecks(true, true);
+      setSprintFlipped(false);
+
+      if (data.inserted_count > 0) {
+        onToast(
+          `已一键载入「${packTitle}」（新增 ${data.inserted_count} 词），直接开刷翻卡！`,
+        );
+      } else {
+        onToast(`「${packTitle}」词条已全部在词库中，可直接开刷`);
+      }
+    } catch {
+      onToast('网络异常，未能载入精选词包');
+    } finally {
+      setLoadingStarterKey(null);
+    }
+  }
+
+  async function settleInlineSprintBatch(
+    batch: { reviewed: number; know: number; forgot: number },
+    extraCardXp = 0,
+    comboSnapshot = sprintCombo,
+  ): Promise<number> {
+    if (batch.reviewed <= 0 || sprintSettling) return 0;
+    setSprintSettling(true);
+    try {
+      const startedAt = sprintStartedAtRef.current ?? Date.now();
+      const durationSeconds = Math.max(
+        1,
+        Math.round((Date.now() - startedAt) / 1000),
+      );
+      const res = await fetch('/api/vocab/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deck: 'all',
+          reviewed_count: batch.reviewed,
+          know_count: batch.know,
+          fuzzy_count: 0,
+          forgot_count: batch.forgot,
+          duration_seconds: durationSeconds,
+        }),
+      });
+
+      if (res.status === 401) {
+        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        void onRefresh();
+        return 0;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | PostVocabReviewSessionResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        return 0;
+      }
+
+      sprintStartedAtRef.current = Date.now();
+      setSprintUnsettled({ reviewed: 0, know: 0, forgot: 0 });
+      setSprintSessionXp((xp) => xp + data.xp_earned);
+      invalidateApiCache([API_CACHE_KEYS.dashboard]);
+      void onRefresh();
+
+      const totalAward = extraCardXp + data.xp_earned;
+      onToast(
+        data.grand_slam_triggered
+          ? `1 分钟翻卡冲刺完成（${batch.reviewed} 词 · 连击 ×${comboSnapshot}）并触发全满贯！`
+          : `本轮 ${batch.reviewed} 词冲刺入账！连击 ×${comboSnapshot}，今日英语支柱已点亮`,
+        totalAward,
+      );
+      return data.xp_earned;
+    } catch {
+      return 0;
+    } finally {
+      setSprintSettling(false);
+    }
+  }
+
+  async function handleInlineSprintRate(rating: 'know' | 'forgot') {
+    if (!currentSprintCard || sprintSubmitting || sprintSettling) return;
+    if (sprintStartedAtRef.current === null) {
+      sprintStartedAtRef.current = Date.now();
+    }
+
+    const card = currentSprintCard;
+    const isLastInQueue = sprintQueueInfo.remainingCount <= 1;
+    setSprintSubmitting(rating);
+
+    try {
+      const res = await fetch('/api/vocab/review', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          rating,
+        }),
+      });
+
+      if (res.status === 401) {
+        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        void onRefresh();
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as
+        | PatchVocabReviewResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '提交翻卡结果失败，请稍后重试',
+        );
+        return;
+      }
+
+      handleCardReviewed(data.card);
+      setSprintFlipped(false);
+      setSprintReviewedIds((prev) => [...prev, card.id]);
+
+      const nextCombo = rating === 'know' ? sprintCombo + 1 : 0;
+      const nextMaxCombo = Math.max(sprintMaxCombo, nextCombo);
+      const nextUnsettled = {
+        reviewed: sprintUnsettled.reviewed + 1,
+        know: sprintUnsettled.know + (rating === 'know' ? 1 : 0),
+        forgot: sprintUnsettled.forgot + (rating === 'forgot' ? 1 : 0),
+      };
+
+      setSprintCombo(nextCombo);
+      setSprintMaxCombo(nextMaxCombo);
+      setSprintSessionReviewed((n) => n + 1);
+      setSprintSessionXp((xp) => xp + data.xp_earned);
+      setSprintUnsettled(nextUnsettled);
+
+      const shouldAutoSettle = nextUnsettled.reviewed >= 3 || isLastInQueue;
+      if (shouldAutoSettle) {
+        const bonusXp = await settleInlineSprintBatch(
+          nextUnsettled,
+          data.xp_earned,
+          nextCombo,
+        );
+        if (bonusXp === 0) {
+          onToast(
+            rating === 'know'
+              ? `「${card.word}」记住了 · 连击 ×${nextCombo}（+${data.interval_days}天）`
+              : `「${card.word}」已标为再记一次 · 明天巩固`,
+            data.xp_earned,
+          );
+          invalidateApiCache([API_CACHE_KEYS.dashboard]);
+          void onRefresh();
+        }
+      } else {
+        onToast(
+          rating === 'know'
+            ? `「${card.word}」记住了 · 连击 ×${nextCombo}（+${data.interval_days}天）`
+            : `「${card.word}」已标为再记一次 · 明天巩固`,
+          data.xp_earned,
+        );
+        invalidateApiCache([API_CACHE_KEYS.dashboard]);
+        void onRefresh();
+      }
+    } catch {
+      onToast('网络异常，未能提交翻卡进度');
+    } finally {
+      setSprintSubmitting(null);
+    }
+  }
+
+  function handleRestartInlineSprint() {
+    setSprintReviewedIds([]);
+    setSprintFlipped(false);
+    sprintStartedAtRef.current = Date.now();
   }
 
   // ==========================================================================
@@ -883,23 +1587,38 @@ export const EnglishTab = memo(function EnglishTab({
               <span>导入词条</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleCopyEnglishInterrogationPrompt()}
-              title="背完词立刻用 Gemini 拷问用法与地道搭配，结束后发送「结账」粘贴入库"
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
-              }`}
-            >
-              {copiedInterrogationPrompt ? (
-                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-              )}
-              <span>
-                {copiedInterrogationPrompt ? '已复制拷问词' : 'Gemini 拷问'}
-              </span>
-            </button>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void handleCopyEnglishInterrogationPrompt()}
+                title="可选辅助：复制用法/搭配拷问提示词，粘贴到 Gemini 对话"
+                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedInterrogationPrompt ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                )}
+                <span>
+                  {copiedInterrogationPrompt ? '已复制拷问词' : 'Gemini 拷问'}
+                </span>
+              </button>
+              <a
+                href={GEMINI_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="在新标签页打开 Gemini"
+                aria-label="打开 Gemini"
+                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
+                }`}
+              >
+                {copiedInterrogationPrompt && <span>去 Gemini</span>}
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            </div>
 
             <button
               type="button"
@@ -974,185 +1693,7 @@ export const EnglishTab = memo(function EnglishTab({
       )}
 
       {/* ==================================================================== */}
-      {/* 2. SRS 5-STAGE MEMORY LADDER VISUALIZATION                           */}
-      {/* ==================================================================== */}
-      <section
-        aria-label="SRS 5 阶记忆阶梯"
-        className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
-              SRS 记忆阶梯
-            </h2>
-            <span className="rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#7df0d0]">
-              掌握率 {srsTelemetry.masteryPercent}%
-            </span>
-            <span className="hidden rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#aeb6cc] sm:inline">
-              留存指数 {srsTelemetry.retentionIndexPercent}%
-            </span>
-            {totalDueCount > 0 && (
-              <span className="rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ff9999]">
-                {totalDueCount} 待复习
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {activeStageMeta && (
-              <button
-                type="button"
-                onClick={() => setActiveStageBucket(null)}
-                className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-7"
-              >
-                <X className="h-3 w-3 text-[#ffb627]" />
-                <span>清除筛选</span>
-              </button>
-            )}
-            {totalVocabCount === 0 && (
-              <button
-                type="button"
-                onClick={() => openImportModal('cet4')}
-                className="btn-sky inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>导入首批词条</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Multi-Segment Proportional Stacked Bar */}
-        <div
-          aria-label="5阶记忆比例分布条"
-          className="tactile-well flex h-2.5 w-full overflow-hidden rounded-full p-0.5"
-        >
-          {totalVocabCount > 0 ? (
-            <div className="flex h-full w-full overflow-hidden rounded-full">
-              {SRS_STAGE_BUCKETS.map((bucket) => {
-                const count = srsTelemetry.counts[bucket.id];
-                if (count <= 0) return null;
-                const pct = (count / totalVocabCount) * 100;
-                return (
-                  <div
-                    key={bucket.id}
-                    title={`${bucket.label} (${bucket.intervalLabel}): ${count} 词 (${Math.round(pct)}%)`}
-                    className={`h-full transition-[width] duration-500 ${bucket.segmentClass}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid h-full w-full grid-cols-5 gap-1 overflow-hidden rounded-full">
-              {SRS_STAGE_BUCKETS.map((bucket) => (
-                <div
-                  key={bucket.id}
-                  className={`h-full rounded-full opacity-25 ${bucket.segmentClass}`}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 5-Column Interactive Stage Grid (Balanced even at 0 words) */}
-        <div
-          role="group"
-          aria-label="5 阶艾宾浩斯遗忘曲线分布"
-          className="grid grid-cols-5 gap-1.5 sm:gap-2"
-        >
-          {SRS_STAGE_BUCKETS.map((bucket) => {
-            const count = srsTelemetry.counts[bucket.id];
-            const dueInBucket = srsTelemetry.dueCounts[bucket.id];
-            const isSelected = activeStageBucket === bucket.id;
-            const hasCards = totalVocabCount > 0;
-            const barHeightPct =
-              count > 0
-                ? Math.max(
-                    16,
-                    Math.round((count / srsTelemetry.maxStageCount) * 100),
-                  )
-                : 0;
-            const sharePct = hasCards
-              ? Math.round((count / totalVocabCount) * 100)
-              : 0;
-
-            return (
-              <button
-                key={bucket.id}
-                type="button"
-                disabled={!hasCards}
-                aria-pressed={isSelected}
-                onClick={() => handleStageBucketSelect(bucket.id)}
-                title={
-                  hasCards
-                    ? `${bucket.label}（${bucket.intervalLabel}）：${count} 词${dueInBucket > 0 ? ` · ${dueInBucket} 词待复习` : ''}，点击${isSelected ? '取消筛选' : '跳转词表筛选'}`
-                    : `${bucket.label}（${bucket.intervalLabel}）— 导入词条后点亮`
-                }
-                className={`group relative flex min-h-[86px] min-w-[40px] flex-col items-center justify-between rounded-xl border border-b-2 px-1 py-2 text-center transition disabled:cursor-default sm:min-h-[96px] sm:px-2.5 sm:py-2.5 ${
-                  hasCards ? 'active:translate-y-[1px]' : 'opacity-85'
-                } ${
-                  isSelected
-                    ? `${bucket.activeColumnClass} border-b-black/60`
-                    : 'border-white/[0.08] border-b-black/45 bg-[#151824] hover:border-white/[0.16] hover:bg-[#1a1e2d] disabled:hover:border-white/[0.08] disabled:hover:bg-[#151824]'
-                }`}
-              >
-                <div className="flex items-center justify-center gap-1">
-                  <span
-                    className={`font-mono text-xs font-extrabold tabular-nums sm:text-sm ${
-                      count > 0 ? bucket.textClass : 'text-[#98a2be]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                  {dueInBucket > 0 && (
-                    <span
-                      title={`${dueInBucket} 词今日待复习`}
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5c5c]"
-                    />
-                  )}
-                </div>
-
-                <div className="my-1 flex h-8 w-3 items-end overflow-hidden rounded-full border border-white/[0.07] bg-[#0e1018] p-0.5 sm:h-9 sm:w-4">
-                  {barHeightPct > 0 ? (
-                    <div
-                      className={`w-full rounded-full transition-[height] duration-500 ${bucket.verticalBarClass}`}
-                      style={{ height: `${barHeightPct}%` }}
-                    />
-                  ) : (
-                    <div className="h-1 w-full rounded-full bg-white/[0.06]" />
-                  )}
-                </div>
-
-                <div className="w-full min-w-0 space-y-0.5">
-                  <div className="truncate text-[10.5px] font-bold text-[#f7f8fc] sm:hidden">
-                    {bucket.mobileLabel}
-                  </div>
-                  <div className="hidden truncate text-[11.5px] font-bold text-[#f7f8fc] sm:block">
-                    {bucket.label}
-                  </div>
-                  <div className="truncate font-mono text-[10px] font-medium tabular-nums text-[#98a2be]">
-                    {hasCards
-                      ? dueInBucket > 0
-                        ? `${dueInBucket}待`
-                        : `${sharePct}%`
-                      : bucket.intervalLabel}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {totalVocabCount === 0 && (
-          <p className="text-center text-[11.5px] text-[#aeb6cc] sm:text-left">
-            导入词条后自动点亮 5 阶艾宾浩斯遗忘分布，点击任意阶梯可联动筛选词表。
-          </p>
-        )}
-      </section>
-
-      {/* ==================================================================== */}
-      {/* 3. 3-MODE TACTILE SECONDARY IA SWITCHER                              */}
+      {/* 2. 3-MODE TACTILE SECONDARY IA SWITCHER                              */}
       {/* ==================================================================== */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div
@@ -1163,6 +1704,24 @@ export const EnglishTab = memo(function EnglishTab({
           {(
             [
               {
+                key: 'decks',
+                mobileLabel: '今日实战',
+                desktopLabel: '今日实战',
+                icon: Zap,
+                activeIconClass: 'text-[#ffb627]',
+                badge: totalDueCount > 0 ? String(totalDueCount) : null,
+                badgeClass: 'bg-[#ff5c5c]/20 text-[#ff9999]',
+              },
+              {
+                key: 'builder',
+                mobileLabel: '记忆词库',
+                desktopLabel: '词库与记忆曲线',
+                icon: BookOpen,
+                activeIconClass: 'text-[#4da6ff]',
+                badge: totalVocabCount > 0 ? String(totalVocabCount) : null,
+                badgeClass: 'bg-white/[0.08] text-[#c4cbe0]',
+              },
+              {
                 key: 'all',
                 mobileLabel: '全景',
                 desktopLabel: '全景工作台',
@@ -1170,24 +1729,6 @@ export const EnglishTab = memo(function EnglishTab({
                 activeIconClass: 'text-[#2dd4a8]',
                 badge: null as string | null,
                 badgeClass: '',
-              },
-              {
-                key: 'decks',
-                mobileLabel: '词库闪卡',
-                desktopLabel: '词库与闪卡',
-                icon: BookOpen,
-                activeIconClass: 'text-[#ffb627]',
-                badge: totalDueCount > 0 ? String(totalDueCount) : null,
-                badgeClass: 'bg-[#ff5c5c]/20 text-[#ff9999]',
-              },
-              {
-                key: 'builder',
-                mobileLabel: '造句词表',
-                desktopLabel: '造句与词表',
-                icon: Sparkles,
-                activeIconClass: 'text-[#4da6ff]',
-                badge: totalVocabCount > 0 ? String(totalVocabCount) : null,
-                badgeClass: 'bg-white/[0.08] text-[#c4cbe0]',
               },
             ] as const
           ).map((tab) => {
@@ -1232,16 +1773,314 @@ export const EnglishTab = memo(function EnglishTab({
             className="btn-mango hidden min-h-[40px] min-w-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:inline-flex sm:min-h-0 sm:min-w-0 sm:h-8"
           >
             <Zap className="h-3.5 w-3.5 fill-current" />
-            <span>全库联刷 ({totalDueCount})</span>
+            <span>全屏联刷 ({totalDueCount})</span>
           </button>
         )}
       </div>
 
       {/* ==================================================================== */}
-      {/* MODULE A: 不背单词 + 4 主题卡包词库 ('decks' | 'all')                  */}
+      {/* MODULE A: 今日实战 — 即时翻卡 / 新手精选词包 + 不背单词 + 4 主题卡包   */}
       {/* ==================================================================== */}
       {(subView === 'decks' || subView === 'all') && (
         <div className="min-w-0 space-y-5">
+          {/* A0-EMPTY. Starter Pack One-Tap Loader (when totalVocabCount === 0) */}
+          {!loading && totalVocabCount === 0 && (
+            <section
+              aria-label="精选词包一键载入"
+              className="tactile-card space-y-3.5 rounded-2xl p-4 sm:p-5"
+            >
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                    1 秒载入精选词包，直接开刷翻卡
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                    内置音标、中文释义与地道例句，零手动整理 CSV，点一下立刻解锁翻卡冲刺
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loadingStarterKey !== null}
+                  onClick={() => void handleLoadStarterPack('bundle')}
+                  className="btn-primary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
+                >
+                  {loadingStarterKey === 'bundle' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PackagePlus className="h-3.5 w-3.5" />
+                  )}
+                  <span>一键全装 (36 词)</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {FEATURED_STARTER_DECKS.map((deckKey) => {
+                  const pack = STARTER_VOCAB_PACKS[deckKey];
+                  const isBusy = loadingStarterKey === deckKey;
+                  return (
+                    <div
+                      key={deckKey}
+                      className="tactile-well flex min-w-0 flex-col justify-between gap-3 rounded-xl p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 shrink-0 rounded-full ${pack.accentDot}`}
+                          />
+                          <h3 className="truncate text-sm font-extrabold text-[#f7f8fc]">
+                            {pack.label}
+                          </h3>
+                        </div>
+                        <p className="mt-1 truncate font-mono text-[11px] text-[#98a2be]">
+                          {pack.preview}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={loadingStarterKey !== null}
+                        onClick={() => void handleLoadStarterPack(deckKey)}
+                        className={`${pack.btnClass} inline-flex min-h-[40px] min-w-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Zap className="h-3.5 w-3.5" />
+                        )}
+                        <span>{isBusy ? '正在装入…' : `载入 ${pack.shortLabel}`}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* A0-ACTIVE. Inline 1-Minute Sprint Flashcard Widget (when allCards.length > 0) */}
+          {allCards.length > 0 && (
+            <section
+              aria-label="1 分钟即时翻卡冲刺"
+              className="tactile-card space-y-3.5 rounded-2xl p-4 sm:p-5"
+            >
+              {/* Widget Header: Title + Live Combo Badge + Session XP + Fullscreen Trigger */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                    1 分钟即时翻卡
+                  </h2>
+                  <span
+                    key={`inline-combo-${sprintCombo}`}
+                    className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-[#ffd06b] ${
+                      sprintCombo > 0 ? 'animate-xp-pop' : ''
+                    }`}
+                  >
+                    <Flame className="h-3 w-3 text-[#ffb627]" />
+                    <span>连击 ×{sprintCombo}</span>
+                  </span>
+
+                  {sprintSessionXp > 0 && (
+                    <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#7df0d0]">
+                      +{sprintSessionXp} XP
+                    </span>
+                  )}
+
+                  {sprintQueueInfo.remainingCount > 0 && (
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
+                      {sprintQueueInfo.isPracticeAhead
+                        ? `提前巩固 · 余 ${sprintQueueInfo.remainingCount} 词`
+                        : `今日待刷 ${sprintQueueInfo.remainingCount} 词`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {sprintUnsettled.reviewed > 0 &&
+                    sprintUnsettled.reviewed < 3 && (
+                      <button
+                        type="button"
+                        disabled={sprintSettling}
+                        onClick={() =>
+                          void settleInlineSprintBatch(
+                            sprintUnsettled,
+                            0,
+                            sprintCombo,
+                          )
+                        }
+                        className="btn-mint inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-2.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8"
+                      >
+                        {sprintSettling ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+                        )}
+                        <span>结算 {sprintUnsettled.reviewed} 词</span>
+                      </button>
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleStartFlashcards('all')}
+                    title="打开全屏闪卡竞技场（支持键盘快捷键 Space / 1 / 2 / 3）"
+                    className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>全屏模式</span>
+                  </button>
+                </div>
+              </div>
+
+              {currentSprintCard ? (
+                <div className="space-y-3">
+                  {/* Interactive Tactile Flashcard Stage */}
+                  <div
+                    key={currentSprintCard.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSprintFlipped((v) => !v)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSprintFlipped((v) => !v);
+                      }
+                    }}
+                    aria-label={
+                      sprintFlipped
+                        ? '点击翻回单词正面'
+                        : '点击翻开查看释义与例句'
+                    }
+                    className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-xl border p-4 transition active:translate-y-[1px] sm:p-5 ${
+                      sprintFlipped
+                        ? 'border-[#2dd4a8]/45 bg-[#172334]'
+                        : 'border-white/[0.1] hover:border-[#4da6ff]/45'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${VOCAB_DECK_META[currentSprintCard.deck].accentBorder} ${VOCAB_DECK_META[currentSprintCard.deck].accentBg} ${VOCAB_DECK_META[currentSprintCard.deck].accentText}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${VOCAB_DECK_META[currentSprintCard.deck].dotColor}`}
+                          />
+                          <span>{VOCAB_DECK_META[currentSprintCard.deck].name}</span>
+                        </span>
+                        <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
+                          {getVocabStageLabel(currentSprintCard.stage)}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakSprintWord(currentSprintCard.word);
+                        }}
+                        aria-label={`朗读 ${currentSprintCard.word}`}
+                        title="朗读发音"
+                        className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#4da6ff] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                      <div className="min-w-0">
+                        <div className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                          {currentSprintCard.word}
+                        </div>
+                        {currentSprintCard.phonetic && (
+                          <div className="mt-1 font-mono text-xs text-[#8ac6ff] sm:text-sm">
+                            {currentSprintCard.phonetic}
+                          </div>
+                        )}
+                      </div>
+
+                      {!sprintFlipped && (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 py-1 text-[11px] font-bold text-[#9bd0ff] sm:self-center">
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>点击查看释义与例句</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {sprintFlipped && (
+                      <div className="mt-3.5 space-y-2 border-t border-white/[0.08] pt-3">
+                        <p className="text-sm font-extrabold leading-relaxed text-[#7df0d0] sm:text-[15px]">
+                          {currentSprintCard.meaning ||
+                            '暂未录入中文释义（可直接造句回忆）'}
+                        </p>
+                        {currentSprintCard.example && (
+                          <p className="rounded-lg border border-white/[0.07] bg-[#10131e] px-3 py-2 text-xs leading-relaxed text-[#d4dcf0]">
+                            {currentSprintCard.example}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Direct 1-Tap Rating Keycaps */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={sprintSubmitting !== null || sprintSettling}
+                      onClick={() => void handleInlineSprintRate('forgot')}
+                      className="btn-secondary flex min-h-[44px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs text-[#ffb0b0] disabled:opacity-50 sm:h-10"
+                    >
+                      {sprintSubmitting === 'forgot' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-3.5 w-3.5 text-[#ff8080]" />
+                      )}
+                      <span>再记一次</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={sprintSubmitting !== null || sprintSettling}
+                      onClick={() => void handleInlineSprintRate('know')}
+                      className="btn-mint flex min-h-[44px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-10"
+                    >
+                      {sprintSubmitting === 'know' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                      )}
+                      <span>
+                        记住了 (+5 XP · +
+                        {
+                          computeNextSrsStep('know', currentSprintCard.stage)
+                            .intervalDays
+                        }
+                        天)
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="tactile-well flex flex-col items-start justify-between gap-3 rounded-xl px-4 py-3.5 sm:flex-row sm:items-center">
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[#7df0d0]">
+                      本轮 {sprintSessionReviewed} 词全部刷完！最高连击 ×
+                      {sprintMaxCombo}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                      累计获得 +{sprintSessionXp} XP · 随时开启新一轮巩固记忆曲线
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRestartInlineSprint}
+                    className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>再来一轮</span>
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
           {/* A1. 3-Second 「不背单词」 Tactile Capsule Bar */}
           <div className="space-y-2.5">
             <form
@@ -1552,14 +2391,33 @@ export const EnglishTab = memo(function EnglishTab({
 
                     {/* Clean Non-Duplicated Deck Actions */}
                     {deck.total === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => openImportModal(deck.key)}
-                        className="btn-secondary flex min-h-[40px] min-w-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-                      >
-                        <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />
-                        <span>导入词条</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={loadingStarterKey !== null}
+                          onClick={() => void handleLoadStarterPack(deck.key)}
+                          className={`${STARTER_VOCAB_PACKS[deck.key].btnClass} flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
+                        >
+                          {loadingStarterKey === deck.key ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <PackagePlus className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {loadingStarterKey === deck.key
+                              ? '正在装入…'
+                              : '一键载入 12 词'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openImportModal(deck.key)}
+                          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+                        >
+                          <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />
+                          <span>导入</span>
+                        </button>
+                      </div>
                     ) : (
                       <div className="flex items-center gap-2">
                         <button
@@ -1609,10 +2467,191 @@ export const EnglishTab = memo(function EnglishTab({
       )}
 
       {/* ==================================================================== */}
-      {/* MODULE B: 跨词库抽词造句机 + 词表管理 ('builder' | 'all')              */}
+      {/* MODULE B: SRS 记忆曲线 + 跨词库抽词造句机 + 词表管理 ('builder'|'all') */}
       {/* ==================================================================== */}
       {(subView === 'builder' || subView === 'all') && (
         <div className="min-w-0 space-y-5">
+          {/* B0. SRS 5-Stage Memory Ladder Visualization */}
+          <section
+            aria-label="SRS 5 阶记忆阶梯"
+            className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                  SRS 记忆阶梯
+                </h2>
+                <span className="rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#7df0d0]">
+                  掌握率 {srsTelemetry.masteryPercent}%
+                </span>
+                <span className="hidden rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#aeb6cc] sm:inline">
+                  留存指数 {srsTelemetry.retentionIndexPercent}%
+                </span>
+                {totalDueCount > 0 && (
+                  <span className="rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ff9999]">
+                    {totalDueCount} 待复习
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {activeStageMeta && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveStageBucket(null)}
+                    className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-7"
+                  >
+                    <X className="h-3 w-3 text-[#ffb627]" />
+                    <span>清除筛选</span>
+                  </button>
+                )}
+                {totalVocabCount === 0 && (
+                  <button
+                    type="button"
+                    disabled={loadingStarterKey !== null}
+                    onClick={() => void handleLoadStarterPack('cet4')}
+                    className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8"
+                  >
+                    {loadingStarterKey === 'cet4' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <PackagePlus className="h-3.5 w-3.5" />
+                    )}
+                    <span>一键装入四级 12 词</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Multi-Segment Proportional Stacked Bar */}
+            <div
+              aria-label="5阶记忆比例分布条"
+              className="tactile-well flex h-2.5 w-full overflow-hidden rounded-full p-0.5"
+            >
+              {totalVocabCount > 0 ? (
+                <div className="flex h-full w-full overflow-hidden rounded-full">
+                  {SRS_STAGE_BUCKETS.map((bucket) => {
+                    const count = srsTelemetry.counts[bucket.id];
+                    if (count <= 0) return null;
+                    const pct = (count / totalVocabCount) * 100;
+                    return (
+                      <div
+                        key={bucket.id}
+                        title={`${bucket.label} (${bucket.intervalLabel}): ${count} 词 (${Math.round(pct)}%)`}
+                        className={`h-full transition-[width] duration-500 ${bucket.segmentClass}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid h-full w-full grid-cols-5 gap-1 overflow-hidden rounded-full">
+                  {SRS_STAGE_BUCKETS.map((bucket) => (
+                    <div
+                      key={bucket.id}
+                      className={`h-full rounded-full opacity-25 ${bucket.segmentClass}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 5-Column Interactive Stage Grid */}
+            <div
+              role="group"
+              aria-label="5 阶艾宾浩斯遗忘曲线分布"
+              className="grid grid-cols-5 gap-1.5 sm:gap-2"
+            >
+              {SRS_STAGE_BUCKETS.map((bucket) => {
+                const count = srsTelemetry.counts[bucket.id];
+                const dueInBucket = srsTelemetry.dueCounts[bucket.id];
+                const isSelected = activeStageBucket === bucket.id;
+                const hasCards = totalVocabCount > 0;
+                const barHeightPct =
+                  count > 0
+                    ? Math.max(
+                        16,
+                        Math.round((count / srsTelemetry.maxStageCount) * 100),
+                      )
+                    : 0;
+                const sharePct = hasCards
+                  ? Math.round((count / totalVocabCount) * 100)
+                  : 0;
+
+                return (
+                  <button
+                    key={bucket.id}
+                    type="button"
+                    disabled={!hasCards}
+                    aria-pressed={isSelected}
+                    onClick={() => handleStageBucketSelect(bucket.id)}
+                    title={
+                      hasCards
+                        ? `${bucket.label}（${bucket.intervalLabel}）：${count} 词${dueInBucket > 0 ? ` · ${dueInBucket} 词待复习` : ''}，点击${isSelected ? '取消筛选' : '跳转词表筛选'}`
+                        : `${bucket.label}（${bucket.intervalLabel}）— 载入词包后点亮`
+                    }
+                    className={`group relative flex min-h-[86px] min-w-[40px] flex-col items-center justify-between rounded-xl border border-b-2 px-1 py-2 text-center transition disabled:cursor-default sm:min-h-[96px] sm:px-2.5 sm:py-2.5 ${
+                      hasCards ? 'active:translate-y-[1px]' : 'opacity-85'
+                    } ${
+                      isSelected
+                        ? `${bucket.activeColumnClass} border-b-black/60`
+                        : 'border-white/[0.08] border-b-black/45 bg-[#151824] hover:border-white/[0.16] hover:bg-[#1a1e2d] disabled:hover:border-white/[0.08] disabled:hover:bg-[#151824]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-1">
+                      <span
+                        className={`font-mono text-xs font-extrabold tabular-nums sm:text-sm ${
+                          count > 0 ? bucket.textClass : 'text-[#98a2be]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                      {dueInBucket > 0 && (
+                        <span
+                          title={`${dueInBucket} 词今日待复习`}
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5c5c]"
+                        />
+                      )}
+                    </div>
+
+                    <div className="my-1 flex h-8 w-3 items-end overflow-hidden rounded-full border border-white/[0.07] bg-[#0e1018] p-0.5 sm:h-9 sm:w-4">
+                      {barHeightPct > 0 ? (
+                        <div
+                          className={`w-full rounded-full transition-[height] duration-500 ${bucket.verticalBarClass}`}
+                          style={{ height: `${barHeightPct}%` }}
+                        />
+                      ) : (
+                        <div className="h-1 w-full rounded-full bg-white/[0.06]" />
+                      )}
+                    </div>
+
+                    <div className="w-full min-w-0 space-y-0.5">
+                      <div className="truncate text-[10.5px] font-bold text-[#f7f8fc] sm:hidden">
+                        {bucket.mobileLabel}
+                      </div>
+                      <div className="hidden truncate text-[11.5px] font-bold text-[#f7f8fc] sm:block">
+                        {bucket.label}
+                      </div>
+                      <div className="truncate font-mono text-[10px] font-medium tabular-nums text-[#98a2be]">
+                        {hasCards
+                          ? dueInBucket > 0
+                            ? `${dueInBucket}待`
+                            : `${sharePct}%`
+                          : bucket.intervalLabel}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {totalVocabCount === 0 && (
+              <p className="text-center text-[11.5px] text-[#aeb6cc] sm:text-left">
+                一键载入精选词包或导入词条后自动点亮 5 阶艾宾浩斯遗忘分布，点击任意阶梯可联动筛选词表。
+              </p>
+            )}
+          </section>
+
           {/* B1. 跨词库抽词造句机 */}
           <MultiDeckPromptBuilder
             cards={allCards}
