@@ -61,6 +61,12 @@ import {
   useWorkbenchPreferences,
 } from '@/lib/preferences';
 import { initPushOnLoad } from '@/lib/push-client';
+import {
+  enqueueOfflineWrite,
+  flushOfflineOutbox,
+  listOfflineOutbox,
+  subscribeOutboxCount,
+} from '@/lib/offline-outbox';
 import type { CheckoutTab } from './CheckoutModal';
 import { MotivationPanel } from './MotivationPanel';
 import { ReviewBlindBox } from './ReviewBlindBox';
@@ -349,6 +355,8 @@ function pushRouteToUrl(
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [isOffline, setIsOffline] = useState(false);
+  const [outboxCount, setOutboxCount] = useState(0);
+  const [flushingOutbox, setFlushingOutbox] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [pendingVocab, setPendingVocab] = useState<VocabQueueRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -565,20 +573,65 @@ export function AppShell() {
     };
   }, []);
 
-  // Track online/offline network status for graceful PWA resilience
+  const handleFlushOutbox = useCallback(
+    async (silentIfEmpty = true) => {
+      setFlushingOutbox(true);
+      try {
+        const res = await flushOfflineOutbox();
+        setOutboxCount(res.remaining);
+        if (res.unauthorized) {
+          handleUnauthorized();
+          return;
+        }
+        if (res.replayed > 0) {
+          invalidateApiCache([
+            API_CACHE_KEYS.dashboard,
+            API_CACHE_KEYS.reviews,
+            API_CACHE_KEYS.weeklyInsights,
+            '/api/vault',
+          ]);
+          await refreshAll();
+          setReviewsRefreshSignal((n) => n + 1);
+          pushToast({
+            message: `已自动同步 ${res.replayed} 条离线暂存记录！`,
+            tone: 'success',
+          });
+        } else if (!silentIfEmpty && res.remaining === 0) {
+          pushToast({ message: '离线队列已全部清空', tone: 'info' });
+        }
+      } finally {
+        setFlushingOutbox(false);
+      }
+    },
+    [handleUnauthorized, pushToast, refreshAll],
+  );
+
+  // Track online/offline network status + auto-flush offline write outbox on reconnect
   useEffect(() => {
     const updateOnline = () => {
-      setIsOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+      const offlineNow =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
+      setIsOffline(offlineNow);
+      if (!offlineNow) {
+        void handleFlushOutbox(true);
+      }
     };
-    const rafId = window.requestAnimationFrame(updateOnline);
+    const rafId = window.requestAnimationFrame(() => {
+      void listOfflineOutbox().then((items) => setOutboxCount(items.length));
+      updateOnline();
+    });
+    const unsubscribeOutbox = subscribeOutboxCount((count) => {
+      setOutboxCount(count);
+    });
     window.addEventListener('online', updateOnline);
     window.addEventListener('offline', updateOnline);
     return () => {
       window.cancelAnimationFrame(rafId);
+      unsubscribeOutbox();
       window.removeEventListener('online', updateOnline);
       window.removeEventListener('offline', updateOnline);
     };
-  }, []);
+  }, [handleFlushOutbox]);
 
   useEffect(() => {
     let cancelled = false;
@@ -760,11 +813,34 @@ export function AppShell() {
         duration_minutes: input.durationMinutes,
       };
 
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `quick-${Date.now()}`;
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await enqueueOfflineWrite({
+          url: '/api/checkout',
+          method: 'POST',
+          body: reqBody as unknown as Record<string, unknown>,
+          label: title,
+          idempotencyKey,
+        });
+        pushToast({
+          message: `已离线暂存「${title}」，联网后自动幂等入账`,
+          tone: 'info',
+        });
+        return { ok: true, xpEarned: 0, title };
+      }
+
       setCheckoutSyncing(true);
       try {
         const res = await fetch('/api/checkout', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+          },
           body: JSON.stringify(reqBody),
         });
 
@@ -808,9 +884,18 @@ export function AppShell() {
           title: data.payload.title,
         };
       } catch {
-        const errMsg = '网络异常，未能连接到入账服务';
-        pushToast({ message: errMsg, tone: 'error' });
-        return { ok: false, error: errMsg };
+        await enqueueOfflineWrite({
+          url: '/api/checkout',
+          method: 'POST',
+          body: reqBody as unknown as Record<string, unknown>,
+          label: title,
+          idempotencyKey,
+        });
+        pushToast({
+          message: `弱网已自动暂存「${title}」到离线队列，联网即刻同步`,
+          tone: 'info',
+        });
+        return { ok: true, xpEarned: 0, title };
       } finally {
         setCheckoutSyncing(false);
       }
@@ -1393,17 +1478,32 @@ export function AppShell() {
             }`}
           >
             <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
-              {isOffline && (
+              {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"
-                  className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffd275]"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffd275]"
                 >
                   <span className="inline-flex items-center gap-2">
                     <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
                     <span>
-                      当前处于离线/弱网模式：已展示本地快照缓存，快记与计时将在联网后自动同步。
+                      {isOffline
+                        ? `当前处于离线/弱网模式${outboxCount > 0 ? ` · ${outboxCount} 条待同步` : ' · 已启用本地快照与离线写队列'}`
+                        : `离线队列中有 ${outboxCount} 条暂存记录待同步到云端`}
                     </span>
                   </span>
+                  {!isOffline && outboxCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={flushingOutbox}
+                      onClick={() => void handleFlushOutbox(false)}
+                      className="btn-mango inline-flex min-h-[34px] items-center gap-1 rounded-lg px-3 text-[11px] font-bold"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${flushingOutbox ? 'animate-spin' : ''}`}
+                      />
+                      <span>{flushingOutbox ? '同步中…' : '立即同步'}</span>
+                    </button>
+                  )}
                 </div>
               )}
               {activeTab === 'today' && (() => {

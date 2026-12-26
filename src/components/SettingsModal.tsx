@@ -64,13 +64,18 @@ import {
 import {
   PUSH_TAG_FITNESS_REST,
   PUSH_TAG_POMODORO,
+  cancelDailyReviewPush,
   cancelTimerPush,
   disableBackgroundPush,
   enableBackgroundPush,
   fetchPushConfig,
   inspectPushStatus,
+  loadDailyReviewPushPref,
+  saveDailyReviewPushPref,
+  scheduleDailyReviewPush,
   sendTestBackgroundPush,
   syncCurrentSubscriptionToServer,
+  type DailyReviewPushPref,
   type PushInspection,
 } from '@/lib/push-client';
 import {
@@ -311,6 +316,10 @@ export function SettingsModal({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushInfo, setPushInfo] = useState<string | null>(null);
+  const [dailyReviewPush, setDailyReviewPush] = useState<DailyReviewPushPref>(() =>
+    loadDailyReviewPushPref(),
+  );
+  const [dailyReviewPushSaving, setDailyReviewPushSaving] = useState(false);
 
   const urlInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -2048,6 +2057,76 @@ export function SettingsModal({
                         />
                         <span>重新检测</span>
                       </button>
+                    </div>
+
+                    {/* Daily Fixed-Time Blind-Box Review Push Scheduler */}
+                    <div className="rounded-xl border border-white/[0.08] bg-[#131621]/75 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-[#f7f8fc]">
+                            每日固定时段 · 旧知盲盒复习推送
+                          </span>
+                          <p className="mt-0.5 text-[11px] text-[#98a2be]">
+                            复用 Companion Durable Object 定时唤醒，点通知直达盲盒抽检
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="time"
+                            value={dailyReviewPush.time}
+                            aria-label="每日盲盒提醒时间"
+                            disabled={dailyReviewPushSaving}
+                            onChange={(e) => {
+                              const next = { ...dailyReviewPush, time: e.target.value || '20:30' };
+                              setDailyReviewPush(next);
+                              saveDailyReviewPushPref(next);
+                              if (next.enabled && pushSubscribed) {
+                                void scheduleDailyReviewPush(next.time, notionProbe?.dueCount);
+                              }
+                            }}
+                            className="input-obsidian min-h-[38px] rounded-lg px-2.5 font-mono text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={dailyReviewPushSaving || !pushSubscribed}
+                            onClick={async () => {
+                              setDailyReviewPushSaving(true);
+                              try {
+                                const nextEnabled = !dailyReviewPush.enabled;
+                                const nextPref = { ...dailyReviewPush, enabled: nextEnabled };
+                                setDailyReviewPush(nextPref);
+                                saveDailyReviewPushPref(nextPref);
+                                if (nextEnabled) {
+                                  const ok = await scheduleDailyReviewPush(
+                                    nextPref.time,
+                                    notionProbe?.dueCount,
+                                  );
+                                  onNotify({
+                                    message: ok
+                                      ? `已排程每日 ${nextPref.time} 旧知盲盒提醒推送`
+                                      : '本地已记住偏好，将在下次联网时自动排程推送',
+                                    tone: ok ? 'success' : 'info',
+                                  });
+                                } else {
+                                  await cancelDailyReviewPush();
+                                  onNotify({
+                                    message: '已取消每日旧知盲盒定时提醒',
+                                    tone: 'info',
+                                  });
+                                }
+                              } finally {
+                                setDailyReviewPushSaving(false);
+                              }
+                            }}
+                            className={`min-h-[38px] rounded-lg px-3 text-xs font-bold transition disabled:opacity-45 ${
+                              dailyReviewPush.enabled ? 'btn-mint' : 'btn-secondary'
+                            }`}
+                          >
+                            {dailyReviewPush.enabled ? '已开启' : '开启提醒'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-[#98a2be]">

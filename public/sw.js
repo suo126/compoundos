@@ -1,18 +1,68 @@
 /*
- * CompoundOS Service Worker — iOS PWA Web Push only.
+ * CompoundOS V8 Service Worker — iOS/Desktop PWA Web Push + Immutable Asset Cache.
  *
- * Deliberately NO fetch/cache handler: HTML/API requests always go straight to
- * the network so new deployments are visible immediately (avoiding stale-page
- * regressions). This worker only receives push events and handles notification
- * clicks.
+ * Cache policy:
+ *   - HTML navigations & /api/* requests NEVER enter cache (instant new deployments, zero stale pages).
+ *   - Immutable content-hashed Next.js static bundles (/_next/static/*) and static icons (/icons/*)
+ *     use CacheFirst in a versioned cache bucket for fast cold-starts & offline shell resilience.
  */
+
+const STATIC_CACHE = 'compoundos-static-v8';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith('compoundos-static-') && k !== STATIC_CACHE)
+          .map((k) => caches.delete(k)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
+
+  const isImmutableAsset =
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/manifest.json';
+
+  if (!isImmutableAsset) return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(STATIC_CACHE);
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok && fresh.type === 'basic') {
+          cache.put(req, fresh.clone()).catch(() => undefined);
+        }
+        return fresh;
+      } catch {
+        return cached || Response.error();
+      }
+    })(),
+  );
 });
 
 self.addEventListener('push', (event) => {
@@ -97,6 +147,9 @@ self.addEventListener('notificationclick', (event) => {
         try {
           const clientUrl = new URL(client.url);
           if (clientUrl.origin === self.location.origin) {
+            if (targetUrl !== client.url && typeof client.navigate === 'function') {
+              await client.navigate(targetUrl).catch(() => undefined);
+            }
             await client.focus();
             return;
           }

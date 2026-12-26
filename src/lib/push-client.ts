@@ -13,6 +13,58 @@ import type {
 
 export const PUSH_TAG_POMODORO = 'pomodoro';
 export const PUSH_TAG_FITNESS_REST = 'fitness-rest';
+export const PUSH_TAG_DAILY_REVIEW = 'daily-review-reminder';
+
+const DAILY_REVIEW_PUSH_PREF_KEY = 'compoundos_daily_review_push_v1';
+
+export interface DailyReviewPushPref {
+  enabled: boolean;
+  /** HH:MM local time, e.g. '20:30' */
+  time: string;
+}
+
+export function loadDailyReviewPushPref(): DailyReviewPushPref {
+  if (typeof window === 'undefined') return { enabled: false, time: '20:30' };
+  try {
+    const raw = window.localStorage.getItem(DAILY_REVIEW_PUSH_PREF_KEY);
+    if (!raw) return { enabled: false, time: '20:30' };
+    const parsed = JSON.parse(raw) as Partial<DailyReviewPushPref>;
+    const validTime =
+      typeof parsed.time === 'string' && /^\d{2}:\d{2}$/.test(parsed.time)
+        ? parsed.time
+        : '20:30';
+    return { enabled: Boolean(parsed.enabled), time: validTime };
+  } catch {
+    return { enabled: false, time: '20:30' };
+  }
+}
+
+export function saveDailyReviewPushPref(pref: DailyReviewPushPref): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DAILY_REVIEW_PUSH_PREF_KEY, JSON.stringify(pref));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * 计算下一次本地 HH:MM 触发时间戳（若今日该时刻已过，则自动滚动到明日同一时刻）。
+ */
+export function computeNextDailyFireTimestamp(
+  timeHHMM: string,
+  nowMs: number = Date.now(),
+): number {
+  const match = timeHHMM.match(/^(\d{2}):(\d{2})$/);
+  const hours = match ? Math.min(23, Math.max(0, Number(match[1]))) : 20;
+  const minutes = match ? Math.min(59, Math.max(0, Number(match[2]))) : 30;
+  const target = new Date(nowMs);
+  target.setHours(hours, minutes, 0, 0);
+  if (target.getTime() <= nowMs + 60_000) {
+    target.setDate(target.getDate() + 1);
+  }
+  return target.getTime();
+}
 
 const PUSH_ENABLED_FLAG_KEY = 'compoundos_push_enabled_v1';
 const PUSH_SUBSCRIPTION_ID_KEY = 'compoundos_push_subscription_id_v1';
@@ -719,7 +771,34 @@ export async function rescheduleActiveTimersFromStorage(): Promise<void> {
 }
 
 /**
- * Called once on app mount: if push was previously enabled, make sure the SW is registered.
+ * 为「每日 3 分钟旧知盲盒」排程一次 Companion DO 定时推送（点击通知直达盲盒区）。
+ */
+export async function scheduleDailyReviewPush(
+  timeHHMM: string,
+  dueCountHint?: number,
+): Promise<boolean> {
+  const fireAt = computeNextDailyFireTimestamp(timeHHMM);
+  const body =
+    typeof dueCountHint === 'number' && dueCountHint > 0
+      ? `今日还有 ${dueCountHint} 张复利卡片待回忆，花 3 分钟巩固记忆曲线。`
+      : '3 分钟旧知盲盒时间到了，回指挥舱巩固记忆曲线与今日连胜！';
+
+  return scheduleTimerPush({
+    tag: PUSH_TAG_DAILY_REVIEW,
+    endAt: fireAt,
+    title: '旧知盲盒 · 每日复利抽检',
+    body,
+    url: '/?tab=today&focus=reviews',
+  });
+}
+
+export async function cancelDailyReviewPush(): Promise<void> {
+  await cancelTimerPush(PUSH_TAG_DAILY_REVIEW);
+}
+
+/**
+ * Called once on app mount: if push was previously enabled, make sure the SW is registered
+ * and re-arm the daily blind-box review reminder if enabled.
  */
 export function initPushOnLoad(): void {
   if (typeof window === 'undefined') return;
@@ -733,10 +812,16 @@ export function initPushOnLoad(): void {
     return;
   }
   if (!('serviceWorker' in navigator)) return;
+  // Always register SW so immutable asset caching & share target work even before push opt-in
+  void navigator.serviceWorker
+    .register('/sw.js', { scope: '/' })
+    .catch(() => undefined);
+
   if (isPushSchedulingActive()) {
-    void navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
-      .catch(() => undefined);
+    const dailyPref = loadDailyReviewPushPref();
+    if (dailyPref.enabled) {
+      void scheduleDailyReviewPush(dailyPref.time);
+    }
     return;
   }
   if (
