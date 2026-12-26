@@ -259,21 +259,21 @@ export function AtomicHabitsCockpit({
             type="button"
             onClick={() => onSelectTab(pendingDraftsTab)}
             title={`阅读闪记 ${context.pendingInboxCount} 条 · 编程微笔记 ${codingMicroNotesCount} 条（点按进入${pendingDraftsTab === 'coding' ? '编程' : '阅读'}整理）`}
-            className="inline-flex min-h-[36px] touch-manipulation items-center rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-2.5 font-mono font-bold tabular-nums text-[#ffd275] sm:min-h-0 sm:px-2 sm:py-0.5"
+            className="inline-flex min-h-[44px] touch-manipulation items-center rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-3 font-mono font-bold tabular-nums text-[#ffd275] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             待拷问 {loopStats.pendingDraftsCount}
           </button>
           <button
             type="button"
             onClick={onOpenVault}
-            className="inline-flex min-h-[36px] items-center rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2.5 font-mono font-bold tabular-nums text-[#74edd0] sm:min-h-0 sm:px-2 sm:py-0.5"
+            className="inline-flex min-h-[44px] touch-manipulation items-center rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-3 font-mono font-bold tabular-nums text-[#74edd0] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             本周入库 {loopStats.weeklyCardsCount}
           </button>
           <button
             type="button"
             onClick={onOpenBlindBox}
-            className="inline-flex min-h-[36px] items-center rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 font-mono font-bold tabular-nums text-[#8ac6ff] sm:min-h-0 sm:px-2 sm:py-0.5"
+            className="inline-flex min-h-[44px] touch-manipulation items-center rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-3 font-mono font-bold tabular-nums text-[#8ac6ff] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             待复习 {loopStats.dueReviewsCount}
           </button>
@@ -325,7 +325,7 @@ export function AtomicHabitsCockpit({
                   <button
                     type="button"
                     onClick={() => onSelectTab(anchor.pillar)}
-                    className="-mr-1.5 inline-flex min-h-[38px] items-center gap-0.5 rounded-lg px-2 text-[11px] font-semibold text-[#98a2be] hover:text-[#f7f8fc] sm:mr-0 sm:min-h-0 sm:px-0"
+                    className="-mr-1.5 inline-flex min-h-[44px] touch-manipulation items-center gap-0.5 rounded-lg px-2.5 text-[11px] font-semibold text-[#98a2be] hover:text-[#f7f8fc] sm:mr-0 sm:min-h-0 sm:px-0"
                   >
                     <span>进入</span>
                     <ArrowRight className="h-3 w-3" />

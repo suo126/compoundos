@@ -1551,7 +1551,6 @@ export const CodingTab = memo(function CodingTab({
               activeTopic: milestone.title,
               activeSourceUrl: sourceUrl ?? '',
             });
-            onStartFocus('coding', 2);
             const prefersReducedMotion =
               typeof window !== 'undefined' &&
               window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1559,7 +1558,10 @@ export const CodingTab = memo(function CodingTab({
               behavior: prefersReducedMotion ? 'auto' : 'smooth',
               block: 'start',
             });
-            onToast(`已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`);
+            onStartFocus('coding', 2, {
+              openModal: false,
+              toastMessage: `已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`,
+            });
           }}
           onCycleStatus={handleCycleStatus}
           onChangeStatus={handleChangeStatus}

@@ -657,10 +657,21 @@ export const NAV_TABS: readonly NavTab[] = [
 export type DashboardData = DashboardResponse;
 
 /** 4 个垂直切片 Tab 组件（英语/编程/阅读/健身）统一接收的顶层注入契约 */
+export interface StartFocusOptions {
+  /** 是否在启动后立刻展开番茄钟弹窗（2 分钟破冰默认 true，可显式设 false 保留当前工作区视野） */
+  openModal?: boolean;
+  /** 覆盖默认启动成功吐司文案（避免调用方与顶层重复弹 2 条吐司） */
+  toastMessage?: string;
+}
+
 export interface TabCommonProps {
   dashboard: DashboardData | null;
   onRefresh: () => Promise<void> | void;
-  onStartFocus: (pillar: Pillar, minutes?: number) => void;
+  onStartFocus: (
+    pillar: Pillar,
+    minutes?: number,
+    options?: StartFocusOptions,
+  ) => void;
   onOpenCheckout: (
     pillar: Pillar,
     presetText?: string,

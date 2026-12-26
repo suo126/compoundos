@@ -279,16 +279,19 @@ export const ReadingTab = memo(function ReadingTab({
     () => (primaryBookKey ? bookTocMap[primaryBookKey] ?? [] : []),
     [bookTocMap, primaryBookKey],
   );
-  const primaryMatchedChapters = useMemo(
-    () =>
-      primaryBook
-        ? matchChapterByProgress(primaryBookToc, {
-            startPage: primaryBook.current_page > 0 ? primaryBook.current_page : null,
-            chapter: primaryBookChapter,
-          })
-        : [],
-    [primaryBook, primaryBookChapter, primaryBookToc],
-  );
+  const primaryMatchedChapters = useMemo(() => {
+    if (!primaryBook || primaryBookToc.length === 0) return [];
+    if (primaryBookChapter) {
+      const byChapter = matchChapterByProgress(primaryBookToc, {
+        chapter: primaryBookChapter,
+      });
+      if (byChapter.length > 0) return byChapter;
+    }
+    return matchChapterByProgress(primaryBookToc, {
+      startPage: primaryBook.current_page > 0 ? primaryBook.current_page : null,
+      chapter: primaryBookChapter,
+    });
+  }, [primaryBook, primaryBookChapter, primaryBookToc]);
   const resumePrompt = useMemo(
     () =>
       primaryBook
@@ -472,16 +475,17 @@ export const ReadingTab = memo(function ReadingTab({
 
   function handleChapterLogged(
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
   ) {
-    invalidateApiCache([
-      API_CACHE_KEYS.readingOverview,
-      API_CACHE_KEYS.dashboard,
-    ]);
     const key = normalizeBookKey(snapshot.book_title);
     if (key) {
       setBookChapters((prev) => ({ ...prev, [key]: snapshot }));
     }
+    if (!res) return;
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.dashboard,
+    ]);
     if (res.xp_earned > 0) {
       void onRefresh();
     }

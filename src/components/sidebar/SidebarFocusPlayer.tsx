@@ -104,11 +104,14 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
   const liveRemainingMs =
     isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const isTwoMinuteIcebreaker = !isStopwatch && state.durationMinutes <= 2;
   const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
   const elapsedSeconds = Math.max(0, Math.floor(liveElapsedMs / 1000));
   const completedMinutes = Math.max(1, elapsedMinutes);
   const canFinishEarly =
-    (isRunning || isPaused) && liveElapsedMs >= 60_000 && Boolean(onFinishEarly);
+    (isRunning || isPaused) &&
+    (isTwoMinuteIcebreaker || liveElapsedMs >= 60_000) &&
+    Boolean(onFinishEarly);
 
   // Honest elapsed progress bar (NEVER fakes 100% / 25m when only 10m elapsed)
   const progressPercent = isIdle
@@ -378,8 +381,16 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
             <button
               type="button"
               onClick={onFinishEarly}
-              aria-label={`提前结算 ${elapsedMinutes} 分钟`}
-              title={`按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`}
+              aria-label={
+                isTwoMinuteIcebreaker
+                  ? '提前完成 2 分钟破冰'
+                  : `提前结算 ${elapsedMinutes} 分钟`
+              }
+              title={
+                isTwoMinuteIcebreaker
+                  ? '提前完成 2 分钟破冰并解锁续接常规番茄钟'
+                  : `按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`
+              }
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2dd4a8]/16 text-[#3de0b6] transition hover:bg-[#2dd4a8]/28 active:scale-95"
             >
               <Check className="h-3.5 w-3.5 stroke-[2.5]" />

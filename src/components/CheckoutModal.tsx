@@ -504,38 +504,37 @@ export function CheckoutModal({
   }
 
   async function handleCopyAndOpenGemini() {
-    // Open Gemini synchronously inside the click gesture so iOS Safari does not block it
+    // Copy FIRST while the current document still has focus so navigator.clipboard.writeText succeeds
+    const ok = await copyTextToClipboard(generatedInterrogationPrompt);
+    if (!ok) {
+      setGeminiPopupBlocked(true);
+      onNotify({
+        message: '复制失败，请手动复制下方提示词后再点击直达链接打开 Gemini',
+        tone: 'error',
+      });
+      return;
+    }
+
     const popup =
       typeof window !== 'undefined'
         ? window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer')
         : null;
     setGeminiPopupBlocked(!popup);
 
-    const ok = await copyTextToClipboard(generatedInterrogationPrompt);
-    if (ok && popup) {
+    if (popup) {
       setLaunchedGemini(true);
       onNotify({
         message: `已复制「${PILLAR_META[promptPillar].shortLabel}」提示词并直开 Gemini，聊完直接粘贴回来即可智能入库`,
         tone: 'success',
       });
       window.setTimeout(() => setLaunchedGemini(false), 2000);
-    } else if (ok && !popup) {
+    } else {
       setCopiedInterrogationPrompt(true);
       onNotify({
         message: '已复制提示词，浏览器拦截了自动弹窗，请点下方直达链接打开 Gemini',
         tone: 'info',
       });
       window.setTimeout(() => setCopiedInterrogationPrompt(false), 2000);
-    } else if (popup) {
-      onNotify({
-        message: '已打开 Gemini，请顺手复制下方提示词粘贴使用',
-        tone: 'info',
-      });
-    } else {
-      onNotify({
-        message: '请先复制提示词，再点击下方直达链接打开 Gemini',
-        tone: 'info',
-      });
     }
   }
 

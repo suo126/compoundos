@@ -139,7 +139,7 @@ export function BookTocModal({
               <button
                 type="button"
                 onClick={() => setRawInput('')}
-                className="btn-tertiary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be]"
+                className="btn-tertiary inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[32px] sm:px-2"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>清空</span>

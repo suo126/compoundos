@@ -1432,7 +1432,7 @@ export const EnglishTab = memo(function EnglishTab({
                         setRevealLabAuth(false);
                         onToast('已清除本机实验区认证码');
                       }}
-                      className="btn-tertiary inline-flex min-h-[36px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px]"
+                      className="btn-tertiary inline-flex min-h-[44px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px] sm:px-2"
                     >
                       <Trash2 aria-hidden="true" className="h-3 w-3" />
                       <span>清除本机认证码</span>

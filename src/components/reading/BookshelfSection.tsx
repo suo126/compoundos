@@ -64,7 +64,7 @@ interface BookshelfSectionProps {
   onBookUpdated: (res: PatchBookExtendedResponse) => void;
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -476,7 +476,7 @@ interface BookRowCardProps {
   onUpdated: (res: PatchBookExtendedResponse) => void;
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -841,6 +841,7 @@ function BookRowCard({
           log_id: `local-${Date.now()}`,
         };
         saveLocalBookChapter(localSnapshot);
+        onChapterLogged(localSnapshot);
         onTriggerOutputLaunch?.({
           bookTitle: book.title,
           matchedChapters: matched,
@@ -896,6 +897,8 @@ function BookRowCard({
             | PatchBookExtendedResponse
             | null;
           if (patchData?.ok) {
+            setDraftPage(patchData.book.current_page);
+            setTrackedSavedPage(patchData.book.current_page);
             onUpdated(patchData);
           }
         }
@@ -1310,10 +1313,14 @@ function BookRowCard({
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#c4cbe0]">
+              <label
+                htmlFor={`book-chapter-${book.id}`}
+                className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+              >
                 当前章节 / 小节
               </label>
               <input
+                id={`book-chapter-${book.id}`}
                 type="text"
                 value={chapterInput}
                 onChange={(e) => setChapterInput(e.target.value)}
@@ -1325,10 +1332,14 @@ function BookRowCard({
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-1.5">
               <div className="sm:w-24">
-                <label className="mb-1 block text-[11px] text-[#98a2be]">
+                <label
+                  htmlFor={`book-mins-${book.id}`}
+                  className="mb-1 block text-[11px] text-[#98a2be]"
+                >
                   专注(分·选填)
                 </label>
                 <input
+                  id={`book-mins-${book.id}`}
                   type="number"
                   min={1}
                   max={600}
@@ -1339,10 +1350,14 @@ function BookRowCard({
                 />
               </div>
               <div className="sm:w-36">
-                <label className="mb-1 block text-[11px] text-[#98a2be]">
+                <label
+                  htmlFor={`book-pages-${book.id}`}
+                  className="mb-1 block text-[11px] text-[#98a2be]"
+                >
                   页码/区间(选填)
                 </label>
                 <input
+                  id={`book-pages-${book.id}`}
                   type="text"
                   value={optionalPageInput}
                   onChange={(e) => setOptionalPageInput(e.target.value)}
@@ -1375,10 +1390,14 @@ function BookRowCard({
           )}
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#c4cbe0]">
+            <label
+              htmlFor={`book-takeaway-${book.id}`}
+              className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+            >
               本章核心内容 / 收获（1–3 句）
             </label>
             <textarea
+              id={`book-takeaway-${book.id}`}
               ref={takeawayRef}
               rows={3}
               value={takeawayInput}

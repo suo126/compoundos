@@ -2052,7 +2052,7 @@ export function SettingsModal({
                       }
                       placeholder="可选说明（请勿在此填写认证码/密码，认证码请在英语页本地填写）…"
                       aria-label="英语实验精学区说明"
-                      className="input-obsidian min-h-[38px] w-full rounded-xl px-3 text-xs sm:min-h-0 sm:h-9"
+                      className="input-obsidian min-h-[44px] w-full rounded-xl px-3 text-xs sm:min-h-0 sm:h-9"
                     />
                   </div>
                 </div>
@@ -2323,7 +2323,7 @@ export function SettingsModal({
                                 void scheduleDailyReviewPush(next.time, notionProbe?.dueCount);
                               }
                             }}
-                            className="input-obsidian min-h-[38px] rounded-lg px-2.5 font-mono text-xs"
+                            className="input-obsidian min-h-[44px] rounded-lg px-2.5 font-mono text-xs sm:min-h-0 sm:h-9"
                           />
                           <button
                             type="button"
@@ -2357,7 +2357,7 @@ export function SettingsModal({
                                 setDailyReviewPushSaving(false);
                               }
                             }}
-                            className={`min-h-[38px] rounded-lg px-3 text-xs font-bold transition disabled:opacity-45 ${
+                            className={`min-h-[44px] touch-manipulation rounded-lg px-3 text-xs font-bold transition disabled:opacity-45 sm:min-h-0 sm:h-9 ${
                               dailyReviewPush.enabled ? 'btn-mint' : 'btn-secondary'
                             }`}
                           >

@@ -247,10 +247,13 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
   const liveRemainingMs =
     isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const isTwoMinuteIcebreaker = !isStopwatch && state.durationMinutes <= 2;
   const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
   const completedMinutes = Math.max(1, elapsedMinutes);
   const canFinishEarly =
-    (isRunning || isPaused) && liveElapsedMs >= 60_000 && Boolean(onFinishEarly);
+    (isRunning || isPaused) &&
+    (isTwoMinuteIcebreaker || liveElapsedMs >= 60_000) &&
+    Boolean(onFinishEarly);
 
   const progressPercent = isStopwatch
     ? Math.max(0, Math.min(100, (liveElapsedMs / (60 * 60 * 1000)) * 100))
@@ -367,8 +370,16 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
               <button
                 type="button"
                 onClick={onFinishEarly}
-                title={`提前结算 ${elapsedMinutes} 分钟`}
-                aria-label={`提前结算 ${elapsedMinutes} 分钟`}
+                title={
+                  isTwoMinuteIcebreaker
+                    ? '提前完成 2 分钟破冰并解锁续接常规番茄钟'
+                    : `提前结算 ${elapsedMinutes} 分钟`
+                }
+                aria-label={
+                  isTwoMinuteIcebreaker
+                    ? '提前完成 2 分钟破冰'
+                    : `提前结算 ${elapsedMinutes} 分钟`
+                }
                 className="btn-mint flex h-10 w-10 items-center justify-center rounded-xl"
               >
                 <Check className="h-4 w-4 stroke-[2.5]" />
@@ -1107,7 +1118,9 @@ export function PomodoroTimer({
                     : effectiveSyncError
                       ? `${settledMinutes}m「${meta.shortLabel}」专注尚未同步`
                       : isSynced
-                        ? `已完成 ${settledMinutes}m「${meta.shortLabel}」专注并入库`
+                        ? lastSettled?.localOnly
+                          ? `本地已完成 ${settledMinutes}m「${meta.shortLabel}」专注`
+                          : `已完成 ${settledMinutes}m「${meta.shortLabel}」专注并入库`
                         : `${settledMinutes}m「${meta.shortLabel}」专注待同步确认`}
                 </span>
               </div>
@@ -1117,9 +1130,15 @@ export function PomodoroTimer({
                   未入库
                 </span>
               ) : isSynced && lastSettled ? (
-                <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
-                  +{lastSettled.xpEarned} XP
-                </span>
+                lastSettled.localOnly ? (
+                  <span className="shrink-0 rounded-lg border border-[#4da6ff]/35 bg-[#4da6ff]/14 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
+                    本地完成
+                  </span>
+                ) : (
+                  <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                    +{lastSettled.xpEarned} XP
+                  </span>
+                )
               ) : !settling ? (
                 <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-bold text-[#ffd275]">
                   待同步
@@ -1135,6 +1154,10 @@ export function PomodoroTimer({
                     setQuickNote('');
                     setLootError(null);
                     onStart(state.pillar, pillarDefaultMinutes);
+                    onNotify?.({
+                      message: `已破冰！无缝续接 ${pillarDefaultMinutes}m 常规「${meta.shortLabel}」番茄钟`,
+                      tone: 'info',
+                    });
                   }}
                   className="btn-mango mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-10"
                 >
@@ -1159,7 +1182,7 @@ export function PomodoroTimer({
                       type="button"
                       disabled={settling}
                       onClick={() => void onRetrySettlement()}
-                      className="btn-mango flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-bold disabled:opacity-50 sm:min-h-0 sm:h-9"
+                      className="btn-mango flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-bold disabled:opacity-50 sm:min-h-0 sm:h-9"
                     >
                       {settling ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1172,11 +1195,28 @@ export function PomodoroTimer({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="btn-secondary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-9"
+                    className="btn-secondary flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-9"
                   >
                     <span>先收起（保留记录）</span>
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickNote('');
+                    setLootError(null);
+                    if (onDismissCompleted) {
+                      onDismissCompleted();
+                    } else {
+                      onReset();
+                    }
+                    onClose();
+                  }}
+                  className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-xl text-[11.5px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-0 sm:h-8"
+                >
+                  忽略本次同步并关闭
+                </button>
               </div>
             )}
 
@@ -1260,7 +1300,7 @@ export function PomodoroTimer({
                   >
                     <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                     <span>
-                      {lastSettled
+                      {lastSettled && !lastSettled.localOnly
                         ? `收下 +${lastSettled.xpEarned} XP 并关闭`
                         : '收下并关闭'}
                     </span>

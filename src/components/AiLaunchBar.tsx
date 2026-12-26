@@ -230,7 +230,7 @@ export function AiLaunchBar({
             type="button"
             aria-expanded={previewOpen}
             onClick={() => setPreviewOpen((v) => !v)}
-            className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg px-2 text-[11.5px] font-semibold text-[#98a2be] transition hover:bg-white/[0.04] hover:text-[#f7f8fc]"
+            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-[#98a2be] transition hover:bg-white/[0.04] hover:text-[#f7f8fc] sm:min-h-[32px] sm:px-2"
           >
             <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
             <ChevronDown

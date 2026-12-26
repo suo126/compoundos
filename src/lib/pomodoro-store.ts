@@ -232,10 +232,14 @@ export interface LastSettledSession {
   durationMinutes: number;
   xpEarned: number;
   pillarTodayMinutes: number;
+  /** 本地演示模式（Supabase 未配置）下仅本地完成，未写入云端数据库 */
+  localOnly?: boolean;
 }
 
 interface UsePomodoroOptions {
   onSettled: (result: LastSettledSession) => void;
+  /** 倒计时自然走完 00:00 时立即回调（不依赖后端同步成功，确保 2m 破冰能立刻弹出续接提示） */
+  onCompleted?: (pillar: Pillar, durationMinutes: number) => void;
   onUnauthorized: () => void;
   onNotify: (payload: {
     message: string;
@@ -246,6 +250,7 @@ interface UsePomodoroOptions {
 
 export function usePomodoroTimer({
   onSettled,
+  onCompleted,
   onUnauthorized,
   onNotify,
 }: UsePomodoroOptions) {
@@ -348,6 +353,39 @@ export function usePomodoroTimer({
           | PomodoroResponse
           | ApiErrorResponse
           | null;
+
+        if (
+          res.status === 503 &&
+          data &&
+          !data.ok &&
+          data.code === 'SUPABASE_NOT_CONFIGURED'
+        ) {
+          settledSessionIdRef.current = pending.sessionId;
+          const localResult: LastSettledSession = {
+            pillar: pending.pillar,
+            durationMinutes: pending.durationMinutes,
+            xpEarned: 0,
+            pillarTodayMinutes: pending.durationMinutes,
+            localOnly: true,
+          };
+          const current = stateRef.current;
+          if (
+            current.status === 'completed' &&
+            current.pendingSettlement?.sessionId === pending.sessionId
+          ) {
+            const localDoneState: PomodoroState = {
+              ...current,
+              pendingSettlement: null,
+              syncError: null,
+            };
+            stateRef.current = localDoneState;
+            savePersistedState(localDoneState);
+            setState(localDoneState);
+            setLastSettled(localResult);
+            onSettled(localResult);
+          }
+          return;
+        }
 
         if (!res.ok || !data || !data.ok) {
           const errMsg =
@@ -518,9 +556,13 @@ export function usePomodoroTimer({
       setLastSettled(null);
       setState(completedState);
 
+      if (!isEarly) {
+        onCompleted?.(snapshot.pillar, settledMinutes);
+      }
+
       await executeSettlementPost(pending);
     },
-    [executeSettlementPost],
+    [executeSettlementPost, onCompleted],
   );
 
   // Cross-tab synchronization: reload state cleanly whenever another tab updates STORAGE_KEY

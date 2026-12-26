@@ -1323,7 +1323,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <button
                       type="button"
                       onClick={() => void handleCopyWorkoutSummaryMarkdown()}
-                      className="btn-secondary inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] sm:min-h-[30px]"
+                      className="btn-secondary inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] sm:min-h-[30px] sm:px-2.5"
                     >
                       {copiedSummary ? (
                         <Check className="h-3 w-3 text-[#3de0b6]" />
@@ -1335,7 +1335,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <button
                       type="button"
                       onClick={() => setSummaryExpanded((v) => !v)}
-                      className="btn-mango inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                      className="btn-mango inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
                     >
                       <span>{summaryExpanded ? '收起 AI 点评' : '发给 AI 点评'}</span>
                     </button>

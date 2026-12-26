@@ -40,6 +40,7 @@ import {
   type Pillar,
   type ReviewAction,
   type SettingsSectionTab,
+  type StartFocusOptions,
   type SyncStatus,
   type TabCommonProps,
   type VocabQueueRecord,
@@ -703,15 +704,23 @@ export function AppShell() {
   // Top-Level Persistent Pomodoro State (Never Interrupted Across Tabs)
   // ==========================================================================
 
+  const handlePomodoroCompleted = useCallback(() => {
+    setPomodoroOpen(true);
+  }, []);
+
   const handlePomodoroSettled = useCallback(
     (result: LastSettledSession) => {
       invalidateApiCache([API_CACHE_KEYS.weeklyInsights, '/api/vault']);
-      void fetchDashboard();
+      if (!result.localOnly) {
+        void fetchDashboard();
+      }
       setPomodoroOpen(true);
       pushToast({
-        message: `完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注`,
-        xp: result.xpEarned,
-        tone: 'success',
+        message: result.localOnly
+          ? `本地演示模式：已完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注`
+          : `完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注`,
+        xp: result.localOnly ? undefined : result.xpEarned,
+        tone: result.localOnly ? 'info' : 'success',
       });
     },
     [fetchDashboard, pushToast],
@@ -719,12 +728,13 @@ export function AppShell() {
 
   const pomodoro = usePomodoroTimer({
     onSettled: handlePomodoroSettled,
+    onCompleted: handlePomodoroCompleted,
     onUnauthorized: handleUnauthorized,
     onNotify: pushToast,
   });
 
   const handleStartFocus = useCallback(
-    (pillar: Pillar, minutes?: number) => {
+    (pillar: Pillar, minutes?: number, options?: StartFocusOptions) => {
       // Unlock AudioContext synchronously in the click gesture for iOS Safari
       primeAudioContext();
       const preferredDefault = workbenchPrefs.focus_defaults[pillar];
@@ -733,6 +743,7 @@ export function AppShell() {
           ? Math.min(240, Math.round(minutes))
           : preferredDefault;
       const isTwoMinIcebreaker = effectiveMinutes === 2;
+      const shouldOpenModal = options?.openModal ?? isTwoMinIcebreaker;
 
       if (
         isTwoMinIcebreaker &&
@@ -748,15 +759,17 @@ export function AppShell() {
         pomodoro.state.status === 'completed'
       ) {
         pomodoro.start(pillar, effectiveMinutes);
-        if (isTwoMinIcebreaker) {
+        if (shouldOpenModal) {
           setPomodoroOpen(true);
         }
         pushToast({
-          message: isTwoMinIcebreaker
-            ? `已开启「${PILLAR_META[pillar].shortLabel}」2 分钟破冰倒计时，完成后可一键续接常规番茄钟`
-            : `已开启「${PILLAR_META[pillar].shortLabel}」${
-                effectiveMinutes ?? pomodoro.state.durationMinutes
-              }m 专注计时`,
+          message:
+            options?.toastMessage ??
+            (isTwoMinIcebreaker
+              ? `已开启「${PILLAR_META[pillar].shortLabel}」2 分钟破冰倒计时，完成后可一键续接常规番茄钟`
+              : `已开启「${PILLAR_META[pillar].shortLabel}」${
+                  effectiveMinutes ?? pomodoro.state.durationMinutes
+                }m 专注计时`),
           tone: 'info',
         });
       } else if (pomodoro.state.pillar !== pillar) {
@@ -764,7 +777,14 @@ export function AppShell() {
           message: `当前正在进行「${PILLAR_META[pomodoro.state.pillar].shortLabel}」计时，可在弹窗中切换`,
           tone: 'info',
         });
-        setPomodoroOpen(true);
+        if (options?.openModal !== false) {
+          setPomodoroOpen(true);
+        }
+      } else if (options?.toastMessage) {
+        pushToast({
+          message: `${options.toastMessage}（当前「${PILLAR_META[pillar].shortLabel}」计时继续进行）`,
+          tone: 'info',
+        });
       } else {
         setPomodoroOpen(true);
       }
