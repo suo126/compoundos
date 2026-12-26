@@ -319,6 +319,7 @@ export const EnglishTab = memo(function EnglishTab({
   );
   const [listDueOnly, setListDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [vocabListLimit, setVocabListLimit] = useState<number>(120);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -2483,7 +2484,7 @@ export const EnglishTab = memo(function EnglishTab({
                 </div>
               ) : (
                 <div className="tactile-well max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl px-3.5">
-                  {visibleListCards.slice(0, 120).map((card) => {
+                  {visibleListCards.slice(0, vocabListLimit).map((card) => {
                     const meta = VOCAB_DECK_META[card.deck];
                     const isDue =
                       !card.next_review_date || card.next_review_date <= today;
@@ -2576,9 +2577,27 @@ export const EnglishTab = memo(function EnglishTab({
                     );
                   })}
 
-                  {visibleListCards.length > 120 && (
-                    <div className="py-3 text-center font-mono text-[11px] tabular-nums text-[#98a2be]">
-                      展示前 120 词，共 {visibleListCards.length} 词
+                  {visibleListCards.length > vocabListLimit && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 py-3 text-center">
+                      <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                        已展示 {vocabListLimit} / {visibleListCards.length} 词
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setVocabListLimit((n) => n + 120)}
+                        className="btn-secondary min-h-[34px] rounded-lg px-3 text-[11px] font-semibold"
+                      >
+                        加载更多 +120
+                      </button>
+                      {visibleListCards.length <= 1000 && (
+                        <button
+                          type="button"
+                          onClick={() => setVocabListLimit(visibleListCards.length)}
+                          className="btn-tertiary min-h-[34px] rounded-lg px-2.5 text-[11px]"
+                        >
+                          全部展开
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

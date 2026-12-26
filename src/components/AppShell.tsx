@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BarChart3,
   BookA,
   BookOpen,
   Check,
@@ -24,6 +25,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  WifiOff,
 } from 'lucide-react';
 import {
   DEFAULT_DAILY_TARGETS,
@@ -280,8 +282,72 @@ interface CheckoutModalState {
 
 let toastSeq = 0;
 
+const VALID_NAV_TABS = new Set<NavTab>([
+  'today',
+  'english',
+  'coding',
+  'reading',
+  'fitness',
+  'vault',
+]);
+
+function readRouteFromUrl(): {
+  tab: NavTab;
+  view: 'archive' | 'weekly';
+  date: string | null;
+  focusReviews: boolean;
+  sharePreset: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { tab: 'today', view: 'archive', date: null, focusReviews: false, sharePreset: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = (params.get('tab') ?? '').trim().toLowerCase() as NavTab;
+  const tab: NavTab = VALID_NAV_TABS.has(rawTab) ? rawTab : 'today';
+  const view = params.get('view') === 'weekly' ? 'weekly' : 'archive';
+  const rawDate = (params.get('date') ?? '').trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const focusReviews = params.get('focus') === 'reviews';
+  const shareTitle = params.get('share_title')?.trim() ?? '';
+  const shareText = params.get('share_text')?.trim() ?? '';
+  const shareUrl = params.get('share_url')?.trim() ?? '';
+  const shareParts = [shareTitle, shareText, shareUrl].filter(Boolean);
+  const sharePreset = shareParts.length > 0 ? shareParts.join('\n') : null;
+  return { tab, view, date, focusReviews, sharePreset };
+}
+
+function pushRouteToUrl(
+  tab: NavTab,
+  vault?: { view?: 'archive' | 'weekly'; date?: string | null },
+  replace = false,
+): void {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams();
+  if (tab !== 'today') {
+    params.set('tab', tab);
+  }
+  if (tab === 'vault') {
+    if (vault?.view === 'weekly') params.set('view', 'weekly');
+    if (vault?.date) params.set('date', vault.date);
+  }
+  const qs = params.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (nextUrl === currentUrl) return;
+  try {
+    if (replace) {
+      window.history.replaceState({ tab, vault }, '', nextUrl);
+    } else {
+      window.history.pushState({ tab, vault }, '', nextUrl);
+    }
+  } catch {
+    // ignore history errors in sandboxed iframes
+  }
+}
+
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [isOffline, setIsOffline] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [pendingVocab, setPendingVocab] = useState<VocabQueueRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -447,6 +513,70 @@ export function AppShell() {
   useEffect(() => {
     // If background push was enabled on this device, make sure /sw.js stays registered.
     initPushOnLoad();
+  }, []);
+
+  // Hydrate initial route from URL query params + subscribe browser Back/Forward (popstate)
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => {
+      const initial = readRouteFromUrl();
+      if (initial.tab !== 'today') {
+        setActiveTab(initial.tab);
+      }
+      if (initial.tab === 'vault') {
+        setVaultNavState((prev) => ({
+          ...prev,
+          view: initial.view,
+          date: initial.date,
+          navSeq: prev.navSeq + 1,
+        }));
+      }
+      if (initial.focusReviews) {
+        setFocusBlindBoxSeq((n) => n + 1);
+      }
+      if (initial.sharePreset) {
+        setCheckoutState({
+          open: true,
+          initialTab: 'quick_loot',
+          initialPillar: 'reading',
+          initialPresetText: initial.sharePreset,
+          fromPomodoro: false,
+        });
+        pushRouteToUrl(initial.tab, { view: initial.view, date: initial.date }, true);
+      }
+    });
+
+    const onPopState = () => {
+      const route = readRouteFromUrl();
+      setActiveTab(route.tab);
+      if (route.tab === 'vault') {
+        setVaultNavState((prev) => ({
+          ...prev,
+          view: route.view,
+          date: route.date,
+          navSeq: prev.navSeq + 1,
+        }));
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
+  // Track online/offline network status for graceful PWA resilience
+  useEffect(() => {
+    const updateOnline = () => {
+      setIsOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+    };
+    const rafId = window.requestAnimationFrame(updateOnline);
+    window.addEventListener('online', updateOnline);
+    window.addEventListener('offline', updateOnline);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('online', updateOnline);
+      window.removeEventListener('offline', updateOnline);
+    };
   }, []);
 
   useEffect(() => {
@@ -930,6 +1060,7 @@ export function AppShell() {
   const handleSelectTab = useCallback(
     (tab: NavTab) => {
       setActiveTab(tab);
+      pushRouteToUrl(tab);
       if (tab === 'today') {
         void fetchDashboard(false);
       }
@@ -942,6 +1073,7 @@ export function AppShell() {
 
   const handleOpenBlindBox = useCallback(() => {
     setActiveTab('today');
+    pushRouteToUrl('today');
     void fetchDashboard(false);
     setFocusBlindBoxSeq((n) => n + 1);
   }, [fetchDashboard]);
@@ -958,25 +1090,29 @@ export function AppShell() {
         options?.view === undefined &&
         options?.date === undefined;
 
+      const resolvedView = options?.view ?? (keepMounted ? vaultNavState.view : 'archive');
+      const resolvedDate =
+        options?.date !== undefined
+          ? options.date
+          : keepMounted
+            ? vaultNavState.date
+            : null;
+
       setVaultNavState((prev) => ({
-        view: options?.view ?? (keepMounted ? prev.view : 'archive'),
-        date:
-          options?.date !== undefined
-            ? options.date
-            : keepMounted
-              ? prev.date
-              : null,
+        view: resolvedView,
+        date: resolvedDate,
         searchFocusSeq: options?.focusSearch
           ? prev.searchFocusSeq + 1
           : prev.searchFocusSeq,
         navSeq: keepMounted ? prev.navSeq : prev.navSeq + 1,
       }));
       setActiveTab('vault');
+      pushRouteToUrl('vault', { view: resolvedView, date: resolvedDate });
       if (typeof window !== 'undefined' && window.scrollY > 0 && !keepMounted) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
     },
-    [activeTab],
+    [activeTab, vaultNavState.date, vaultNavState.view],
   );
 
   const handleInspectHeatmapDate = useCallback(
@@ -1247,6 +1383,19 @@ export function AppShell() {
             }`}
           >
             <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
+              {isOffline && (
+                <div
+                  role="status"
+                  className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffd275]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <span>
+                      当前处于离线/弱网模式：已展示本地快照缓存，快记与计时将在联网后自动同步。
+                    </span>
+                  </span>
+                </div>
+              )}
               {activeTab === 'today' && (() => {
                 const pillarMetrics = CORE_PILLAR_ORDER.map((pillarKey) => {
                   const prog = effectiveDashboard.pillars[pillarKey];
@@ -1459,6 +1608,16 @@ export function AppShell() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenVault({ view: 'weekly', date: null })}
+                              title="打开 14 天环比周复盘透视与 Gemini 复盘提示词"
+                              className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white"
+                            >
+                              <BarChart3 className="h-3 w-3 shrink-0" />
+                              <span>周复盘</span>
+                            </button>
+
                             <span
                               title={`当前连胜 ${effectiveDashboard.stats.current_streak} 天 · 历史最佳 ${effectiveDashboard.stats.best_streak} 天`}
                               className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]"
@@ -1578,99 +1737,99 @@ export function AppShell() {
                         }
 
                         return (
-                          <div
+                          <article
                             key={pillarKey}
-                            role="button"
-                            tabIndex={0}
                             onMouseEnter={() => prefetchTabChunk(pillarKey)}
                             onTouchStart={() => prefetchTabChunk(pillarKey)}
-                            onClick={() => handleSelectTab(pillarKey)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleSelectTab(pillarKey);
-                              }
-                            }}
-                            className={`tactile-card group relative flex min-w-0 cursor-pointer flex-col justify-between rounded-2xl p-4 transition hover:border-white/[0.15] sm:p-5 ${
+                            className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-4 transition hover:border-white/[0.15] sm:p-5 ${
                               isThisTimerActive
                                 ? 'ring-1 ring-[#ffb627]/55'
                                 : ''
                             }`}
                           >
-                            {/* Top Row: Custom Tactile Emblem + Pillar Label + Status Pill */}
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <PillarEmblemSvg
-                                  pillar={pillarKey}
-                                  className="h-9 w-9"
-                                />
-                                <div className="min-w-0">
-                                  <div className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
-                                    {meta.label}
+                            {/* Main Card Body Trigger Button (avoids nested interactive elements WCAG 4.1.2) */}
+                            <button
+                              type="button"
+                              onClick={() => handleSelectTab(pillarKey)}
+                              aria-label={`进入${meta.label}专栏`}
+                              className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb627]/60 focus-visible:rounded-xl"
+                            >
+                              {/* Top Row: Custom Tactile Emblem + Pillar Label + Status Pill */}
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <PillarEmblemSvg
+                                    pillar={pillarKey}
+                                    className="h-9 w-9"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
+                                      {meta.label}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${statusBadge.className}`}
-                              >
-                                {statusBadge.kind === 'done' && (
-                                  <Check className="h-3 w-3 stroke-[2.6]" />
-                                )}
-                                {statusBadge.kind === 'live' && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
-                                  />
-                                )}
-                                <span>{statusBadge.label}</span>
-                              </span>
-                            </div>
-
-                            {/* Big Tabular Metric Readout */}
-                            <div className="mt-4 flex items-baseline justify-between gap-2">
-                              <div className="min-w-0 truncate tabular-nums">
-                                <span className="font-mono text-[30px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[32px]">
-                                  {metric.primaryValue}
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${statusBadge.className}`}
+                                >
+                                  {statusBadge.kind === 'done' && (
+                                    <Check className="h-3 w-3 stroke-[2.6]" />
+                                  )}
+                                  {statusBadge.kind === 'live' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
+                                    />
+                                  )}
+                                  <span>{statusBadge.label}</span>
                                 </span>
-                                {metric.primaryUnit && (
-                                  <span className="ml-1 font-mono text-xs font-medium text-[#98a2be]">
-                                    {metric.primaryUnit}
-                                  </span>
-                                )}
                               </div>
-                              <span
-                                className={`shrink-0 text-xs font-medium tabular-nums ${
-                                  metric.completed
-                                    ? 'text-[#3de0b6]'
-                                    : 'text-[#98a2be]'
-                                }`}
+
+                              {/* Big Tabular Metric Readout */}
+                              <div className="mt-3.5 flex items-baseline justify-between gap-2">
+                                <div className="min-w-0 truncate tabular-nums">
+                                  <span className="font-mono text-[28px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[30px]">
+                                    {metric.primaryValue}
+                                  </span>
+                                  {metric.primaryUnit && (
+                                    <span className="ml-1 font-mono text-xs font-medium text-[#98a2be]">
+                                      {metric.primaryUnit}
+                                    </span>
+                                  )}
+                                </div>
+                                <span
+                                  className={`shrink-0 text-xs font-medium tabular-nums ${
+                                    metric.completed
+                                      ? 'text-[#3de0b6]'
+                                      : 'text-[#98a2be]'
+                                  }`}
+                                >
+                                  {metric.secondaryText}
+                                </span>
+                              </div>
+
+                              {/* Juicy Rounded Colored Progress Bar */}
+                              <div className="mt-3 h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
+                                <div
+                                  className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
+                                  style={{ width: `${metric.barPercent}%` }}
+                                />
+                              </div>
+                            </button>
+
+                            {/* Footer Row: Sibling Pillar Link + Tactile ▶ 专注 Button */}
+                            <div className="mt-3.5 flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleSelectTab(pillarKey)}
+                                className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-[#98a2be] transition hover:text-[#f7f8fc]"
                               >
-                                {metric.secondaryText}
-                              </span>
-                            </div>
-
-                            {/* Juicy Rounded Colored Progress Bar */}
-                            <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
-                              <div
-                                className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
-                                style={{ width: `${metric.barPercent}%` }}
-                              />
-                            </div>
-
-                            {/* Footer Row: Pillar Link Cue + Tactile ▶ 专注 Button */}
-                            <div className="mt-4 flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#98a2be] transition group-hover:text-[#f7f8fc]">
                                 <span>进入专栏</span>
                                 <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                              </span>
+                              </button>
 
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStartFocus(pillarKey);
-                                }}
+                                onClick={() => handleStartFocus(pillarKey)}
                                 title={`开始${meta.shortLabel}专注计时`}
                                 aria-label={`开始${meta.shortLabel}专注`}
                                 className={`inline-flex min-h-[40px] h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-3 text-xs font-bold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11.5px] ${
@@ -1687,25 +1846,13 @@ export function AppShell() {
                                 </span>
                               </button>
                             </div>
-                          </div>
+                          </article>
                         );
                       })}
                     </section>
 
                     {/* ====================================================== */}
-                    {/* 3. TODAY NEXT-UP MICRO-WIN ACTION DOCK                 */}
-                    {/* ====================================================== */}
-                    <TodayActionDock
-                      dashboard={effectiveDashboard}
-                      context={sidebarContext}
-                      onSelectTab={handleSelectTab}
-                      onStartFocus={handleStartFocus}
-                      onOpenQuickCapture={handleOpenQuickCapture}
-                      onQuickCheckin={handleQuickCheckin}
-                    />
-
-                    {/* ====================================================== */}
-                    {/* 4. REVIEW BLIND BOX RIBBON / ACTIVE CARD               */}
+                    {/* 3. REVIEW BLIND BOX (ELEVATED INTO FIRST SCREEN)       */}
                     {/* ====================================================== */}
                     <ReviewBlindBox
                       sectionId="review-blind-box"
@@ -1717,6 +1864,18 @@ export function AppShell() {
                       onOpenSettings={handleOpenIntegrationsSettings}
                       onOpenVault={handleOpenVaultDefault}
                       onNotify={pushToast}
+                    />
+
+                    {/* ====================================================== */}
+                    {/* 4. COMPACT TODAY NEXT-UP MICRO-WIN ACTION DOCK         */}
+                    {/* ====================================================== */}
+                    <TodayActionDock
+                      dashboard={effectiveDashboard}
+                      context={sidebarContext}
+                      onSelectTab={handleSelectTab}
+                      onStartFocus={handleStartFocus}
+                      onOpenQuickCapture={handleOpenQuickCapture}
+                      onQuickCheckin={handleQuickCheckin}
                     />
 
                     {/* ====================================================== */}

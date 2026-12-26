@@ -385,7 +385,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         }
       } else {
         setState((prev) =>
-          Math.abs(prev.remainingMs - remaining) < 350
+          Math.ceil(prev.remainingMs / 1000) === Math.ceil(remaining / 1000)
             ? prev
             : { ...prev, remainingMs: remaining },
         );

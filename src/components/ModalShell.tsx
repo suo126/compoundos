@@ -1,0 +1,145 @@
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+interface ModalShellProps {
+  open: boolean;
+  onClose: () => void;
+  closeDisabled?: boolean;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  backdropClassName?: string;
+  panelClassName?: string;
+  children: ReactNode;
+}
+
+/**
+ * 统一无障碍弹窗壳：
+ * - 打开时锁定 body 滚动并自动聚焦首个可交互元素
+ * - 键盘 Tab / Shift+Tab 严格循环锁定在弹窗内（Focus Trap）
+ * - Esc 键关闭弹窗，关闭后自动还原焦点到触发元素
+ */
+export function ModalShell({
+  open,
+  onClose,
+  closeDisabled = false,
+  ariaLabel,
+  ariaLabelledBy,
+  backdropClassName = 'fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4',
+  panelClassName = 'surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl',
+  children,
+}: ModalShellProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    closeDisabledRef.current = closeDisabled;
+  }, [onClose, closeDisabled]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const rafId = window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (panel.contains(document.activeElement)) return;
+      const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      const first = focusables[0];
+      if (first) {
+        first.focus({ preventScroll: true });
+      } else {
+        panel.focus({ preventScroll: true });
+      }
+    });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!closeDisabledRef.current) {
+          e.preventDefault();
+          onCloseRef.current();
+        }
+        return;
+      }
+
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement as HTMLElement | null;
+
+      if (e.shiftKey) {
+        if (!active || active === first || !panel.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !panel.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected) {
+        prev.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className={backdropClassName}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !closeDisabled) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        tabIndex={-1}
+        className={panelClassName}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

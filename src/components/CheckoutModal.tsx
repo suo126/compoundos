@@ -32,6 +32,7 @@ import {
   type SmartCheckoutParseMode,
 } from '@/lib/parser';
 import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
+import { ModalShell } from './ModalShell';
 import {
   buildInterrogationPrompt,
   buildPrompt,
@@ -420,6 +421,15 @@ export function CheckoutModal({
     });
   }, [submitting]);
 
+  const parseDebounceRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (parseDebounceRef.current !== null) {
+        window.clearTimeout(parseDebounceRef.current);
+      }
+    };
+  }, []);
+
   if (!open) return null;
 
   const sceneChips = QUICK_SCENE_CHIPS[quickPillar];
@@ -435,17 +445,7 @@ export function CheckoutModal({
     quickSummaryRef.current?.focus();
   }
 
-  function handleRawInputChange(value: string) {
-    setRawInput(value);
-    setSubmitError(null);
-    if (!value.trim()) {
-      setDraftPayload(null);
-      setParseMode(null);
-      setParseHint(null);
-      setDraftTagsText('');
-      return;
-    }
-
+  function runSmartParseImmediate(value: string) {
     const parsed = parseSmartInput(value, quickPillar);
     if (parsed.ok) {
       setDraftPayload(parsed.data);
@@ -460,6 +460,32 @@ export function CheckoutModal({
       setParseMode(null);
       setParseHint(parsed.error);
       setDraftTagsText('');
+    }
+  }
+
+  function handleRawInputChange(value: string) {
+    setRawInput(value);
+    setSubmitError(null);
+    if (parseDebounceRef.current !== null) {
+      window.clearTimeout(parseDebounceRef.current);
+      parseDebounceRef.current = null;
+    }
+    if (!value.trim()) {
+      setDraftPayload(null);
+      setParseMode(null);
+      setParseHint(null);
+      setDraftTagsText('');
+      return;
+    }
+
+    // Large paste (>120 chars) parses immediately once; interactive typing debounces 160ms
+    if (value.length > 120) {
+      runSmartParseImmediate(value);
+    } else {
+      parseDebounceRef.current = window.setTimeout(() => {
+        parseDebounceRef.current = null;
+        runSmartParseImmediate(value);
+      }, 160);
     }
   }
 
@@ -758,16 +784,13 @@ export function CheckoutModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="结账与快记弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting}
+      ariaLabel="结账与快记弹窗"
+      panelClassName="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -1665,7 +1688,6 @@ export function CheckoutModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

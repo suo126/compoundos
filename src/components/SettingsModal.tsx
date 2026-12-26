@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ModalShell } from './ModalShell';
 import {
   AlertCircle,
   BellRing,
@@ -1088,18 +1089,16 @@ export function SettingsModal({
     : 0;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="CompoundOS 系统设置与控制中心"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      ariaLabel="CompoundOS 系统设置与控制中心"
+      panelClassName="surface-elevated flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
       <form
         onSubmit={handleSave}
-        className="surface-elevated flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         {/* ================================================================ */}
         {/* Modal Header                                                     */}
@@ -2406,6 +2405,6 @@ export function SettingsModal({
           </div>
         </div>
       </form>
-    </div>
+    </ModalShell>
   );
 }

@@ -211,8 +211,9 @@
 
 .btn-primary:active:not(:disabled) {
   transform: translateY(2px);
-  border-bottom-width: 1px;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.36),
+    0 1px 2px rgba(215, 49, 60, 0.25);
 }
 
 .btn-primary:disabled {
@@ -244,8 +245,7 @@
 
 .btn-secondary:active:not(:disabled) {
   transform: translateY(2px);
-  border-bottom-width: 1px;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36);
 }
 
 .btn-secondary:disabled {
@@ -288,7 +288,7 @@
 
 .btn-mint:active:not(:disabled) {
   transform: translateY(2px);
-  border-bottom-width: 1px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 .btn-mint:disabled {
@@ -314,7 +314,7 @@
 
 .btn-sky:active:not(:disabled) {
   transform: translateY(2px);
-  border-bottom-width: 1px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 .btn-sky:disabled {
@@ -340,7 +340,7 @@
 
 .btn-mango:active:not(:disabled) {
   transform: translateY(2px);
-  border-bottom-width: 1px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 .btn-mango:disabled {

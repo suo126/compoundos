@@ -87,10 +87,10 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   return (
     <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-6">
       <div
-        key={shakeKey}
         role="dialog"
         aria-modal="true"
         aria-label="解锁 CompoundOS"
+        data-shake-seq={shakeKey}
         className={`surface-elevated relative w-full max-w-sm rounded-3xl p-6 sm:p-7 ${
           error ? 'animate-pin-shake border-[#ff5c5c]/50' : ''
         }`}

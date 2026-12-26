@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Activity,
   AlertTriangle,
@@ -33,7 +34,18 @@ import type {
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import { formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
 import { FlameStreakSvg, PillarEmblemSvg } from '@/components/TactileIcons';
-import { MuscleAnatomySvg } from '@/components/fitness/MuscleAnatomySvg';
+const MuscleAnatomySvg = dynamic(
+  () =>
+    import('@/components/fitness/MuscleAnatomySvg').then(
+      (m) => m.MuscleAnatomySvg,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="tactile-well h-64 animate-pulse rounded-2xl" />
+    ),
+  },
+);
 import {
   EXERCISE_MUSCLE_GROUP_META,
   EXERCISE_MUSCLE_GROUP_ORDER,

@@ -31,6 +31,7 @@ import {
   getReviewStageLabel,
   isValidHttpUrl,
 } from '@/components/ui-meta';
+import { ModalShell } from '@/components/ModalShell';
 
 interface VaultCardModalProps {
   item: VaultItem | null;
@@ -395,20 +396,14 @@ function VaultCardModalContent({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/72 p-0 sm:items-center sm:p-5"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !saving && !deleting) {
-          onClose();
-        }
-      }}
+    <ModalShell
+      open={Boolean(item)}
+      onClose={onClose}
+      closeDisabled={saving || deleting}
+      ariaLabelledBy="vault-modal-title"
+      backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/72 p-0 sm:items-center sm:p-5"
+      panelClassName="surface-elevated flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl lg:max-w-3xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="vault-modal-title"
-        className="surface-elevated flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl lg:max-w-3xl"
-      >
         {/* Top Bar */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">
@@ -615,10 +610,11 @@ function VaultCardModalContent({
           ) : (
             <form id="vault-edit-form" onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-title" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   标题
                 </label>
                 <input
+                  id="vault-edit-title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -630,10 +626,11 @@ function VaultCardModalContent({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                  <label htmlFor="vault-edit-pillar" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                     所属支柱
                   </label>
                   <select
+                    id="vault-edit-pillar"
                     value={pillar}
                     onChange={(e) => setPillar(e.target.value as Pillar)}
                     className="input-obsidian min-h-[44px] w-full rounded-xl px-3 text-sm sm:min-h-[40px] sm:text-xs"
@@ -646,10 +643,11 @@ function VaultCardModalContent({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                  <label htmlFor="vault-edit-tags" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                     检索标签（空格或逗号分隔）
                   </label>
                   <input
+                    id="vault-edit-tags"
                     type="text"
                     value={tagsText}
                     onChange={(e) => setTagsText(e.target.value)}
@@ -660,10 +658,11 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-summary" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   一句话战果摘要
                 </label>
                 <input
+                  id="vault-edit-summary"
                   type="text"
                   value={lootSummary}
                   onChange={(e) => setLootSummary(e.target.value)}
@@ -674,10 +673,11 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-takeaways" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   核心结论（每行一条）
                 </label>
                 <textarea
+                  id="vault-edit-takeaways"
                   value={takeawaysText}
                   onChange={(e) => setTakeawaysText(e.target.value)}
                   rows={3}
@@ -686,10 +686,11 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-action" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   迁移应用场景
                 </label>
                 <textarea
+                  id="vault-edit-action"
                   value={actionScenario}
                   onChange={(e) => setActionScenario(e.target.value)}
                   maxLength={1000}
@@ -699,10 +700,11 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-question" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   主动回忆考题（盲盒正面）
                 </label>
                 <textarea
+                  id="vault-edit-question"
                   value={reviewQuestion}
                   onChange={(e) => setReviewQuestion(e.target.value)}
                   maxLength={600}
@@ -712,10 +714,11 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-notes" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
                   完整复盘笔记（支持 Markdown）
                 </label>
                 <textarea
+                  id="vault-edit-notes"
                   value={fullNotes}
                   onChange={(e) => setFullNotes(e.target.value)}
                   maxLength={12000}
@@ -859,7 +862,6 @@ function VaultCardModalContent({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
