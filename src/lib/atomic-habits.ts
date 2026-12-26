@@ -1,6 +1,7 @@
 import type {
   DailyCorePillar,
   DashboardData,
+  HeatmapDay,
   WeeklyPillarDay,
 } from '@/types/compound';
 
@@ -127,6 +128,21 @@ export function computeNeverMissTwiceStatus(
   });
 }
 
+/**
+ * 格式化「从不连续错过两次」护盾文案（1 项 / 多项自然表达）
+ */
+export function formatNeverMissTwiceBanner(
+  items: readonly NeverMissTwiceItem[],
+): string {
+  const atRisk = items.filter((item) => item.state === 'at_risk');
+  if (atRisk.length === 0) return '';
+  if (atRisk.length === 1) {
+    return `${PILLAR_SHORT[atRisk[0]!.pillar]}昨天歇了一天，今天花 2 分钟续上就不算断！`;
+  }
+  const names = atRisk.map((item) => PILLAR_SHORT[item.pillar]).join('、');
+  return `昨天歇了一天：${names}。今天花 2 分钟续上，就不算断！`;
+}
+
 export interface IdentityVoteItem {
   pillar: DailyCorePillar;
   identity: string;
@@ -190,6 +206,18 @@ export interface KnowledgeLoopStats {
   pendingDraftsCount: number;
   weeklyCardsCount: number;
   dueReviewsCount: number;
+}
+
+/**
+ * 与 WeeklyInsights 口径一致：汇总近 7 天（含今日）的每日 logs_count。
+ */
+export function computeWeeklyLogsCountFromHeatmap(
+  heatmap90d?: readonly Pick<HeatmapDay, 'logs_count'>[] | null,
+): number {
+  if (!heatmap90d || heatmap90d.length === 0) return 0;
+  return heatmap90d
+    .slice(-7)
+    .reduce((acc, day) => acc + Math.max(0, Number(day.logs_count) || 0), 0);
 }
 
 /**

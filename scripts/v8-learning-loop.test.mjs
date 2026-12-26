@@ -33,7 +33,12 @@ const {
   computeIdentityVotes,
   computeKnowledgeLoopStats,
   computeNeverMissTwiceStatus,
+  computeWeeklyLogsCountFromHeatmap,
+  formatNeverMissTwiceBanner,
 } = await import('../src/lib/atomic-habits.ts');
+
+const { computeWeeklyInsights } = await import('../src/lib/weekly-insights.ts');
+const { DEFAULT_ENGLISH_SITE_URL } = await import('../src/lib/supabase.ts');
 
 const { resolveOrderedAiProviders } = await import('../src/lib/ai-launch.ts');
 const { CHECKOUT_PROTOCOL_BLOCK } = await import('../src/lib/prompts.ts');
@@ -447,4 +452,189 @@ test('computeIdentityVotes, computeKnowledgeLoopStats & resolveOrderedAiProvider
     ordered.map((p) => p.id),
     ['claude', 'deepseek'],
   );
+});
+
+test('DEFAULT_ENGLISH_SITE_URL points to cet4.suobai.dpdns.org and derives /lab', () => {
+  assert.equal(DEFAULT_ENGLISH_SITE_URL, 'https://cet4.suobai.dpdns.org');
+  assert.equal(
+    resolveEnglishLabUrl(DEFAULT_ENGLISH_SITE_URL, ''),
+    'https://cet4.suobai.dpdns.org/lab',
+  );
+});
+
+test('formatNeverMissTwiceBanner adapts naturally between 1 pillar and multiple pillars', () => {
+  const single = formatNeverMissTwiceBanner([
+    { pillar: 'coding', state: 'at_risk', message: '' },
+    { pillar: 'reading', state: 'steady', message: '' },
+  ]);
+  assert.equal(single, '编程昨天歇了一天，今天花 2 分钟续上就不算断！');
+
+  const multi = formatNeverMissTwiceBanner([
+    { pillar: 'english', state: 'at_risk', message: '' },
+    { pillar: 'coding', state: 'at_risk', message: '' },
+    { pillar: 'reading', state: 'at_risk', message: '' },
+    { pillar: 'fitness', state: 'at_risk', message: '' },
+  ]);
+  assert.equal(
+    multi,
+    '昨天歇了一天：英语、编程、阅读、健身。今天花 2 分钟续上，就不算断！',
+  );
+  assert.equal(formatNeverMissTwiceBanner([]), '');
+});
+
+test('Influence book TOC matches "80 到 120 页" to Chapter 2 and generates full Socratic prompt', () => {
+  const toc = parseBookTocInput([
+    '第 1 章 影响力的武器 p.1-79 | 固定行为模式、触发特征、对比原理',
+    '第 2 章 互惠原理 p.80-124 | 互惠规则、负债感、拒绝-退让策略',
+    '第 3 章 承诺与一致 p.125-178 | 公开承诺、低球策略',
+  ].join('\n'));
+
+  const matched = matchChapterByProgress(toc, '80 到 120 页');
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].chapter, '第 2 章');
+  assert.equal(matched[0].title, '互惠原理');
+
+  const prompt = buildChapterSocraticPrompt({
+    bookTitle: '影响力',
+    matchedChapters: matched,
+    pageRangeLabel: 'p.80–120',
+    rawThoughts: '免费试吃之所以有效，是因为先触发了微小的负债感。',
+    confusion: '为什么对方先提无理大要求再退让反而更容易成交？',
+  });
+  assert.match(prompt, /《影响力》/);
+  assert.match(prompt, /第 2 章《互惠原理》/);
+  assert.match(prompt, /p\.80–120/);
+  assert.match(prompt, /互惠规则、负债感、拒绝-退让策略/);
+  assert.match(prompt, /脱稿机制复述/);
+  assert.match(prompt, /反例与失效边界/);
+  assert.match(prompt, /7 天真实迁移/);
+  assert.ok(prompt.includes(CHECKOUT_PROTOCOL_BLOCK));
+});
+
+test('Identity votes, Knowledge Loop capsule, and WeeklyInsights stay consistent and update monotonically', () => {
+  const today = '2026-12-26';
+  const baseLogs = [
+    {
+      id: 'log-1',
+      log_date: '2026-12-25',
+      pillar: 'reading',
+      title: '《影响力》第 1 章',
+      loot_summary: '触发特征与固定行为模式',
+      xp_earned: 30,
+      tags: ['reading'],
+      raw_payload: {},
+      created_at: '2026-12-25T10:00:00+08:00',
+    },
+  ];
+  const baseSessions = [
+    { pillar: 'reading', duration_minutes: 30, xp_earned: 15, created_at: '2026-12-25T09:00:00+08:00' },
+  ];
+  const weeklyBefore = computeWeeklyInsights({
+    today,
+    dailyTargets: { english: 60, coding: 60, reading: 60, fitness: 60 },
+    userStats: null,
+    focusSessions: baseSessions,
+    dailyLogs: baseLogs,
+    workoutLogs: [],
+    fitnessDaily: [],
+    vocabCards: [],
+    codingMilestones: [],
+    books: [],
+    inboxPendingCount: 2,
+  });
+  const heatmapBefore = [
+    { logs_count: 1 }, // 12-25
+    { logs_count: 0 }, // 12-26
+  ];
+  const loopBefore = computeKnowledgeLoopStats({
+    pendingInboxCount: 2,
+    codingMicroNotesCount: 1,
+    weeklyLogsCount: computeWeeklyLogsCountFromHeatmap(heatmapBefore),
+    dueReviewsCount: 1,
+  });
+  assert.equal(loopBefore.weeklyCardsCount, weeklyBefore.summary.current_logs);
+
+  const votesBefore = computeIdentityVotes({
+    weekly_pillar_totals: { english: 0, coding: 0, reading: 30, fitness: 0, thinking: 0 },
+    weekly_pillar_distribution: [
+      { date: '2026-12-25', english: 0, coding: 0, reading: 30, thinking: 0, fitness: 0, total_minutes: 30 },
+      { date: '2026-12-26', english: 0, coding: 0, reading: 0, thinking: 0, fitness: 0, total_minutes: 0 },
+    ],
+    pillars: {
+      english: { pillar: 'english', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+      coding: { pillar: 'coding', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+      reading: { pillar: 'reading', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+      fitness: { pillar: 'fitness', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    },
+    today_loot: [],
+  });
+
+  // Add a new reading checkout & 25m focus today
+  const afterLogs = [
+    ...baseLogs,
+    {
+      id: 'log-2',
+      log_date: today,
+      pillar: 'reading',
+      title: '《影响力》第 2 章 互惠原理',
+      loot_summary: '拒绝-退让策略机制',
+      xp_earned: 30,
+      tags: ['reading'],
+      raw_payload: {},
+      created_at: '2026-12-26T15:00:00+08:00',
+    },
+  ];
+  const afterSessions = [
+    ...baseSessions,
+    { pillar: 'reading', duration_minutes: 25, xp_earned: 15, created_at: '2026-12-26T14:30:00+08:00' },
+  ];
+  const weeklyAfter = computeWeeklyInsights({
+    today,
+    dailyTargets: { english: 60, coding: 60, reading: 60, fitness: 60 },
+    userStats: null,
+    focusSessions: afterSessions,
+    dailyLogs: afterLogs,
+    workoutLogs: [],
+    fitnessDaily: [],
+    vocabCards: [],
+    codingMilestones: [],
+    books: [],
+    inboxPendingCount: 2,
+  });
+  const heatmapAfter = [
+    { logs_count: 1 }, // 12-25
+    { logs_count: 1 }, // 12-26
+  ];
+  const loopAfter = computeKnowledgeLoopStats({
+    pendingInboxCount: 2,
+    codingMicroNotesCount: 1,
+    weeklyLogsCount: computeWeeklyLogsCountFromHeatmap(heatmapAfter),
+    dueReviewsCount: 1,
+  });
+  assert.equal(loopAfter.weeklyCardsCount, weeklyAfter.summary.current_logs);
+  assert.equal(loopAfter.weeklyCardsCount, loopBefore.weeklyCardsCount + 1);
+
+  const votesAfter = computeIdentityVotes({
+    weekly_pillar_totals: { english: 0, coding: 0, reading: 55, fitness: 0, thinking: 0 },
+    weekly_pillar_distribution: [
+      { date: '2026-12-25', english: 0, coding: 0, reading: 30, thinking: 0, fitness: 0, total_minutes: 30 },
+      { date: '2026-12-26', english: 0, coding: 0, reading: 25, thinking: 0, fitness: 0, total_minutes: 25 },
+    ],
+    pillars: {
+      english: { pillar: 'english', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+      coding: { pillar: 'coding', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+      reading: { pillar: 'reading', focused_minutes: 25, target_minutes: 60, completion_percent: 42, completed: false, logs_count: 1 },
+      fitness: { pillar: 'fitness', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    },
+    today_loot: [
+      { id: 'log-2', log_date: today, pillar: 'reading', title: '《影响力》第 2 章', loot_summary: '互惠原理', xp_earned: 30, notion_url: null, doc_ref: null, created_at: '2026-12-26T15:00:00+08:00' },
+    ],
+  });
+
+  const rBefore = votesBefore.find((v) => v.pillar === 'reading');
+  const rAfter = votesAfter.find((v) => v.pillar === 'reading');
+  assert.ok(rBefore && rAfter);
+  assert.ok(rAfter.todayVotes > rBefore.todayVotes);
+  assert.ok(rAfter.totalVotes > rBefore.totalVotes);
+  assert.ok(rAfter.totalVotes >= rAfter.todayVotes);
 });

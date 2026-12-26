@@ -310,7 +310,10 @@ export function VaultTab({
   };
 
   const visibleTags = showAllTags ? topTags : topTags.slice(0, 8);
-  const allPillarCount = ALL_PILLARS.reduce((sum, p) => sum + (pillarCounts[p] ?? 0), 0);
+  const allPillarCount = ALL_PILLARS.reduce(
+    (sum, p) => sum + (pillarCounts?.[p] ?? 0),
+    0,
+  );
   const totalDaySessionMinutes = daySessions.reduce(
     (sum, s) => sum + (Number(s.duration_minutes) || 0),
     0,

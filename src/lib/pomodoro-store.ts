@@ -884,7 +884,10 @@ export function usePomodoroTimer({
 
     const now = Date.now();
     const liveElapsedMs = getLiveElapsedMs(current, now);
-    if (liveElapsedMs < 60_000) {
+    const isTwoMinuteIcebreaker =
+      current.mode === 'countdown' && current.durationMinutes <= 2;
+
+    if (liveElapsedMs < 60_000 && !isTwoMinuteIcebreaker) {
       setLastSettled(null);
       settledSessionIdRef.current = null;
       const resetState: PomodoroState = {
@@ -913,7 +916,9 @@ export function usePomodoroTimer({
 
     void settleCompletedSession(current, {
       early: true,
-      actualElapsedMs: liveElapsedMs,
+      actualElapsedMs: isTwoMinuteIcebreaker
+        ? Math.max(60_000, liveElapsedMs)
+        : liveElapsedMs,
     });
   }, [onNotify, settleCompletedSession]);
 

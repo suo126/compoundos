@@ -35,6 +35,7 @@ import type {
   TabCommonProps,
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
@@ -730,6 +731,13 @@ export const ReadingTab = memo(function ReadingTab({
           />
         </div>
       </header>
+
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="reading"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
 
       {/* Warning / Error Banner */}
       {(warning || error) && (

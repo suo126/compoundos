@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkbenchPreferences } from '@/lib/preferences';
+import { TWO_MINUTE_ICEBREAKERS } from '@/lib/atomic-habits';
 import {
   MAX_STOPWATCH_MINUTES,
   MAX_STOPWATCH_MS,
@@ -630,7 +631,11 @@ export function PomodoroTimer({
 
   const meta = PILLAR_META[state.pillar];
   const quickChips = PILLAR_QUICK_NOTE_CHIPS[state.pillar];
-  const canSettleEarly = isLocked && liveElapsedMs >= 60_000;
+  const isTwoMinuteIcebreaker = !isStopwatch && state.durationMinutes <= 2;
+  const icebreakerSpec =
+    state.pillar === 'thinking' ? null : TWO_MINUTE_ICEBREAKERS[state.pillar];
+  const canSettleEarly =
+    isLocked && (isTwoMinuteIcebreaker || liveElapsedMs >= 60_000);
 
   const mainClockText = isStopwatch
     ? formatElapsedClockMs(liveElapsedMs)
@@ -861,6 +866,31 @@ export function PomodoroTimer({
             })}
           </div>
         </div>
+
+        {/* 2-Minute Icebreaker Concrete Micro-Action Guide (Atomic Habits · Easy) */}
+        {isTwoMinuteIcebreaker && !isCompleted && icebreakerSpec && (
+          <div className="mt-3 rounded-2xl border border-[#ffb627]/35 bg-[#ffb627]/[0.09] px-3.5 py-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-bold text-[#ffd275]">
+                  2 分钟破冰目标 · {icebreakerSpec.label}
+                </p>
+                <p className="leading-snug text-[#e6ebf8]">
+                  {icebreakerSpec.microAction}
+                </p>
+              </div>
+              {isRunning && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:min-h-[30px]"
+                >
+                  去实操
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Sculpted Circular Progress Ring Dial */}
         <div className="my-4 flex flex-col items-center justify-center">
@@ -1097,6 +1127,24 @@ export function PomodoroTimer({
               ) : null}
             </div>
 
+            {(state.durationMinutes <= 2 || settledMinutes <= 2) &&
+              pillarDefaultMinutes > 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickNote('');
+                    setLootError(null);
+                    onStart(state.pillar, pillarDefaultMinutes);
+                  }}
+                  className="btn-mango mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-10"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>
+                    已破冰！顺势续接 {pillarDefaultMinutes}m 常规「{meta.shortLabel}」番茄钟
+                  </span>
+                </button>
+              )}
+
             {(effectiveSyncError || (!settling && !isSynced)) && (
               <div className="mt-2.5 space-y-2.5">
                 {effectiveSyncError && (
@@ -1219,23 +1267,6 @@ export function PomodoroTimer({
                   </button>
                 </div>
 
-                {settledMinutes <= 2 && pillarDefaultMinutes > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickNote('');
-                      setLootError(null);
-                      onStart(state.pillar, pillarDefaultMinutes);
-                    }}
-                    className="btn-sky mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-9"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                    <span>
-                      已破冰！顺势续接 {pillarDefaultMinutes}m 常规「{meta.shortLabel}」番茄钟
-                    </span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={handleOpenFullCheckout}
@@ -1292,7 +1323,9 @@ export function PomodoroTimer({
               onClick={onFinishEarly}
               title={
                 canSettleEarly
-                  ? `按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`
+                  ? isTwoMinuteIcebreaker
+                    ? '提前完成 2 分钟破冰并解锁续接常规番茄钟'
+                    : `按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`
                   : '专注不足 1 分钟，点击取消本次计时'
               }
               className={`${
@@ -1308,9 +1341,11 @@ export function PomodoroTimer({
               )}
               <span>
                 {canSettleEarly
-                  ? isStopwatch
-                    ? `结算 ${elapsedMinutes}m`
-                    : `提前结算 ${elapsedMinutes}m`
+                  ? isTwoMinuteIcebreaker
+                    ? '提前完成破冰'
+                    : isStopwatch
+                      ? `结算 ${elapsedMinutes}m`
+                      : `提前结算 ${elapsedMinutes}m`
                   : '取消计时'}
               </span>
             </button>

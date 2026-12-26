@@ -283,13 +283,18 @@ export function CodingCompanionCard({
       {/* 2. 3-Second In-Focus Micro-Notes Stream */}
       <div className="space-y-2.5 border-t border-white/[0.08] pt-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-bold text-[#f7f8fc]">
-              专注中 3 秒微笔记（伴学流）
-            </h3>
-            <span className="rounded-md border border-white/[0.08] bg-[#131621] px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums text-[#c4cbe0]">
-              {notes.length} 条
-            </span>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-bold text-[#f7f8fc]">
+                专注中 3 秒随手微笔记（唯一主记录流）
+              </h3>
+              <span className="rounded-md border border-white/[0.08] bg-[#131621] px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums text-[#c4cbe0]">
+                {notes.length} 条
+              </span>
+            </div>
+            <p className="text-[11px] text-[#98a2be]">
+              卡点、报错、新 API 与领悟统一丢在这里；结束时点右侧打包给 AI 拷问并归档踩坑馆 + SRS
+            </p>
           </div>
 
           <div className="flex items-center gap-2">

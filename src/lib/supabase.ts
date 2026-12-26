@@ -25,7 +25,7 @@ export const XP_REWARDS = {
   GRAND_SLAM: 50,
 } as const;
 
-export const DEFAULT_ENGLISH_SITE_URL = 'https://www.economist.com';
+export const DEFAULT_ENGLISH_SITE_URL = 'https://cet4.suobai.dpdns.org';
 
 const SHIELD_REFILL_SETTING_KEY = 'shield_last_refill_week';
 

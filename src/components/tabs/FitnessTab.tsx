@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { copyTextToClipboard, formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
 import {
   API_CACHE_KEYS,
@@ -141,6 +142,7 @@ export const FitnessTab = memo(function FitnessTab({
   onRefresh,
   onStartFocus,
   onOpenCheckout,
+  onOpenSettings,
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
@@ -976,7 +978,14 @@ export const FitnessTab = memo(function FitnessTab({
           </div>
         </div>
 
-        {/* Sculpted 4-Split / PPL Selector Cards with Smart Mango Recommendation */}
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="fitness"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {/* Sculpted 4-Split / PPL Selector Cards with Smart Mango Recommendation */}
         <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
           {activeSchemeSplits.map((splitKey) => {
             const meta = SPLIT_META[splitKey];

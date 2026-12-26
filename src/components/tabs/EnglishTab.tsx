@@ -49,6 +49,7 @@ import {
 } from '@/lib/english-lab';
 import { useEnglishLabLocalAuth } from '@/lib/v8-storage';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -1320,6 +1321,13 @@ export const EnglishTab = memo(function EnglishTab({
           </div>
         )}
       </header>
+
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="english"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
 
       {(loadError || decksData?.warning) && (
         <div className="flex items-start gap-2.5 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-4 py-3 text-xs text-[#ffe09e]">

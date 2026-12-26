@@ -56,6 +56,7 @@ import {
   type LastSettledSession,
 } from '@/lib/pomodoro-store';
 import {
+  getClientWorkbenchPreferences,
   saveLocalWorkbenchPreferences,
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
@@ -471,7 +472,17 @@ export function AppShell() {
     }
 
     if (data.configured !== false && data.preferences) {
-      saveLocalWorkbenchPreferences(data.preferences);
+      const localCues = getClientWorkbenchPreferences().atomic_cues;
+      const remoteCues = data.preferences.atomic_cues;
+      saveLocalWorkbenchPreferences({
+        ...data.preferences,
+        atomic_cues: {
+          english: remoteCues?.english || localCues.english,
+          coding: remoteCues?.coding || localCues.coding,
+          reading: remoteCues?.reading || localCues.reading,
+          fitness: remoteCues?.fitness || localCues.fitness,
+        },
+      });
     }
 
     setDashboard(data);
@@ -717,16 +728,31 @@ export function AppShell() {
         typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
           ? Math.min(240, Math.round(minutes))
           : preferredDefault;
+      const isTwoMinIcebreaker = effectiveMinutes === 2;
+
+      if (
+        isTwoMinIcebreaker &&
+        pillar !== 'thinking' &&
+        (activeTab === 'today' || activeTab === 'vault')
+      ) {
+        setActiveTab(pillar);
+        pushRouteToUrl(pillar);
+      }
 
       if (
         pomodoro.state.status === 'idle' ||
         pomodoro.state.status === 'completed'
       ) {
         pomodoro.start(pillar, effectiveMinutes);
+        if (isTwoMinIcebreaker) {
+          setPomodoroOpen(true);
+        }
         pushToast({
-          message: `已开启「${PILLAR_META[pillar].shortLabel}」${
-            effectiveMinutes ?? pomodoro.state.durationMinutes
-          }m 专注计时`,
+          message: isTwoMinIcebreaker
+            ? `已开启「${PILLAR_META[pillar].shortLabel}」2 分钟破冰倒计时，完成后可一键续接常规番茄钟`
+            : `已开启「${PILLAR_META[pillar].shortLabel}」${
+                effectiveMinutes ?? pomodoro.state.durationMinutes
+              }m 专注计时`,
           tone: 'info',
         });
       } else if (pomodoro.state.pillar !== pillar) {
@@ -739,7 +765,7 @@ export function AppShell() {
         setPomodoroOpen(true);
       }
     },
-    [pomodoro, pushToast, workbenchPrefs.focus_defaults],
+    [activeTab, pomodoro, pushToast, workbenchPrefs.focus_defaults],
   );
 
   const handleOpenSettings = useCallback(

@@ -55,6 +55,7 @@ import {
   type WorkbenchPreferences,
 } from '@/types/compound';
 import { AI_PROVIDER_META } from '@/lib/ai-launch';
+import { resolveEnglishLabUrl } from '@/lib/english-lab';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -1886,7 +1887,7 @@ export function SettingsModal({
                           setEnglishUrl(e.target.value);
                           if (error) setError(null);
                         }}
-                        placeholder="https://www.economist.com 或你的背词网站"
+                        placeholder="https://cet4.suobai.dpdns.org 或你的英语学习网站"
                         className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
                       />
                       <button
@@ -2006,24 +2007,36 @@ export function SettingsModal({
                           }));
                           if (error) setError(null);
                         }}
-                        placeholder="留空则自动使用 英语网站/lab"
+                        placeholder="留空则自动使用 ${english_site_url}/lab"
                         className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
                       />
                       <button
                         type="button"
                         onClick={() =>
                           handleTestExternalUrl(
-                            prefsDraft.english_lab_url,
+                            prefsDraft.english_lab_url ||
+                              resolveEnglishLabUrl(
+                                englishUrl || 'https://cet4.suobai.dpdns.org',
+                                '',
+                              ),
                             '英语实验精学区',
                           )
                         }
-                        disabled={!prefsDraft.english_lab_url.trim()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
                       >
                         <span>测试跳转</span>
                         <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
                       </button>
                     </div>
+                    <p className="font-mono text-[11px] leading-relaxed text-[#98a2be]">
+                      回退规则：留空时自动派生为{' '}
+                      <span className="text-[#8ac6ff]">
+                        {resolveEnglishLabUrl(
+                          englishUrl || 'https://cet4.suobai.dpdns.org',
+                          prefsDraft.english_lab_url,
+                        ) || 'https://cet4.suobai.dpdns.org/lab'}
+                      </span>
+                    </p>
                     <input
                       id="english-lab-note"
                       type="text"

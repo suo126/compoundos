@@ -23,11 +23,14 @@ import {
   computeIdentityVotes,
   computeKnowledgeLoopStats,
   computeNeverMissTwiceStatus,
+  computeWeeklyLogsCountFromHeatmap,
+  formatNeverMissTwiceBanner,
 } from '@/lib/atomic-habits';
 import {
   saveLocalWorkbenchPreferences,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
+import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import { SPLIT_META } from '@/components/fitness/split-meta';
 import type { SidebarContextData } from '@/components/sidebar/useSidebarContext';
 import { PILLAR_META } from '@/components/ui-meta';
@@ -55,6 +58,9 @@ export function AtomicHabitsCockpit({
 }: AtomicHabitsCockpitProps) {
   const prefs = useWorkbenchPreferences();
   const [editingCues, setEditingCues] = useState(false);
+  const [cueDrafts, setCueDrafts] = useState<Record<DailyCorePillar, string>>(() => ({
+    ...prefs.atomic_cues,
+  }));
 
   const neverMissItems = useMemo(
     () =>
@@ -66,6 +72,10 @@ export function AtomicHabitsCockpit({
     [dashboard.date, dashboard.pillars, dashboard.weekly_pillar_distribution],
   );
   const atRiskItems = neverMissItems.filter((item) => item.state === 'at_risk');
+  const neverMissBanner = useMemo(
+    () => formatNeverMissTwiceBanner(atRiskItems),
+    [atRiskItems],
+  );
 
   const identityVotes = useMemo(
     () => computeIdentityVotes(dashboard),
@@ -73,10 +83,7 @@ export function AtomicHabitsCockpit({
   );
 
   const weeklyLogsCount = useMemo(
-    () =>
-      (dashboard.heatmap_90d ?? [])
-        .slice(-7)
-        .reduce((acc, d) => acc + (Number(d.logs_count) || 0), 0),
+    () => computeWeeklyLogsCountFromHeatmap(dashboard.heatmap_90d),
     [dashboard.heatmap_90d],
   );
 
@@ -145,13 +152,58 @@ export function AtomicHabitsCockpit({
     },
   ];
 
-  function handleSaveCue(pillar: DailyCorePillar, value: string) {
-    saveLocalWorkbenchPreferences({
-      atomic_cues: {
-        ...prefs.atomic_cues,
-        [pillar]: value.slice(0, 160),
-      },
-    });
+  async function persistAtomicCuesRemote(
+    nextCues: Record<DailyCorePillar, string>,
+  ) {
+    invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+    try {
+      await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          preferences: { atomic_cues: nextCues },
+        }),
+      });
+    } catch {
+      // LocalStorage already saved optimistically; ignore offline/unconfigured errors
+    }
+  }
+
+  function handleSaveCue(pillar: DailyCorePillar, value: string, silent = false) {
+    const cleaned = value.trim().slice(0, 160);
+    if (cleaned === (prefs.atomic_cues[pillar] ?? '').trim()) return;
+    const nextCues: Record<DailyCorePillar, string> = {
+      ...prefs.atomic_cues,
+      [pillar]: cleaned,
+    };
+    saveLocalWorkbenchPreferences({ atomic_cues: nextCues });
+    void persistAtomicCuesRemote(nextCues);
+    if (!silent) {
+      onToast(`已保存${PILLAR_META[pillar].shortLabel} If-Then 线索（首页与专栏同步生效）`);
+    }
+  }
+
+  function handleToggleCueEditor() {
+    if (!editingCues) {
+      setCueDrafts({ ...prefs.atomic_cues });
+      setEditingCues(true);
+      return;
+    }
+    const nextCues: Record<DailyCorePillar, string> = {
+      english: (cueDrafts.english ?? '').trim().slice(0, 160),
+      coding: (cueDrafts.coding ?? '').trim().slice(0, 160),
+      reading: (cueDrafts.reading ?? '').trim().slice(0, 160),
+      fitness: (cueDrafts.fitness ?? '').trim().slice(0, 160),
+    };
+    const changed = DAILY_CORE_PILLARS.some(
+      (p) => nextCues[p] !== (prefs.atomic_cues[p] ?? '').trim(),
+    );
+    if (changed) {
+      saveLocalWorkbenchPreferences({ atomic_cues: nextCues });
+      void persistAtomicCuesRemote(nextCues);
+      onToast('已保存 If-Then 实施意图（首页与四大支柱实时生效）');
+    }
+    setEditingCues(false);
   }
 
   return (
@@ -167,7 +219,7 @@ export function AtomicHabitsCockpit({
           </h2>
           <button
             type="button"
-            onClick={() => setEditingCues((v) => !v)}
+            onClick={handleToggleCueEditor}
             className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px] sm:px-2"
           >
             <Edit3 className="h-3 w-3" />
@@ -209,17 +261,11 @@ export function AtomicHabitsCockpit({
       </div>
 
       {/* Satisfying: Never Miss Twice Gentle Shield */}
-      {atRiskItems.length > 0 && (
+      {atRiskItems.length > 0 && neverMissBanner && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/[0.09] px-3.5 py-2.5 text-xs text-[#ffe0a3]">
           <div className="flex min-w-0 items-start gap-2 sm:items-center">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627] sm:mt-0" />
-            <span className="leading-snug">
-              {atRiskItems.length === 1
-                ? atRiskItems[0]!.message
-                : `有 ${atRiskItems.length} 项昨天歇了一天（${atRiskItems
-                    .map((i) => PILLAR_META[i.pillar].shortLabel)
-                    .join('、')}），今天花 2 分钟续上就不算断！`}
-            </span>
+            <span className="leading-snug">{neverMissBanner}</span>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             {atRiskItems.slice(0, 2).map((item) => (
@@ -276,10 +322,20 @@ export function AtomicHabitsCockpit({
                 {editingCues ? (
                   <input
                     type="text"
-                    defaultValue={anchor.cue}
-                    onBlur={(e) => {
-                      handleSaveCue(anchor.pillar, e.target.value);
-                      onToast(`已保存${meta.shortLabel}实施意图线索`);
+                    value={cueDrafts[anchor.pillar] ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCueDrafts((prev) => ({
+                        ...prev,
+                        [anchor.pillar]: val,
+                      }));
+                    }}
+                    onBlur={(e) => handleSaveCue(anchor.pillar, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveCue(anchor.pillar, e.currentTarget.value);
+                      }
                     }}
                     placeholder="吃完晚饭坐回桌前 → 先开 2 分钟…"
                     aria-label={`${meta.shortLabel} If-Then 实施意图`}

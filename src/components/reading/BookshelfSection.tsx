@@ -20,7 +20,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
-import { matchChapterByProgress } from '@/lib/book-toc';
+import {
+  matchChapterByProgress,
+  parseReadingProgressQuery,
+} from '@/lib/book-toc';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import type {
   ApiErrorResponse,
@@ -754,17 +757,40 @@ function BookRowCard({
         ? Math.min(600, parsedMins)
         : undefined;
 
-    const parsedOptPage = optionalPageInput.trim()
-      ? Math.round(Number(optionalPageInput.trim()))
-      : undefined;
+    const pageQuery = parseReadingProgressQuery(
+      optionalPageInput.trim() || chapterInput.trim(),
+    );
+    const parsedEndPage = pageQuery.endPage ?? pageQuery.startPage;
     const validOptPage =
-      typeof parsedOptPage === 'number' &&
-      Number.isFinite(parsedOptPage) &&
-      parsedOptPage >= 0
-        ? Math.min(safeTotal, parsedOptPage)
+      typeof parsedEndPage === 'number' &&
+      Number.isFinite(parsedEndPage) &&
+      parsedEndPage >= 0
+        ? Math.min(safeTotal, parsedEndPage)
+        : undefined;
+    const parsedPageRangeLabel =
+      pageQuery.startPage !== null
+        ? pageQuery.endPage !== null && pageQuery.endPage !== pageQuery.startPage
+          ? `p.${pageQuery.startPage}–${pageQuery.endPage}`
+          : `p.${pageQuery.startPage}`
         : undefined;
 
-    const resolvedChapter = cleanChapter || chapterInfo?.chapter || '阅读进度';
+    const matched = matchChapterByProgress(
+      tocChapters,
+      pageQuery.startPage !== null
+        ? {
+            startPage: pageQuery.startPage,
+            endPage: pageQuery.endPage ?? pageQuery.startPage,
+            chapter: cleanChapter || chapterInfo?.chapter,
+          }
+        : cleanChapter || chapterInfo?.chapter || '',
+    );
+    const matchedChapterTitle =
+      matched.length > 0
+        ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+        : '';
+
+    const resolvedChapter =
+      matchedChapterTitle || cleanChapter || chapterInfo?.chapter || '阅读进度';
     const checkoutTitle = `《${book.title}》${resolvedChapter}`;
     const lootSummary = cleanTakeaway || `推进至 ${resolvedChapter}`;
     const tags = [
@@ -774,8 +800,8 @@ function BookRowCard({
       ...(book.category ? [book.category] : []),
     ];
     const extraNotes =
-      validOptPage !== undefined
-        ? `可选页码更新：第 ${validOptPage}/${safeTotal} 页`
+      parsedPageRangeLabel
+        ? `页码进度：${parsedPageRangeLabel}（共 ${safeTotal} 页）`
         : book.current_page > 0
           ? `参考页码：第 ${book.current_page}/${safeTotal} 页`
           : undefined;
@@ -805,6 +831,30 @@ function BookRowCard({
         | CheckoutResponse
         | ApiErrorResponse
         | null;
+
+      if (res.status === 503 && data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED') {
+        const localSnapshot: BookChapterSnapshot = {
+          book_title: book.title,
+          chapter: resolvedChapter,
+          summary: lootSummary,
+          updated_at: new Date().toISOString(),
+          log_id: `local-${Date.now()}`,
+        };
+        saveLocalBookChapter(localSnapshot);
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel: resolvedChapter,
+          pageRangeLabel: parsedPageRangeLabel,
+          initialThoughts: cleanTakeaway,
+        });
+        setTakeawayInput('');
+        setOptionalMinutesInput('');
+        setOptionalPageInput('');
+        setComposerOpen(false);
+        onToast(`本地模式已记录《${book.title}》${resolvedChapter}并启动 2 分钟输出卡`);
+        return;
+      }
 
       if (!res.ok || !data || !data.ok) {
         onToast(
@@ -860,21 +910,11 @@ function BookRowCard({
       };
       saveLocalBookChapter(snapshot);
       setLastSyncStatus(data.sync_status);
-      const matched = matchChapterByProgress(
-        tocChapters,
-        validOptPage !== undefined
-          ? { startPage: Math.min(book.current_page || validOptPage, validOptPage), endPage: validOptPage, chapter: resolvedChapter }
-          : resolvedChapter,
-      );
       onTriggerOutputLaunch?.({
         bookTitle: book.title,
         matchedChapters: matched,
-        chapterLabel:
-          matched.length > 0
-            ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
-            : resolvedChapter,
-        pageRangeLabel:
-          validOptPage !== undefined ? `p.${validOptPage}` : undefined,
+        chapterLabel: resolvedChapter,
+        pageRangeLabel: parsedPageRangeLabel,
         initialThoughts: cleanTakeaway,
       });
       setTakeawayInput('');
@@ -1298,17 +1338,17 @@ function BookRowCard({
                   className="input-obsidian h-10 w-full rounded-xl px-2.5 text-xs tabular-nums sm:h-9"
                 />
               </div>
-              <div className="sm:w-24">
+              <div className="sm:w-36">
                 <label className="mb-1 block text-[11px] text-[#98a2be]">
-                  页码(选填)
+                  页码/区间(选填)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={safeTotal}
+                  type="text"
                   value={optionalPageInput}
                   onChange={(e) => setOptionalPageInput(e.target.value)}
-                  placeholder={book.current_page > 0 ? `${book.current_page}` : '选填'}
+                  placeholder="如 80 到 120 页"
+                  aria-label="页码或页码区间"
+                  maxLength={40}
                   className="input-obsidian h-10 w-full rounded-xl px-2.5 text-xs tabular-nums sm:h-9"
                 />
               </div>

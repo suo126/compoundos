@@ -791,7 +791,7 @@ export function CheckoutModal({
       onClose={onClose}
       closeDisabled={submitting}
       ariaLabel="结账与快记弹窗"
-      panelClassName="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">

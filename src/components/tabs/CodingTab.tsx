@@ -17,6 +17,7 @@ import {
   BookOpen,
   Bug,
   Check,
+  ChevronDown,
   ClipboardPaste,
   Code2,
   Crown,
@@ -45,6 +46,7 @@ import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { useCodingCompanionStore } from '@/lib/v8-storage';
 import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -218,6 +220,7 @@ export const CodingTab = memo(function CodingTab({
   onRefresh,
   onStartFocus,
   onOpenCheckout,
+  onOpenSettings,
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
@@ -280,6 +283,7 @@ export const CodingTab = memo(function CodingTab({
   const [quickLogSyncStatus, setQuickLogSyncStatus] = useState<SyncStatus | null>(
     null,
   );
+  const [directQuickLogOpen, setDirectQuickLogOpen] = useState(false);
 
   const hasLoadedOnceRef = useRef(Boolean(initialCached));
   const companionSectionRef = useRef<HTMLDivElement | null>(null);
@@ -1076,6 +1080,13 @@ export const CodingTab = memo(function CodingTab({
         </div>
       </header>
 
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="coding"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
+
       {/* Fetch Error Banner */}
       {fetchError && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/10 px-4 py-3 text-xs text-[#ff9494]">
@@ -1181,109 +1192,132 @@ export const CodingTab = memo(function CodingTab({
       </div>
 
       {/* ================================================================== */}
-      {/* 2.0 INLINE 3-SECOND PITFALL / PROGRESS QUICK-LOG BAR               */}
+      {/* 2.0 COLLAPSED LEGACY DIRECT QUICK-LOG DISCLOSURE (Avoids 2 Inputs) */}
       {/* ================================================================== */}
-      <div className="space-y-2.5">
-        <form
-          onSubmit={(e) => void handleQuickLogSubmit(e)}
-          aria-label="3 秒开发与排雷速记"
-          className="tactile-card space-y-3 rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
-              3 秒排雷与进展速记
-            </h2>
-            <span className="rounded-full border border-[#2dd4a8]/28 bg-[#2dd4a8]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#7df0d0]">
-              直入踩坑图鉴 · 点亮今日编程
-            </span>
-          </div>
-
-          {/* 4 Clickable Type Chips */}
-          <div
-            role="radiogroup"
-            aria-label="选择本次记录类型"
-            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+      <div className="space-y-2">
+        <div className="tactile-well rounded-2xl px-3.5 py-2">
+          <button
+            type="button"
+            aria-expanded={directQuickLogOpen}
+            onClick={() => setDirectQuickLogOpen((v) => !v)}
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#c4cbe0] transition hover:text-[#f7f8fc]"
           >
-            {CODING_QUICK_LOG_TYPES.map((item) => {
-              const Icon = item.icon;
-              const active = quickLogType === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setQuickLogType(item.id)}
-                  className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 ${
-                    active
-                      ? item.activeClass
-                      : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
-                  />
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+            <span className="flex min-w-0 items-center gap-2">
+              <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              <span className="truncate">
+                免 AI 复盘 · 直接速记入踩坑图鉴 (+30 XP)
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#98a2be]">
+              <span className="hidden sm:inline">
+                {directQuickLogOpen ? '收起直记通道' : '展开直记通道'}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${
+                  directQuickLogOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </span>
+          </button>
 
-          {/* 1-Line Input + Optional Quick Minutes Pill + Coral Primary Keycap */}
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-            <input
-              type="text"
-              value={quickLogText}
-              onChange={(e) => setQuickLogText(e.target.value)}
-              maxLength={280}
-              placeholder="一句话记下今天修的坑或完成的模块…"
-              aria-label="一句话记下今天修的坑或完成的模块"
-              className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-xs sm:h-10 sm:text-[13px]"
-            />
+          {directQuickLogOpen && (
+            <form
+              onSubmit={(e) => void handleQuickLogSubmit(e)}
+              aria-label="免 AI 复盘直接速记入踩坑图鉴"
+              className="mt-2.5 space-y-3 border-t border-white/[0.08] pt-3 pb-1.5"
+            >
+              <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                日常学习请统一使用上方「伴学流 3 秒微笔记」记录，学完一键打包交 AI 拷问归档；若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。
+              </p>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+              {/* 4 Clickable Type Chips */}
               <div
-                role="group"
-                aria-label="可选记录耗时"
-                className="tactile-well grid grid-cols-4 items-center gap-1 rounded-xl p-1 sm:inline-flex"
+                role="radiogroup"
+                aria-label="选择本次记录类型"
+                className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
               >
-                {QUICK_MINUTES_OPTIONS.map((opt) => {
-                  const active = quickLogMinutes === opt.value;
+                {CODING_QUICK_LOG_TYPES.map((item) => {
+                  const Icon = item.icon;
+                  const active = quickLogType === item.id;
                   return (
                     <button
-                      key={opt.value}
+                      key={item.id}
                       type="button"
-                      aria-pressed={active}
-                      onClick={() => setQuickLogMinutes(opt.value)}
-                      className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setQuickLogType(item.id)}
+                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 ${
                         active
-                          ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
-                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                          ? item.activeClass
+                          : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
                       }`}
                     >
-                      {opt.label}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
+                      />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <button
-                type="submit"
-                disabled={submittingQuickLog || !quickLogText.trim()}
-                className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-10 sm:w-auto"
-              >
-                {submittingQuickLog ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
-                )}
-                <span>记一笔 (+30 XP)</span>
-              </button>
-            </div>
-          </div>
-        </form>
+              {/* 1-Line Input + Optional Quick Minutes Pill + Coral Primary Keycap */}
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+                <input
+                  type="text"
+                  value={quickLogText}
+                  onChange={(e) => setQuickLogText(e.target.value)}
+                  maxLength={280}
+                  placeholder="一句话直记今天修完的坑或完成的模块…"
+                  aria-label="一句话直记今天修完的坑或完成的模块"
+                  className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-xs sm:h-10 sm:text-[13px]"
+                />
+
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+                  <div
+                    role="group"
+                    aria-label="可选记录耗时"
+                    className="tactile-well grid grid-cols-4 items-center gap-1 rounded-xl p-1 sm:inline-flex"
+                  >
+                    {QUICK_MINUTES_OPTIONS.map((opt) => {
+                      const active = quickLogMinutes === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setQuickLogMinutes(opt.value)}
+                          className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                            active
+                              ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
+                              : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingQuickLog || !quickLogText.trim()}
+                    className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-10 sm:w-auto"
+                  >
+                    {submittingQuickLog ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
+                    )}
+                    <span>直记图鉴 (+30 XP)</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+        </div>
 
         {quickLogSyncStatus && (
           <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">

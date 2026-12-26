@@ -14,7 +14,10 @@ import {
   Plus,
   Settings,
 } from 'lucide-react';
-import { computeKnowledgeLoopStats } from '@/lib/atomic-habits';
+import {
+  computeKnowledgeLoopStats,
+  computeWeeklyLogsCountFromHeatmap,
+} from '@/lib/atomic-habits';
 import type {
   DailyCorePillar,
   DashboardData,
@@ -357,9 +360,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
     syncing ||
     syncRows.some((row) => row.tone === 'syncing' || row.tone === 'checking');
 
-  const weeklyLogsCount = (dashboard.heatmap_90d ?? [])
-    .slice(-7)
-    .reduce((sum, d) => sum + (Number(d.logs_count) || 0), 0);
+  const weeklyLogsCount = computeWeeklyLogsCountFromHeatmap(
+    dashboard.heatmap_90d,
+  );
   const loopStats = computeKnowledgeLoopStats({
     pendingInboxCount: context.pendingInboxCount,
     codingMicroNotesCount,
