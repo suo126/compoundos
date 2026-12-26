@@ -26,6 +26,8 @@ import {
 } from '@/lib/client-cache';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { buildInterrogationPrompt } from '@/lib/prompts';
+import { buildChapterSocraticPrompt, matchChapterByProgress } from '@/lib/book-toc';
+import { useBookTocStore } from '@/lib/v8-storage';
 import type {
   ApiErrorResponse,
   BookItem,
@@ -33,11 +35,22 @@ import type {
   ReadingInboxItem,
   TabCommonProps,
 } from '@/types/compound';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
 import { InsightInbox } from '@/components/reading/InsightInbox';
 import { MentalModelsWall } from '@/components/reading/MentalModelsWall';
+import {
+  ReadingOutputLaunchCard,
+  type ReadingOutputLaunchContext,
+} from '@/components/reading/ReadingOutputLaunchCard';
+
+const BookTocModal = dynamic(
+  () =>
+    import('@/components/reading/BookTocModal').then((m) => m.BookTocModal),
+  { ssr: false },
+);
 import {
   computeBookProgressPercent,
   isQuickReadingLogCard,
@@ -88,6 +101,7 @@ export const ReadingTab = memo(function ReadingTab({
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
+  const { bookTocMap, saveBookToc } = useBookTocStore();
   const initialCached = getCachedApiData<ReadingOverviewResponse>(
     API_CACHE_KEYS.readingOverview,
   );
@@ -124,6 +138,11 @@ export const ReadingTab = memo(function ReadingTab({
     open: boolean;
     editingBook: BookItem | null;
   }>({ open: false, editingBook: null });
+  const [tocModalBook, setTocModalBook] = useState<BookItem | null>(null);
+  const [outputLaunchCtx, setOutputLaunchCtx] =
+    useState<ReadingOutputLaunchContext | null>(null);
+  const [quickThoughts, setQuickThoughts] = useState('');
+  const [quickConfusion, setQuickConfusion] = useState('');
 
   const inboxSectionRef = useRef<HTMLDivElement | null>(null);
   const modelsSectionRef = useRef<HTMLDivElement | null>(null);
@@ -252,6 +271,53 @@ export const ReadingTab = memo(function ReadingTab({
   const readingBooks = useMemo(
     () => books.filter((b) => b.status === 'reading'),
     [books],
+  );
+  const primaryBook = readingBooks[0] ?? null;
+  const primaryBookKey = primaryBook ? normalizeBookKey(primaryBook.title) : '';
+  const primaryBookChapter = primaryBook
+    ? bookChapters[primaryBookKey]?.chapter ?? null
+    : null;
+  const primaryBookToc = useMemo(
+    () => (primaryBookKey ? bookTocMap[primaryBookKey] ?? [] : []),
+    [bookTocMap, primaryBookKey],
+  );
+  const primaryMatchedChapters = useMemo(
+    () =>
+      primaryBook
+        ? matchChapterByProgress(primaryBookToc, {
+            startPage: primaryBook.current_page > 0 ? primaryBook.current_page : null,
+            chapter: primaryBookChapter,
+          })
+        : [],
+    [primaryBook, primaryBookChapter, primaryBookToc],
+  );
+  const resumePrompt = useMemo(
+    () =>
+      primaryBook
+        ? buildChapterSocraticPrompt({
+            bookTitle: primaryBook.title,
+            matchedChapters: primaryMatchedChapters,
+            chapterLabel:
+              primaryMatchedChapters.length > 0
+                ? primaryMatchedChapters
+                    .map((m) => `${m.chapter}《${m.title}》`)
+                    .join(' / ')
+                : primaryBookChapter || '当前在读章节',
+            pageRangeLabel:
+              primaryBook.current_page > 0
+                ? `第 ${primaryBook.current_page}/${primaryBook.total_pages} 页`
+                : undefined,
+            rawThoughts: quickThoughts,
+            confusion: quickConfusion,
+          })
+        : '',
+    [
+      primaryBook,
+      primaryBookChapter,
+      primaryMatchedChapters,
+      quickConfusion,
+      quickThoughts,
+    ],
   );
   const finishedBooksCount = useMemo(
     () => books.filter((b) => b.status === 'finished').length,
@@ -720,6 +786,101 @@ export const ReadingTab = memo(function ReadingTab({
       )}
 
       {/* ================================================================== */}
+      {/* 1.5 V8 今日 2 分钟接续卡 (Atomic Habits Obvious + Easy)            */}
+      {/* ================================================================== */}
+      {primaryBook && (
+        <section
+          aria-label="今日 2 分钟接续卡"
+          className="tactile-card space-y-3 rounded-2xl border-[#ffb627]/30 p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-bold text-[#ffd275]">
+                  今日 2 分钟接续
+                </span>
+                <h2 className="truncate text-sm font-extrabold text-[#f7f8fc]">
+                  《{primaryBook.title}》
+                </h2>
+                {primaryBookChapter && (
+                  <span className="rounded-md border border-white/[0.1] bg-[#131621] px-2 py-0.5 text-[11px] font-semibold text-[#c4cbe0]">
+                    {primaryBookChapter}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#98a2be]">
+                {primaryMatchedChapters.length > 0
+                  ? `目录命中：${primaryMatchedChapters
+                      .map((m) => `${m.chapter}《${m.title}》`)
+                      .join(' / ')}`
+                  : '10 秒补填这章讲了什么或哪个地方反直觉，直接开多 AI 拷问'}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onStartFocus('reading', 2)}
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[34px]"
+              >
+                <Timer className="h-3.5 w-3.5" />
+                <span>2m 破冰读 1 页</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTocModalBook(primaryBook)}
+                className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap px-3 text-xs sm:min-h-[34px]"
+              >
+                {primaryBookToc.length > 0
+                  ? `目录 ${primaryBookToc.length} 章`
+                  : '配置目录'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input
+              type="text"
+              value={quickThoughts}
+              onChange={(e) => setQuickThoughts(e.target.value)}
+              placeholder="10 秒速填：这章讲了什么 / 哪个观点最抓人…"
+              aria-label="这章讲了什么"
+              className="input-obsidian min-h-[40px] w-full rounded-xl px-3 text-xs sm:min-h-[36px]"
+            />
+            <input
+              type="text"
+              value={quickConfusion}
+              onChange={(e) => setQuickConfusion(e.target.value)}
+              placeholder="哪个地方反直觉 / 感到困惑（选填）…"
+              aria-label="哪个地方反直觉或困惑"
+              className="input-obsidian min-h-[40px] w-full rounded-xl px-3 text-xs sm:min-h-[36px]"
+            />
+          </div>
+
+          <AiLaunchBar
+            prompt={resumePrompt}
+            pillar="reading"
+            label="本章定制拷问提示词"
+            compact
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+            checkoutLabel="粘回结账 JSON"
+          />
+        </section>
+      )}
+
+      {/* Post-Progress 2-Minute Output Launch Card */}
+      {outputLaunchCtx && (
+        <ReadingOutputLaunchCard
+          key={`${outputLaunchCtx.bookTitle}-${outputLaunchCtx.chapterLabel}-${outputLaunchCtx.pageRangeLabel ?? ''}`}
+          context={outputLaunchCtx}
+          onDismiss={() => setOutputLaunchCtx(null)}
+          onOpenCheckout={onOpenCheckout}
+          onToast={onToast}
+        />
+      )}
+
+      {/* ================================================================== */}
       {/* 2. Knowledge Internalization 3-Stage Pipeline Visualization        */}
       {/* ================================================================== */}
       <section
@@ -960,6 +1121,7 @@ export const ReadingTab = memo(function ReadingTab({
           <BookshelfSection
             books={books}
             bookChapters={bookChapters}
+            bookTocMap={bookTocMap}
             loading={loading}
             onAddBook={() =>
               setBookModalState({ open: true, editingBook: null })
@@ -967,6 +1129,8 @@ export const ReadingTab = memo(function ReadingTab({
             onEditBook={(book) =>
               setBookModalState({ open: true, editingBook: book })
             }
+            onOpenTocModal={(book) => setTocModalBook(book)}
+            onTriggerOutputLaunch={(ctx) => setOutputLaunchCtx(ctx)}
             onBookUpdated={handleBookUpdated}
             onChapterLogged={handleChapterLogged}
             onCopyChapterPrompt={(book, chapter) =>
@@ -1005,6 +1169,18 @@ export const ReadingTab = memo(function ReadingTab({
             onOpenCheckout={(pillar) => onOpenCheckout(pillar)}
           />
         </div>
+      )}
+
+      {tocModalBook && (
+        <BookTocModal
+          key={tocModalBook.id}
+          open={Boolean(tocModalBook)}
+          book={tocModalBook}
+          existingChapters={bookTocMap[normalizeBookKey(tocModalBook.title)] ?? []}
+          onClose={() => setTocModalBook(null)}
+          onSave={(chapters) => saveBookToc(normalizeBookKey(tocModalBook.title), chapters)}
+          onToast={onToast}
+        />
       )}
 
       {/* Create / Edit Book Modal */}

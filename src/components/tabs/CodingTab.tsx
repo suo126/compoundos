@@ -43,6 +43,8 @@ import {
 } from '@/lib/client-cache';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
+import { useCodingCompanionStore } from '@/lib/v8-storage';
+import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -219,6 +221,14 @@ export const CodingTab = memo(function CodingTab({
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
+  const {
+    companion,
+    updateCompanion,
+    addMicroNote,
+    deleteMicroNote,
+    clearNotesForTopic,
+    setMilestoneSourceUrl,
+  } = useCodingCompanionStore();
   const codingFocusMinutes = prefs.focus_defaults.coding;
   const hasCodingSiteUrl = isValidHttpUrl(prefs.coding_site_url);
 
@@ -584,13 +594,15 @@ export const CodingTab = memo(function CodingTab({
     status: CodingMilestoneStatus;
     key_takeaway: string | null;
     notion_url: string | null;
+    source_url?: string | null;
     isBackfill: boolean;
   }): Promise<boolean> {
     try {
+      const { source_url: milestoneSourceUrl, ...apiPayload } = input;
       const res = await fetch('/api/coding/roadmap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: JSON.stringify(apiPayload),
       });
 
       if (res.status === 401) {
@@ -613,6 +625,9 @@ export const CodingTab = memo(function CodingTab({
         return false;
       }
 
+      if (milestoneSourceUrl) {
+        setMilestoneSourceUrl(data.milestone.id, milestoneSourceUrl);
+      }
       const nextList = [...milestones, data.milestone].sort(
         (a, b) => a.sort_order - b.sort_order,
       );
@@ -1141,6 +1156,28 @@ export const CodingTab = memo(function CodingTab({
       </div>
 
       {/* ================================================================== */}
+      {/* 1.5 V8 Active Coding Companion Cockpit                             */}
+      {/* ================================================================== */}
+      <CodingCompanionCard
+        activeBoss={activeBoss}
+        focusedMinutesToday={focusedMinutes}
+        activeMode={companion.activeMode}
+        activeTopic={companion.activeTopic}
+        activeSourceUrl={companion.activeSourceUrl}
+        notes={companion.notes}
+        milestoneSourceUrl={
+          activeBoss ? companion.milestoneSourceUrls[activeBoss.id] : undefined
+        }
+        onUpdateCompanion={updateCompanion}
+        onAddNote={addMicroNote}
+        onDeleteNote={deleteMicroNote}
+        onClearNotes={clearNotesForTopic}
+        onStartFocus={onStartFocus}
+        onOpenCheckout={onOpenCheckout}
+        onToast={onToast}
+      />
+
+      {/* ================================================================== */}
       {/* 2.0 INLINE 3-SECOND PITFALL / PROGRESS QUICK-LOG BAR               */}
       {/* ================================================================== */}
       <div className="space-y-2.5">
@@ -1470,6 +1507,16 @@ export const CodingTab = memo(function CodingTab({
           loading={initialLoading}
           warning={warning}
           busyMilestoneId={busyMilestoneId}
+          milestoneSourceUrls={companion.milestoneSourceUrls}
+          onSetMilestoneSourceUrl={setMilestoneSourceUrl}
+          onLaunchMilestone={(milestone, sourceUrl) => {
+            updateCompanion({
+              activeTopic: milestone.title,
+              activeSourceUrl: sourceUrl ?? '',
+            });
+            onStartFocus('coding', 2);
+            onToast(`已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`);
+          }}
           onCycleStatus={handleCycleStatus}
           onChangeStatus={handleChangeStatus}
           onUpdateMilestone={handleUpdateMilestone}

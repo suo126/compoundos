@@ -880,9 +880,9 @@ export const RestTimerCard = memo(function RestTimerCard({
           </svg>
 
           {/* Centered Countdown Readout & Exercise Telemetry */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
             <span
-              className={`font-mono text-[36px] font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
+              className={`font-mono text-[33px] font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
                 isDone
                   ? 'text-[#3de0b6]'
                   : isFinalTenSeconds
@@ -893,16 +893,16 @@ export const RestTimerCard = memo(function RestTimerCard({
               {formatRestClockMs(state.remainingMs)}
             </span>
 
-            <span className="mt-2 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
+            <span className="mt-1.5 max-w-[126px] whitespace-nowrap font-mono text-[9.5px] font-semibold tracking-tight tabular-nums text-[#c4cbe0]">
               目标 {state.totalSeconds}s
               {recommendedSeconds ? (
-                <span className="text-[#ffc44d]"> · 推荐 {recommendedSeconds}s</span>
+                <span className="text-[#ffc44d]"> · 推 {recommendedSeconds}s</span>
               ) : (
-                <span className="text-[#98a2be]"> · 默认 {defaultRestSeconds}s</span>
+                <span className="text-[#98a2be]"> · 默 {defaultRestSeconds}s</span>
               )}
             </span>
 
-            <span className="mt-1 max-w-[122px] truncate text-[10.5px] font-medium text-[#98a2be]">
+            <span className="mt-0.5 max-w-[114px] truncate text-[9.5px] font-medium text-[#98a2be]">
               {isDone
                 ? '组休完成 · 点击重开'
                 : isRunning

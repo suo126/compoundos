@@ -383,7 +383,7 @@ export function WeeklyReviewView({
                         style={{ width: `${row.target_completion_pct}%` }}
                       />
                     </div>
-                    <span className="w-16 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-[#98a2be]">
+                    <span className="w-auto min-w-[84px] shrink-0 whitespace-nowrap text-right font-mono text-[10.5px] tabular-nums text-[#98a2be]">
                       {row.target_completion_pct}% / {row.weekly_target_minutes}m
                     </span>
                   </div>

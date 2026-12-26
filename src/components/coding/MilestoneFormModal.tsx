@@ -16,6 +16,7 @@ interface MilestoneFormModalProps {
     status: CodingMilestoneStatus;
     key_takeaway: string | null;
     notion_url: string | null;
+    source_url?: string | null;
     isBackfill: boolean;
   }) => Promise<boolean>;
 }
@@ -46,6 +47,7 @@ export function MilestoneFormModal({
   const [status, setStatus] = useState<CodingMilestoneStatus>('todo');
   const [keyTakeaway, setKeyTakeaway] = useState('');
   const [notionUrl, setNotionUrl] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
   const [isBackfill, setIsBackfill] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,11 @@ export function MilestoneFormModal({
       setError('Notion 链接必须是合法的 http:// 或 https:// 地址');
       return;
     }
+    const cleanSource = sourceUrl.trim();
+    if (cleanSource && !isValidHttpUrl(cleanSource)) {
+      setError('学习来源链接必须是合法的 http:// 或 https:// 地址');
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -83,6 +90,7 @@ export function MilestoneFormModal({
         status,
         key_takeaway: keyTakeaway.trim() || null,
         notion_url: cleanNotion || null,
+        source_url: cleanSource || null,
         isBackfill: status === 'done' ? isBackfill : false,
       });
       if (ok) {
@@ -266,6 +274,24 @@ export function MilestoneFormModal({
               onChange={(e) => setKeyTakeaway(e.target.value)}
               placeholder="可随时留空，等学完再回来展开补充..."
               className="input-obsidian w-full rounded-xl px-3 py-2 text-xs leading-relaxed"
+            />
+          </div>
+
+          {/* Source URL */}
+          <div>
+            <label
+              htmlFor="milestone-source-url"
+              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+            >
+              学习来源链接（选填，视频/文档/仓库）
+            </label>
+            <input
+              id="milestone-source-url"
+              type="url"
+              value={sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              placeholder="https://…"
+              className="input-obsidian h-10 w-full rounded-xl px-3 font-mono text-xs"
             />
           </div>
 

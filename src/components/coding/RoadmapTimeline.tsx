@@ -32,6 +32,9 @@ interface RoadmapTimelineProps {
   loading: boolean;
   warning?: string | null;
   busyMilestoneId: string | null;
+  milestoneSourceUrls?: Record<string, string>;
+  onSetMilestoneSourceUrl?: (milestoneId: string, url: string) => void;
+  onLaunchMilestone?: (milestone: CodingMilestone, sourceUrl?: string) => void;
   onCycleStatus?: (
     milestone: CodingMilestone,
     isBackfill: boolean,
@@ -74,6 +77,7 @@ interface EditDraft {
   description: string;
   key_takeaway: string;
   notion_url: string;
+  source_url: string;
   status: CodingMilestoneStatus;
   isBackfill: boolean;
 }
@@ -248,6 +252,9 @@ export function RoadmapTimeline({
   loading,
   warning,
   busyMilestoneId,
+  milestoneSourceUrls = {},
+  onSetMilestoneSourceUrl,
+  onLaunchMilestone,
   onCycleStatus,
   onChangeStatus,
   onUpdateMilestone,
@@ -380,6 +387,7 @@ export function RoadmapTimeline({
       description: milestone.description ?? '',
       key_takeaway: milestone.key_takeaway ?? '',
       notion_url: milestone.notion_url ?? '',
+      source_url: milestoneSourceUrls[milestone.id] ?? '',
       status: milestone.status,
       isBackfill: backfillMode,
     });
@@ -407,6 +415,11 @@ export function RoadmapTimeline({
       setEditError('Notion 链接必须以 http:// 或 https:// 开头');
       return;
     }
+    const cleanSource = editDraft.source_url.trim();
+    if (cleanSource && !isValidHttpUrl(cleanSource)) {
+      setEditError('学习来源链接必须以 http:// 或 https:// 开头');
+      return;
+    }
 
     setSavingEdit(true);
     setEditError(null);
@@ -421,6 +434,7 @@ export function RoadmapTimeline({
         isBackfill: editDraft.isBackfill,
       });
       if (ok) {
+        onSetMilestoneSourceUrl?.(milestoneId, cleanSource);
         setEditingId(null);
         setEditDraft(null);
       }
@@ -1594,6 +1608,25 @@ export function RoadmapTimeline({
 
                                     <div>
                                       <label className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]">
+                                        学习来源链接（选填，文档/视频/仓库）
+                                      </label>
+                                      <input
+                                        type="url"
+                                        value={editDraft.source_url}
+                                        onChange={(e) =>
+                                          setEditDraft((prev) =>
+                                            prev
+                                              ? { ...prev, source_url: e.target.value }
+                                              : prev,
+                                          )
+                                        }
+                                        placeholder="https://…"
+                                        className="input-obsidian h-10 w-full rounded-xl px-3 font-mono text-xs sm:h-9"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]">
                                         关联 Notion 卡片链接（选填）
                                       </label>
                                       <input
@@ -1701,7 +1734,7 @@ export function RoadmapTimeline({
 
                                     {milestone.notion_url &&
                                       isValidHttpUrl(milestone.notion_url) && (
-                                        <div>
+                                        <div className="flex flex-wrap gap-2">
                                           <a
                                             href={milestone.notion_url}
                                             target="_blank"
@@ -1713,6 +1746,40 @@ export function RoadmapTimeline({
                                           </a>
                                         </div>
                                       )}
+
+                                    {(onLaunchMilestone ||
+                                      (milestoneSourceUrls[milestone.id] &&
+                                        isValidHttpUrl(milestoneSourceUrls[milestone.id]!))) && (
+                                      <div className="flex flex-wrap gap-2">
+                                        {onLaunchMilestone && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onLaunchMilestone(
+                                                milestone,
+                                                milestoneSourceUrls[milestone.id],
+                                              )
+                                            }
+                                            className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-8"
+                                          >
+                                            <Play className="h-3 w-3 fill-current" />
+                                            <span>开练（填入伴学启动器）</span>
+                                          </button>
+                                        )}
+                                        {milestoneSourceUrls[milestone.id] &&
+                                          isValidHttpUrl(milestoneSourceUrls[milestone.id]!) && (
+                                            <a
+                                              href={milestoneSourceUrls[milestone.id]}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
+                                            >
+                                              <ExternalLink className="h-3.5 w-3.5 text-[#a78bfa]" />
+                                              <span>打开学习来源</span>
+                                            </a>
+                                          )}
+                                      </div>
+                                    )}
 
                                     {/* Bottom Controls */}
                                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">

@@ -46,3 +46,7 @@ next-env.d.ts
 # iOS Web Push local secrets (never commit)
 workers/push-scheduler/.dev.vars*
 workers/push-scheduler/.push-*.json
+
+# local verification & audit artifacts
+/audit-output/
+/verify/

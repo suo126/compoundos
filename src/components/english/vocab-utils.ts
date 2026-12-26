@@ -4,6 +4,7 @@ import {
   type VocabDeckKey,
   type VocabDeckStats,
 } from '@/types/compound';
+import { parseLabVocabJsonOrMarkdown } from '@/lib/english-lab';
 
 // ============================================================================
 // 1. Constants & Deck Metadata
@@ -322,6 +323,11 @@ function isSingleBareEnglishWord(value: string): boolean {
  * 5. 纯单词列表（每行一个单词，或逗号/分号分隔纯词表）
  */
 export function parseVocabCardsRawText(rawText: string): ParsedVocabCardInput[] {
+  const labParsed = parseLabVocabJsonOrMarkdown(rawText);
+  if (labParsed && labParsed.length > 0) {
+    return labParsed;
+  }
+
   const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
   if (!normalized) return [];
 

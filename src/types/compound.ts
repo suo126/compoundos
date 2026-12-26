@@ -488,6 +488,17 @@ export interface GetVocabResponse {
 // 11. GET /api/settings & PATCH /api/settings & Workbench Preferences (V5)
 // ============================================================================
 
+export type AiProviderId = 'gemini' | 'chatgpt' | 'claude' | 'deepseek';
+
+export const AI_PROVIDER_IDS: readonly AiProviderId[] = [
+  'gemini',
+  'chatgpt',
+  'claude',
+  'deepseek',
+] as const;
+
+export type AtomicCueMap = Record<DailyCorePillar, string>;
+
 export type FocusDefaultsByPillar = Record<Pillar, number>;
 
 export type FitnessDefaultScheme = 'bro4' | 'ppl';
@@ -519,6 +530,16 @@ export interface WorkbenchPreferences {
   coding_site_url: string;
   /** 阅读快捷外链（选填，如微信读书网页版 / Readwise） */
   reading_site_url: string;
+  /** V8 多 AI 直达栏排序 */
+  ai_providers_order: AiProviderId[];
+  /** V8 多 AI 直达栏启用列表 */
+  ai_providers_enabled: AiProviderId[];
+  /** V8 英语实验精学区（CET-4 Lab）直达 URL（留空则自动派生 ${english_site_url}/lab） */
+  english_lab_url: string;
+  /** V8 英语实验精学区说明备注（严禁存放认证码/密钥） */
+  english_lab_note: string;
+  /** V8《原子习惯》四大支柱 If-Then 实施意图线索 */
+  atomic_cues: AtomicCueMap;
 }
 
 export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
@@ -540,6 +561,16 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
   english_draw_count: 6,
   coding_site_url: '',
   reading_site_url: '',
+  ai_providers_order: ['gemini', 'chatgpt', 'claude', 'deepseek'],
+  ai_providers_enabled: ['gemini', 'chatgpt', 'claude', 'deepseek'],
+  english_lab_url: '',
+  english_lab_note: '',
+  atomic_cues: {
+    english: '',
+    coding: '',
+    reading: '',
+    fitness: '',
+  },
 };
 
 export interface SystemDiagnostics {
@@ -1310,6 +1341,47 @@ export interface WeeklyInsightsResponse {
   top_tags: VaultTagCount[];
   highlights: WeeklyHighlightItem[];
   weekly_review_prompt: string;
+  configured?: boolean;
+  warning?: string | null;
+}
+
+// ============================================================================
+// 18. CompoundOS V8 — 学习闭环 ×《原子习惯》四定律契约
+// ============================================================================
+
+export interface BookTocChapter {
+  chapter: string;
+  startPage: number | null;
+  endPage: number | null;
+  title: string;
+  keywords: string[];
+}
+
+export type CodingStudyMode = 'book' | 'video' | 'project' | 'debug';
+
+export type CodingMicroNoteTag = 'blocker' | 'error' | 'api' | 'insight';
+
+export interface CodingMicroNote {
+  id: string;
+  tag: CodingMicroNoteTag;
+  content: string;
+  topic: string;
+  mode: CodingStudyMode;
+  createdAt: string;
+}
+
+export interface CodingCompanionState {
+  activeMode: CodingStudyMode;
+  activeTopic: string;
+  activeSourceUrl: string;
+  notes: CodingMicroNote[];
+  milestoneSourceUrls: Record<string, string>;
+}
+
+export interface LearningLoopPayload {
+  ok: true;
+  book_toc: Record<string, BookTocChapter[]>;
+  coding_companion: CodingCompanionState;
   configured?: boolean;
   warning?: string | null;
 }

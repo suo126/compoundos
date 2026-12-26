@@ -1,6 +1,10 @@
 import {
   ALL_PILLARS,
+  AI_PROVIDER_IDS,
+  DAILY_CORE_PILLARS,
   DEFAULT_WORKBENCH_PREFERENCES,
+  type AiProviderId,
+  type AtomicCueMap,
   type FocusDefaultsByPillar,
   type WorkbenchPreferences,
 } from '@/types/compound';
@@ -36,6 +40,79 @@ function sanitizeOptionalHttpUrl(raw: unknown): string {
   }
 }
 
+const AI_PROVIDER_SET = new Set<string>(AI_PROVIDER_IDS);
+
+function sanitizeAiProvidersOrder(
+  raw: unknown,
+  fallback: readonly AiProviderId[],
+): AiProviderId[] {
+  const seen = new Set<AiProviderId>();
+  const out: AiProviderId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && AI_PROVIDER_SET.has(item)) {
+        const id = item as AiProviderId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of fallback) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  for (const id of AI_PROVIDER_IDS) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+function sanitizeAiProvidersEnabled(
+  raw: unknown,
+  fallback: readonly AiProviderId[],
+): AiProviderId[] {
+  if (!Array.isArray(raw)) {
+    return fallback.length > 0 ? [...fallback] : [...AI_PROVIDER_IDS];
+  }
+  const seen = new Set<AiProviderId>();
+  const out: AiProviderId[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && AI_PROVIDER_SET.has(item)) {
+      const id = item as AiProviderId;
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  if (out.length === 0) {
+    return fallback.length > 0 ? [fallback[0]!] : ['gemini'];
+  }
+  return out;
+}
+
+function sanitizeAtomicCues(
+  raw: unknown,
+  fallback: AtomicCueMap,
+): AtomicCueMap {
+  const obj =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const result: AtomicCueMap = { ...fallback };
+  for (const pillar of DAILY_CORE_PILLARS) {
+    if (typeof obj[pillar] === 'string') {
+      result[pillar] = obj[pillar].trim().slice(0, 160);
+    }
+  }
+  return result;
+}
+
 export function sanitizeWorkbenchPreferences(
   raw?: unknown,
   base: WorkbenchPreferences = DEFAULT_WORKBENCH_PREFERENCES,
@@ -44,6 +121,9 @@ export function sanitizeWorkbenchPreferences(
     return {
       ...base,
       focus_defaults: { ...base.focus_defaults },
+      ai_providers_order: [...base.ai_providers_order],
+      ai_providers_enabled: [...base.ai_providers_enabled],
+      atomic_cues: { ...base.atomic_cues },
     };
   }
 
@@ -131,6 +211,32 @@ export function sanitizeWorkbenchPreferences(
       obj.reading_site_url !== undefined
         ? sanitizeOptionalHttpUrl(obj.reading_site_url)
         : base.reading_site_url,
+    ai_providers_order:
+      obj.ai_providers_order !== undefined
+        ? sanitizeAiProvidersOrder(
+            obj.ai_providers_order,
+            base.ai_providers_order,
+          )
+        : [...base.ai_providers_order],
+    ai_providers_enabled:
+      obj.ai_providers_enabled !== undefined
+        ? sanitizeAiProvidersEnabled(
+            obj.ai_providers_enabled,
+            base.ai_providers_enabled,
+          )
+        : [...base.ai_providers_enabled],
+    english_lab_url:
+      obj.english_lab_url !== undefined
+        ? sanitizeOptionalHttpUrl(obj.english_lab_url)
+        : base.english_lab_url,
+    english_lab_note:
+      typeof obj.english_lab_note === 'string'
+        ? obj.english_lab_note.trim().slice(0, 300)
+        : base.english_lab_note,
+    atomic_cues:
+      obj.atomic_cues !== undefined
+        ? sanitizeAtomicCues(obj.atomic_cues, base.atomic_cues)
+        : { ...base.atomic_cues },
   };
 }
 
