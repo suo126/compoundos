@@ -1,7 +1,9 @@
-name: Deploy to Cloudflare Workers
+name: CI & Deploy to Cloudflare Workers
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -9,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-compoundos-production
+  group: deploy-compoundos-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +39,24 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Build for Cloudflare Workers (OpenNext)
         run: npm run build:cf

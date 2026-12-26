@@ -630,6 +630,89 @@ async function main() {
     };
   });
 
+  // 11) V7: GET /api/vault（复利档案库）
+  await runCheck('V7 Compound Vault API', 'GET /api/vault', async () => {
+    const res = await apiRequest('/api/vault?limit=20&range=90d');
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      Array.isArray(d.items) &&
+      typeof d.total_count === 'number' &&
+      typeof d.has_more === 'boolean' &&
+      d.pillar_counts &&
+      Array.isArray(d.top_tags);
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'GetVaultResponse 契约字段不完整',
+      };
+    }
+    if (strictMode && d.configured === false) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: '严格模式下 Supabase 未配置（configured=false）',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅降级返回空档案库）'
+          : `契约通过 · 档案 ${d.total_count} 条 · 标签 ${d.top_tags.length} 枚`,
+    };
+  });
+
+  // 12) V7: GET /api/insights/weekly（周复盘透视与提示词）
+  await runCheck('V7 Weekly Insights API', 'GET /api/insights/weekly', async () => {
+    const res = await apiRequest('/api/insights/weekly');
+    const d = res.data;
+    const contractOk =
+      res.status === 200 &&
+      d?.ok === true &&
+      d.window &&
+      d.summary &&
+      Array.isArray(d.pillars) &&
+      d.pillars.length === 5 &&
+      d.diagnosis &&
+      d.milestones &&
+      typeof d.weekly_review_prompt === 'string' &&
+      d.weekly_review_prompt.length > 50;
+
+    if (!contractOk) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: d?.error || 'WeeklyInsightsResponse 契约字段不完整',
+      };
+    }
+    if (strictMode && d.configured === false) {
+      return {
+        pass: false,
+        status: res.status,
+        latencyMs: res.latencyMs,
+        detail: '严格模式下 Supabase 未配置（configured=false）',
+      };
+    }
+    return {
+      pass: true,
+      status: res.status,
+      latencyMs: res.latencyMs,
+      detail:
+        d.configured === false
+          ? '契约通过（Supabase 未配置，已优雅降级返回空周复盘与提示词）'
+          : `契约通过 · 本周 ${d.summary.current_minutes}m · 活跃 ${d.summary.active_days}/7 天`,
+    };
+  });
+
   // ---------------------------------------------------------------------------
   // 5. 打印清晰 PASS/FAIL 汇总表
   // ---------------------------------------------------------------------------

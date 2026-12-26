@@ -1,8 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ModalShell } from './ModalShell';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   BellRing,
   Check,
   CheckCircle2,
@@ -10,6 +13,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  FlaskConical,
   Link2,
   Loader2,
   Lock,
@@ -21,8 +25,10 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Target,
   Timer,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -31,6 +37,7 @@ import {
   ALL_PILLARS,
   DEFAULT_DAILY_TARGETS,
   DEFAULT_WORKBENCH_PREFERENCES,
+  type AiProviderId,
   type ApiErrorResponse,
   type AuthResponse,
   type DailyCorePillar,
@@ -47,6 +54,9 @@ import {
   type SystemDiagnostics,
   type WorkbenchPreferences,
 } from '@/types/compound';
+import { AI_PROVIDER_META } from '@/lib/ai-launch';
+import { resolveEnglishLabUrl } from '@/lib/english-lab';
+import { clearEnglishLabLocalAuth } from '@/lib/v8-storage';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -62,13 +72,18 @@ import {
 import {
   PUSH_TAG_FITNESS_REST,
   PUSH_TAG_POMODORO,
+  cancelDailyReviewPush,
   cancelTimerPush,
   disableBackgroundPush,
   enableBackgroundPush,
   fetchPushConfig,
   inspectPushStatus,
+  loadDailyReviewPushPref,
+  saveDailyReviewPushPref,
+  scheduleDailyReviewPush,
   sendTestBackgroundPush,
   syncCurrentSubscriptionToServer,
+  type DailyReviewPushPref,
   type PushInspection,
 } from '@/lib/push-client';
 import {
@@ -216,6 +231,12 @@ const INTEGRATION_CHANNELS: readonly IntegrationChannelMeta[] = [
 function normalizeOptionalUrlForCheck(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return trimmed;
+  }
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
@@ -286,6 +307,14 @@ export function SettingsModal({
   const [saving, setSaving] = useState(false);
   const [exportingJson, setExportingJson] = useState(false);
   const [exportingAnki, setExportingAnki] = useState(false);
+  const [restoringJson, setRestoringJson] = useState(false);
+  const [restorePreview, setRestorePreview] = useState<{
+    fileName: string;
+    totalRows: number;
+    counts: Record<string, number>;
+    rawData: Record<string, unknown>;
+  } | null>(null);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [lockingSession, setLockingSession] = useState(false);
   const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -301,6 +330,10 @@ export function SettingsModal({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushInfo, setPushInfo] = useState<string | null>(null);
+  const [dailyReviewPush, setDailyReviewPush] = useState<DailyReviewPushPref>(() =>
+    loadDailyReviewPushPref(),
+  );
+  const [dailyReviewPushSaving, setDailyReviewPushSaving] = useState(false);
 
   const urlInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -381,11 +414,21 @@ export function SettingsModal({
 
         if (reviewsRes.ok && reviewsRes.data && reviewsRes.data.ok) {
           const revData = reviewsRes.data;
+          const isNotionConfigured =
+            typeof revData.notion_configured === 'boolean'
+              ? revData.notion_configured
+              : revData.configured !== false;
+          const notionWarn =
+            revData.notion_warning !== undefined
+              ? revData.notion_warning
+              : isNotionConfigured
+                ? revData.warning ?? null
+                : null;
           setNotionProbe({
             checked: true,
-            ok: revData.configured !== false && !revData.warning,
-            dueCount: revData.due_count ?? 0,
-            warning: revData.warning ?? null,
+            ok: isNotionConfigured && !notionWarn,
+            dueCount: revData.total_due_count ?? revData.due_count ?? 0,
+            warning: notionWarn,
           });
         }
       } finally {
@@ -401,9 +444,10 @@ export function SettingsModal({
     void probeSystemHealth(true);
 
     if (focusEnglishUrl) {
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
         urlInputRef.current?.focus();
       }, 140);
+      return () => window.clearTimeout(timer);
     }
   }, [open, focusEnglishUrl, probeSystemHealth]);
 
@@ -668,6 +712,13 @@ export function SettingsModal({
       return;
     }
 
+    const cleanEnglishLabUrl = normalizeOptionalUrlForCheck(prefsDraft.english_lab_url);
+    if (cleanEnglishLabUrl && !isValidHttpUrl(cleanEnglishLabUrl)) {
+      setError('英语实验精学区 URL 必须是有效的 http:// 或 https:// 网址');
+      setActiveSection('focus');
+      return;
+    }
+
     const normalizedFocus = {
       english: clampFocusMinutes(
         focusInputs.english,
@@ -707,6 +758,7 @@ export function SettingsModal({
       focus_defaults: normalizedFocus,
       coding_site_url: cleanCodingUrl,
       reading_site_url: cleanReadingUrl,
+      english_lab_url: cleanEnglishLabUrl,
     };
 
     setSaving(true);
@@ -742,7 +794,11 @@ export function SettingsModal({
         | null;
 
       if (res.status === 503 || (data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED')) {
-        invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+        invalidateApiCache([
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.settings,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       await onSettingsSaved();
         onNotify({
           message: '工作台设置已在当前设备保存并生效（云端 Supabase 未配置）',
@@ -761,7 +817,11 @@ export function SettingsModal({
         return;
       }
 
-      invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+      invalidateApiCache([
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.settings,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       await onSettingsSaved();
       onNotify({ message: '系统设置与工作台偏好已保存', tone: 'success' });
       onClose();
@@ -821,6 +881,84 @@ export function SettingsModal({
       onNotify({ message: '导出备份失败，请检查网络连接', tone: 'error' });
     } finally {
       setExportingJson(false);
+    }
+  }
+
+  async function handleSelectBackupFile(file: File | null) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { data?: Record<string, unknown> };
+      const dataObj = parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object'
+        ? parsed.data
+        : null;
+      if (!dataObj) {
+        onNotify({ message: '备份文件缺少 data 字段，请上传 CompoundOS 导出的 JSON', tone: 'error' });
+        return;
+      }
+
+      const res = await fetch('/api/settings/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dry_run: true, data: dataObj }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const preview = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        total_rows?: number;
+        counts?: Record<string, number>;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !preview?.ok) {
+        onNotify({ message: preview?.error ?? '备份校验失败', tone: 'error' });
+        return;
+      }
+
+      setRestorePreview({
+        fileName: file.name,
+        totalRows: preview.total_rows ?? 0,
+        counts: preview.counts ?? {},
+        rawData: dataObj,
+      });
+    } catch {
+      onNotify({ message: '读取备份 JSON 失败，请确认文件未损坏', tone: 'error' });
+    } finally {
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
+    }
+  }
+
+  async function handleConfirmRestoreBackup() {
+    if (!restorePreview || restoringJson) return;
+    setRestoringJson(true);
+    try {
+      const res = await fetch('/api/settings/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dry_run: false, data: restorePreview.rawData }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const result = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !result?.ok) {
+        onNotify({ message: result?.error ?? '备份恢复失败', tone: 'error' });
+        return;
+      }
+      invalidateApiCache();
+      setRestorePreview(null);
+      onNotify({ message: '云端数据已按备份快照幂等恢复，刷新即可同步最新视图', tone: 'success' });
+    } catch {
+      onNotify({ message: '网络异常，备份恢复中断', tone: 'error' });
+    } finally {
+      setRestoringJson(false);
     }
   }
 
@@ -907,6 +1045,7 @@ export function SettingsModal({
     setLockingSession(true);
     try {
       await fetch('/api/auth', { method: 'DELETE' });
+      clearEnglishLabLocalAuth();
       onClose();
       onLocked?.();
       onNotify({ message: '工作台已安全锁定', tone: 'info' });
@@ -982,18 +1121,16 @@ export function SettingsModal({
     : 0;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="CompoundOS 系统设置与控制中心"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      ariaLabel="CompoundOS 系统设置与控制中心"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
       <form
         onSubmit={handleSave}
-        className="surface-elevated flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         {/* ================================================================ */}
         {/* Modal Header                                                     */}
@@ -1079,7 +1216,11 @@ export function SettingsModal({
               <div className="tactile-well mt-4 hidden rounded-xl p-3 md:block">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[#c4cbe0]">已接入通道</span>
-                  <span className="font-mono font-bold tabular-nums text-[#3de0b6]">
+                  <span
+                    className={`font-mono font-bold tabular-nums ${
+                      configuredChannelsCount > 0 ? 'text-[#3de0b6]' : 'text-[#98a2be]'
+                    }`}
+                  >
                     {configuredChannelsCount}/5
                   </span>
                 </div>
@@ -1499,6 +1640,49 @@ export function SettingsModal({
                     </div>
                   </div>
                 </div>
+
+                {/* 1D. V8 Atomic Habits If-Then Implementation Intentions */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    四大支柱 If-Then 实施意图（原子习惯·显而易见）
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    为每项支柱绑定明确触发情境，例如「吃完晚饭坐回桌前 → 先开编程伴学 2 分钟」
+                  </p>
+                  <div className="mt-3 grid grid-cols-1 gap-2">
+                    {CORE_PILLAR_ORDER.map((pillar) => {
+                      const meta = PILLAR_META[pillar];
+                      return (
+                        <div key={pillar} className="tactile-well rounded-xl p-3">
+                          <label
+                            htmlFor={`atomic-cue-${pillar}`}
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                          >
+                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                            <span>{meta.shortLabel} 触发线索</span>
+                          </label>
+                          <input
+                            id={`atomic-cue-${pillar}`}
+                            type="text"
+                            maxLength={160}
+                            value={prefsDraft.atomic_cues[pillar]}
+                            onChange={(e) =>
+                              setPrefsDraft((p) => ({
+                                ...p,
+                                atomic_cues: {
+                                  ...p.atomic_cues,
+                                  [pillar]: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder={`当……时 → 先做${meta.shortLabel} 2 分钟破冰…`}
+                            className="input-obsidian mt-2 min-h-[40px] w-full rounded-lg px-2.5 text-xs sm:min-h-0 sm:h-9"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1705,7 +1889,7 @@ export function SettingsModal({
                           setEnglishUrl(e.target.value);
                           if (error) setError(null);
                         }}
-                        placeholder="https://www.economist.com 或你的背词网站"
+                        placeholder="https://cet4.suobai.dpdns.org 或你的英语学习网站"
                         className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
                       />
                       <button
@@ -1802,6 +1986,178 @@ export function SettingsModal({
                         <ExternalLink className="h-3.5 w-3.5 text-[#ffb627]" />
                       </button>
                     </div>
+                  </div>
+
+                  {/* V8 CET-4 Lab Direct URL & Note (Zero Auth Codes) */}
+                  <div className="tactile-well space-y-2.5 rounded-xl p-3">
+                    <label
+                      htmlFor="english-lab-url"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                    >
+                      <FlaskConical className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      <span>英语实验精学区（CET-4 Lab）直达网址（选填）</span>
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        id="english-lab-url"
+                        type="url"
+                        value={prefsDraft.english_lab_url}
+                        onChange={(e) => {
+                          setPrefsDraft((p) => ({
+                            ...p,
+                            english_lab_url: e.target.value,
+                          }));
+                          if (error) setError(null);
+                        }}
+                        placeholder="留空则自动使用 ${english_site_url}/lab"
+                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTestExternalUrl(
+                            prefsDraft.english_lab_url ||
+                              resolveEnglishLabUrl(
+                                englishUrl || 'https://cet4.suobai.dpdns.org',
+                                '',
+                              ),
+                            '英语实验精学区',
+                          )
+                        }
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
+                      >
+                        <span>测试跳转</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      </button>
+                    </div>
+                    <p className="font-mono text-[11px] leading-relaxed text-[#98a2be]">
+                      回退规则：留空时自动派生为{' '}
+                      <span className="text-[#8ac6ff]">
+                        {resolveEnglishLabUrl(
+                          englishUrl || 'https://cet4.suobai.dpdns.org',
+                          prefsDraft.english_lab_url,
+                        ) || 'https://cet4.suobai.dpdns.org/lab'}
+                      </span>
+                    </p>
+                    <input
+                      id="english-lab-note"
+                      type="text"
+                      maxLength={300}
+                      value={prefsDraft.english_lab_note}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          english_lab_note: e.target.value,
+                        }))
+                      }
+                      placeholder="可选说明（请勿在此填写认证码/密码，认证码请在英语页本地填写）…"
+                      aria-label="英语实验精学区说明"
+                      className="input-obsidian min-h-[44px] w-full rounded-xl px-3 text-xs sm:min-h-0 sm:h-9"
+                    />
+                  </div>
+                </div>
+
+                {/* 2C-bis. V8 Multi-AI Launcher Order & Selection */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
+                    <Sparkles className="h-4 w-4 text-[#ffb627]" />
+                    <span>常用 AI 一键直达配置（勾选与排序）</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    控制阅读、编程、英语、健身中「复制提示词并打开 AI」按钮的展示与先后顺序
+                  </p>
+
+                  <div className="mt-3 space-y-1.5">
+                    {prefsDraft.ai_providers_order.map((providerId: AiProviderId, idx: number) => {
+                      const meta = AI_PROVIDER_META[providerId];
+                      const enabled = prefsDraft.ai_providers_enabled.includes(providerId);
+                      return (
+                        <div
+                          key={providerId}
+                          className="tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                        >
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={enabled}
+                            onClick={() => {
+                              setPrefsDraft((p) => {
+                                const has = p.ai_providers_enabled.includes(providerId);
+                                if (has && p.ai_providers_enabled.length <= 1) {
+                                  return p;
+                                }
+                                return {
+                                  ...p,
+                                  ai_providers_enabled: has
+                                    ? p.ai_providers_enabled.filter((id) => id !== providerId)
+                                    : [...p.ai_providers_enabled, providerId],
+                                };
+                              });
+                            }}
+                            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left sm:min-h-[34px]"
+                          >
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                enabled
+                                  ? 'border-[#2dd4a8] bg-[#2dd4a8] text-[#081e18]'
+                                  : 'border-white/20 bg-[#131621]'
+                              }`}
+                            >
+                              {enabled && <Check className="h-3 w-3 stroke-[3]" />}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 shrink-0 rounded-full ${meta.accentDot}`}
+                            />
+                            <span className="text-xs font-bold text-[#f7f8fc]">
+                              {meta.name}
+                            </span>
+                            <span className="hidden truncate font-mono text-[10.5px] text-[#98a2be] sm:inline">
+                              {meta.url}
+                            </span>
+                          </button>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              aria-label={`上移 ${meta.name}`}
+                              onClick={() => {
+                                setPrefsDraft((p) => {
+                                  const next = [...p.ai_providers_order];
+                                  if (idx <= 0) return p;
+                                  const tmp = next[idx - 1]!;
+                                  next[idx - 1] = next[idx]!;
+                                  next[idx] = tmp;
+                                  return { ...p, ai_providers_order: next };
+                                });
+                              }}
+                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === prefsDraft.ai_providers_order.length - 1}
+                              aria-label={`下移 ${meta.name}`}
+                              onClick={() => {
+                                setPrefsDraft((p) => {
+                                  const next = [...p.ai_providers_order];
+                                  if (idx >= next.length - 1) return p;
+                                  const tmp = next[idx + 1]!;
+                                  next[idx + 1] = next[idx]!;
+                                  next[idx] = tmp;
+                                  return { ...p, ai_providers_order: next };
+                                });
+                              }}
+                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1939,6 +2295,76 @@ export function SettingsModal({
                         />
                         <span>重新检测</span>
                       </button>
+                    </div>
+
+                    {/* Daily Fixed-Time Blind-Box Review Push Scheduler */}
+                    <div className="rounded-xl border border-white/[0.08] bg-[#131621]/75 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-[#f7f8fc]">
+                            每日固定时段 · 旧知盲盒复习推送
+                          </span>
+                          <p className="mt-0.5 text-[11px] text-[#98a2be]">
+                            复用 Companion Durable Object 定时唤醒，点通知直达盲盒抽检
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="time"
+                            value={dailyReviewPush.time}
+                            aria-label="每日盲盒提醒时间"
+                            disabled={dailyReviewPushSaving}
+                            onChange={(e) => {
+                              const next = { ...dailyReviewPush, time: e.target.value || '20:30' };
+                              setDailyReviewPush(next);
+                              saveDailyReviewPushPref(next);
+                              if (next.enabled && pushSubscribed) {
+                                void scheduleDailyReviewPush(next.time, notionProbe?.dueCount);
+                              }
+                            }}
+                            className="input-obsidian min-h-[44px] rounded-lg px-2.5 font-mono text-xs sm:min-h-0 sm:h-9"
+                          />
+                          <button
+                            type="button"
+                            disabled={dailyReviewPushSaving || !pushSubscribed}
+                            onClick={async () => {
+                              setDailyReviewPushSaving(true);
+                              try {
+                                const nextEnabled = !dailyReviewPush.enabled;
+                                const nextPref = { ...dailyReviewPush, enabled: nextEnabled };
+                                setDailyReviewPush(nextPref);
+                                saveDailyReviewPushPref(nextPref);
+                                if (nextEnabled) {
+                                  const ok = await scheduleDailyReviewPush(
+                                    nextPref.time,
+                                    notionProbe?.dueCount,
+                                  );
+                                  onNotify({
+                                    message: ok
+                                      ? `已排程每日 ${nextPref.time} 旧知盲盒提醒推送`
+                                      : '本地已记住偏好，将在下次联网时自动排程推送',
+                                    tone: ok ? 'success' : 'info',
+                                  });
+                                } else {
+                                  await cancelDailyReviewPush();
+                                  onNotify({
+                                    message: '已取消每日旧知盲盒定时提醒',
+                                    tone: 'info',
+                                  });
+                                }
+                              } finally {
+                                setDailyReviewPushSaving(false);
+                              }
+                            }}
+                            className={`min-h-[44px] touch-manipulation rounded-lg px-3 text-xs font-bold transition disabled:opacity-45 sm:min-h-0 sm:h-9 ${
+                              dailyReviewPush.enabled ? 'btn-mint' : 'btn-secondary'
+                            }`}
+                          >
+                            {dailyReviewPush.enabled ? '已开启' : '开启提醒'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-[#98a2be]">
@@ -2105,6 +2531,51 @@ export function SettingsModal({
                         )}
                         <span>下载 JSON 完整备份</span>
                       </button>
+
+                      <div className="border-t border-white/[0.06] pt-2.5">
+                        <input
+                          ref={restoreInputRef}
+                          type="file"
+                          accept="application/json,.json"
+                          className="hidden"
+                          onChange={(e) => void handleSelectBackupFile(e.target.files?.[0] ?? null)}
+                        />
+                        {!restorePreview ? (
+                          <button
+                            type="button"
+                            onClick={() => restoreInputRef.current?.click()}
+                            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] px-3 text-[11.5px] font-medium text-[#b9c1d6] transition-colors hover:border-[#2dd4a8]/45 hover:text-[#f7f8fc]"
+                          >
+                            <Upload className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                            <span>导入 JSON 快照并预览恢复</span>
+                          </button>
+                        ) : (
+                          <div className="space-y-2 rounded-lg border border-[#2dd4a8]/35 bg-[#2dd4a8]/[0.07] p-2.5">
+                            <p className="text-[11px] font-semibold text-[#d9f9ef]">
+                              已校验「{restorePreview.fileName}」· 共 {restorePreview.totalRows} 条记录
+                            </p>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={restoringJson}
+                                onClick={() => void handleConfirmRestoreBackup()}
+                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2dd4a8] px-2.5 text-[11.5px] font-bold text-[#0e1718] hover:brightness-105 disabled:opacity-60"
+                              >
+                                {restoringJson ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                                <span>确认幂等恢复</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={restoringJson}
+                                onClick={() => setRestorePreview(null)}
+                                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-white/15 px-2.5 text-[11.5px] text-[#b9c1d6] hover:text-white"
+                              >
+                                取消
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
@@ -2255,6 +2726,6 @@ export function SettingsModal({
           </div>
         </div>
       </form>
-    </div>
+    </ModalShell>
   );
 }

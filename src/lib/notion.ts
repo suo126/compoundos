@@ -40,7 +40,7 @@ function getNotionClient(): { client: Client; databaseId: string } | null {
   if (!env) return null;
 
   if (!cachedNotionClient || cachedNotionToken !== env.token) {
-    cachedNotionClient = new Client({ auth: env.token });
+    cachedNotionClient = new Client({ auth: env.token, timeoutMs: 10_000 });
     cachedNotionToken = env.token;
     dataSourceIdCache.clear();
   }

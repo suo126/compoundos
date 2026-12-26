@@ -284,10 +284,31 @@ function decryptAsUserAgent(body, uaPrivateKey, uaPublicRaw, authSecret) {
       tag: 'test',
       url: '/',
     });
+
+    // Multi-byte UTF-8 payload guard (1400 CJK chars = 4200 UTF-8 bytes > 3990, even though .length = 1400)
+    await assert.rejects(
+      () =>
+        sendWebPush(
+          {
+            VAPID_PUBLIC_KEY: publicKey,
+            VAPID_PRIVATE_KEY: privateKey,
+            VAPID_SUBJECT: 'mailto:suobai66@gmail.com',
+          },
+          {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/abc123',
+            keys: {
+              p256dh: base64UrlEncode(uaPublicRaw),
+              auth: base64UrlEncode(authSecret),
+            },
+          },
+          { title: '长中文测试', body: '中'.repeat(1400), tag: 'cjk', url: '/' },
+        ),
+      /3993-byte/,
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
-  console.log('PASS  sendWebPush headers + encrypted payload');
+  console.log('PASS  sendWebPush headers + encrypted payload + UTF-8 byte guard');
 }
 
 console.log('\nAll webpush tests passed.');

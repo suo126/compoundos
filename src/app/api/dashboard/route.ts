@@ -36,6 +36,7 @@ interface DayBucket {
   totalMinutes: number;
   xpEarned: number;
   logsCount: number;
+  thinkingLogsCount: number;
   pillarMinutesAll: Record<Pillar, number>;
   metrics: DailyPillarMetrics;
 }
@@ -45,6 +46,7 @@ function createEmptyDayBucket(): DayBucket {
     totalMinutes: 0,
     xpEarned: 0,
     logsCount: 0,
+    thinkingLogsCount: 0,
     pillarMinutesAll: {
       english: 0,
       coding: 0,
@@ -241,6 +243,8 @@ export async function GET(request: NextRequest) {
         if (CORE_PILLAR_SET.has(log.pillar)) {
           const cp = log.pillar as DailyCorePillar;
           bucket.metrics.logsCountByPillar[cp] += 1;
+        } else if (log.pillar === 'thinking') {
+          bucket.thinkingLogsCount += 1;
         }
       }
 
@@ -288,6 +292,7 @@ export async function GET(request: NextRequest) {
 
     const weeklyDistribution: WeeklyPillarDay[] = dates7.map((date) => {
       const bucket = buckets.get(date) ?? createEmptyDayBucket();
+      const dayEval = evaluateDailyPillars(settings.daily_targets, bucket.metrics);
       const pm = bucket.pillarMinutesAll;
       weeklyTotals.english += pm.english;
       weeklyTotals.coding += pm.coding;
@@ -303,6 +308,16 @@ export async function GET(request: NextRequest) {
         thinking: pm.thinking,
         fitness: pm.fitness,
         total_minutes: bucket.totalMinutes,
+        logs_by_pillar: {
+          english: bucket.metrics.logsCountByPillar.english,
+          coding: bucket.metrics.logsCountByPillar.coding,
+          reading: bucket.metrics.logsCountByPillar.reading,
+          thinking: bucket.thinkingLogsCount,
+          fitness: bucket.metrics.logsCountByPillar.fitness,
+        },
+        completed_pillars: DAILY_CORE_PILLARS.filter(
+          (cp) => dayEval.pillars[cp].completed,
+        ),
       };
     });
 

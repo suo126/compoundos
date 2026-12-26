@@ -1,20 +1,35 @@
-import { google, type sheets_v4 } from 'googleapis';
 import type { CheckoutPayload, SyncChannelResult } from '@/types/compound';
 
 // ============================================================================
-// 1. Google Service Account 零过期鉴权
+// 1. 零依赖 Google Service Account Web Crypto RS256 鉴权（Edge / Workers 原生）
+//    彻底替代 241 MB googleapis SDK，消除 Cloudflare Workers 体积与冷启动风险
 // ============================================================================
 
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/documents',
   'https://www.googleapis.com/auth/drive',
-];
+].join(' ');
+
+const GOOGLE_TOKEN_URI = 'https://oauth2.googleapis.com/token';
+const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
+const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3/files';
+const DOCS_API_BASE = 'https://docs.googleapis.com/v1/documents';
 
 const DAILY_LOGS_SHEET = 'Daily_Logs';
 const KNOWLEDGE_INDEX_SHEET = 'Knowledge_Index';
+const GOOGLE_FETCH_TIMEOUT_MS = 12_000;
 
 const initializedSpreadsheets = new Set<string>();
+const textEncoder = new TextEncoder();
+
+interface CachedAccessToken {
+  cacheKey: string;
+  accessToken: string;
+  expiresAtMs: number;
+}
+
+let cachedToken: CachedAccessToken | null = null;
 
 function normalizePrivateKey(rawKey: string): string {
   let key = rawKey.trim();
@@ -51,34 +66,197 @@ export function isGoogleDocsConfigured(): boolean {
   return isGoogleAuthConfigured() && Boolean(process.env.GOOGLE_DOCS_FOLDER_ID?.trim());
 }
 
-function createGoogleJwtClient() {
+function base64UrlEncodeBytes(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlEncodeString(input: string): string {
+  return base64UrlEncodeBytes(textEncoder.encode(input));
+}
+
+function pemToPkcs8Bytes(pem: string): ArrayBuffer {
+  const clean = pem
+    .replace(/-----BEGIN [A-Z ]+-----/g, '')
+    .replace(/-----END [A-Z ]+-----/g, '')
+    .replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+/**
+ * 使用标准 Web Crypto API 签发 Google OAuth2 Service Account RS256 JWT（零外部依赖）。
+ */
+export async function mintGoogleServiceAccountJwt(
+  clientEmail: string,
+  privateKeyPem: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<string> {
+  const headerB64 = base64UrlEncodeString(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claimsB64 = base64UrlEncodeString(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: GOOGLE_SCOPES,
+      aud: GOOGLE_TOKEN_URI,
+      iat: nowSeconds,
+      exp: nowSeconds + 3600,
+    }),
+  );
+  const signingInput = `${headerB64}.${claimsB64}`;
+
+  const cryptoKey = await crypto.subtle.importKey(
+    'pkcs8',
+    pemToPkcs8Bytes(privateKeyPem),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5',
+    cryptoKey,
+    textEncoder.encode(signingInput),
+  );
+
+  return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(signature))}`;
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  maxRetries = 1,
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+      });
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Google API 网络请求失败');
+}
+
+async function getGoogleAccessToken(): Promise<string | null> {
   const env = getGoogleAuthEnv();
   if (!env) return null;
 
-  return new google.auth.JWT({
-    email: env.clientEmail,
-    key: env.privateKey,
-    scopes: GOOGLE_SCOPES,
+  const cacheKey = `${env.clientEmail}::${env.privateKey.slice(0, 48)}`;
+  if (cachedToken && cachedToken.cacheKey === cacheKey && cachedToken.expiresAtMs > Date.now() + 60_000) {
+    return cachedToken.accessToken;
+  }
+
+  const assertion = await mintGoogleServiceAccountJwt(env.clientEmail, env.privateKey);
+  const res = await fetchWithRetry(GOOGLE_TOKEN_URI, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }).toString(),
   });
+
+  const data = (await res.json().catch(() => null)) as {
+    access_token?: string;
+    expires_in?: number;
+    error_description?: string;
+    error?: string;
+  } | null;
+
+  if (!res.ok || !data?.access_token) {
+    throw new Error(
+      `Google OAuth2 换取令牌失败 (${res.status}): ${data?.error_description ?? data?.error ?? '未知错误'}`,
+    );
+  }
+
+  const expiresInSec = Math.max(120, Number(data.expires_in) || 3600);
+  cachedToken = {
+    cacheKey,
+    accessToken: data.access_token,
+    expiresAtMs: Date.now() + (expiresInSec - 120) * 1000,
+  };
+  return data.access_token;
+}
+
+async function googleApiJson<T>(
+  url: string,
+  accessToken: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const res = await fetchWithRetry(url, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
+  });
+
+  const body = (await res.json().catch(() => null)) as
+    | (T & { error?: { message?: string } })
+    | null;
+
+  if (!res.ok) {
+    const errMsg = body?.error?.message ?? `HTTP ${res.status}`;
+    throw new Error(`Google API 请求失败 (${res.status}): ${errMsg}`);
+  }
+
+  return (body ?? ({} as T)) as T;
+}
+
+/** 仅在测试时清理令牌与工作表缓存 */
+export function resetGoogleClientCachesForTests(): void {
+  cachedToken = null;
+  initializedSpreadsheets.clear();
 }
 
 // ============================================================================
-// 2. Google Sheets：双表追加（Daily_Logs 流水 + Knowledge_Index 镜像索引）
+// 2. Google Sheets：双表追加（RAW 写入防止公式注入 =+-@）
 // ============================================================================
 
+export function sanitizeSheetCell(value: string | number): string | number {
+  if (typeof value === 'number') return value;
+  const trimmed = value.replace(/\r\n/g, '\n');
+  if (/^[=+\-@\t\r]/.test(trimmed)) {
+    return `'${trimmed}`;
+  }
+  return trimmed;
+}
+
 async function ensureSheetTabsExist(
-  sheets: sheets_v4.Sheets,
+  accessToken: string,
   spreadsheetId: string,
 ): Promise<void> {
   if (initializedSpreadsheets.has(spreadsheetId)) return;
 
-  const meta = await sheets.spreadsheets.get({
-    spreadsheetId,
-    fields: 'sheets.properties.title',
-  });
+  const meta = await googleApiJson<{
+    sheets?: Array<{ properties?: { title?: string } }>;
+  }>(
+    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
+    accessToken,
+  );
 
   const existingTitles = new Set(
-    (meta.data.sheets ?? [])
+    (meta.sheets ?? [])
       .map((s) => s.properties?.title)
       .filter((t): t is string => Boolean(t)),
   );
@@ -88,63 +266,71 @@ async function ensureSheetTabsExist(
   if (!existingTitles.has(KNOWLEDGE_INDEX_SHEET)) missingTabs.push(KNOWLEDGE_INDEX_SHEET);
 
   if (missingTabs.length > 0) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId,
-      requestBody: {
-        requests: missingTabs.map((title) => ({
-          addSheet: { properties: { title } },
-        })),
+    await googleApiJson(
+      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requests: missingTabs.map((title) => ({
+            addSheet: { properties: { title } },
+          })),
+        }),
       },
-    });
+    );
 
     const headerWrites: Promise<unknown>[] = [];
     if (missingTabs.includes(DAILY_LOGS_SHEET)) {
       headerWrites.push(
-        sheets.spreadsheets.values.update({
-          spreadsheetId,
-          range: `${DAILY_LOGS_SHEET}!A1:I1`,
-          valueInputOption: 'USER_ENTERED',
-          requestBody: {
-            values: [
-              [
-                'Date',
-                'Timestamp',
-                'Pillar',
-                'SourceType',
-                'Title',
-                'LootSummary',
-                'XP',
-                'DurationMinutes',
-                'Tags',
+        googleApiJson(
+          `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${DAILY_LOGS_SHEET}!A1:I1`)}?valueInputOption=RAW`,
+          accessToken,
+          {
+            method: 'PUT',
+            body: JSON.stringify({
+              values: [
+                [
+                  'Date',
+                  'Timestamp',
+                  'Pillar',
+                  'SourceType',
+                  'Title',
+                  'LootSummary',
+                  'XP',
+                  'DurationMinutes',
+                  'Tags',
+                ],
               ],
-            ],
+            }),
           },
-        }),
+        ),
       );
     }
 
     if (missingTabs.includes(KNOWLEDGE_INDEX_SHEET)) {
       headerWrites.push(
-        sheets.spreadsheets.values.update({
-          spreadsheetId,
-          range: `${KNOWLEDGE_INDEX_SHEET}!A1:I1`,
-          valueInputOption: 'USER_ENTERED',
-          requestBody: {
-            values: [
-              [
-                'Date',
-                'Pillar',
-                'Title',
-                'Takeaways',
-                'ActionScenario',
-                'ReviewQuestion',
-                'Tags',
-                'SourceType',
-                'LootSummary',
+        googleApiJson(
+          `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${KNOWLEDGE_INDEX_SHEET}!A1:I1`)}?valueInputOption=RAW`,
+          accessToken,
+          {
+            method: 'PUT',
+            body: JSON.stringify({
+              values: [
+                [
+                  'Date',
+                  'Pillar',
+                  'Title',
+                  'Takeaways',
+                  'ActionScenario',
+                  'ReviewQuestion',
+                  'Tags',
+                  'SourceType',
+                  'LootSummary',
+                ],
               ],
-            ],
+            }),
           },
-        }),
+        ),
       );
     }
 
@@ -162,25 +348,29 @@ export interface GoogleSheetsAppendMeta {
 }
 
 /**
- * 同时向 Google Sheets 的 Daily_Logs 与 Knowledge_Index 追加一行记录。
+ * 同时向 Google Sheets 的 Daily_Logs 与 Knowledge_Index 追加一行记录（RAW 模式防公式注入）。
  */
 export async function appendToGoogleSheets(
   payload: CheckoutPayload,
   meta: GoogleSheetsAppendMeta,
 ): Promise<SyncChannelResult> {
   const spreadsheetId = process.env.GOOGLE_SHEET_ID?.trim();
-  const auth = createGoogleJwtClient();
-  if (!auth || !spreadsheetId) {
+  if (!isGoogleAuthConfigured() || !spreadsheetId) {
     return {
       status: 'skipped',
-      error: 'Google Sheets 环境变量未配置（GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY / GOOGLE_SHEET_ID）',
+      error:
+        'Google Sheets 环境变量未配置（GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY / GOOGLE_SHEET_ID）',
       ref: null,
     };
   }
 
   try {
-    const sheets = google.sheets({ version: 'v4', auth });
-    await ensureSheetTabsExist(sheets, spreadsheetId);
+    const accessToken = await getGoogleAccessToken();
+    if (!accessToken) {
+      return { status: 'skipped', error: 'Google 鉴权未配置', ref: null };
+    }
+
+    await ensureSheetTabsExist(accessToken, spreadsheetId);
 
     const tagsJoined = payload.tags.join(', ');
     const takeawaysJoined = payload.takeaways.join(' | ');
@@ -195,7 +385,7 @@ export async function appendToGoogleSheets(
       meta.xpEarned,
       meta.durationMinutes ?? 0,
       tagsJoined,
-    ];
+    ].map(sanitizeSheetCell);
 
     const knowledgeIndexRow = [
       meta.logDate,
@@ -207,27 +397,29 @@ export async function appendToGoogleSheets(
       tagsJoined,
       payload.source_type,
       payload.loot_summary,
-    ];
+    ].map(sanitizeSheetCell);
 
     const [dailyRes, indexRes] = await Promise.all([
-      sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `${DAILY_LOGS_SHEET}!A:I`,
-        valueInputOption: 'USER_ENTERED',
-        insertDataOption: 'INSERT_ROWS',
-        requestBody: { values: [dailyLogRow] },
-      }),
-      sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `${KNOWLEDGE_INDEX_SHEET}!A:I`,
-        valueInputOption: 'USER_ENTERED',
-        insertDataOption: 'INSERT_ROWS',
-        requestBody: { values: [knowledgeIndexRow] },
-      }),
+      googleApiJson<{ updates?: { updatedRange?: string } }>(
+        `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${DAILY_LOGS_SHEET}!A:I`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ values: [dailyLogRow] }),
+        },
+      ),
+      googleApiJson<{ updates?: { updatedRange?: string } }>(
+        `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${KNOWLEDGE_INDEX_SHEET}!A:I`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ values: [knowledgeIndexRow] }),
+        },
+      ),
     ]);
 
-    const dailyRange = dailyRes.data.updates?.updatedRange ?? DAILY_LOGS_SHEET;
-    const indexRange = indexRes.data.updates?.updatedRange ?? KNOWLEDGE_INDEX_SHEET;
+    const dailyRange = dailyRes.updates?.updatedRange ?? DAILY_LOGS_SHEET;
+    const indexRange = indexRes.updates?.updatedRange ?? KNOWLEDGE_INDEX_SHEET;
 
     return {
       status: 'ok',
@@ -266,56 +458,70 @@ export async function appendToMonthlyGoogleDoc(
   meta: GoogleDocsAppendMeta,
 ): Promise<SyncChannelResult> {
   const folderId = process.env.GOOGLE_DOCS_FOLDER_ID?.trim();
-  const auth = createGoogleJwtClient();
-  if (!auth || !folderId) {
+  if (!isGoogleAuthConfigured() || !folderId) {
     return {
       status: 'skipped',
-      error: 'Google Docs 环境变量未配置（GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY / GOOGLE_DOCS_FOLDER_ID）',
+      error:
+        'Google Docs 环境变量未配置（GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY / GOOGLE_DOCS_FOLDER_ID）',
       ref: null,
     };
   }
 
   try {
-    const drive = google.drive({ version: 'v3', auth });
-    const docs = google.docs({ version: 'v1', auth });
+    const accessToken = await getGoogleAccessToken();
+    if (!accessToken) {
+      return { status: 'skipped', error: 'Google 鉴权未配置', ref: null };
+    }
 
     const yearMonth = meta.logDate.slice(0, 7);
     const docTitle = `CompoundOS_冷存档_${yearMonth}`;
 
-    // 1) 在指定目录查找当月冷存档文档
-    const listRes = await drive.files.list({
-      q: `name = '${escapeDriveQueryString(docTitle)}' and '${escapeDriveQueryString(folderId)}' in parents and mimeType = 'application/vnd.google-apps.document' and trashed = false`,
+    const q = `name = '${escapeDriveQueryString(docTitle)}' and '${escapeDriveQueryString(folderId)}' in parents and mimeType = 'application/vnd.google-apps.document' and trashed = false`;
+    const listParams = new URLSearchParams({
+      q,
       fields: 'files(id, name, webViewLink)',
-      pageSize: 1,
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
+      pageSize: '1',
+      supportsAllDrives: 'true',
+      includeItemsFromAllDrives: 'true',
     });
 
-    let docId = listRes.data.files?.[0]?.id ?? null;
-    let docUrl = listRes.data.files?.[0]?.webViewLink ?? null;
+    const listRes = await googleApiJson<{
+      files?: Array<{ id?: string; name?: string; webViewLink?: string }>;
+    }>(`${DRIVE_API_BASE}?${listParams.toString()}`, accessToken);
 
-    // 2) 若当月文档尚不存在，则在目标目录下自动创建
+    let docId = listRes.files?.[0]?.id ?? null;
+    let docUrl = listRes.files?.[0]?.webViewLink ?? null;
+
     if (!docId) {
-      const createRes = await drive.files.create({
-        requestBody: {
-          name: docTitle,
-          mimeType: 'application/vnd.google-apps.document',
-          parents: [folderId],
-        },
+      const createParams = new URLSearchParams({
         fields: 'id, webViewLink',
-        supportsAllDrives: true,
+        supportsAllDrives: 'true',
       });
-      docId = createRes.data.id ?? null;
-      docUrl = createRes.data.webViewLink ?? null;
+      const createRes = await googleApiJson<{ id?: string; webViewLink?: string }>(
+        `${DRIVE_API_BASE}?${createParams.toString()}`,
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: docTitle,
+            mimeType: 'application/vnd.google-apps.document',
+            parents: [folderId],
+          }),
+        },
+      );
+      docId = createRes.id ?? null;
+      docUrl = createRes.webViewLink ?? null;
     }
 
     if (!docId) {
       throw new Error('无法创建或获取当月 Google Doc 文档 ID');
     }
 
-    // 3) 获取文档当前末尾索引，追加 Heading 2 标题 + 正文
-    const docRes = await docs.documents.get({ documentId: docId });
-    const bodyContent = docRes.data.body?.content ?? [];
+    const docRes = await googleApiJson<{
+      body?: { content?: Array<{ endIndex?: number }> };
+    }>(`${DOCS_API_BASE}/${encodeURIComponent(docId)}`, accessToken);
+
+    const bodyContent = docRes.body?.content ?? [];
     const lastElement = bodyContent[bodyContent.length - 1];
     const insertIndex = Math.max(1, (lastElement?.endIndex ?? 2) - 1);
 
@@ -343,43 +549,47 @@ export async function appendToMonthlyGoogleDoc(
     const bodyStart = headingEnd;
     const bodyEnd = insertIndex + fullInsertText.length;
 
-    await docs.documents.batchUpdate({
-      documentId: docId,
-      requestBody: {
-        requests: [
-          {
-            insertText: {
-              location: { index: insertIndex },
-              text: fullInsertText,
+    await googleApiJson(
+      `${DOCS_API_BASE}/${encodeURIComponent(docId)}:batchUpdate`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requests: [
+            {
+              insertText: {
+                location: { index: insertIndex },
+                text: fullInsertText,
+              },
             },
-          },
-          {
-            updateParagraphStyle: {
-              range: {
-                startIndex: headingStart,
-                endIndex: headingEnd,
+            {
+              updateParagraphStyle: {
+                range: {
+                  startIndex: headingStart,
+                  endIndex: headingEnd,
+                },
+                paragraphStyle: {
+                  namedStyleType: 'HEADING_2',
+                },
+                fields: 'namedStyleType',
               },
-              paragraphStyle: {
-                namedStyleType: 'HEADING_2',
-              },
-              fields: 'namedStyleType',
             },
-          },
-          {
-            updateParagraphStyle: {
-              range: {
-                startIndex: bodyStart,
-                endIndex: bodyEnd,
+            {
+              updateParagraphStyle: {
+                range: {
+                  startIndex: bodyStart,
+                  endIndex: bodyEnd,
+                },
+                paragraphStyle: {
+                  namedStyleType: 'NORMAL_TEXT',
+                },
+                fields: 'namedStyleType',
               },
-              paragraphStyle: {
-                namedStyleType: 'NORMAL_TEXT',
-              },
-              fields: 'namedStyleType',
             },
-          },
-        ],
+          ],
+        }),
       },
-    });
+    );
 
     const finalUrl = docUrl || `https://docs.google.com/document/d/${docId}/edit`;
     return {

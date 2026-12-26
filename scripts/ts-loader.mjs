@@ -25,6 +25,12 @@ function tryResolveTsFile(basePath) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === 'next/server') {
+    const serverJs = path.join(ROOT_DIR, 'node_modules', 'next', 'server.js');
+    if (fs.existsSync(serverJs)) {
+      return { url: pathToFileURL(serverJs).href, shortCircuit: true };
+    }
+  }
   if (specifier.startsWith('@/')) {
     const resolved = tryResolveTsFile(path.join(SRC_DIR, specifier.slice(2)));
     if (resolved) {

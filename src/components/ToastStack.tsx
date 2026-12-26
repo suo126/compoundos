@@ -22,7 +22,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 sm:items-end sm:px-6"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 sm:top-auto sm:bottom-[calc(1.5rem+var(--desktop-capsule-offset,0px))] sm:items-end sm:px-6"
     >
       {toasts.map((toast) => {
         const tone = toast.tone ?? 'success';

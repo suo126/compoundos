@@ -108,6 +108,10 @@ export function saveLocalWorkbenchPreferences(
       ...current.focus_defaults,
       ...(patch.focus_defaults ?? {}),
     },
+    atomic_cues: {
+      ...current.atomic_cues,
+      ...(patch.atomic_cues ?? {}),
+    },
   };
   const next = sanitizeWorkbenchPreferences(mergedInput, current);
 

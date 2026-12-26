@@ -32,6 +32,8 @@ import {
   type SmartCheckoutParseMode,
 } from '@/lib/parser';
 import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
+import { ModalShell } from './ModalShell';
+import { InAppAiInterrogator } from './InAppAiInterrogator';
 import {
   buildInterrogationPrompt,
   buildPrompt,
@@ -343,6 +345,7 @@ export function CheckoutModal({
   const [promptPillar, setPromptPillar] = useState<InterrogationPillar>(
     initialPillar === 'fitness' ? 'reading' : initialPillar,
   );
+  const [promptSubMode, setPromptSubMode] = useState<'external' | 'byok'>('external');
   const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
     useState(false);
   const [launchedGemini, setLaunchedGemini] = useState(false);
@@ -420,6 +423,15 @@ export function CheckoutModal({
     });
   }, [submitting]);
 
+  const parseDebounceRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (parseDebounceRef.current !== null) {
+        window.clearTimeout(parseDebounceRef.current);
+      }
+    };
+  }, []);
+
   if (!open) return null;
 
   const sceneChips = QUICK_SCENE_CHIPS[quickPillar];
@@ -435,17 +447,7 @@ export function CheckoutModal({
     quickSummaryRef.current?.focus();
   }
 
-  function handleRawInputChange(value: string) {
-    setRawInput(value);
-    setSubmitError(null);
-    if (!value.trim()) {
-      setDraftPayload(null);
-      setParseMode(null);
-      setParseHint(null);
-      setDraftTagsText('');
-      return;
-    }
-
+  function runSmartParseImmediate(value: string) {
     const parsed = parseSmartInput(value, quickPillar);
     if (parsed.ok) {
       setDraftPayload(parsed.data);
@@ -463,6 +465,32 @@ export function CheckoutModal({
     }
   }
 
+  function handleRawInputChange(value: string) {
+    setRawInput(value);
+    setSubmitError(null);
+    if (parseDebounceRef.current !== null) {
+      window.clearTimeout(parseDebounceRef.current);
+      parseDebounceRef.current = null;
+    }
+    if (!value.trim()) {
+      setDraftPayload(null);
+      setParseMode(null);
+      setParseHint(null);
+      setDraftTagsText('');
+      return;
+    }
+
+    // Large paste (>120 chars) parses immediately once; interactive typing debounces 160ms
+    if (value.length > 120) {
+      runSmartParseImmediate(value);
+    } else {
+      parseDebounceRef.current = window.setTimeout(() => {
+        parseDebounceRef.current = null;
+        runSmartParseImmediate(value);
+      }, 160);
+    }
+  }
+
   async function handleCopyInterrogationPrompt() {
     const ok = await copyTextToClipboard(generatedInterrogationPrompt);
     if (ok) {
@@ -476,38 +504,37 @@ export function CheckoutModal({
   }
 
   async function handleCopyAndOpenGemini() {
-    // Open Gemini synchronously inside the click gesture so iOS Safari does not block it
+    // Copy FIRST while the current document still has focus so navigator.clipboard.writeText succeeds
+    const ok = await copyTextToClipboard(generatedInterrogationPrompt);
+    if (!ok) {
+      setGeminiPopupBlocked(true);
+      onNotify({
+        message: '复制失败，请手动复制下方提示词后再点击直达链接打开 Gemini',
+        tone: 'error',
+      });
+      return;
+    }
+
     const popup =
       typeof window !== 'undefined'
         ? window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer')
         : null;
     setGeminiPopupBlocked(!popup);
 
-    const ok = await copyTextToClipboard(generatedInterrogationPrompt);
-    if (ok && popup) {
+    if (popup) {
       setLaunchedGemini(true);
       onNotify({
         message: `已复制「${PILLAR_META[promptPillar].shortLabel}」提示词并直开 Gemini，聊完直接粘贴回来即可智能入库`,
         tone: 'success',
       });
       window.setTimeout(() => setLaunchedGemini(false), 2000);
-    } else if (ok && !popup) {
+    } else {
       setCopiedInterrogationPrompt(true);
       onNotify({
         message: '已复制提示词，浏览器拦截了自动弹窗，请点下方直达链接打开 Gemini',
         tone: 'info',
       });
       window.setTimeout(() => setCopiedInterrogationPrompt(false), 2000);
-    } else if (popup) {
-      onNotify({
-        message: '已打开 Gemini，请顺手复制下方提示词粘贴使用',
-        tone: 'info',
-      });
-    } else {
-      onNotify({
-        message: '请先复制提示词，再点击下方直达链接打开 Gemini',
-        tone: 'info',
-      });
     }
   }
 
@@ -758,16 +785,13 @@ export function CheckoutModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="结账与快记弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting}
+      ariaLabel="结账与快记弹窗"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -782,7 +806,8 @@ export function CheckoutModal({
                 结账 / 3 秒快记
               </h2>
               <p className="truncate text-[11px] text-[#98a2be]">
-                直记即入库，自动同步 Notion · Sheets · Docs · n8n
+                <span className="sm:hidden">直记即入库，自动多端同步</span>
+                <span className="hidden sm:inline">直记即入库，自动同步 Notion · Sheets · Docs · n8n</span>
               </p>
             </div>
           </div>
@@ -896,7 +921,8 @@ export function CheckoutModal({
                   }`}
                 >
                   <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-[#4da6ff] sm:inline" />
-                  <span className="truncate">智能粘贴 / Gemini</span>
+                  <span className="truncate sm:hidden">智能粘贴</span>
+                  <span className="hidden truncate sm:inline">智能粘贴 / Gemini</span>
                 </button>
 
                 <button
@@ -915,7 +941,8 @@ export function CheckoutModal({
                   }`}
                 >
                   <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:inline" />
-                  <span className="truncate">去 Gemini 深度拷问</span>
+                  <span className="truncate sm:hidden">Gemini 拷问</span>
+                  <span className="hidden truncate sm:inline">去 Gemini 深度拷问</span>
                 </button>
               </div>
 
@@ -1016,7 +1043,7 @@ export function CheckoutModal({
                       <textarea
                         ref={quickSummaryRef}
                         id="quick-loot-summary"
-                        rows={2}
+                        rows={3}
                         required
                         maxLength={500}
                         value={quickSummary}
@@ -1573,99 +1600,141 @@ export function CheckoutModal({
                       })}
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-[#98a2be]">
-                      {PILLAR_META[promptPillar].description} ·
-                      聊完直接复制普通回复，或发送「结账」复制 JSON，回到「智能粘贴 / Gemini」页即可一键入库。
+                      {PILLAR_META[promptPillar].description}
                     </p>
                   </div>
 
-                  {/* Prompt Preview Well */}
-                  <div className="tactile-well max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl p-3.5 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
-                    {generatedInterrogationPrompt}
-                  </div>
-
-                  {/* Primary 1-Click Copy + Launch Gemini Keycap */}
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyAndOpenGemini()}
-                    className={`flex h-11 w-full items-center justify-center gap-2 px-4 text-xs font-bold ${
-                      launchedGemini ? 'btn-mint' : 'btn-primary'
-                    }`}
-                  >
-                    {launchedGemini ? (
-                      <Check className="h-4 w-4 stroke-[2.5]" />
-                    ) : (
-                      <Sparkles className="h-4 w-4" />
-                    )}
-                    <span>
-                      {launchedGemini
-                        ? `已复制「${PILLAR_META[promptPillar].shortLabel}」提示词并打开 Gemini`
-                        : '复制提示词并直开 Gemini'}
-                    </span>
-                    {!launchedGemini && <ExternalLink className="h-3.5 w-3.5" />}
-                  </button>
-
-                  {geminiPopupBlocked && (
-                    <a
-                      href={GEMINI_APP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setGeminiPopupBlocked(false)}
-                      className="btn-mint flex h-11 w-full items-center justify-center gap-2 px-4 text-xs font-bold"
-                    >
-                      <span>浏览器拦截了自动弹窗，点此直接前往 Gemini</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-
-                  {/* Secondary Prompt Copy Actions */}
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  {/* Mode Toggle: Free External Gemini vs Zero-Clipboard In-App BYOK */}
+                  <div className="tactile-well grid grid-cols-2 gap-1 rounded-xl p-1">
                     <button
                       type="button"
-                      onClick={() => void handleCopyInterrogationPrompt()}
-                      className={`inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs font-bold ${
-                        copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
+                      onClick={() => setPromptSubMode('external')}
+                      className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
+                        promptSubMode === 'external'
+                          ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc]'
+                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
                       }`}
                     >
-                      {copiedInterrogationPrompt ? (
-                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
-                      )}
-                      <span>
-                        {copiedInterrogationPrompt
-                          ? '已复制拷问提示词'
-                          : `仅复制「${PILLAR_META[promptPillar].shortLabel}」提示词`}
-                      </span>
+                      免费外跳 Gemini
                     </button>
-
                     <button
                       type="button"
-                      onClick={() => void handleCopyCheckoutCommand()}
-                      className="btn-secondary inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs"
+                      onClick={() => setPromptSubMode('byok')}
+                      className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
+                        promptSubMode === 'byok'
+                          ? 'border border-[#4da6ff]/40 bg-[#4da6ff]/15 text-[#f7f8fc]'
+                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                      }`}
                     >
-                      {copiedCheckoutPrompt ? (
-                        <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-[#4da6ff]" />
-                      )}
-                      <span>复制独立结账指令</span>
+                      站内 BYOK 零剪贴板
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setTab('gemini_json')}
-                    className="btn-sky flex h-11 w-full items-center justify-center gap-1.5 text-xs font-bold"
-                  >
-                    <span>已拿到 Gemini 回复，去智能粘贴入库</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                  {promptSubMode === 'byok' ? (
+                    <InAppAiInterrogator
+                      pillar={promptPillar}
+                      systemPrompt={generatedInterrogationPrompt}
+                      onNotify={onNotify}
+                      onCheckoutReady={(payload, rawReply) => {
+                        setRawInput(rawReply);
+                        setDraftPayload(payload);
+                        setParseMode('json');
+                        setParseHint(null);
+                        setDraftTagsText(payload.tags.join(' '));
+                        setTab('gemini_json');
+                      }}
+                    />
+                  ) : (
+                    <>
+                      {/* Prompt Preview Well */}
+                      <div className="tactile-well max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl p-3.5 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+                        {generatedInterrogationPrompt}
+                      </div>
+
+                      {/* Primary 1-Click Copy + Launch Gemini Keycap */}
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyAndOpenGemini()}
+                        className={`flex h-11 w-full items-center justify-center gap-2 px-4 text-xs font-bold ${
+                          launchedGemini ? 'btn-mint' : 'btn-primary'
+                        }`}
+                      >
+                        {launchedGemini ? (
+                          <Check className="h-4 w-4 stroke-[2.5]" />
+                        ) : (
+                          <Sparkles className="h-4 w-4" />
+                        )}
+                        <span>
+                          {launchedGemini
+                            ? `已复制「${PILLAR_META[promptPillar].shortLabel}」提示词并打开 Gemini`
+                            : '复制提示词并直开 Gemini'}
+                        </span>
+                        {!launchedGemini && <ExternalLink className="h-3.5 w-3.5" />}
+                      </button>
+
+                      {geminiPopupBlocked && (
+                        <a
+                          href={GEMINI_APP_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setGeminiPopupBlocked(false)}
+                          className="btn-mint flex h-11 w-full items-center justify-center gap-2 px-4 text-xs font-bold"
+                        >
+                          <span>浏览器拦截了自动弹窗，点此直接前往 Gemini</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+
+                      {/* Secondary Prompt Copy Actions */}
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyInterrogationPrompt()}
+                          className={`inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs font-bold ${
+                            copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
+                          }`}
+                        >
+                          {copiedInterrogationPrompt ? (
+                            <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
+                          )}
+                          <span>
+                            {copiedInterrogationPrompt
+                              ? '已复制拷问提示词'
+                              : `仅复制「${PILLAR_META[promptPillar].shortLabel}」提示词`}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyCheckoutCommand()}
+                          className="btn-secondary inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs"
+                        >
+                          {copiedCheckoutPrompt ? (
+                            <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-[#4da6ff]" />
+                          )}
+                          <span>复制独立结账指令</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setTab('gemini_json')}
+                        className="btn-sky flex h-11 w-full items-center justify-center gap-1.5 text-xs font-bold"
+                      >
+                        <span>已拿到 Gemini 回复，去智能粘贴入库</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

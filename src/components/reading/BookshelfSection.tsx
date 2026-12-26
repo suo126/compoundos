@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import {
   BookMarked,
+  BookOpenCheck,
   BookPlus,
   Check,
   ChevronDown,
@@ -19,14 +20,20 @@ import {
   Zap,
 } from 'lucide-react';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
+import {
+  matchChapterByProgress,
+  parseReadingProgressQuery,
+} from '@/lib/book-toc';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import type {
   ApiErrorResponse,
   BookItem,
   BookStatus,
+  BookTocChapter,
   CheckoutResponse,
   SyncStatus,
 } from '@/types/compound';
+import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import {
   BOOK_FINISHED_BONUS_XP,
@@ -48,13 +55,16 @@ type ShelfFilter = 'reading' | 'wishlist' | 'finished' | 'all';
 interface BookshelfSectionProps {
   books: BookItem[];
   bookChapters: Record<string, BookChapterSnapshot>;
+  bookTocMap?: Record<string, BookTocChapter[]>;
   loading: boolean;
   onAddBook: () => void;
   onEditBook: (book: BookItem) => void;
+  onOpenTocModal?: (book: BookItem) => void;
+  onTriggerOutputLaunch?: (ctx: ReadingOutputLaunchContext) => void;
   onBookUpdated: (res: PatchBookExtendedResponse) => void;
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -459,11 +469,14 @@ function BookProgressSlider({
 interface BookRowCardProps {
   book: BookItem;
   chapterInfo: BookChapterSnapshot | null;
+  tocChapters: BookTocChapter[];
   onEdit: (book: BookItem) => void;
+  onOpenToc?: (book: BookItem) => void;
+  onTriggerOutputLaunch?: (ctx: ReadingOutputLaunchContext) => void;
   onUpdated: (res: PatchBookExtendedResponse) => void;
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -473,7 +486,10 @@ interface BookRowCardProps {
 function BookRowCard({
   book,
   chapterInfo,
+  tocChapters,
   onEdit,
+  onOpenToc,
+  onTriggerOutputLaunch,
   onUpdated,
   onChapterLogged,
   onCopyChapterPrompt,
@@ -535,6 +551,16 @@ function BookRowCard({
     openChapterComposer(nextLabel);
   }
 
+  const matchedTocChapters =
+    tocChapters.length > 0
+      ? matchChapterByProgress(
+          tocChapters,
+          optionalPageInput.trim()
+            ? optionalPageInput.trim()
+            : chapterInput.trim() || chapterInfo?.chapter || String(book.current_page || ''),
+        )
+      : [];
+
   async function handleInstantNextChapter() {
     if (quickPushingChapter || submittingChapter) return;
     const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
@@ -595,9 +621,20 @@ function BookRowCard({
         API_CACHE_KEYS.readingOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
       setLastSyncStatus(data.sync_status);
       onChapterLogged(snapshot, data);
+      const nextMatched = matchChapterByProgress(tocChapters, nextLabel);
+      onTriggerOutputLaunch?.({
+        bookTitle: book.title,
+        matchedChapters: nextMatched,
+        chapterLabel:
+          nextMatched.length > 0
+            ? nextMatched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+            : nextLabel,
+      });
       onToast(`速推《${book.title}》${nextLabel}！`, data.xp_earned);
     } catch {
       onToast('网络异常，未能速推下一章');
@@ -651,6 +688,26 @@ function BookRowCard({
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
 
+      if (data.delta_pages > 0) {
+        const rangeStart = Math.max(1, book.current_page + 1);
+        const rangeEnd = data.book.current_page;
+        const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
+        const matched = matchChapterByProgress(tocChapters, {
+          startPage: rangeStart,
+          endPage: rangeEnd,
+          chapter: chapterInfo?.chapter,
+        });
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel:
+            matched.length > 0
+              ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+              : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
+          pageRangeLabel,
+        });
+      }
+
       if (data.just_finished) {
         onToast(
           `恭喜完读《${data.book.title}》！解锁完读成就并归入已读书架`,
@@ -700,17 +757,40 @@ function BookRowCard({
         ? Math.min(600, parsedMins)
         : undefined;
 
-    const parsedOptPage = optionalPageInput.trim()
-      ? Math.round(Number(optionalPageInput.trim()))
-      : undefined;
+    const pageQuery = parseReadingProgressQuery(
+      optionalPageInput.trim() || chapterInput.trim(),
+    );
+    const parsedEndPage = pageQuery.endPage ?? pageQuery.startPage;
     const validOptPage =
-      typeof parsedOptPage === 'number' &&
-      Number.isFinite(parsedOptPage) &&
-      parsedOptPage >= 0
-        ? Math.min(safeTotal, parsedOptPage)
+      typeof parsedEndPage === 'number' &&
+      Number.isFinite(parsedEndPage) &&
+      parsedEndPage >= 0
+        ? Math.min(safeTotal, parsedEndPage)
+        : undefined;
+    const parsedPageRangeLabel =
+      pageQuery.startPage !== null
+        ? pageQuery.endPage !== null && pageQuery.endPage !== pageQuery.startPage
+          ? `p.${pageQuery.startPage}–${pageQuery.endPage}`
+          : `p.${pageQuery.startPage}`
         : undefined;
 
-    const resolvedChapter = cleanChapter || chapterInfo?.chapter || '阅读进度';
+    const matched = matchChapterByProgress(
+      tocChapters,
+      pageQuery.startPage !== null
+        ? {
+            startPage: pageQuery.startPage,
+            endPage: pageQuery.endPage ?? pageQuery.startPage,
+            chapter: cleanChapter || chapterInfo?.chapter,
+          }
+        : cleanChapter || chapterInfo?.chapter || '',
+    );
+    const matchedChapterTitle =
+      matched.length > 0
+        ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+        : '';
+
+    const resolvedChapter =
+      matchedChapterTitle || cleanChapter || chapterInfo?.chapter || '阅读进度';
     const checkoutTitle = `《${book.title}》${resolvedChapter}`;
     const lootSummary = cleanTakeaway || `推进至 ${resolvedChapter}`;
     const tags = [
@@ -720,8 +800,8 @@ function BookRowCard({
       ...(book.category ? [book.category] : []),
     ];
     const extraNotes =
-      validOptPage !== undefined
-        ? `可选页码更新：第 ${validOptPage}/${safeTotal} 页`
+      parsedPageRangeLabel
+        ? `页码进度：${parsedPageRangeLabel}（共 ${safeTotal} 页）`
         : book.current_page > 0
           ? `参考页码：第 ${book.current_page}/${safeTotal} 页`
           : undefined;
@@ -752,6 +832,31 @@ function BookRowCard({
         | ApiErrorResponse
         | null;
 
+      if (res.status === 503 && data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED') {
+        const localSnapshot: BookChapterSnapshot = {
+          book_title: book.title,
+          chapter: resolvedChapter,
+          summary: lootSummary,
+          updated_at: new Date().toISOString(),
+          log_id: `local-${Date.now()}`,
+        };
+        saveLocalBookChapter(localSnapshot);
+        onChapterLogged(localSnapshot);
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel: resolvedChapter,
+          pageRangeLabel: parsedPageRangeLabel,
+          initialThoughts: cleanTakeaway,
+        });
+        setTakeawayInput('');
+        setOptionalMinutesInput('');
+        setOptionalPageInput('');
+        setComposerOpen(false);
+        onToast(`本地模式已记录《${book.title}》${resolvedChapter}并启动 2 分钟输出卡`);
+        return;
+      }
+
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error
@@ -768,6 +873,8 @@ function BookRowCard({
         API_CACHE_KEYS.readingOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
 
       // 若同时填了选填页码，静默更新 books.current_page（skip_activity_log 避免重复记账）
@@ -790,6 +897,8 @@ function BookRowCard({
             | PatchBookExtendedResponse
             | null;
           if (patchData?.ok) {
+            setDraftPage(patchData.book.current_page);
+            setTrackedSavedPage(patchData.book.current_page);
             onUpdated(patchData);
           }
         }
@@ -804,6 +913,13 @@ function BookRowCard({
       };
       saveLocalBookChapter(snapshot);
       setLastSyncStatus(data.sync_status);
+      onTriggerOutputLaunch?.({
+        bookTitle: book.title,
+        matchedChapters: matched,
+        chapterLabel: resolvedChapter,
+        pageRangeLabel: parsedPageRangeLabel,
+        initialThoughts: cleanTakeaway,
+      });
       setTakeawayInput('');
       setOptionalMinutesInput('');
       setOptionalPageInput('');
@@ -905,6 +1021,26 @@ function BookRowCard({
       setDraftPage(data.book.current_page);
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
+
+      if (data.delta_pages > 0) {
+        const rangeStart = Math.max(1, book.current_page + 1);
+        const rangeEnd = data.book.current_page;
+        const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
+        const matched = matchChapterByProgress(tocChapters, {
+          startPage: rangeStart,
+          endPage: rangeEnd,
+          chapter: chapterInfo?.chapter,
+        });
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel:
+            matched.length > 0
+              ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+              : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
+          pageRangeLabel,
+        });
+      }
 
       if (data.just_finished) {
         onToast(
@@ -1128,6 +1264,20 @@ function BookRowCard({
               <span>{composerOpen ? '收起记录' : '记本章收获'}</span>
             </button>
 
+            {onOpenToc && (
+              <button
+                type="button"
+                onClick={() => onOpenToc(book)}
+                title="配置书籍章节目录地图，支持页码/章节自动命中核心概念"
+                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                  tocChapters.length > 0 ? 'btn-secondary text-[#ffd275]' : 'btn-tertiary'
+                }`}
+              >
+                <BookOpenCheck className="h-3.5 w-3.5 text-[#ffb627]" />
+                <span>{tocChapters.length > 0 ? `目录 ${tocChapters.length} 章` : '目录地图'}</span>
+              </button>
+            )}
+
             {onCopyChapterPrompt && (
               <button
                 type="button"
@@ -1163,10 +1313,14 @@ function BookRowCard({
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#c4cbe0]">
+              <label
+                htmlFor={`book-chapter-${book.id}`}
+                className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+              >
                 当前章节 / 小节
               </label>
               <input
+                id={`book-chapter-${book.id}`}
                 type="text"
                 value={chapterInput}
                 onChange={(e) => setChapterInput(e.target.value)}
@@ -1178,10 +1332,14 @@ function BookRowCard({
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-1.5">
               <div className="sm:w-24">
-                <label className="mb-1 block text-[11px] text-[#98a2be]">
+                <label
+                  htmlFor={`book-mins-${book.id}`}
+                  className="mb-1 block text-[11px] text-[#98a2be]"
+                >
                   专注(分·选填)
                 </label>
                 <input
+                  id={`book-mins-${book.id}`}
                   type="number"
                   min={1}
                   max={600}
@@ -1191,28 +1349,55 @@ function BookRowCard({
                   className="input-obsidian h-10 w-full rounded-xl px-2.5 text-xs tabular-nums sm:h-9"
                 />
               </div>
-              <div className="sm:w-24">
-                <label className="mb-1 block text-[11px] text-[#98a2be]">
-                  页码(选填)
+              <div className="sm:w-36">
+                <label
+                  htmlFor={`book-pages-${book.id}`}
+                  className="mb-1 block text-[11px] text-[#98a2be]"
+                >
+                  页码/区间(选填)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={safeTotal}
+                  id={`book-pages-${book.id}`}
+                  type="text"
                   value={optionalPageInput}
                   onChange={(e) => setOptionalPageInput(e.target.value)}
-                  placeholder={book.current_page > 0 ? `${book.current_page}` : '选填'}
+                  placeholder="如 80 到 120 页"
+                  aria-label="页码或页码区间"
+                  maxLength={40}
                   className="input-obsidian h-10 w-full rounded-xl px-2.5 text-xs tabular-nums sm:h-9"
                 />
               </div>
             </div>
           </div>
 
+          {matchedTocChapters.length > 0 && (
+            <div className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3 py-2 text-[11px] text-[#ffe0a3]">
+              <span className="font-bold">自动命中章节：</span>
+              {matchedTocChapters
+                .map((m) => `${m.chapter}《${m.title}》`)
+                .join(' / ')}
+              {matchedTocChapters.some((m) => m.keywords.length > 0) && (
+                <span className="ml-1.5 text-[#ffd275]">
+                  ·{' '}
+                  {Array.from(
+                    new Set(matchedTocChapters.flatMap((m) => m.keywords)),
+                  )
+                    .slice(0, 5)
+                    .join('、')}
+                </span>
+              )}
+            </div>
+          )}
+
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#c4cbe0]">
+            <label
+              htmlFor={`book-takeaway-${book.id}`}
+              className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+            >
               本章核心内容 / 收获（1–3 句）
             </label>
             <textarea
+              id={`book-takeaway-${book.id}`}
               ref={takeawayRef}
               rows={3}
               value={takeawayInput}
@@ -1436,9 +1621,12 @@ function BookRowCard({
 export function BookshelfSection({
   books,
   bookChapters,
+  bookTocMap = {},
   loading,
   onAddBook,
   onEditBook,
+  onOpenTocModal,
+  onTriggerOutputLaunch,
   onBookUpdated,
   onChapterLogged,
   onCopyChapterPrompt,
@@ -1562,7 +1750,10 @@ export function BookshelfSection({
               key={book.id}
               book={book}
               chapterInfo={bookChapters[normalizeBookKey(book.title)] ?? null}
+              tocChapters={bookTocMap[normalizeBookKey(book.title)] ?? []}
               onEdit={onEditBook}
+              onOpenToc={onOpenTocModal}
+              onTriggerOutputLaunch={onTriggerOutputLaunch}
               onUpdated={onBookUpdated}
               onChapterLogged={onChapterLogged}
               onCopyChapterPrompt={onCopyChapterPrompt}

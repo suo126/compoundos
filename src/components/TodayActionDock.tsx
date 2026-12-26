@@ -8,6 +8,8 @@ import {
   BookMarked,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Code2,
   Compass,
   Dumbbell,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_PILLARS,
+  type DailyCorePillar,
   type DashboardData,
   type NavTab,
   type Pillar,
@@ -38,6 +41,7 @@ export interface QuickCheckinResult {
   ok: boolean;
   xpEarned?: number;
   title?: string;
+  queuedOffline?: boolean;
   error?: string;
 }
 
@@ -51,11 +55,11 @@ interface TodayActionDockProps {
 }
 
 const QUICK_BAR_PLACEHOLDERS: Record<Pillar, string> = {
-  english: '记一句今日英语战果，如：不背单词 30 词 / 精读完 1 段外刊…',
-  coding: '记一句今日编程推进，如：修完登录态 Bug / 写完接口测试…',
-  reading: '记一句今日阅读收获，如：读完 1 章并记下核心反直觉观点…',
-  fitness: '记一句今日训练成果，如：完成推胸 12 组 / 有氧慢跑 30 分钟…',
-  thinking: '记一句今日灵感提纯，如：拆解 1 条高价值推文的决策模型…',
+  english: '记一句英语战果，回车直记…',
+  coding: '记一句编程推进，回车直记…',
+  reading: '记一句阅读收获，回车直记…',
+  fitness: '记一句训练成果，回车直记…',
+  thinking: '记一句灵感提纯，回车直记…',
 };
 
 const QUICK_BAR_PILLAR_ORDER: readonly Pillar[] = [
@@ -144,10 +148,12 @@ export const TodayActionDock = memo(function TodayActionDock({
   const [quickPillar, setQuickPillar] = useState<Pillar>('english');
   const [quickText, setQuickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showDetailedCards, setShowDetailedCards] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [lastSavedBanner, setLastSavedBanner] = useState<{
     title: string;
     xpEarned: number;
+    queuedOffline?: boolean;
   } | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
 
@@ -179,7 +185,7 @@ export const TodayActionDock = memo(function TodayActionDock({
     : 0;
 
   const actions: Array<{
-    id: Exclude<NavTab, 'today'>;
+    id: DailyCorePillar;
     title: string;
     primaryText: string;
     subText: string;
@@ -348,6 +354,7 @@ export const TodayActionDock = memo(function TodayActionDock({
         setLastSavedBanner({
           title: res.title ?? summary.slice(0, 32),
           xpEarned: res.xpEarned ?? 30,
+          queuedOffline: res.queuedOffline,
         });
         if (bannerTimerRef.current !== null) {
           window.clearTimeout(bannerTimerRef.current);
@@ -383,9 +390,19 @@ export const TodayActionDock = memo(function TodayActionDock({
               : `剩余 ${pendingActionCount} 项待破冰`}
           </span>
         </div>
-        <span className="text-xs text-[#98a2be]">
-          开 10 分钟专注或 3 秒直记，零摩擦点亮今日进度
-        </span>
+        <button
+          type="button"
+          aria-expanded={showDetailedCards}
+          onClick={() => setShowDetailedCards((v) => !v)}
+          className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px]"
+        >
+          <span>{showDetailedCards ? '收起微行动详情' : '展开微行动详情'}</span>
+          {showDetailedCards ? (
+            <ChevronUp className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" />
+          )}
+        </button>
       </div>
 
       {/* Inline 「10 秒随手记一笔」 Direct Quick-Capture Bar (Top of Dock for Immediate Mobile Reach) */}
@@ -494,97 +511,154 @@ export const TodayActionDock = memo(function TodayActionDock({
         {lastSavedBanner && !inlineError && (
           <div
             role="status"
-            className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#3de0b6]"
+            className={`mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold ${
+              lastSavedBanner.queuedOffline ? 'text-[#ffd275]' : 'text-[#3de0b6]'
+            }`}
           >
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+            <CheckCircle2
+              className={`h-3.5 w-3.5 shrink-0 ${
+                lastSavedBanner.queuedOffline ? 'text-[#ffb627]' : 'text-[#2dd4a8]'
+              }`}
+            />
             <span className="truncate">
-              已直接入账「{lastSavedBanner.title}」
+              {lastSavedBanner.queuedOffline
+                ? `已暂存离线队列「${lastSavedBanner.title}」，联网后自动入账`
+                : `已直接入账「${lastSavedBanner.title}」`}
             </span>
-            <span className="rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
-              +{lastSavedBanner.xpEarned} XP
-            </span>
+            {!lastSavedBanner.queuedOffline && (
+              <span className="rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
+                +{lastSavedBanner.xpEarned} XP
+              </span>
+            )}
           </div>
         )}
       </form>
 
-      {/* 4-Pillar Instant Micro-Win Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {actions.map((item) => {
-          const Icon = item.Icon;
-          const pillarMeta = PILLAR_META[item.id];
-          return (
-            <div
-              key={item.id}
-              className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition hover:border-white/[0.15]"
-            >
-              <div className="w-full min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#c4cbe0]">
+      {/* Compact 4-Pillar 1-Tap Micro-Win Strip (Default) or Expanded Detail Cards */}
+      {!showDetailedCards ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {actions.map((item) => {
+            const pillarMeta = PILLAR_META[item.id];
+            return (
+              <div
+                key={item.id}
+                className="tactile-well flex min-h-[52px] min-w-0 items-center justify-between gap-2.5 rounded-xl px-3 py-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className="flex min-h-[40px] min-w-0 flex-1 flex-col justify-center items-start text-left"
+                >
+                  <span className="inline-flex max-w-full items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
                     <span
                       aria-hidden="true"
                       className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
                     />
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
-                    <span className="truncate">{item.title}</span>
+                    <span className="shrink-0">{pillarMeta.shortLabel}</span>
+                    <span
+                      className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0 font-mono text-[10px] font-bold tabular-nums ${item.badgeClass}`}
+                    >
+                      {item.badgeText}
+                    </span>
                   </span>
-
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${item.badgeClass}`}
-                  >
-                    {item.completed && (
-                      <Check className="h-2.5 w-2.5 stroke-[2.8]" />
-                    )}
-                    <span>{item.badgeText}</span>
+                  <span className="mt-0.5 max-w-full truncate text-[11px] text-[#98a2be]">
+                    {item.primaryText}
                   </span>
-                </div>
-
-                <p className="mt-2 truncate text-[13.5px] font-bold text-[#f7f8fc]">
-                  {item.primaryText}
-                </p>
-                <p className="mt-0.5 truncate text-[11.5px] text-[#98a2be]">
-                  {item.subText}
-                </p>
-              </div>
-
-              {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
-              <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onStartFocus(item.id, 10)}
-                    title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
-                  >
-                    <Play
-                      className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
-                    />
-                    <span className="truncate">{item.focusLabel}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenQuickCapture(item.id)}
-                    title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                    className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
-                  >
-                    <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
-                    <span className="truncate">3 秒直记</span>
-                  </button>
-                </div>
-
+                </button>
                 <button
                   type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className="group flex min-h-[40px] w-full items-center justify-between rounded-lg px-2 text-[11.5px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
+                  onClick={() => onStartFocus(item.id, 10)}
+                  title={`开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
+                  aria-label={`开启${pillarMeta.shortLabel} 10分钟破冰`}
+                  className="btn-secondary inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#f7f8fc]"
                 >
-                  <span className="truncate">{item.ctaLabel}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <Play
+                    className={`h-3.5 w-3.5 fill-current ${pillarMeta.accentText}`}
+                  />
                 </button>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {actions.map((item) => {
+            const Icon = item.Icon;
+            const pillarMeta = PILLAR_META[item.id];
+            return (
+              <div
+                key={item.id}
+                className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition hover:border-white/[0.15]"
+              >
+                <div className="w-full min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#c4cbe0]">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
+                      />
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
+                      <span className="truncate">{item.title}</span>
+                    </span>
+
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${item.badgeClass}`}
+                    >
+                      {item.completed && (
+                        <Check className="h-2.5 w-2.5 stroke-[2.8]" />
+                      )}
+                      <span>{item.badgeText}</span>
+                    </span>
+                  </div>
+
+                  <p className="mt-2 truncate text-[13.5px] font-bold text-[#f7f8fc]">
+                    {item.primaryText}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11.5px] text-[#98a2be]">
+                    {item.subText}
+                  </p>
+                </div>
+
+                {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
+                <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onStartFocus(item.id, 10)}
+                      title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
+                      className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                    >
+                      <Play
+                        className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
+                      />
+                      <span className="truncate">{item.focusLabel}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenQuickCapture(item.id)}
+                      title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
+                      className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                    >
+                      <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
+                      <span className="truncate">3 秒直记</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    className="group flex min-h-[40px] w-full items-center justify-between rounded-lg px-2 text-[11.5px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
+                  >
+                    <span className="truncate">{item.ctaLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 });

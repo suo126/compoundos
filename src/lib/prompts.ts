@@ -14,6 +14,7 @@ import type {
   PromptTemplateId,
   ReadingInboxItem,
   VocabQueueRecord,
+  WeeklyInsightsResponse,
 } from '@/types/compound';
 
 // ============================================================================
@@ -532,4 +533,99 @@ ${vocabBlock}
   }
 
   return buildPrompt('tweet');
+}
+
+// ============================================================================
+// 6. CompoundOS V7 — 本周复利审计 & 跨支柱复盘 Gemini 提示词生成器
+// ============================================================================
+
+const WEEKLY_PILLAR_CN: Record<Pillar, string> = {
+  english: '英语',
+  coding: '编程',
+  reading: '阅读',
+  fitness: '健身',
+  thinking: '思维',
+};
+
+function formatDeltaLabel(pct: number | null, current?: number, prev?: number): string {
+  if (typeof prev === 'number' && typeof current === 'number' && prev <= 0 && current > 0) {
+    return '本周新增';
+  }
+  if (pct === null) return '持平 0%';
+  if (pct > 0) return `环比 +${pct}%`;
+  if (pct < 0) return `环比 ${pct}%`;
+  return '环比 0%';
+}
+
+/**
+ * 将近 7 天真实专注数据、四支柱环比、里程碑与战果精选打包为反自欺周复盘提示词。
+ * 末尾自动拼接标准 CHECKOUT_PROTOCOL_BLOCK，支持一键导入复利档案库与盲盒抽检。
+ */
+export function buildWeeklyReviewPrompt(
+  insights: Omit<
+    WeeklyInsightsResponse,
+    'ok' | 'weekly_review_prompt' | 'configured' | 'warning'
+  >,
+): string {
+  const { window: win, summary, pillars, diagnosis, milestones, highlights } = insights;
+
+  const pillarLines = pillars
+    .map((p) => {
+      const label = WEEKLY_PILLAR_CN[p.pillar] ?? p.pillar;
+      const targetPart =
+        p.weekly_target_minutes > 0
+          ? `（周目标 ${p.weekly_target_minutes}m，达成 ${p.target_completion_pct}%）`
+          : '';
+      return `- ${label}：本周 ${p.current_minutes}m / 上周 ${p.prev_minutes}m（${formatDeltaLabel(p.delta_pct, p.current_minutes, p.prev_minutes)}）· 战果 ${p.current_logs} 条${targetPart}`;
+    })
+    .join('\n');
+
+  const milestoneLines = [
+    `- 健身：本周 ${milestones.fitness_sets_7d} 组，PR ${milestones.fitness_prs_7d} 项${milestones.fitness_top_pr ? `（最佳：${milestones.fitness_top_pr}）` : ''}，蛋白粉 ${milestones.protein_days_7d}/7 天，肌酸 ${milestones.creatine_days_7d}/7 天${milestones.latest_bodyweight_kg ? `，最新体重 ${milestones.latest_bodyweight_kg}kg${milestones.bodyweight_delta_kg !== null ? `（${milestones.bodyweight_delta_kg >= 0 ? '+' : ''}${milestones.bodyweight_delta_kg}kg）` : ''}` : ''}`,
+    `- 英语：词库 ${milestones.vocab_total} 词，已稳固掌握 ${milestones.vocab_mastered} 词，待刷 ${milestones.vocab_due} 词`,
+    `- 编程：路线图已通关 ${milestones.coding_done}/${milestones.coding_total}`,
+    `- 阅读：在读 ${milestones.books_reading} 本，已完读 ${milestones.books_finished} 本，待提纯闪记 ${milestones.inbox_pending} 条`,
+  ].join('\n');
+
+  const highlightBlock =
+    highlights.length > 0
+      ? highlights
+          .slice(0, 10)
+          .map((h, idx) => {
+            const label = WEEKLY_PILLAR_CN[h.pillar] ?? h.pillar;
+            const firstTakeaway = h.takeaways[0] ? ` — 结论：${h.takeaways[0]}` : '';
+            return `${idx + 1}. [${h.log_date} · ${label}] ${h.title}${firstTakeaway}`;
+          })
+          .join('\n')
+      : '（本周暂无深度复盘战果记录，请先带我盘点本周真实精力漏损与卡点。）';
+
+  const body = `你现在是我的严苛个人复利合伙人兼反「虚假勤奋」周复盘审计官（CompoundOS V7 周复盘模式）。请基于我下面这份来自系统的真实数据，带我完成一次不讲客套话的 15 分钟周审计。
+
+【统计周期】${win.current_start} ~ ${win.current_end}（对比上周 ${win.prev_start} ~ ${win.prev_end}）
+
+【本周核心大盘】
+- 总专注时长：${summary.current_minutes} 分钟（上周 ${summary.prev_minutes} 分钟，${formatDeltaLabel(summary.minutes_delta_pct, summary.current_minutes, summary.prev_minutes)}）
+- 总经验值：+${summary.current_xp} XP（上周 +${summary.prev_xp} XP，${formatDeltaLabel(summary.xp_delta_pct, summary.current_xp, summary.prev_xp)}）
+- 战果流水（含微打卡）：${summary.current_logs} 条（上周 ${summary.prev_logs} 条）· 深度复利卡 ${highlights.length} 条
+- 活跃天数：${summary.active_days}/7 天 · 全满贯：${summary.perfect_days}/7 天 · 当前连胜 ${summary.current_streak} 天（Lv.${summary.level}）
+- 系统诊断：${diagnosis.headline}
+
+【各支柱周环比】
+${pillarLines}
+
+【跨支柱里程碑】
+${milestoneLines}
+
+【本周核心战果精选（最多 10 条）】
+${highlightBlock}
+
+【强制周审计四步闭环（禁止鸡汤夸赞与空泛打气）】
+1. **第一步（戳穿虚假勤奋与失衡点）**：结合上方真实数据，一针见血指出我本周最严重的 1 个投入失衡点、能量漏损或「记了很多但没真正输出」的迹象；然后先向我抛出 2 个尖锐问题，逼我诚实交代本周卡壳的真实原因。
+2. **第二步（跨支柱知识联动）**：从我本周的战果精选里挑出 2 条看似无关但底层相通的收获（覆盖英语/编程/阅读/健身/思维），反问我它们背后共享什么可迁移的底层模型。
+3. **第三步（下周最高杠杆 3 条 If-Then 规则）**：等我作答后，帮我收敛出 **最多 3 条** 可在下周验证的具体 If-Then 调整规则（明确触发信号、旧习惯、新动作、可量化验收标准）。
+4. **第四步（结账归档）**：当我回复「结账」时，仅输出一个纯 JSON 代码块（\`pillar\` 填 \`"thinking"\`，\`source_type\` 填 \`"other"\`，\`title\` 写明周复盘主题与周期，\`tags\` 包含 \`"周复盘"\`）。
+
+现在请直接执行第一步：锐评我本周的数据真相，并向我抛出 2 个必须诚实回答的审计问题。`;
+
+  return attachCheckoutProtocol(body);
 }

@@ -18,9 +18,13 @@ import {
   Check,
   ClipboardPaste,
   Clock3,
+  Copy,
   Download,
   Eye,
+  EyeOff,
   Flame,
+  FlaskConical,
+  KeyRound,
   Layers,
   Loader2,
   Maximize2,
@@ -40,6 +44,16 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  buildSentenceMiningWarmupPrompt,
+  resolveEnglishLabUrl,
+} from '@/lib/english-lab';
+import {
+  clearEnglishLabLocalAuth,
+  useEnglishLabLocalAuth,
+} from '@/lib/v8-storage';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
+import {
   API_CACHE_KEYS,
   fetchCachedJson,
   getCachedApiData,
@@ -50,7 +64,6 @@ import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
-import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -212,8 +225,6 @@ const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
   daily: 'border-[#2dd4a8]/55',
 };
 
-const GEMINI_APP_URL = 'https://gemini.google.com/app';
-
 interface StarterVocabPackMeta {
   deck: VocabDeckKey;
   label: string;
@@ -274,6 +285,10 @@ export const EnglishTab = memo(function EnglishTab({
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
   const localCoreOverride = useLocalCoreSettingsOverride();
+  const [labLocalAuthCode, setLabLocalAuthCode] = useEnglishLabLocalAuth();
+  const [showLabAuthInput, setShowLabAuthInput] = useState(false);
+  const [revealLabAuth, setRevealLabAuth] = useState(false);
+  const [copiedLabAuth, setCopiedLabAuth] = useState(false);
 
   const [subView, setSubView] = useState<EnglishSubView>('decks');
   const wordTableRef = useRef<HTMLElement | null>(null);
@@ -319,6 +334,7 @@ export const EnglishTab = memo(function EnglishTab({
   );
   const [listDueOnly, setListDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [vocabListLimit, setVocabListLimit] = useState<number>(120);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -330,8 +346,6 @@ export const EnglishTab = memo(function EnglishTab({
 
   const [submittingBbdc, setSubmittingBbdc] = useState<boolean>(false);
   const [bbdcSyncStatus, setBbdcSyncStatus] = useState<SyncStatus | null>(null);
-  const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
-    useState<boolean>(false);
 
   // One-Tap Starter Pack Loader state
   const [loadingStarterKey, setLoadingStarterKey] = useState<
@@ -447,9 +461,29 @@ export const EnglishTab = memo(function EnglishTab({
     '';
   const hasEnglishUrl = isValidHttpUrl(englishSiteUrl);
   const englishSiteHost = hasEnglishUrl ? extractHostname(englishSiteUrl) : null;
+  const englishLabUrl = useMemo(
+    () => resolveEnglishLabUrl(englishSiteUrl, prefs.english_lab_url),
+    [englishSiteUrl, prefs.english_lab_url],
+  );
+  const hasEnglishLabUrl = isValidHttpUrl(englishLabUrl);
 
   const today = decksData?.today ?? dashboard?.date ?? getTodaySGT();
   const allCards = useMemo(() => decksData?.cards ?? [], [decksData]);
+
+  const sentenceWarmupCards = useMemo(() => {
+    const due = allCards.filter(
+      (c) => !c.next_review_date || c.next_review_date <= today,
+    );
+    const pool = due.length > 0 ? due : allCards;
+    const withExample = pool.filter((c) => Boolean(c.example?.trim()));
+    const withoutExample = pool.filter((c) => !c.example?.trim());
+    return [...withExample, ...withoutExample].slice(0, 5);
+  }, [allCards, today]);
+
+  const sentenceWarmupPrompt = useMemo(
+    () => buildSentenceMiningWarmupPrompt(sentenceWarmupCards),
+    [sentenceWarmupCards],
+  );
 
   const deckSummaries: VocabDeckSummary[] = useMemo(() => {
     if (decksData?.decks) return decksData.decks;
@@ -828,7 +862,11 @@ export const EnglishTab = memo(function EnglishTab({
       }
 
       setConfirmDeleteId(null);
-      invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
+      invalidateApiCache([
+        API_CACHE_KEYS.vocabDecksAll,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast(`已删除误录词条「${card.word}」`);
       await fetchDecks(true, true);
     } catch {
@@ -898,30 +936,6 @@ export const EnglishTab = memo(function EnglishTab({
     }
   }
 
-  async function handleCopyEnglishInterrogationPrompt() {
-    const dueWords = allCards
-      .filter((c) => !c.next_review_date || c.next_review_date <= today)
-      .slice(0, 8)
-      .map((c) => c.word);
-    const fallbackWords =
-      dueWords.length > 0 ? dueWords : allCards.slice(0, 8).map((c) => c.word);
-
-    const prompt = buildInterrogationPrompt('english', {
-      sourceName: '不背单词',
-      vocabWords: fallbackWords,
-    });
-    const ok = await copyTextToClipboard(prompt);
-    if (ok) {
-      setCopiedInterrogationPrompt(true);
-      onToast(
-        fallbackWords.length > 0
-          ? `已复制拷问提示词（含 ${fallbackWords.length} 词），点击「去 Gemini」可直接打开粘贴`
-          : '已复制英语拷问提示词，点击「去 Gemini」可直接打开粘贴',
-      );
-      window.setTimeout(() => setCopiedInterrogationPrompt(false), 6000);
-    }
-  }
-
   function speakSprintWord(word: string) {
     try {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -985,6 +999,7 @@ export const EnglishTab = memo(function EnglishTab({
       invalidateApiCache([
         API_CACHE_KEYS.vocabDecksAll,
         API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.weeklyInsights,
       ]);
       await fetchDecks(true, true);
       setSprintFlipped(false);
@@ -1245,43 +1260,10 @@ export const EnglishTab = memo(function EnglishTab({
               <span>导入词条</span>
             </button>
 
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleCopyEnglishInterrogationPrompt()}
-                title="可选辅助：复制用法/搭配拷问提示词，粘贴到 Gemini 对话"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedInterrogationPrompt ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-                )}
-                <span>
-                  {copiedInterrogationPrompt ? '已复制拷问词' : 'Gemini 拷问'}
-                </span>
-              </button>
-              <a
-                href={GEMINI_APP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="在新标签页打开 Gemini"
-                aria-label="打开 Gemini"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedInterrogationPrompt && <span>去 Gemini</span>}
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              </a>
-            </div>
-
             <button
               type="button"
               onClick={() => onOpenCheckout('english', undefined, 'gemini_json')}
-              title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
+              title="粘贴 AI 结账 JSON，一键同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
@@ -1343,12 +1325,232 @@ export const EnglishTab = memo(function EnglishTab({
         )}
       </header>
 
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="english"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
+
       {(loadError || decksData?.warning) && (
         <div className="flex items-start gap-2.5 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-4 py-3 text-xs text-[#ffe09e]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627]" />
           <p className="leading-relaxed">{loadError || decksData?.warning}</p>
         </div>
       )}
+
+      {/* ==================================================================== */}
+      {/* 1.5 V8 实验精学区（CET-4 Lab）直达卡 + 科学语境热身                  */}
+      {/* ==================================================================== */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+        {/* CET-4 Lab Direct Card (Zero Hardcoded Auth Code) */}
+        <section
+          aria-label="实验精学区 CET-4 Lab 直达卡"
+          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#4da6ff]/30 p-4"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="h-4 w-4 shrink-0 text-[#4da6ff]" />
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  实验精学区 · CET-4 Lab
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLabAuthInput((v) => !v)}
+                className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[34px] sm:px-2"
+              >
+                <KeyRound className="h-3 w-3 text-[#ffb627]" />
+                <span>{labLocalAuthCode ? '本地认证码已存' : '本机认证码'}</span>
+              </button>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#c4cbe0]">
+              {prefs.english_lab_note ||
+                '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
+            </p>
+
+            {showLabAuthInput && (
+              <div className="tactile-well space-y-2 rounded-xl p-2.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type={revealLabAuth ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={labLocalAuthCode}
+                    onChange={(e) => setLabLocalAuthCode(e.target.value)}
+                    placeholder="仅填你自己的实验区认证码（留空亦可）"
+                    aria-label="实验精学区本地认证码"
+                    className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRevealLabAuth((v) => !v)}
+                    aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
+                    className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
+                  >
+                    {revealLabAuth ? (
+                      <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  {labLocalAuthCode && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await copyTextToClipboard(labLocalAuthCode);
+                        if (ok) {
+                          setCopiedLabAuth(true);
+                          window.setTimeout(() => setCopiedLabAuth(false), 1800);
+                          onToast('已复制本地认证码');
+                        } else {
+                          onToast('复制失败，请手动复制');
+                        }
+                      }}
+                      className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
+                    >
+                      {copiedLabAuth ? (
+                        <Check aria-hidden="true" className="h-3 w-3 text-[#3de0b6]" />
+                      ) : (
+                        <Copy aria-hidden="true" className="h-3 w-3" />
+                      )}
+                      <span>{copiedLabAuth ? '已复制' : '复制'}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10.5px] leading-snug text-[#98a2be]">
+                    安全承诺：认证码仅存于当前标签页会话（sessionStorage），PIN 锁定或关闭标签页自动清除，绝不上传服务端。
+                  </p>
+                  {labLocalAuthCode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearEnglishLabLocalAuth();
+                        setRevealLabAuth(false);
+                        onToast('已清除本机实验区认证码');
+                      }}
+                      className="btn-tertiary inline-flex min-h-[44px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px] sm:px-2"
+                    >
+                      <Trash2 aria-hidden="true" className="h-3 w-3" />
+                      <span>清除本机认证码</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {hasEnglishLabUrl ? (
+              <a
+                href={englishLabUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
+              >
+                <span>进入实验精学区</span>
+                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenSettings?.('focus', true)}
+                className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
+              >
+                <Settings2 aria-hidden="true" className="h-3.5 w-3.5 text-[#ffb627]" />
+                <span>配置实验区网址</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openImportModal('cet4')}
+              className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
+            >
+              <Upload aria-hidden="true" className="h-3.5 w-3.5 text-[#2dd4a8]" />
+              <span>导入实验区 JSON / MD 词卡</span>
+            </button>
+
+            {labLocalAuthCode && !showLabAuthInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearEnglishLabLocalAuth();
+                  setRevealLabAuth(false);
+                  onToast('已清除本机实验区认证码');
+                }}
+                className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[36px]"
+              >
+                <Trash2 aria-hidden="true" className="h-3 w-3" />
+                <span>清除本机认证码</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
+        <section
+          aria-label="今日 2 分钟语境热身"
+          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#ffb627]/30 p-4"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  今日 2 分钟语境热身
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartFocus('english', 2)}
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                <span>2m 破冰</span>
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-[#c4cbe0]">
+              少背孤立词表，多从原句/听力里挖 3–5 个高价值表达并开口造句。
+            </p>
+            {sentenceWarmupCards.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {sentenceWarmupCards.map((c) => (
+                  <span
+                    key={c.id}
+                    title={c.example || c.meaning || c.word}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                      c.example
+                        ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#8df5d8]'
+                        : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0]'
+                    }`}
+                  >
+                    <span>{c.word}</span>
+                    {c.example && (
+                      <span className="text-[9.5px] font-normal text-[#3de0b6]">
+                        含原句
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <AiLaunchBar
+            prompt={sentenceWarmupPrompt}
+            pillar="english"
+            label="语境造句拷问提示词"
+            compact
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+            checkoutLabel="粘回 JSON 结账"
+          />
+        </section>
+      </div>
 
       {/* ==================================================================== */}
       {/* 2. 3-MODE TACTILE SECONDARY IA SWITCHER                              */}
@@ -1686,9 +1888,33 @@ export const EnglishTab = memo(function EnglishTab({
                           {currentSprintCard.meaning ||
                             '暂未录入中文释义（可直接造句回忆）'}
                         </p>
-                        {currentSprintCard.example && (
-                          <p className="rounded-lg border border-white/[0.07] bg-[#10131e] px-3 py-2 text-xs leading-relaxed text-[#d4dcf0]">
-                            {currentSprintCard.example}
+                        {currentSprintCard.example ? (
+                          <div className="flex items-start justify-between gap-2 rounded-lg border border-[#4da6ff]/28 bg-[#101624] px-3 py-2">
+                            <div className="min-w-0 flex-1">
+                              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-[#8ac6ff]">
+                                原句上下文 · Sentence Mining
+                              </span>
+                              <p className="text-xs leading-relaxed text-[#e6eeff]">
+                                {currentSprintCard.example}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakSprintWord(currentSprintCard.example!);
+                              }}
+                              aria-label="跟读原句发音"
+                              title="跟读原句 (Shadowing)"
+                              className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-[#8ac6ff]"
+                            >
+                              <Volume2 className="h-3.5 w-3.5" />
+                              <span>跟读</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-white/[0.12] bg-[#10131e] px-3 py-1.5 text-[11px] text-[#98a2be]">
+                            暂无原句上下文 — 建议点上方「语境造句拷问」为它补 1 句真实造句，告别孤立死记。
                           </p>
                         )}
                       </div>
@@ -1722,13 +1948,8 @@ export const EnglishTab = memo(function EnglishTab({
                       ) : (
                         <Check className="h-3.5 w-3.5 stroke-[2.8]" />
                       )}
-                      <span>
-                        记住了 (+5 XP · +
-                        {
-                          computeNextSrsStep('know', currentSprintCard.stage)
-                            .intervalDays
-                        }
-                        天)
+                      <span className="whitespace-nowrap text-[11.5px] sm:text-xs">
+                        {`记住了 (+5 XP · +${computeNextSrsStep('know', currentSprintCard.stage).intervalDays}天)`}
                       </span>
                     </button>
                   </div>
@@ -1815,7 +2036,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcWords}
                         onChange={(e) => setBbdcWordsDraft(e.target.value)}
                         aria-label="不背单词今日背词数"
-                        className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0"
+                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-10"
                       />
                       <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
                         词
@@ -1874,7 +2095,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcMinutes}
                         onChange={(e) => setBbdcMinutesDraft(e.target.value)}
                         aria-label="不背单词学习分钟数"
-                        className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
+                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
                       />
                       <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
                         分
@@ -2478,7 +2699,7 @@ export const EnglishTab = memo(function EnglishTab({
                 </div>
               ) : (
                 <div className="tactile-well max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl px-3.5">
-                  {visibleListCards.slice(0, 120).map((card) => {
+                  {visibleListCards.slice(0, vocabListLimit).map((card) => {
                     const meta = VOCAB_DECK_META[card.deck];
                     const isDue =
                       !card.next_review_date || card.next_review_date <= today;
@@ -2571,9 +2792,27 @@ export const EnglishTab = memo(function EnglishTab({
                     );
                   })}
 
-                  {visibleListCards.length > 120 && (
-                    <div className="py-3 text-center font-mono text-[11px] tabular-nums text-[#98a2be]">
-                      展示前 120 词，共 {visibleListCards.length} 词
+                  {visibleListCards.length > vocabListLimit && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 py-3 text-center">
+                      <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                        已展示 {vocabListLimit} / {visibleListCards.length} 词
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setVocabListLimit((n) => n + 120)}
+                        className="btn-secondary min-h-[34px] rounded-lg px-3 text-[11px] font-semibold"
+                      >
+                        加载更多 +120
+                      </button>
+                      {visibleListCards.length <= 1000 && (
+                        <button
+                          type="button"
+                          onClick={() => setVocabListLimit(visibleListCards.length)}
+                          className="btn-tertiary min-h-[34px] rounded-lg px-2.5 text-[11px]"
+                        >
+                          全部展开
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2604,7 +2843,11 @@ export const EnglishTab = memo(function EnglishTab({
           initialDeck={importState.deck}
           onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
           onImported={async () => {
-            invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
+            invalidateApiCache([
+              API_CACHE_KEYS.vocabDecksAll,
+              API_CACHE_KEYS.dashboard,
+              API_CACHE_KEYS.weeklyInsights,
+            ]);
             await fetchDecks(true, true);
           }}
           onToast={onToast}

@@ -393,18 +393,25 @@ export async function PATCH(request: NextRequest) {
     }
 
     try {
-      const updates = await Promise.all(
-        parsedReorder.data.reorder.map((entry) =>
-          supabase
-            .from('coding_milestones')
-            .update({ sort_order: entry.sort_order })
-            .eq('id', entry.id),
-        ),
-      );
+      const rpcRes = await supabase.rpc('reorder_coding_milestones_atomic', {
+        p_items: parsedReorder.data.reorder,
+      });
 
-      const firstError = updates.find((res) => res.error)?.error;
-      if (firstError) {
-        throw new Error(`更新排序失败: ${firstError.message}`);
+      if (rpcRes.error) {
+        // 兼容尚未执行 migration_v5 的环境
+        const updates = await Promise.all(
+          parsedReorder.data.reorder.map((entry) =>
+            supabase
+              .from('coding_milestones')
+              .update({ sort_order: entry.sort_order })
+              .eq('id', entry.id),
+          ),
+        );
+
+        const firstError = updates.find((res) => res.error)?.error;
+        if (firstError) {
+          throw new Error(`更新排序失败: ${firstError.message}`);
+        }
       }
 
       const { data: milestones, error: fetchErr } = await supabase

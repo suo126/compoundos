@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { buildEnglishMultiDeckPrompt } from '@/lib/prompts';
 import type { Pillar, VocabCard, VocabDeckKey } from '@/types/compound';
-import { copyTextToClipboard } from '@/components/ui-meta';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { VOCAB_DECK_META, VOCAB_DECK_ORDER } from './vocab-utils';
 
 interface MultiDeckPromptBuilderProps {
@@ -73,7 +73,6 @@ export function MultiDeckPromptBuilder({
   const [dueOnly, setDueOnly] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
   const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
-  const [copied, setCopied] = useState<boolean>(false);
   const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
   const deckCounts = useMemo(() => {
@@ -162,7 +161,9 @@ export function MultiDeckPromptBuilder({
       buildEnglishMultiDeckPrompt(
         activeWords.map((card) => ({
           word: card.word,
-          meaning: card.meaning ?? undefined,
+          meaning: card.example
+            ? `${card.meaning ? `${card.meaning}；` : ''}原句：${card.example}`
+            : card.meaning ?? undefined,
           deck: card.deck,
         })),
       ),
@@ -193,20 +194,6 @@ export function MultiDeckPromptBuilder({
       }
       return next;
     });
-  }
-
-  async function handleCopyPrompt() {
-    if (activeWords.length === 0) return;
-    const ok = await copyTextToClipboard(builtPrompt);
-    if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-      onToast(
-        `已复制跨词库造句提示词（注入 ${activeWords.length} 词），直接发给 Gemini 开练`,
-      );
-    } else {
-      onToast('剪贴板写入失败，请检查浏览器权限');
-    }
   }
 
   if (cards.length === 0) {
@@ -451,9 +438,9 @@ export function MultiDeckPromptBuilder({
         )}
       </div>
 
-      {/* Tactile Action Row: Reroll + Copy Sky CTA + Checkout */}
-      <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      {/* Tactile Action Row: Reroll + Multi-AI Launch Bar */}
+      <div className="mt-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={drawnWords.length === 0}
@@ -466,37 +453,20 @@ export function MultiDeckPromptBuilder({
             <Shuffle className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>换一批</span>
           </button>
-
-          <button
-            type="button"
-            disabled={activeWords.length === 0}
-            onClick={() => void handleCopyPrompt()}
-            className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-9 ${
-              copied ? 'btn-mint' : 'btn-sky'
-            }`}
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-                <span>已复制（{activeWords.length}词）</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>复制 Gemini 造句词</span>
-              </>
-            )}
-          </button>
+          <span className="text-[11px] text-[#98a2be]">
+            已自动注入原句例句与释义 · 一键发给任意常用 AI 造句纠偏
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenCheckout('english')}
-          className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-        >
-          <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
-          <span>练完结账入库</span>
-        </button>
+        <AiLaunchBar
+          prompt={activeWords.length > 0 ? builtPrompt : ''}
+          pillar="english"
+          label="跨词库造句拷问提示词"
+          compact
+          onOpenCheckout={onOpenCheckout}
+          onToast={onToast}
+          checkoutLabel="练完粘回 JSON 结账"
+        />
       </div>
     </section>
   );

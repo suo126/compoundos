@@ -585,7 +585,7 @@ export function PitfallMuseum({
             if (e.target === e.currentTarget) setActiveCard(null);
           }}
         >
-          <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
+          <div className="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
             {/* Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
               <div className="flex min-w-0 flex-1 items-start gap-3">

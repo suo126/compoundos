@@ -34,6 +34,8 @@ const focusMinutesSchema = z
   .min(5, '默认番茄钟时长至少 5 分钟')
   .max(240, '默认番茄钟时长不能超过 240 分钟');
 
+const aiProviderSchema = z.enum(['gemini', 'chatgpt', 'claude', 'deepseek']);
+
 const preferencesSchema = z
   .object({
     focus_defaults: z
@@ -56,6 +58,18 @@ const preferencesSchema = z
     english_draw_count: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
     coding_site_url: z.string().max(500).optional(),
     reading_site_url: z.string().max(500).optional(),
+    ai_providers_order: z.array(aiProviderSchema).max(4).optional(),
+    ai_providers_enabled: z.array(aiProviderSchema).max(4).optional(),
+    english_lab_url: z.string().max(500).optional(),
+    english_lab_note: z.string().max(300).optional(),
+    atomic_cues: z
+      .object({
+        english: z.string().max(160).optional(),
+        coding: z.string().max(160).optional(),
+        reading: z.string().max(160).optional(),
+        fitness: z.string().max(160).optional(),
+      })
+      .optional(),
   })
   .optional();
 
@@ -83,10 +97,21 @@ const patchSettingsSchema = z
 function normalizeHttpUrl(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return null;
+  }
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      parsed.username ||
+      parsed.password ||
+      !parsed.hostname
+    ) {
       return null;
     }
     return parsed.toString();
@@ -104,7 +129,7 @@ function buildSystemDiagnostics(): SystemDiagnostics {
     n8n_configured: Boolean(process.env.N8N_WEBHOOK_URL?.trim()),
     pin_enabled: Boolean(getConfiguredPin()),
     server_timezone: getAppTimeZone(),
-    display_timezone: 'Asia/Singapore',
+    display_timezone: getAppTimeZone(),
   };
 }
 
@@ -258,6 +283,19 @@ export async function PATCH(request: NextRequest) {
           );
         }
       }
+      if (parsed.data.preferences.english_lab_url?.trim()) {
+        const validLabUrl = normalizeHttpUrl(parsed.data.preferences.english_lab_url);
+        if (!validLabUrl) {
+          return NextResponse.json<ApiErrorResponse>(
+            {
+              ok: false,
+              error: '英语实验精学区链接必须是合法的 http:// 或 https:// 网址',
+              code: 'VALIDATION_ERROR',
+            },
+            { status: 400 },
+          );
+        }
+      }
 
       nextPreferences = sanitizeWorkbenchPreferences(
         {
@@ -266,6 +304,10 @@ export async function PATCH(request: NextRequest) {
           focus_defaults: {
             ...basePrefs.focus_defaults,
             ...(parsed.data.preferences.focus_defaults ?? {}),
+          },
+          atomic_cues: {
+            ...basePrefs.atomic_cues,
+            ...(parsed.data.preferences.atomic_cues ?? {}),
           },
         },
         basePrefs,

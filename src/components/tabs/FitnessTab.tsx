@@ -1,17 +1,25 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   Check,
+  Copy,
   Dumbbell,
+  Play,
   ReceiptText,
   RefreshCw,
+  Sparkles,
   Star,
   Trophy,
 } from 'lucide-react';
+import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { copyTextToClipboard, formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -31,9 +39,19 @@ import type {
   WorkoutSplitType,
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
-import { formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
 import { FlameStreakSvg, PillarEmblemSvg } from '@/components/TactileIcons';
-import { MuscleAnatomySvg } from '@/components/fitness/MuscleAnatomySvg';
+const MuscleAnatomySvg = dynamic(
+  () =>
+    import('@/components/fitness/MuscleAnatomySvg').then(
+      (m) => m.MuscleAnatomySvg,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="tactile-well h-64 animate-pulse rounded-2xl" />
+    ),
+  },
+);
 import {
   EXERCISE_MUSCLE_GROUP_META,
   EXERCISE_MUSCLE_GROUP_ORDER,
@@ -122,7 +140,9 @@ function mapMuscleGroupToSplit(
 export const FitnessTab = memo(function FitnessTab({
   dashboard,
   onRefresh,
+  onStartFocus,
   onOpenCheckout,
+  onOpenSettings,
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
@@ -151,6 +171,8 @@ export const FitnessTab = memo(function FitnessTab({
   const [savingWeight, setSavingWeight] = useState(false);
 
   const [restTrigger, setRestTrigger] = useState<RestTimerTrigger | null>(null);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [activeExerciseInfo, setActiveExerciseInfo] = useState<{
     name: string;
     spec: ExerciseSpec | null;
@@ -310,6 +332,7 @@ export const FitnessTab = memo(function FitnessTab({
   );
 
   const handleSelectSplit = async (split: WorkoutSplitType) => {
+    if (savingSplit) return;
     const previousManualSplit = manualSplit;
     const previousManualScheme = manualScheme;
     const previousDaily = overview?.daily ?? null;
@@ -402,7 +425,10 @@ export const FitnessTab = memo(function FitnessTab({
             }
           : prev,
       );
-      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       void onRefresh();
       onToast(`今日分化已保存：${SPLIT_META[split].label}日`);
     } catch {
@@ -416,6 +442,7 @@ export const FitnessTab = memo(function FitnessTab({
   const handleToggleSupplement = async (
     field: 'protein_taken' | 'creatine_taken',
   ) => {
+    if (savingSupps) return;
     const previousDaily = overview?.daily ?? null;
     const previousRecentSplits = overview?.recent_splits_7d ?? null;
     const currentVal = Boolean(previousDaily?.[field]);
@@ -506,6 +533,7 @@ export const FitnessTab = memo(function FitnessTab({
 
       invalidateApiCache([
         API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
         ...(data.supplement_bonus_awarded && data.xp_earned
           ? [API_CACHE_KEYS.dashboard]
           : []),
@@ -553,7 +581,10 @@ export const FitnessTab = memo(function FitnessTab({
         return;
       }
 
-      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast(`今日体重已记录：${formatKg(kg)} kg`);
       await fetchOverview(true, true);
     } catch {
@@ -579,6 +610,8 @@ export const FitnessTab = memo(function FitnessTab({
         API_CACHE_KEYS.fitnessOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
       await Promise.resolve(onRefresh());
       await fetchOverview(true, false);
@@ -618,6 +651,8 @@ export const FitnessTab = memo(function FitnessTab({
           API_CACHE_KEYS.fitnessOverview,
           API_CACHE_KEYS.dashboard,
           API_CACHE_KEYS.reviews,
+          API_CACHE_KEYS.weeklyInsights,
+          '/api/vault',
         ]);
         await Promise.resolve(onRefresh());
         await fetchOverview(true, false);
@@ -810,6 +845,27 @@ export const FitnessTab = memo(function FitnessTab({
   const proteinTaken = Boolean(overview?.daily?.protein_taken);
   const creatineTaken = Boolean(overview?.daily?.creatine_taken);
 
+  const workoutSummary = useMemo(
+    () =>
+      computeWorkoutSessionSummary(
+        todayLogs,
+        SPLIT_META[selectedSplit]?.label ?? '综合',
+        overview?.date ?? getTodaySGT(),
+      ),
+    [overview?.date, selectedSplit, todayLogs],
+  );
+
+  async function handleCopyWorkoutSummaryMarkdown() {
+    const ok = await copyTextToClipboard(workoutSummary.markdown);
+    if (ok) {
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2000);
+      onToast('已复制今日训练战报 Markdown');
+    } else {
+      onToast('复制失败，请检查剪贴板权限');
+    }
+  }
+
   return (
     <div className="min-w-0 space-y-5">
       {/* ================================================================== */}
@@ -883,6 +939,16 @@ export const FitnessTab = memo(function FitnessTab({
 
             <button
               type="button"
+              onClick={() => onStartFocus('fitness', 2)}
+              title="2 分钟破冰热身倒计时"
+              className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-0 sm:min-w-0 sm:h-9"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              <span>2m 热身</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onOpenCheckout('fitness')}
               title="10 秒健身快记（直接记入战利品流水）"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-9"
@@ -912,7 +978,14 @@ export const FitnessTab = memo(function FitnessTab({
           </div>
         </div>
 
-        {/* Sculpted 4-Split / PPL Selector Cards with Smart Mango Recommendation */}
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="fitness"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {/* Sculpted 4-Split / PPL Selector Cards with Smart Mango Recommendation */}
         <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
           {activeSchemeSplits.map((splitKey) => {
             const meta = SPLIT_META[splitKey];
@@ -1231,6 +1304,94 @@ export const FitnessTab = memo(function FitnessTab({
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
                 </button>
               </div>
+            )}
+
+            {/* V8 Post-Workout Summary Battle Report Card */}
+            {todayLogs.length > 0 && (
+              <section
+                aria-label="训练结束总结战报卡"
+                className="tactile-card space-y-3 rounded-2xl border-[#2dd4a8]/30 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-[#2dd4a8]" />
+                    <h3 className="text-sm font-extrabold text-[#f7f8fc]">
+                      今日训练战报卡
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyWorkoutSummaryMarkdown()}
+                      className="btn-secondary inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] sm:min-h-[30px] sm:px-2.5"
+                    >
+                      {copiedSummary ? (
+                        <Check className="h-3 w-3 text-[#3de0b6]" />
+                      ) : (
+                        <Copy className="h-3 w-3 text-[#c4cbe0]" />
+                      )}
+                      <span>{copiedSummary ? '已复制 MD' : '复制 Markdown'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSummaryExpanded((v) => !v)}
+                      className="btn-mango inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
+                    >
+                      <span>{summaryExpanded ? '收起 AI 点评' : '发给 AI 点评'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
+                    <div className="text-[10.5px] text-[#98a2be]">总容量</div>
+                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#f7f8fc]">
+                      {workoutSummary.totalVolumeKg.toLocaleString()}
+                      <span className="ml-0.5 text-[10px] text-[#98a2be]">kg</span>
+                    </div>
+                  </div>
+                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
+                    <div className="text-[10.5px] text-[#98a2be]">总组数</div>
+                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#3de0b6]">
+                      {workoutSummary.totalSets} 组
+                    </div>
+                  </div>
+                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
+                    <div className="text-[10.5px] text-[#98a2be]">PR 突破</div>
+                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#ffc44d]">
+                      {workoutSummary.prCount} 项
+                    </div>
+                  </div>
+                </div>
+
+                {workoutSummary.muscleGroups.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-[#98a2be]">覆盖肌群：</span>
+                    {workoutSummary.muscleGroups.map((m) => (
+                      <span
+                        key={m}
+                        className="rounded-md border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2 py-0.5 font-semibold text-[#8df5d8]"
+                      >
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {summaryExpanded && (
+                  <div className="border-t border-white/[0.08] pt-3">
+                    <AiLaunchBar
+                      prompt={workoutSummary.aiReviewPrompt}
+                      pillar="fitness"
+                      label="训练安排 AI 点评提示词"
+                      compact
+                      onOpenCheckout={onOpenCheckout}
+                      onToast={onToast}
+                      checkoutLabel="结账存档"
+                    />
+                  </div>
+                )}
+              </section>
             )}
           </div>
         </div>

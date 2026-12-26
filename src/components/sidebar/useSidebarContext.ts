@@ -253,6 +253,9 @@ export interface SidebarReviewSummary {
   loading: boolean;
   dueCount: number;
   configured: boolean | null;
+  /** Independently tracks whether Notion env vars are set (never faked green by Local SRS) */
+  notionConfigured: boolean | null;
+  notionWarning: string | null;
   warning: string | null;
 }
 
@@ -277,6 +280,8 @@ export interface SidebarContextData {
   applyLiveReviewSummary: (summary: {
     dueCount: number;
     configured: boolean | null;
+    notionConfigured?: boolean | null;
+    notionWarning?: string | null;
     warning: string | null;
   }) => void;
 }
@@ -305,6 +310,8 @@ export function useSidebarContext({
     loading: true,
     dueCount: 0,
     configured: null,
+    notionConfigured: null,
+    notionWarning: null,
     warning: null,
   });
   const [readingLoading, setReadingLoading] = useState(true);
@@ -334,6 +341,8 @@ export function useSidebarContext({
     (summary: {
       dueCount: number;
       configured: boolean | null;
+      notionConfigured?: boolean | null;
+      notionWarning?: string | null;
       warning: string | null;
     }) => {
       setReviews((prev) => ({
@@ -341,6 +350,15 @@ export function useSidebarContext({
         dueCount: Math.max(0, summary.dueCount),
         configured:
           summary.configured !== null ? summary.configured : prev.configured,
+        notionConfigured:
+          summary.notionConfigured !== undefined &&
+          summary.notionConfigured !== null
+            ? summary.notionConfigured
+            : prev.notionConfigured,
+        notionWarning:
+          summary.notionWarning !== undefined
+            ? summary.notionWarning
+            : prev.notionWarning,
         warning: summary.warning,
       }));
     },
@@ -497,12 +515,19 @@ export function useSidebarContext({
         setReviews({
           loading: false,
           dueCount:
-            typeof data.due_count === 'number'
-              ? data.due_count
-              : Array.isArray(data.cards)
-                ? data.cards.length
-                : 0,
+            typeof data.total_due_count === 'number'
+              ? data.total_due_count
+              : typeof data.due_count === 'number'
+                ? data.due_count
+                : Array.isArray(data.cards)
+                  ? data.cards.length
+                  : 0,
           configured: data.configured !== false,
+          notionConfigured:
+            typeof data.notion_configured === 'boolean'
+              ? data.notion_configured
+              : data.configured !== false,
+          notionWarning: data.notion_warning ?? null,
           warning: data.warning ?? null,
         });
       } else {
