@@ -61,7 +61,7 @@
     --specular: rgba(255, 255, 255, 0.08);
 
     --ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
     /* Shell Safe-Area Offsets */
     --mobile-tabbar-height: 64px;
@@ -609,6 +609,13 @@
     overflow: hidden;
     min-height: 0;
   }
+
+  .segmented-indicator {
+    transition:
+      transform 200ms var(--ease-out),
+      width 200ms var(--ease-out);
+    will-change: transform, width;
+  }
 }
 
 @keyframes live-dot-ring {
@@ -694,6 +701,10 @@
     transition-duration: 1ms;
   }
 
+  .segmented-indicator {
+    transition: none;
+  }
+
   .btn-primary,
   .btn-secondary,
   .btn-tertiary,
@@ -755,6 +766,6 @@
 
 .pb-mobile-shell {
   padding-bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 2.5rem
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1rem
   );
 }

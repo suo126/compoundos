@@ -4,6 +4,8 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Brain,
   Check,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Library,
   Loader2,
@@ -30,6 +32,10 @@ interface ReviewBlindBoxProps {
   refreshSignal: number;
   sectionId?: string;
   highlighted?: boolean;
+  /** V9 首页默认折叠为 1 行细条，点「展开」打开完整盲盒 */
+  defaultCollapsed?: boolean;
+  /** 当外部触发定位盲盒（如侧栏/深链）时递增，自动展开 */
+  forceExpandSignal?: number;
   onReviewed: (xpEarned: number, action: ReviewAction) => Promise<void>;
   onUnauthorized: () => void;
   onOpenSettings?: () => void;
@@ -56,6 +62,8 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
   refreshSignal,
   sectionId,
   highlighted = false,
+  defaultCollapsed = false,
+  forceExpandSignal = 0,
   onReviewed,
   onUnauthorized,
   onOpenSettings,
@@ -107,12 +115,30 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
     initialCached?.warning ?? null,
   );
   const [flipped, setFlipped] = useState(false);
+  const [expandedOverride, setExpandedOverride] = useState<{
+    open: boolean;
+    forSignal: number;
+  } | null>(null);
   const [submittingAction, setSubmittingAction] = useState<ReviewAction | null>(
     null,
   );
   const [slidingOut, setSlidingOut] = useState<'left' | 'right' | null>(null);
   const lastSignalRef = useRef(refreshSignal);
   const mountedRef = useRef(true);
+
+  const expanded =
+    expandedOverride && expandedOverride.forSignal === forceExpandSignal
+      ? expandedOverride.open
+      : forceExpandSignal > 0
+        ? true
+        : !defaultCollapsed;
+
+  const setExpanded = useCallback(
+    (open: boolean) => {
+      setExpandedOverride({ open, forSignal: forceExpandSignal });
+    },
+    [forceExpandSignal],
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -366,7 +392,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
 
   // Desktop keyboard shortcuts: Space flip, 1 forgot, 2 remembered
   useEffect(() => {
-    if (!currentCard || loading || submittingAction !== null) return;
+    if (!expanded || !currentCard || loading || submittingAction !== null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
@@ -403,7 +429,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentCard, flipped, loading, submittingAction]);
+  }, [currentCard, expanded, flipped, loading, submittingAction]);
 
   const slotTotal = Math.max(totalInitial, reviewedCount + cards.length);
   const currentStep = Math.min(reviewedCount + 1, Math.max(1, slotTotal));
@@ -451,17 +477,22 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                 今日已完成 {reviewedCount} 张旧知复习
               </span>
             ) : isUnconfiguredBoth ? (
-              '接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡'
+              <>
+                <span className="sm:hidden">未接入云端</span>
+                <span className="hidden sm:inline">
+                  接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡
+                </span>
+              </>
             ) : localPoolCount > 0 ? (
               `已排期 ${localPoolCount} 张 · ${
                 upcoming3dCount > 0
-                  ? `3 日内将到期 ${upcoming3dCount} 张`
-                  : '今日暂无到期复习卡片'
+                  ? `3 日内到期 ${upcoming3dCount} 张`
+                  : '今日暂无到期'
               }`
             ) : warning ? (
               warning
             ) : (
-              '今日暂无到期复习卡片 · 结账任意知识卡片次日自动排期'
+              '今日暂无到期复习卡片'
             )}
           </span>
         </div>
@@ -502,6 +533,55 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
   }
 
   // ==========================================================================
+  // Collapsed 1-Line Strip when defaultCollapsed && !expanded (Even with Due Cards)
+  // ==========================================================================
+  if (!expanded && currentCard) {
+    return (
+      <section
+        id={sectionId}
+        aria-label="3 分钟旧知盲盒"
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 transition-shadow ${
+          highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 text-[#ffb627]">
+            <Brain className="h-3.5 w-3.5" />
+          </span>
+          <span className="shrink-0 text-xs font-bold text-[#f7f8fc]">
+            旧知盲盒
+          </span>
+          <span className="truncate font-mono text-xs font-semibold tabular-nums text-[#ffc44d]">
+            今日 {totalDueCount} 张待复习
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-expanded={false}
+            className="btn-mango inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-3 text-xs font-extrabold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
+          >
+            <span>展开</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+          {onOpenVault && (
+            <button
+              type="button"
+              onClick={onOpenVault}
+              className="btn-secondary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
+            >
+              <Library className="h-3.5 w-3.5 text-[#ffb627]" />
+              <span>复利库</span>
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // ==========================================================================
   // Expanded Active Review Card (Only when Due Cards Exist)
   // ==========================================================================
   const pMeta = PILLAR_META[currentCard.pillar] ?? PILLAR_META.thinking;
@@ -510,13 +590,13 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
     <section
       id={sectionId}
       aria-label="3 分钟旧知盲盒"
-      className={`tactile-card scroll-mt-6 rounded-2xl p-4 transition-shadow sm:p-5 ${
+      className={`tactile-card scroll-mt-6 rounded-2xl p-3.5 transition-shadow sm:p-4 ${
         highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
       }`}
     >
       {/* Header */}
-      <div className="mb-3.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 text-[#ffb627]">
             <Brain className="h-4 w-4" />
           </span>
@@ -528,17 +608,30 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          disabled={loading}
-          title="刷新今日盲盒"
-          aria-label="刷新今日盲盒"
-          className="btn-tertiary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs sm:min-h-0 sm:h-8 sm:px-2 sm:text-[11px]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>刷新</span>
-        </button>
+        <div className="flex items-center gap-1">
+          {defaultCollapsed && (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-expanded={true}
+              className="btn-tertiary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+            >
+              <span>收起</span>
+              <ChevronUp className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            disabled={loading}
+            title="刷新今日盲盒"
+            aria-label="刷新今日盲盒"
+            className="btn-tertiary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">刷新</span>
+          </button>
+        </div>
       </div>
 
       {/* Active Card */}

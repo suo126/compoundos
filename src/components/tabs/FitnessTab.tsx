@@ -6,20 +6,31 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   Check,
   Copy,
   Dumbbell,
+  Loader2,
   Play,
   ReceiptText,
   RefreshCw,
+  Search,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
 } from 'lucide-react';
 import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { copyTextToClipboard, formatShortWeekday, getTodaySGT } from '@/components/ui-meta';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import {
+  copyTextToClipboard,
+  formatShortWeekday,
+  formatTimeHHMM,
+  getTodaySGT,
+} from '@/components/ui-meta';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -53,6 +64,7 @@ const MuscleAnatomySvg = dynamic(
   },
 );
 import {
+  EXERCISE_LIBRARY,
   EXERCISE_MUSCLE_GROUP_META,
   EXERCISE_MUSCLE_GROUP_ORDER,
   SPLIT_META,
@@ -78,7 +90,7 @@ import {
 import { LiftPRLogger } from '@/components/fitness/LiftPRLogger';
 import { BodyAndSuppsCard } from '@/components/fitness/BodyAndSuppsCard';
 
-type FitnessSubView = 'workout' | 'analytics';
+type FitnessSubView = 'workout' | 'library' | 'report';
 
 function getSevenDaysAgoDate(todayIso: string): string {
   const parts = todayIso.split('-').map(Number);
@@ -173,6 +185,20 @@ export const FitnessTab = memo(function FitnessTab({
   const [restTrigger, setRestTrigger] = useState<RestTimerTrigger | null>(null);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [libraryMuscle, setLibraryMuscle] = useState<
+    'all' | ExerciseMuscleGroup
+  >('all');
+  const [librarySearch, setLibrarySearch] = useState('');
+  const [selectedLibrarySpec, setSelectedLibrarySpec] =
+    useState<ExerciseSpec | null>(EXERCISE_LIBRARY[0] ?? null);
+  const [externalExercise, setExternalExercise] = useState<{
+    name: string;
+    seq: number;
+  } | null>(null);
+  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState<string | null>(
+    null,
+  );
+  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
   const [activeExerciseInfo, setActiveExerciseInfo] = useState<{
     name: string;
     spec: ExerciseSpec | null;
@@ -866,117 +892,152 @@ export const FitnessTab = memo(function FitnessTab({
     }
   }
 
+  const filteredLibrary = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    return EXERCISE_LIBRARY.filter((spec) => {
+      if (libraryMuscle !== 'all' && spec.muscleGroup !== libraryMuscle) {
+        return false;
+      }
+      if (!q) return true;
+      return `${spec.name} ${spec.primaryMuscle} ${spec.secondaryMuscles} ${EXERCISE_MUSCLE_GROUP_META[spec.muscleGroup].label}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [libraryMuscle, librarySearch]);
+
+  const handleUseLibraryExercise = (spec: ExerciseSpec) => {
+    setSelectedLibrarySpec(spec);
+    const targetSplit = mapMuscleGroupToSplit(spec.muscleGroup, splitScheme);
+    if (targetSplit !== selectedSplit) {
+      setManualSplit(targetSplit);
+    }
+    setExternalExercise((prev) => ({
+      name: spec.name,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    setSubView('workout');
+    onToast(`已载入「${spec.name}」到今日开练`);
+  };
+
+  async function handleConfirmDeleteReportLog(id: string) {
+    setDeletingLogId(id);
+    try {
+      await handleDeleteLog(id);
+      setConfirmDeleteLogId(null);
+    } finally {
+      setDeletingLogId(null);
+    }
+  }
+
+  const fitnessMoreItems: MoreMenuItem[] = [
+    {
+      id: 'refresh',
+      label: '刷新健身数据',
+      icon: (
+        <RefreshCw
+          className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#3de0b6]' : ''}`}
+        />
+      ),
+      disabled: refreshing,
+      onClick: () => {
+        void (async () => {
+          setRefreshing(true);
+          await Promise.resolve(onRefresh());
+          await fetchOverview(false, false);
+        })();
+      },
+    },
+  ];
+
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-3.5">
       {/* ================================================================== */}
-      {/* TACTILE FITNESS HEADER: Emblem + Split Selector + 7-Day Rotation   */}
+      {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
-      <section aria-label="今日训练分化选择" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <PillarEmblemSvg pillar="fitness" className="h-10 w-10" />
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-[-0.025em] text-[#f7f8fc]">
-                体能健身
-              </h1>
+      <header
+        aria-label="体能健身顶栏"
+        className="flex flex-col gap-2 border-b border-white/[0.08] pb-3 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="hidden shrink-0 lg:inline-flex">
+            <PillarEmblemSvg pillar="fitness" className="h-8 w-8" />
+          </span>
+          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+            体能健身
+          </h1>
 
-              {isFitnessLit ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 py-1 text-xs font-bold tabular-nums text-[#3de0b6]">
-                  <Check className="h-3.5 w-3.5 stroke-[2.75]" />
-                  <span>
-                    {todayTotalSets > 0
-                      ? `${todayTotalSets} 组 · 已达标`
-                      : '今日已完成'}
-                  </span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2.5 py-1 text-xs font-semibold text-[#3de0b6]">
-                  记 1 组即达标
-                </span>
-              )}
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#3de0b6]">
+            {isFitnessLit && <Check className="h-3 w-3 stroke-[2.8]" />}
+            <span>
+              今日 {todayTotalSets} 组 ·{' '}
+              {isFitnessLit ? '已达标' : '记 1 组即达标'}
+            </span>
+          </span>
 
-              {todayPrCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/50 bg-[#ffb627]/16 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#ffc857]">
-                  <FlameStreakSvg className="h-3.5 w-3.5" />
-                  <span>{todayPrCount} PR</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Tactile Segmented Rocker: 四分化 / 推拉腿 */}
-            <div
-              role="group"
-              aria-label="训练分化方案切换"
-              className="tactile-well inline-flex rounded-xl p-1"
-            >
-              <button
-                type="button"
-                onClick={() => setManualScheme('bro4')}
-                aria-pressed={splitScheme === 'bro4'}
-                className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-[9px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
-                  splitScheme === 'bro4'
-                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                    : 'text-[#98a2be] hover:text-[#f7f8fc]'
-                }`}
-              >
-                四分化
-              </button>
-              <button
-                type="button"
-                onClick={() => setManualScheme('ppl')}
-                aria-pressed={splitScheme === 'ppl'}
-                className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-[9px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
-                  splitScheme === 'ppl'
-                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                    : 'text-[#98a2be] hover:text-[#f7f8fc]'
-                }`}
-              >
-                推拉腿
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onStartFocus('fitness', 2)}
-              title="2 分钟破冰热身倒计时"
-              className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <Play className="h-3 w-3 fill-current" />
-              <span>2m 热身</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('fitness')}
-              title="10 秒健身快记（直接记入战利品流水）"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
-              <span>快记</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void (async () => {
-                  setRefreshing(true);
-                  await Promise.resolve(onRefresh());
-                  await fetchOverview(false, false);
-                })();
-              }}
-              disabled={refreshing}
-              title="刷新健身数据"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-semibold text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#3de0b6]' : ''}`}
-              />
-              <span>刷新</span>
-            </button>
-          </div>
+          {todayPrCount > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#ffb627]/45 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffc857]">
+              <FlameStreakSvg className="h-3 w-3" />
+              <span>{todayPrCount} PR</span>
+            </span>
+          )}
         </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Compact Scheme Rocker: 四分化 / 推拉腿 */}
+          <div
+            role="group"
+            aria-label="训练分化方案切换"
+            className="tactile-well inline-flex rounded-xl p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setManualScheme('bro4')}
+              aria-pressed={splitScheme === 'bro4'}
+              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
+                splitScheme === 'bro4'
+                  ? 'border border-white/[0.14] bg-[#252a3d] text-[#f7f8fc]'
+                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+              }`}
+            >
+              四分化
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualScheme('ppl')}
+              aria-pressed={splitScheme === 'ppl'}
+              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
+                splitScheme === 'ppl'
+                  ? 'border border-white/[0.14] bg-[#252a3d] text-[#f7f8fc]'
+                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+              }`}
+            >
+              推拉腿
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onStartFocus('fitness', 2)}
+            title="2 分钟破冰热身倒计时"
+            className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            <span>2m 热身</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenCheckout('fitness')}
+            title="10 秒健身快记（直接记入战利品流水）"
+            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc] sm:h-9 sm:min-h-[36px]"
+          >
+            <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+            <span>快记</span>
+          </button>
+
+          <MoreMenu items={fitnessMoreItems} ariaLabel="健身工作台更多操作" />
+        </div>
+      </header>
 
       {/* V8 Atomic Habits If-Then Trigger Cue */}
       <PillarCueStrip
@@ -985,210 +1046,61 @@ export const FitnessTab = memo(function FitnessTab({
         onOpenSettings={onOpenSettings}
       />
 
-      {/* Sculpted 4-Split / PPL Selector Cards with Smart Mango Recommendation */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
-          {activeSchemeSplits.map((splitKey) => {
-            const meta = SPLIT_META[splitKey];
-            const isSelected = selectedSplit === splitKey;
-            const splitSetsToday = todaySetsBySplit[splitKey] ?? 0;
-            const hasSetsToday = splitSetsToday > 0;
-            const isRecommendedToday =
-              todayTotalSets === 0 && recommendedSplit === splitKey;
-
-            return (
-              <button
-                key={splitKey}
-                type="button"
-                disabled={savingSplit}
-                onClick={() => void handleSelectSplit(splitKey)}
-                aria-pressed={isSelected}
-                className={`flex min-h-[56px] min-w-[40px] flex-col items-center justify-center rounded-2xl px-1 py-2 text-center transition active:translate-y-[1px] sm:min-h-[62px] sm:px-3 ${
-                  isSelected
-                    ? hasSetsToday
-                      ? 'border border-[#2dd4a8]/65 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#1a4339] to-[#14302a] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(170,255,232,0.24),0_8px_18px_-8px_rgba(45,212,168,0.42)]'
-                      : 'border border-[#ff5c5c]/65 border-b-[3px] border-b-[#841b24] bg-gradient-to-b from-[#36202a] to-[#261722] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,190,192,0.22),0_8px_18px_-8px_rgba(255,92,92,0.4)]'
-                    : 'tactile-card text-[#c4cbe0] hover:bg-[#23273a] hover:text-[#f7f8fc]'
-                }`}
-              >
-                <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 text-sm font-bold tracking-tight">
-                  <span className="truncate">{meta.label}</span>
-                  {hasSetsToday ? (
-                    <span className="rounded-md bg-[#2dd4a8]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-[#3de0b6]">
-                      {splitSetsToday}组
-                    </span>
-                  ) : isRecommendedToday ? (
-                    <span className="rounded-md border border-[#ffb627]/45 bg-[#ffb627]/18 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#ffd170]">
-                      推荐
-                    </span>
-                  ) : null}
-                </span>
-                <span
-                  className={`mt-1 hidden max-w-full truncate text-[11px] sm:block ${
-                    isSelected ? 'text-[#c4cbe0]' : 'text-[#98a2be]'
-                  }`}
-                >
-                  {meta.exercises[0]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 7-Day Rotation Strip in #1d202e Tactile Tiles */}
-        {overview && overview.recent_splits_7d.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-              <span className="font-semibold text-[#c4cbe0]">
-                近 7 天分化轮换
-              </span>
-              <span className="text-[#98a2be]">
-                按实际总组数统计 · 避免连练同肌群
-              </span>
-            </div>
-
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-              {overview.recent_splits_7d.map((day) => {
-                const isToday = day.date === overview.date;
-                const daySets =
-                  day.sets_count ?? (isToday ? todayTotalSets : day.logs_count);
-                const splitLabel = day.split_type
-                  ? SPLIT_META[day.split_type].shortLabel
-                  : '休';
-                const hasSplit = Boolean(day.split_type);
-                const hasWork = daySets > 0;
-
-                return (
-                  <div
-                    key={day.date}
-                    title={`${day.date} · ${
-                      day.split_type
-                        ? `${SPLIT_META[day.split_type].label}日（共 ${daySets} 组）`
-                        : hasWork
-                          ? `已练 ${daySets} 组`
-                          : '休息日'
-                    }${day.has_pr ? ' · 当日破 PR' : ''}`}
-                    className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 py-2 text-center transition ${
-                      hasWork
-                        ? isToday
-                          ? 'border-[#ffb627] border-b-[#12785d] bg-gradient-to-b from-[#1a3e36] to-[#152d28] ring-1 ring-[#ffb627]/75 shadow-[inset_0_1px_0_rgba(170,255,232,0.18)]'
-                          : 'border-[#2dd4a8]/50 border-b-[#12785d] bg-gradient-to-b from-[#1a3a33] to-[#162a27] shadow-[inset_0_1px_0_rgba(170,255,232,0.15)]'
-                        : isToday
-                          ? 'border-[#ffb627]/85 border-b-[#8c5a06] bg-[#1d202e] ring-1 ring-[#ffb627]/55 shadow-[inset_0_1px_0_rgba(255,225,150,0.14)]'
-                          : 'border-white/[0.08] border-b-black/45 bg-[#1d202e] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
-                    }`}
-                  >
-                    <span
-                      className={`text-[10px] font-semibold ${
-                        isToday
-                          ? 'text-[#ffc44d]'
-                          : hasWork
-                            ? 'text-[#c4cbe0]'
-                            : 'text-[#98a2be]'
-                      }`}
-                    >
-                      {isToday ? '今' : formatShortWeekday(day.date)}
-                    </span>
-
-                    <span
-                      className={`mt-0.5 max-w-full truncate text-xs font-bold ${
-                        hasSplit || hasWork ? 'text-[#f7f8fc]' : 'text-[#98a2be]'
-                      }`}
-                    >
-                      {splitLabel}
-                    </span>
-
-                    <span
-                      className={`mt-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
-                        hasWork ? 'text-[#3de0b6]' : 'text-[#98a2be]'
-                      }`}
-                    >
-                      {hasWork ? `${daySets}组` : '—'}
-                    </span>
-
-                    {day.has_pr && (
-                      <span
-                        aria-label="当日破 PR"
-                        title="当日破 PR"
-                        className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#ffb627]/20"
-                      >
-                        <Star className="h-2.5 w-2.5 fill-[#ffb627] text-[#ffb627]" />
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </section>
-
       {/* ================================================================== */}
-      {/* 2-MODE SUB-NAVIGATION SWITCHER                                     */}
+      {/* 2. V9 3-TAB SEGMENTED SWITCHER: 今日开练（默认）｜ 动作与 PR ｜ 训练战报 */}
       {/* ================================================================== */}
-      <div className="min-w-0">
-        <div
-          role="tablist"
-          aria-label="体能健身子视图切换"
-          className="tactile-well grid w-full grid-cols-2 items-center gap-1 rounded-xl p-1 sm:inline-flex sm:w-auto sm:rounded-full"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subView === 'workout'}
-            onClick={() => setSubView('workout')}
-            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:rounded-full sm:px-4 sm:text-xs ${
-              subView === 'workout'
-                ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
-            }`}
-          >
-            <Dumbbell
-              className={`h-3.5 w-3.5 shrink-0 ${
-                subView === 'workout' ? 'text-[#2dd4a8]' : 'text-[#98a2be]'
-              }`}
-            />
-            <span>今日训练舱</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subView === 'analytics'}
-            onClick={() => setSubView('analytics')}
-            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:rounded-full sm:px-4 sm:text-xs ${
-              subView === 'analytics'
-                ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
-            }`}
-          >
-            <Activity
-              className={`h-3.5 w-3.5 shrink-0 ${
-                subView === 'analytics' ? 'text-[#ffb627]' : 'text-[#98a2be]'
-              }`}
-            />
-            <span>肌群热力 &amp; PR 殿堂</span>
-          </button>
-        </div>
-      </div>
+      <SegmentedTabs
+        idPrefix="fitness-view"
+        ariaLabel="体能健身子视图切换"
+        value={subView}
+        onChange={setSubView}
+        fullWidthOnMobile
+        items={[
+          {
+            id: 'workout',
+            label: '今日开练',
+            icon: <Dumbbell className="h-3.5 w-3.5" />,
+            badge: todayTotalSets > 0 ? `${todayTotalSets}组` : null,
+            badgeTone: 'mint',
+          },
+          {
+            id: 'library',
+            label: '动作与 PR',
+            icon: <BookOpen className="h-3.5 w-3.5" />,
+            badge:
+              prHallOfFame.items.length > 0
+                ? `${prHallOfFame.items.length}PR`
+                : null,
+            badgeTone: 'amber',
+          },
+          {
+            id: 'report',
+            label: '训练战报',
+            icon: <Activity className="h-3.5 w-3.5" />,
+            badge: muscleLoad7d.totalSets7d > 0 ? `${muscleLoad7d.totalSets7d}组` : null,
+            badgeTone: 'default',
+          },
+        ]}
+      />
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-4 py-3 text-xs font-medium text-[#ffe3a3]">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#ffb627]" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffe3a3]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
           <span>{overview.warning}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-4 py-3 text-xs font-medium text-[#ffb3b3]">
+        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3.5 py-2.5 text-xs font-medium text-[#ffb3b3]">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[#ff8080]" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ff8080]" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void fetchOverview(false)}
-            className="btn-primary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center whitespace-nowrap px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+            className="btn-primary inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap px-3 text-xs sm:h-8 sm:min-h-0"
           >
             重试
           </button>
@@ -1196,330 +1108,311 @@ export const FitnessTab = memo(function FitnessTab({
       )}
 
       {/* ================================================================== */}
-      {/* SUB-VIEW 1: 今日训练舱 ('workout')                                 */}
+      {/* TAB 1: 今日开练 ('workout', Default — Compact Split Chips + 2-Col)  */}
       {/* ================================================================== */}
-      {subView === 'workout' ? (
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start">
-          {/* Right Column on Desktop / First on Mobile */}
-          <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
-            {loading && !overview ? (
-              <div className="tactile-card h-80 animate-pulse rounded-2xl" />
-            ) : (
-              <LiftPRLogger
-                selectedSplit={selectedSplit}
-                todayLogs={todayLogs}
-                recentLogs={overview?.recent_logs ?? []}
-                exerciseHistoryMap={overview?.exerciseHistoryMap ?? {}}
-                autoRestAfterLog={autoRestAfterLog}
-                onActiveExerciseChange={handleActiveExerciseChange}
-                onStartRestTimer={handleStartRestTimer}
-                onLogSubmitted={handleLogSubmitted}
-                onDeleteLog={handleDeleteLog}
-                onToast={onToast}
-              />
-            )}
-          </div>
-
-          {/* Left Sticky Column on Desktop: Single Stable RestTimerCard Mount */}
-          <div className="order-2 min-w-0 space-y-3.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-6">
-            <div ref={restSectionRef}>
-              <RestTimerCard
-                externalTrigger={restTrigger}
-                recommendedSeconds={
-                  loading && !overview
-                    ? null
-                    : (activeExerciseInfo.spec?.restSeconds ?? null)
-                }
-                recommendedExerciseName={
-                  loading && !overview
-                    ? null
-                    : (activeExerciseInfo.spec?.name ?? null)
-                }
-                autoRestAfterLog={autoRestAfterLog}
-                onToggleAutoRest={handleToggleAutoRest}
-                onRestFinished={handleRestFinished}
-              />
-            </div>
-
-            {/* Compact 1-Row Quick Supplements & Bodyweight Status Strip */}
-            {!(loading && !overview) && (
-              <div
-                aria-label="快捷补剂打卡与身体数据入口"
-                className="tactile-card flex items-center gap-2 rounded-2xl p-2.5 sm:p-3"
-              >
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={proteinTaken}
-                  disabled={savingSupps}
-                  onClick={() => void handleToggleSupplement('protein_taken')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 sm:px-3 ${
-                    proteinTaken
-                      ? 'border border-[#2dd4a8]/65 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#1a4339] to-[#13322b] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(170,255,232,0.24)]'
-                      : 'btn-secondary text-[#c4cbe0]'
-                  }`}
-                >
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                      proteinTaken
-                        ? 'bg-[#2dd4a8] text-[#081e18]'
-                        : 'border border-white/[0.18] bg-[#131621] text-transparent'
-                    }`}
-                  >
-                    <Check className="h-2.5 w-2.5 stroke-[3]" />
-                  </span>
-                  <span>蛋白粉</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={creatineTaken}
-                  disabled={savingSupps}
-                  onClick={() => void handleToggleSupplement('creatine_taken')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 sm:px-3 ${
-                    creatineTaken
-                      ? 'border border-[#2dd4a8]/65 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#1a4339] to-[#13322b] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(170,255,232,0.24)]'
-                      : 'btn-secondary text-[#c4cbe0]'
-                  }`}
-                >
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                      creatineTaken
-                        ? 'bg-[#2dd4a8] text-[#081e18]'
-                        : 'border border-white/[0.18] bg-[#131621] text-transparent'
-                    }`}
-                  >
-                    <Check className="h-2.5 w-2.5 stroke-[3]" />
-                  </span>
-                  <span>肌酸</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSubView('analytics')}
-                  className="btn-secondary inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc] sm:px-3"
-                >
-                  <span className="truncate">体重 / 肌群热力</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-                </button>
-              </div>
-            )}
-
-            {/* V8 Post-Workout Summary Battle Report Card */}
-            {todayLogs.length > 0 && (
-              <section
-                aria-label="训练结束总结战报卡"
-                className="tactile-card space-y-3 rounded-2xl border-[#2dd4a8]/30 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-[#2dd4a8]" />
-                    <h3 className="text-sm font-extrabold text-[#f7f8fc]">
-                      今日训练战报卡
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyWorkoutSummaryMarkdown()}
-                      className="btn-secondary inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] sm:min-h-[30px] sm:px-2.5"
-                    >
-                      {copiedSummary ? (
-                        <Check className="h-3 w-3 text-[#3de0b6]" />
-                      ) : (
-                        <Copy className="h-3 w-3 text-[#c4cbe0]" />
-                      )}
-                      <span>{copiedSummary ? '已复制 MD' : '复制 Markdown'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSummaryExpanded((v) => !v)}
-                      className="btn-mango inline-flex min-h-[44px] touch-manipulation items-center gap-1 px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
-                    >
-                      <span>{summaryExpanded ? '收起 AI 点评' : '发给 AI 点评'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
-                    <div className="text-[10.5px] text-[#98a2be]">总容量</div>
-                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#f7f8fc]">
-                      {workoutSummary.totalVolumeKg.toLocaleString()}
-                      <span className="ml-0.5 text-[10px] text-[#98a2be]">kg</span>
-                    </div>
-                  </div>
-                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
-                    <div className="text-[10.5px] text-[#98a2be]">总组数</div>
-                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#3de0b6]">
-                      {workoutSummary.totalSets} 组
-                    </div>
-                  </div>
-                  <div className="tactile-well rounded-xl px-2.5 py-2 text-center">
-                    <div className="text-[10.5px] text-[#98a2be]">PR 突破</div>
-                    <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#ffc44d]">
-                      {workoutSummary.prCount} 项
-                    </div>
-                  </div>
-                </div>
-
-                {workoutSummary.muscleGroups.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-[#98a2be]">覆盖肌群：</span>
-                    {workoutSummary.muscleGroups.map((m) => (
-                      <span
-                        key={m}
-                        className="rounded-md border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2 py-0.5 font-semibold text-[#8df5d8]"
-                      >
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {summaryExpanded && (
-                  <div className="border-t border-white/[0.08] pt-3">
-                    <AiLaunchBar
-                      prompt={workoutSummary.aiReviewPrompt}
-                      pillar="fitness"
-                      label="训练安排 AI 点评提示词"
-                      compact
-                      onOpenCheckout={onOpenCheckout}
-                      onToast={onToast}
-                      checkoutLabel="结账存档"
-                    />
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
-        </div>
-      ) : (
-        /* ================================================================== */
-        /* SUB-VIEW 2: 肌群热力 & PR 殿堂 ('analytics')                        */
-        /* ================================================================== */
-        <div className="min-w-0 space-y-5">
-          {/* Visualization 1: 近 7 天全身肌群负荷热力舱 */}
-          <section
-            aria-label="近 7 天全身肌群负荷热力舱"
-            className="tactile-card rounded-2xl p-4 sm:p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
-                  近 7 天全身肌群负荷热力舱
-                </h2>
-                <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#3de0b6]">
-                  合计 {muscleLoad7d.totalSets7d} 组
-                </span>
-              </div>
-
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
-                单部位周目标 {weeklyMuscleTargetSets} 组
+      {subView === 'workout' && (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-workout"
+          aria-labelledby="fitness-view-tab-workout"
+          className="space-y-3"
+        >
+          {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {recommendedSplit && todayTotalSets === 0 && (
+              <span className="hidden items-center gap-1 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/12 px-2 py-1 text-[11px] font-bold text-[#ffd170] sm:inline-flex">
+                <span>今日推荐</span>
+                <span>{SPLIT_META[recommendedSplit].label}日</span>
               </span>
+            )}
+            <div className="grid flex-1 grid-cols-4 gap-1.5 sm:max-w-lg">
+              {activeSchemeSplits.map((splitKey) => {
+                const meta = SPLIT_META[splitKey];
+                const isSelected = selectedSplit === splitKey;
+                const splitSetsToday = todaySetsBySplit[splitKey] ?? 0;
+                const hasSetsToday = splitSetsToday > 0;
+                const isRecommendedToday =
+                  todayTotalSets === 0 && recommendedSplit === splitKey;
+
+                return (
+                  <button
+                    key={splitKey}
+                    type="button"
+                    disabled={savingSplit}
+                    onClick={() => void handleSelectSplit(splitKey)}
+                    aria-pressed={isSelected}
+                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-9 sm:min-h-0 sm:px-2.5 ${
+                      isSelected
+                        ? hasSetsToday
+                          ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
+                          : 'border border-[#ff5c5c]/65 border-b-2 border-b-[#841b24] bg-[#311d27] text-[#f7f8fc]'
+                        : 'tactile-card text-[#c4cbe0] hover:bg-[#23273a] hover:text-[#f7f8fc]'
+                    }`}
+                  >
+                    <span className="truncate">{meta.label}</span>
+                    {hasSetsToday ? (
+                      <span className="rounded bg-[#2dd4a8]/20 px-1 py-0 font-mono text-[10px] font-bold text-[#3de0b6]">
+                        {splitSetsToday}
+                      </span>
+                    ) : isRecommendedToday ? (
+                      <span className="rounded bg-[#ffb627]/20 px-1 py-0 text-[9.5px] font-extrabold text-[#ffd170]">
+                        推
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2-Column Desktop (Left Sticky RestTimer + Supps, Right Compact LiftPRLogger) */}
+          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-12 lg:items-start">
+            {/* Right Column on Desktop / First on Mobile */}
+            <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
+              {loading && !overview ? (
+                <div className="tactile-card h-80 animate-pulse rounded-2xl" />
+              ) : (
+                <LiftPRLogger
+                  compact
+                  hideTodayLogList
+                  selectedSplit={selectedSplit}
+                  todayLogs={todayLogs}
+                  recentLogs={overview?.recent_logs ?? []}
+                  exerciseHistoryMap={overview?.exerciseHistoryMap ?? {}}
+                  autoRestAfterLog={autoRestAfterLog}
+                  externalSelectedExercise={externalExercise}
+                  onOpenReport={() => setSubView('report')}
+                  onActiveExerciseChange={handleActiveExerciseChange}
+                  onStartRestTimer={handleStartRestTimer}
+                  onLogSubmitted={handleLogSubmitted}
+                  onDeleteLog={handleDeleteLog}
+                  onToast={onToast}
+                />
+              )}
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
-              {/* Interactive Full-Body Anatomy SVG Spotlight */}
-              <div className="tactile-well flex flex-col justify-between gap-3 rounded-2xl p-3.5 lg:col-span-4">
-                <MuscleAnatomySvg
-                  exerciseSpec={null}
-                  fallbackGroup={inspectedMuscle}
-                  onSelectMuscleGroup={handleSelectInspectedMuscle}
+            {/* Left Sticky Column on Desktop: RestTimerCard (First-Screen Visible) + Compact Supps Strip */}
+            <div className="order-2 min-w-0 space-y-3 lg:order-1 lg:col-span-5 lg:sticky lg:top-5">
+              <div ref={restSectionRef}>
+                <RestTimerCard
+                  compact
+                  externalTrigger={restTrigger}
+                  recommendedSeconds={
+                    loading && !overview
+                      ? null
+                      : (activeExerciseInfo.spec?.restSeconds ?? null)
+                  }
+                  recommendedExerciseName={
+                    loading && !overview
+                      ? null
+                      : (activeExerciseInfo.spec?.name ?? null)
+                  }
+                  autoRestAfterLog={autoRestAfterLog}
+                  onToggleAutoRest={handleToggleAutoRest}
+                  onRestFinished={handleRestFinished}
                 />
-
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#1d202e] px-3 py-2 text-xs">
-                  <span className="font-bold text-[#f7f8fc]">
-                    检视：{EXERCISE_MUSCLE_GROUP_META[inspectedMuscle].label}部
-                  </span>
-                  <span className="font-mono font-bold tabular-nums text-[#ffc857]">
-                    {muscleLoad7d.setsMap[inspectedMuscle]}/{weeklyMuscleTargetSets} 组
-                  </span>
-                </div>
               </div>
 
-              {/* 6-Muscle Volume & Recovery Progress Matrix */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-8">
-                {muscleLoad7d.items.map((item) => {
-                  const isInspected = inspectedMuscle === item.group;
-                  const statusLabel =
-                    item.status === 'cleared'
-                      ? '周目标达成'
-                      : item.status === 'active'
-                        ? '稳步刺激'
-                        : '待激活 0组';
-
-                  return (
-                    <div
-                      key={item.group}
-                      onClick={() => setManualInspectedMuscle(item.group)}
-                      className={`tactile-well flex min-w-0 cursor-pointer flex-col justify-between gap-2.5 rounded-xl p-3 transition ${
-                        isInspected
-                          ? 'ring-1 ring-[#ff5c5c]/60'
-                          : 'hover:border-white/[0.15]'
+              {!(loading && !overview) && (
+                <div
+                  aria-label="快捷补剂打卡与身体数据入口"
+                  className="tactile-card flex items-center gap-1.5 rounded-2xl p-2 sm:p-2.5"
+                >
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={proteinTaken}
+                    disabled={savingSupps}
+                    onClick={() => void handleToggleSupplement('protein_taken')}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
+                      proteinTaken
+                        ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
+                        : 'btn-secondary text-[#c4cbe0]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
+                        proteinTaken
+                          ? 'bg-[#2dd4a8] text-[#081e18]'
+                          : 'border border-white/[0.18] bg-[#131621] text-transparent'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={isInspected}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setManualInspectedMuscle(item.group);
-                          }}
-                          className="inline-flex min-h-[40px] min-w-[40px] items-center gap-2 text-left sm:min-h-0 sm:min-w-0"
-                        >
-                          <span className="text-sm font-extrabold text-[#f7f8fc]">
-                            {item.label}
-                          </span>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
-                              item.status === 'cleared'
-                                ? 'border-[#2dd4a8]/40 bg-[#2dd4a8]/15 text-[#3de0b6]'
-                                : item.status === 'active'
-                                  ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd170]'
-                                  : 'border-white/[0.1] bg-white/[0.04] text-[#98a2be]'
-                            }`}
-                          >
-                            {statusLabel}
-                          </span>
-                        </button>
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                    <span>蛋白粉</span>
+                  </button>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleTrainMuscleGroup(item.group);
-                          }}
-                          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-7"
-                        >
-                          <span>去练该部位</span>
-                        </button>
-                      </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={creatineTaken}
+                    disabled={savingSupps}
+                    onClick={() => void handleToggleSupplement('creatine_taken')}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
+                      creatineTaken
+                        ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
+                        : 'btn-secondary text-[#c4cbe0]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
+                        creatineTaken
+                          ? 'bg-[#2dd4a8] text-[#081e18]'
+                          : 'border border-white/[0.18] bg-[#131621] text-transparent'
+                      }`}
+                    >
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                    <span>肌酸</span>
+                  </button>
 
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
-                          <div
-                            className={`h-full rounded-full transition-[width] duration-300 ${
-                              item.status === 'cleared'
-                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
-                                : item.status === 'active'
-                                  ? 'bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]'
-                                  : 'bg-transparent'
-                            }`}
-                            style={{
-                              width:
-                                item.sets > 0
-                                  ? `${Math.max(8, item.percent)}%`
-                                  : '0%',
-                            }}
-                          />
+                  <button
+                    type="button"
+                    onClick={() => setSubView('library')}
+                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc]"
+                  >
+                    <span className="truncate">动作百科 / PR</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 2: 动作与 PR ('library' — 50 动作百科 + 体重补剂 + PR 殿堂)      */}
+      {/* ================================================================== */}
+      {subView === 'library' && (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-library"
+          aria-labelledby="fitness-view-tab-library"
+          className="min-w-0 space-y-4"
+        >
+          {/* 50-Exercise Encyclopedia + Interactive MuscleAnatomySvg */}
+          <section
+            aria-label="50 动作百科与解剖图"
+            className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
+          >
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  动作百科 ({EXERCISE_LIBRARY.length} 动作)
+                </h2>
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLibraryMuscle('all')}
+                    className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
+                      libraryMuscle === 'all'
+                        ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
+                        : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                    }`}
+                  >
+                    全部
+                  </button>
+                  {EXERCISE_MUSCLE_GROUP_ORDER.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setLibraryMuscle(g)}
+                      className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
+                        libraryMuscle === g
+                          ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
+                          : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                      }`}
+                    >
+                      {EXERCISE_MUSCLE_GROUP_META[g].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative w-full sm:w-48">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+                <input
+                  type="search"
+                  value={librarySearch}
+                  onChange={(e) => setLibrarySearch(e.target.value)}
+                  placeholder="搜索动作或肌群…"
+                  aria-label="搜索动作百科"
+                  className="input-obsidian h-9 w-full rounded-xl pl-8 pr-3 text-xs sm:h-8"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start">
+              {/* Left Anatomy Spotlight */}
+              <div className="tactile-well flex flex-col justify-between gap-2.5 rounded-2xl p-3 lg:col-span-4">
+                <MuscleAnatomySvg
+                  exerciseSpec={selectedLibrarySpec}
+                  fallbackGroup={
+                    libraryMuscle === 'all' ? 'chest' : libraryMuscle
+                  }
+                  onSelectMuscleGroup={(g) => setLibraryMuscle(g)}
+                />
+                {selectedLibrarySpec && (
+                  <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-[#1d202e] p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-extrabold text-[#f7f8fc]">
+                        {selectedLibrarySpec.name}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10.5px] text-[#ffc857]">
+                        {selectedLibrarySpec.repRange} · 休{selectedLibrarySpec.restSeconds}s
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#c4cbe0]">
+                      主练：{selectedLibrarySpec.primaryMuscle}
+                    </p>
+                    <p className="text-[11px] leading-snug text-[#98a2be]">
+                      {selectedLibrarySpec.cue}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUseLibraryExercise(selectedLibrarySpec)
+                      }
+                      className="btn-mango mt-1 flex min-h-[38px] w-full items-center justify-center gap-1 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                    >
+                      <Dumbbell className="h-3.5 w-3.5" />
+                      <span>在今日开练中使用</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Exercise Cards List */}
+              <div className="grid max-h-[360px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:col-span-8">
+                {filteredLibrary.map((spec) => {
+                  const isActive = selectedLibrarySpec?.name === spec.name;
+                  return (
+                    <div
+                      key={spec.name}
+                      className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                        isActive ? 'border-[#ffb627]/50 bg-[#252432]' : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLibrarySpec(spec)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="truncate font-bold text-[#f7f8fc]">
+                          {spec.name}
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
-                          {item.sets}/{weeklyMuscleTargetSets}组
-                        </span>
-                      </div>
+                        <div className="mt-0.5 truncate text-[10.5px] text-[#98a2be]">
+                          {spec.primaryMuscle} · {spec.repRange}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUseLibraryExercise(spec)}
+                        className="btn-secondary inline-flex min-h-[34px] shrink-0 items-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0"
+                      >
+                        开练
+                      </button>
                     </div>
                   );
                 })}
@@ -1528,19 +1421,18 @@ export const FitnessTab = memo(function FitnessTab({
           </section>
 
           {/* Bottom 2-Column Grid: PR Hall of Fame + Full BodyAndSuppsCard */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-            {/* Visualization 2: 个人力量 PR 殿堂 */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
             <section
               aria-label="个人力量 PR 殿堂"
-              className="tactile-card rounded-2xl p-4 sm:p-5 lg:col-span-7"
+              className="tactile-card rounded-2xl p-3.5 sm:p-4 lg:col-span-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                  <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
                     个人力量 PR 殿堂
                   </h2>
                   {prHallOfFame.items.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/14 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd170]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd170]">
                       <Trophy className="h-3 w-3 text-[#ffb627]" />
                       <span>Top {prHallOfFame.items.length}</span>
                     </span>
@@ -1553,24 +1445,24 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
 
               {prHallOfFame.items.length === 0 ? (
-                <div className="tactile-well mt-4 flex flex-col items-center justify-center gap-3 rounded-2xl px-4 py-7 text-center">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffb627]">
-                    <Trophy className="h-5 w-5" />
+                <div className="tactile-well mt-3 flex flex-col items-center justify-center gap-2.5 rounded-2xl px-4 py-6 text-center">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffb627]">
+                    <Trophy className="h-4 w-4" />
                   </span>
                   <p className="max-w-sm text-xs leading-relaxed text-[#c4cbe0]">
-                    在训练舱记下第一组动作后，系统将自动追踪并点亮你的力量 1RM 殿堂
+                    在今日开练记下第一组动作后，系统将自动追踪并点亮你的力量 1RM 殿堂
                   </p>
                   <button
                     type="button"
                     onClick={() => setSubView('workout')}
-                    className="btn-primary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+                    className="btn-primary inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-8 sm:min-h-0"
                   >
                     <Dumbbell className="h-3.5 w-3.5" />
-                    <span>前往今日训练舱</span>
+                    <span>前往今日开练</span>
                   </button>
                 </div>
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {prHallOfFame.items.map(({ log, est1RM }, idx) => {
                     const barPct =
                       prHallOfFame.max1RM > 0 && est1RM > 0
@@ -1600,7 +1492,7 @@ export const FitnessTab = memo(function FitnessTab({
                               >
                                 #{idx + 1}
                               </span>
-                              <h3 className="truncate text-[13.5px] font-extrabold text-[#f7f8fc]">
+                              <h3 className="truncate text-[13px] font-extrabold text-[#f7f8fc]">
                                 {log.exercise_name}
                               </h3>
                             </div>
@@ -1648,6 +1540,441 @@ export const FitnessTab = memo(function FitnessTab({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 3: 训练战报 ('report' — 今日记录 + 战报卡 + 7日轮换 + 肌群热力)   */}
+      {/* ================================================================== */}
+      {subView === 'report' && (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-report"
+          aria-labelledby="fitness-view-tab-report"
+          className="min-w-0 space-y-4"
+        >
+          {/* Top 2-Col: Today's Workout Log + Summary Battle Report Card */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+            {/* Today's Workout Logs */}
+            <section
+              aria-label="今日训练记录"
+              className="tactile-card rounded-2xl p-3.5 sm:p-4 lg:col-span-7"
+            >
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  今日训练记录
+                </h2>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#c4cbe0]">
+                  {todayLogs.length > 0
+                    ? `${todayLogs.length} 条 · 共 ${todayTotalSets} 组`
+                    : '等待第 1 组'}
+                </span>
+              </div>
+
+              {todayLogs.length === 0 ? (
+                <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-xs text-[#98a2be]">
+                  <span>今日尚未记录训练组</span>
+                  <button
+                    type="button"
+                    onClick={() => setSubView('workout')}
+                    className="btn-secondary min-h-[34px] px-3 text-xs font-bold text-[#f7f8fc]"
+                  >
+                    去开练
+                  </button>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {todayLogs.map((log) => {
+                    const est1RM = calcEpley1RM(log.weight_kg, log.reps);
+                    const isConfirming = confirmDeleteLogId === log.id;
+                    const isDeleting = deletingLogId === log.id;
+
+                    return (
+                      <li
+                        key={log.id}
+                        className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${
+                          log.is_pr ? 'border-[#ffb627]/35' : ''
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="truncate text-xs font-bold text-[#f7f8fc]">
+                              {log.exercise_name}
+                            </span>
+                            {log.is_pr && (
+                              <span className="rounded bg-[#ffb627]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffc857]">
+                                PR
+                              </span>
+                            )}
+                            <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
+                              {formatLiftDisplay(log.weight_kg, log.reps)}
+                            </span>
+                            {log.sets > 1 && (
+                              <span className="rounded bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#3de0b6]">
+                                ×{log.sets}组
+                              </span>
+                            )}
+                            {est1RM > 0 && (
+                              <span className="font-mono text-[10.5px] text-[#98a2be]">
+                                1RM {est1RM}kg
+                              </span>
+                            )}
+                          </div>
+                          {log.notes && (
+                            <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
+                              {log.notes}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="font-mono text-[10.5px] text-[#98a2be]">
+                            {formatTimeHHMM(log.created_at)}
+                          </span>
+                          {isConfirming ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() =>
+                                  void handleConfirmDeleteReportLog(log.id)
+                                }
+                                className="btn-primary min-h-[34px] px-2.5 text-[11px] sm:h-7 sm:min-h-0"
+                              >
+                                {isDeleting ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  '删除'
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => setConfirmDeleteLogId(null)}
+                                className="btn-secondary min-h-[34px] px-2 text-[11px] sm:h-7 sm:min-h-0"
+                              >
+                                取消
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteLogId(log.id)}
+                              aria-label={`删除 ${log.exercise_name} 记录`}
+                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/16 hover:text-[#ff8080] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* V8 Post-Workout Summary Battle Report Card */}
+            <section
+              aria-label="训练结束总结战报卡"
+              className="tactile-card space-y-3 rounded-2xl border-[#2dd4a8]/30 p-3.5 sm:p-4 lg:col-span-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-[#2dd4a8]" />
+                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                    今日训练战报卡
+                  </h2>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={todayLogs.length === 0}
+                    onClick={() => void handleCopyWorkoutSummaryMarkdown()}
+                    className="btn-secondary inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] disabled:opacity-45 sm:min-h-[30px]"
+                  >
+                    {copiedSummary ? (
+                      <Check className="h-3 w-3 text-[#3de0b6]" />
+                    ) : (
+                      <Copy className="h-3 w-3 text-[#c4cbe0]" />
+                    )}
+                    <span>{copiedSummary ? '已复制 MD' : '复制 MD'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={todayLogs.length === 0}
+                    onClick={() => setSummaryExpanded((v) => !v)}
+                    className="btn-mango inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] font-extrabold disabled:opacity-45 sm:min-h-[30px]"
+                  >
+                    <span>{summaryExpanded ? '收起 AI' : 'AI 点评'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="tactile-well rounded-xl px-2 py-2 text-center">
+                  <div className="text-[10.5px] text-[#98a2be]">总容量</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#f7f8fc]">
+                    {workoutSummary.totalVolumeKg.toLocaleString()}
+                    <span className="ml-0.5 text-[10px] text-[#98a2be]">kg</span>
+                  </div>
+                </div>
+                <div className="tactile-well rounded-xl px-2 py-2 text-center">
+                  <div className="text-[10.5px] text-[#98a2be]">总组数</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#3de0b6]">
+                    {workoutSummary.totalSets} 组
+                  </div>
+                </div>
+                <div className="tactile-well rounded-xl px-2 py-2 text-center">
+                  <div className="text-[10.5px] text-[#98a2be]">PR 突破</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#ffc44d]">
+                    {workoutSummary.prCount} 项
+                  </div>
+                </div>
+              </div>
+
+              {workoutSummary.muscleGroups.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-[#98a2be]">覆盖肌群：</span>
+                  {workoutSummary.muscleGroups.map((m) => (
+                    <span
+                      key={m}
+                      className="rounded-md border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2 py-0.5 font-semibold text-[#8df5d8]"
+                    >
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {summaryExpanded && todayLogs.length > 0 && (
+                <div className="border-t border-white/[0.08] pt-2.5">
+                  <AiLaunchBar
+                    prompt={workoutSummary.aiReviewPrompt}
+                    pillar="fitness"
+                    label="训练安排 AI 点评提示词"
+                    compact
+                    onOpenCheckout={onOpenCheckout}
+                    onToast={onToast}
+                    checkoutLabel="结账存档"
+                  />
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* 7-Day Rotation Strip */}
+          {overview && overview.recent_splits_7d.length > 0 && (
+            <section
+              aria-label="近 7 天分化轮换"
+              className="tactile-card space-y-2.5 rounded-2xl p-3.5 sm:p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <h2 className="font-extrabold text-[#f7f8fc]">
+                  近 7 天分化轮换
+                </h2>
+                <span className="text-[11px] text-[#98a2be]">
+                  按实际总组数统计 · 避免连练同肌群
+                </span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                {overview.recent_splits_7d.map((day) => {
+                  const isToday = day.date === overview.date;
+                  const daySets =
+                    day.sets_count ?? (isToday ? todayTotalSets : day.logs_count);
+                  const splitLabel = day.split_type
+                    ? SPLIT_META[day.split_type].shortLabel
+                    : '休';
+                  const hasSplit = Boolean(day.split_type);
+                  const hasWork = daySets > 0;
+
+                  return (
+                    <div
+                      key={day.date}
+                      title={`${day.date} · ${
+                        day.split_type
+                          ? `${SPLIT_META[day.split_type].label}日（共 ${daySets} 组）`
+                          : hasWork
+                            ? `已练 ${daySets} 组`
+                            : '休息日'
+                      }${day.has_pr ? ' · 当日破 PR' : ''}`}
+                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 py-2 text-center transition ${
+                        hasWork
+                          ? isToday
+                            ? 'border-[#ffb627] border-b-[#12785d] bg-gradient-to-b from-[#1a3e36] to-[#152d28] ring-1 ring-[#ffb627]/75'
+                            : 'border-[#2dd4a8]/50 border-b-[#12785d] bg-gradient-to-b from-[#1a3a33] to-[#162a27]'
+                          : isToday
+                            ? 'border-[#ffb627]/85 border-b-[#8c5a06] bg-[#1d202e] ring-1 ring-[#ffb627]/55'
+                            : 'border-white/[0.08] border-b-black/45 bg-[#1d202e]'
+                      }`}
+                    >
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          isToday
+                            ? 'text-[#ffc44d]'
+                            : hasWork
+                              ? 'text-[#c4cbe0]'
+                              : 'text-[#98a2be]'
+                        }`}
+                      >
+                        {isToday ? '今' : formatShortWeekday(day.date)}
+                      </span>
+                      <span
+                        className={`mt-0.5 max-w-full truncate text-xs font-bold ${
+                          hasSplit || hasWork
+                            ? 'text-[#f7f8fc]'
+                            : 'text-[#98a2be]'
+                        }`}
+                      >
+                        {splitLabel}
+                      </span>
+                      <span
+                        className={`mt-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
+                          hasWork ? 'text-[#3de0b6]' : 'text-[#98a2be]'
+                        }`}
+                      >
+                        {hasWork ? `${daySets}组` : '—'}
+                      </span>
+                      {day.has_pr && (
+                        <span
+                          aria-label="当日破 PR"
+                          className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#ffb627]/20"
+                        >
+                          <Star className="h-2.5 w-2.5 fill-[#ffb627] text-[#ffb627]" />
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* 近 7 天全身肌群负荷热力舱 + 6 肌肉体积矩阵 */}
+          <section
+            aria-label="近 7 天全身肌群负荷热力舱"
+            className="tactile-card rounded-2xl p-3.5 sm:p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                  近 7 天全身肌群负荷热力舱
+                </h2>
+                <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#3de0b6]">
+                  合计 {muscleLoad7d.totalSets7d} 组
+                </span>
+              </div>
+
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
+                单部位周目标 {weeklyMuscleTargetSets} 组
+              </span>
+            </div>
+
+            <div className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
+              <div className="tactile-well flex flex-col justify-between gap-2.5 rounded-2xl p-3 lg:col-span-4">
+                <MuscleAnatomySvg
+                  exerciseSpec={null}
+                  fallbackGroup={inspectedMuscle}
+                  onSelectMuscleGroup={handleSelectInspectedMuscle}
+                />
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#1d202e] px-3 py-2 text-xs">
+                  <span className="font-bold text-[#f7f8fc]">
+                    检视：{EXERCISE_MUSCLE_GROUP_META[inspectedMuscle].label}部
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-[#ffc857]">
+                    {muscleLoad7d.setsMap[inspectedMuscle]}/{weeklyMuscleTargetSets} 组
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-8">
+                {muscleLoad7d.items.map((item) => {
+                  const isInspected = inspectedMuscle === item.group;
+                  const statusLabel =
+                    item.status === 'cleared'
+                      ? '周目标达成'
+                      : item.status === 'active'
+                        ? '稳步刺激'
+                        : '待激活 0组';
+
+                  return (
+                    <div
+                      key={item.group}
+                      onClick={() => setManualInspectedMuscle(item.group)}
+                      className={`tactile-well flex min-w-0 cursor-pointer flex-col justify-between gap-2 rounded-xl p-3 transition ${
+                        isInspected
+                          ? 'ring-1 ring-[#ff5c5c]/60'
+                          : 'hover:border-white/[0.15]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={isInspected}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setManualInspectedMuscle(item.group);
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-2 text-left sm:min-h-0"
+                        >
+                          <span className="text-sm font-extrabold text-[#f7f8fc]">
+                            {item.label}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
+                              item.status === 'cleared'
+                                ? 'border-[#2dd4a8]/40 bg-[#2dd4a8]/15 text-[#3de0b6]'
+                                : item.status === 'active'
+                                  ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd170]'
+                                  : 'border-white/[0.1] bg-white/[0.04] text-[#98a2be]'
+                            }`}
+                          >
+                            {statusLabel}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleTrainMuscleGroup(item.group);
+                          }}
+                          className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:h-7 sm:min-h-0"
+                        >
+                          去练该部位
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-300 ${
+                              item.status === 'cleared'
+                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                                : item.status === 'active'
+                                  ? 'bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]'
+                                  : 'bg-transparent'
+                            }`}
+                            style={{
+                              width:
+                                item.sets > 0
+                                  ? `${Math.max(8, item.percent)}%`
+                                  : '0%',
+                            }}
+                          />
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                          {item.sets}/{weeklyMuscleTargetSets}组
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
         </div>
       )}
     </div>

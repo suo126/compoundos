@@ -20,11 +20,12 @@ import {
   ChevronDown,
   ClipboardPaste,
   Code2,
+  Compass,
   Crown,
   Flame,
   History,
-  Layers,
   Loader2,
+  NotebookPen,
   Play,
   Plus,
   RefreshCw,
@@ -36,6 +37,8 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -90,7 +93,7 @@ const MilestoneFormModal = dynamic(
   { ssr: false },
 );
 
-type CodingSectionView = 'roadmap' | 'museum' | 'all';
+type CodingSectionView = 'companion' | 'notes' | 'roadmap' | 'museum';
 type CodingQuickLogTypeId = 'bug' | 'feature' | 'refactor' | 'source';
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
@@ -268,7 +271,7 @@ export const CodingTab = memo(function CodingTab({
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedTag, setSelectedTag] = useState('');
-  const [sectionView, setSectionView] = useState<CodingSectionView>('roadmap');
+  const [sectionView, setSectionView] = useState<CodingSectionView>('companion');
 
   const [copiedMentorPrompt, setCopiedMentorPrompt] = useState(false);
   const [copiedBossPrompt, setCopiedBossPrompt] = useState(false);
@@ -931,152 +934,128 @@ export const CodingTab = memo(function CodingTab({
   const targetMinutes = progress?.target_minutes ?? 60;
   const isAllCleared = summary.total > 0 && summary.done === summary.total;
 
+  const codingMoreItems: MoreMenuItem[] = [
+    {
+      id: 'checkout',
+      label: '粘贴结账 JSON 入库',
+      icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#ffb627]" />,
+      onClick: () => onOpenCheckout('coding', undefined, 'gemini_json'),
+    },
+    {
+      id: 'new-milestone',
+      label: '新增路线图课题',
+      icon: <Plus className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      onClick: () => setCreateModalOpen(true),
+    },
+    {
+      id: 'import-history',
+      label: '导入历史编程记录',
+      icon: <History className="h-3.5 w-3.5 text-[#aeb6cc]" />,
+      onClick: () => setImportModalOpen(true),
+    },
+    ...(hasCodingSiteUrl
+      ? [
+          {
+            id: 'coding-site',
+            label: '打开编程外链站',
+            icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#a78bfa]" />,
+            href: prefs.coding_site_url,
+          },
+        ]
+      : []),
+    {
+      id: 'refresh',
+      label: '刷新编程数据',
+      icon: (
+        <RefreshCw
+          className={`h-3.5 w-3.5 ${
+            initialLoading || museumLoading ? 'animate-spin' : ''
+          }`}
+        />
+      ),
+      onClick: () => {
+        void Promise.all([fetchRoadmapData(), onRefresh()]);
+        onToast('已刷新编程工作台数据');
+      },
+    },
+  ];
+
   return (
-    <section className="min-w-0 space-y-5">
+    <section className="min-w-0 space-y-3.5">
       {/* ================================================================== */}
-      {/* 1. STUDIO DELTA JOYFUL COMMAND HEADER                              */}
+      {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
-      <header className="space-y-3 border-b border-white/[0.08] pb-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: Emblem + Title + Mint Progress Pill */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
-            <PillarEmblemSvg pillar="coding" className="h-10 w-10" />
-            <h1 className="text-xl font-extrabold tracking-[-0.025em] text-[#f7f8fc] sm:text-2xl">
-              硬核编程
-            </h1>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+        {/* Left: Emblem + Title (desktop) + Inline Key Stats */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="hidden shrink-0 lg:inline-flex">
+            <PillarEmblemSvg pillar="coding" className="h-8 w-8" />
+          </span>
+          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+            硬核编程
+          </h1>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2.5 py-1 text-xs font-bold tabular-nums text-[#82f0d0]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
-              <span>
-                {summary.total > 0 ? (
-                  <>
-                    <strong className="font-extrabold text-white">
-                      {summary.done}/{summary.total}
-                    </strong>{' '}
-                    通关 · 今日 {focusedMinutes}/{targetMinutes}m
-                  </>
-                ) : (
-                  <>
-                    今日{' '}
-                    <strong className="font-extrabold text-white">
-                      {focusedMinutes}
-                    </strong>
-                    /{targetMinutes}m
-                  </>
-                )}
-              </span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#2dd4a8]/28 bg-[#2dd4a8]/12 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#82f0d0]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+            <span>
+              今日{' '}
+              <strong className="font-extrabold text-white">
+                {focusedMinutes}
+              </strong>
+              /{targetMinutes}m
+              {summary.total > 0 ? ` · ${summary.done}/${summary.total} 通关` : ''}
             </span>
+          </span>
 
-            {isAllCleared && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#ffd170]">
-                <Crown className="h-3 w-3" />
-                <span>全部通关</span>
-              </span>
+          {isAllCleared && (
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#ffb627]/35 bg-[#ffb627]/15 px-2 py-0.5 text-[10.5px] font-extrabold text-[#ffd170]">
+              <Crown className="h-3 w-3" />
+              <span>满星</span>
+            </span>
+          )}
+        </div>
+
+        {/* Right: 45m Sprint + Gemini 拷问 + Compact More Menu */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onStartFocus('coding', codingFocusMinutes)}
+            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
+          >
+            <Play className="h-3 w-3 shrink-0 fill-current" />
+            <span>{codingFocusMinutes}m 冲刺</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyStrictMentorPrompt()}
+            title="复制编程强制输出拷问提示词粘贴到 Gemini"
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:h-9 sm:min-h-[36px] ${
+              copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
+            }`}
+          >
+            {copiedMentorPrompt ? (
+              <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
             )}
-          </div>
+            <span>{copiedMentorPrompt ? '已复制' : 'Gemini 拷问'}</span>
+          </button>
 
-          {/* Right: Tactile Action Keycaps */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onStartFocus('coding', codingFocusMinutes)}
-              className="btn-primary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-9"
+          {copiedMentorPrompt && (
+            <a
+              href={GEMINI_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="在新标签页打开 Gemini"
+              className="btn-mint inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:h-9 sm:min-h-[36px]"
             >
-              <Play className="h-3 w-3 shrink-0 fill-current" />
-              <span>{codingFocusMinutes}m 冲刺</span>
-            </button>
+              <span>去 Gemini</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+            </a>
+          )}
 
-            {hasCodingSiteUrl && (
-              <a
-                href={prefs.coding_site_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`打开编程站：${prefs.coding_site_url}`}
-                className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-              >
-                <span>打开编程站</span>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#a78bfa]" />
-              </a>
-            )}
-
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleCopyStrictMentorPrompt()}
-                title="可选辅助：复制编程强制输出拷问提示词粘贴到 Gemini"
-                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedMentorPrompt ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
-                )}
-                <span>{copiedMentorPrompt ? '已复制拷问词' : 'Gemini 拷问'}</span>
-              </button>
-              <a
-                href={GEMINI_APP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="在新标签页打开 Gemini"
-                aria-label="打开 Gemini"
-                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedMentorPrompt && <span>去 Gemini</span>}
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              </a>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('coding', undefined, 'gemini_json')}
-              title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-              <span>粘贴入库</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCreateModalOpen(true)}
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
-              <span>新增课题</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setImportModalOpen(true)}
-              title="将过往 Gemini 编程聊天批量提取并同步到知识库与路线图"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <History className="h-3.5 w-3.5 shrink-0 text-[#aeb6cc]" />
-              <span>导入历史</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void Promise.all([fetchRoadmapData(), onRefresh()]);
-                onToast('已刷新编程工作台数据');
-              }}
-              aria-label="刷新编程工作台"
-              title="刷新编程工作台数据"
-              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  initialLoading || museumLoading ? 'animate-spin' : ''
-                }`}
-              />
-              <span className="hidden sm:inline">刷新</span>
-            </button>
-          </div>
+          <MoreMenu items={codingMoreItems} ariaLabel="编程工作台更多操作" />
         </div>
       </header>
 
@@ -1089,7 +1068,7 @@ export const CodingTab = memo(function CodingTab({
 
       {/* Fetch Error Banner */}
       {fetchError && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/10 px-4 py-3 text-xs text-[#ff9494]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/10 px-3.5 py-2.5 text-xs text-[#ff9494]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{fetchError}</span>
@@ -1097,247 +1076,267 @@ export const CodingTab = memo(function CodingTab({
           <button
             type="button"
             onClick={() => void fetchRoadmapData()}
-            className="btn-secondary min-h-[40px] min-w-[40px] whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+            className="btn-secondary min-h-[36px] whitespace-nowrap px-3 text-xs sm:h-8 sm:min-h-0"
           >
             重试加载
           </button>
         </div>
       )}
 
-      {/* Clean Tactile Segmented View Switcher: 闯关路线图 -> 踩坑图鉴 -> 全景 */}
-      <div className="min-w-0">
-        <div
-          role="tablist"
-          aria-label="编程工作台视图切换"
-          className="tactile-well grid w-full grid-cols-3 items-center gap-1 rounded-xl p-1 sm:inline-flex sm:w-auto sm:rounded-full"
-        >
-          {(
-            [
-              {
-                key: 'roadmap',
-                mobileLabel: '闯关路线图',
-                desktopLabel:
-                  summary.total > 0
-                    ? `闯关路线图 · ${summary.done}/${summary.total}`
-                    : '闯关路线图',
-                icon: Code2,
-              },
-              {
-                key: 'museum',
-                mobileLabel: '踩坑图鉴',
-                desktopLabel:
-                  totalCardsCount > 0
-                    ? `踩坑图鉴 · ${totalCardsCount}`
-                    : '踩坑图鉴',
-                icon: TerminalSquare,
-              },
-              {
-                key: 'all',
-                mobileLabel: '全景',
-                desktopLabel: '全景视图',
-                icon: Layers,
-              },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = sectionView === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSectionView(item.key)}
-                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:rounded-full sm:px-3.5 sm:text-xs ${
-                  active
-                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                    : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
-                }`}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    active ? 'text-[#2dd4a8]' : 'text-[#98a2be]'
-                  }`}
-                />
-                <span className="sm:hidden">{item.mobileLabel}</span>
-                <span className="hidden sm:inline">{item.desktopLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ================================================================== */}
-      {/* 1.5 V8 Active Coding Companion Cockpit                             */}
-      {/* ================================================================== */}
-      <div ref={companionSectionRef}>
-        <CodingCompanionCard
-        activeBoss={activeBoss}
-        focusedMinutesToday={focusedMinutes}
-        activeMode={companion.activeMode}
-        activeTopic={companion.activeTopic}
-        activeSourceUrl={companion.activeSourceUrl}
-        notes={companion.notes}
-        milestoneSourceUrl={
-          activeBoss ? companion.milestoneSourceUrls[activeBoss.id] : undefined
-        }
-        onUpdateCompanion={updateCompanion}
-        onAddNote={addMicroNote}
-        onDeleteNote={deleteMicroNote}
-        onClearNotes={clearNotesForTopic}
-        onStartFocus={onStartFocus}
-        onOpenCheckout={onOpenCheckout}
-        onToast={onToast}
+      {/* V9 4-Tab Segmented Switcher: 伴学开工（默认）｜ 微笔记 ｜ 路线图 ｜ 踩坑图鉴 */}
+      <SegmentedTabs
+        idPrefix="coding-view"
+        ariaLabel="编程工作台视图切换"
+        value={sectionView}
+        onChange={setSectionView}
+        items={[
+          {
+            id: 'companion',
+            label: '伴学开工',
+            icon: <Compass className="h-3.5 w-3.5" />,
+          },
+          {
+            id: 'notes',
+            label: '微笔记',
+            icon: <NotebookPen className="h-3.5 w-3.5" />,
+            badge: companion.notes.length > 0 ? companion.notes.length : null,
+            badgeTone: 'amber',
+          },
+          {
+            id: 'roadmap',
+            label: '路线图',
+            icon: <Code2 className="h-3.5 w-3.5" />,
+            badge:
+              summary.total > 0 ? `${summary.done}/${summary.total}` : null,
+            badgeTone: 'mint',
+          },
+          {
+            id: 'museum',
+            label: '踩坑图鉴',
+            icon: <TerminalSquare className="h-3.5 w-3.5" />,
+            badge: totalCardsCount > 0 ? totalCardsCount : null,
+            badgeTone: 'default',
+          },
+        ]}
       />
-      </div>
 
       {/* ================================================================== */}
-      {/* 2.0 COLLAPSED LEGACY DIRECT QUICK-LOG DISCLOSURE (Avoids 2 Inputs) */}
+      {/* TAB 1: 伴学开工 ('companion', Default — Compact 1-Screen Focus)     */}
       {/* ================================================================== */}
-      <div className="space-y-2">
-        <div className="tactile-well rounded-2xl px-3.5 py-2">
-          <button
-            type="button"
-            aria-expanded={directQuickLogOpen}
-            onClick={() => setDirectQuickLogOpen((v) => !v)}
-            className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#c4cbe0] transition hover:text-[#f7f8fc]"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-              <span className="truncate">
-                免 AI 复盘 · 直接速记入踩坑图鉴 (+30 XP)
-              </span>
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#98a2be]">
-              <span className="hidden sm:inline">
-                {directQuickLogOpen ? '收起直记通道' : '展开直记通道'}
-              </span>
-              <ChevronDown
-                className={`h-4 w-4 transition-transform ${
-                  directQuickLogOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </span>
-          </button>
+      {sectionView === 'companion' && (
+        <div
+          ref={companionSectionRef}
+          role="tabpanel"
+          id="coding-view-panel-companion"
+          aria-labelledby="coding-view-tab-companion"
+        >
+          <CodingCompanionCard
+            view="start"
+            activeBoss={activeBoss}
+            focusedMinutesToday={focusedMinutes}
+            activeMode={companion.activeMode}
+            activeTopic={companion.activeTopic}
+            activeSourceUrl={companion.activeSourceUrl}
+            notes={companion.notes}
+            milestoneSourceUrl={
+              activeBoss
+                ? companion.milestoneSourceUrls[activeBoss.id]
+                : undefined
+            }
+            onUpdateCompanion={updateCompanion}
+            onAddNote={addMicroNote}
+            onDeleteNote={deleteMicroNote}
+            onClearNotes={clearNotesForTopic}
+            onViewAllNotes={() => setSectionView('notes')}
+            onStartFocus={onStartFocus}
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+          />
+        </div>
+      )}
 
-          {directQuickLogOpen && (
-            <form
-              onSubmit={(e) => void handleQuickLogSubmit(e)}
-              aria-label="免 AI 复盘直接速记入踩坑图鉴"
-              className="mt-2.5 space-y-3 border-t border-white/[0.08] pt-3 pb-1.5"
-            >
-              <p className="text-[11px] leading-relaxed text-[#98a2be]">
-                日常学习请统一使用上方「伴学流 3 秒微笔记」记录，学完一键打包交 AI 拷问归档；若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。
-              </p>
+      {/* ================================================================== */}
+      {/* TAB 2: 微笔记 ('notes' — Full Stream + Debrief + Legacy Quick-Log)  */}
+      {/* ================================================================== */}
+      {sectionView === 'notes' && (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-notes"
+          aria-labelledby="coding-view-tab-notes"
+          className="space-y-3.5"
+        >
+          <CodingCompanionCard
+            view="notes"
+            activeBoss={activeBoss}
+            focusedMinutesToday={focusedMinutes}
+            activeMode={companion.activeMode}
+            activeTopic={companion.activeTopic}
+            activeSourceUrl={companion.activeSourceUrl}
+            notes={companion.notes}
+            milestoneSourceUrl={
+              activeBoss
+                ? companion.milestoneSourceUrls[activeBoss.id]
+                : undefined
+            }
+            onUpdateCompanion={updateCompanion}
+            onAddNote={addMicroNote}
+            onDeleteNote={deleteMicroNote}
+            onClearNotes={clearNotesForTopic}
+            onStartFocus={onStartFocus}
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+          />
 
-              {/* 4 Clickable Type Chips */}
-              <div
-                role="radiogroup"
-                aria-label="选择本次记录类型"
-                className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+          <div className="space-y-2">
+            <div className="tactile-well rounded-2xl px-3.5 py-2">
+              <button
+                type="button"
+                aria-expanded={directQuickLogOpen}
+                onClick={() => setDirectQuickLogOpen((v) => !v)}
+                className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#c4cbe0] transition hover:text-[#f7f8fc]"
               >
-                {CODING_QUICK_LOG_TYPES.map((item) => {
-                  const Icon = item.icon;
-                  const active = quickLogType === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setQuickLogType(item.id)}
-                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 ${
-                        active
-                          ? item.activeClass
-                          : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
-                      />
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                  <span className="truncate">
+                    免 AI 复盘 · 直接速记入踩坑图鉴 (+30 XP)
+                  </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#98a2be]">
+                  <span className="hidden sm:inline">
+                    {directQuickLogOpen ? '收起直记通道' : '展开直记通道'}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${
+                      directQuickLogOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
 
-              {/* 1-Line Input + Optional Quick Minutes Pill + Coral Primary Keycap */}
-              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-                <input
-                  type="text"
-                  value={quickLogText}
-                  onChange={(e) => setQuickLogText(e.target.value)}
-                  maxLength={280}
-                  placeholder="一句话直记今天修完的坑或完成的模块…"
-                  aria-label="一句话直记今天修完的坑或完成的模块"
-                  className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-xs sm:h-10 sm:text-[13px]"
-                />
+              {directQuickLogOpen && (
+                <form
+                  onSubmit={(e) => void handleQuickLogSubmit(e)}
+                  aria-label="免 AI 复盘直接速记入踩坑图鉴"
+                  className="mt-2.5 space-y-3 border-t border-white/[0.08] pt-3 pb-1.5"
+                >
+                  <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                    若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。
+                  </p>
 
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
                   <div
-                    role="group"
-                    aria-label="可选记录耗时"
-                    className="tactile-well grid grid-cols-4 items-center gap-1 rounded-xl p-1 sm:inline-flex"
+                    role="radiogroup"
+                    aria-label="选择本次记录类型"
+                    className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
                   >
-                    {QUICK_MINUTES_OPTIONS.map((opt) => {
-                      const active = quickLogMinutes === opt.value;
+                    {CODING_QUICK_LOG_TYPES.map((item) => {
+                      const Icon = item.icon;
+                      const active = quickLogType === item.id;
                       return (
                         <button
-                          key={opt.value}
+                          key={item.id}
                           type="button"
-                          aria-pressed={active}
-                          onClick={() => setQuickLogMinutes(opt.value)}
-                          className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setQuickLogType(item.id)}
+                          className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:min-w-0 ${
                             active
-                              ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
-                              : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                              ? item.activeClass
+                              : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
                           }`}
                         >
-                          {opt.label}
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
+                          />
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{item.label}</span>
                         </button>
                       );
                     })}
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={submittingQuickLog || !quickLogText.trim()}
-                    className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-10 sm:w-auto"
-                  >
-                    {submittingQuickLog ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
-                    )}
-                    <span>直记图鉴 (+30 XP)</span>
-                  </button>
-                </div>
+                  <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+                    <input
+                      type="text"
+                      value={quickLogText}
+                      onChange={(e) => setQuickLogText(e.target.value)}
+                      maxLength={280}
+                      placeholder="一句话直记今天修完的坑或完成的模块…"
+                      aria-label="一句话直记今天修完的坑或完成的模块"
+                      className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-xs sm:h-10 sm:text-[13px]"
+                    />
+
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+                      <div
+                        role="group"
+                        aria-label="可选记录耗时"
+                        className="tactile-well grid grid-cols-4 items-center gap-1 rounded-xl p-1 sm:inline-flex"
+                      >
+                        {QUICK_MINUTES_OPTIONS.map((opt) => {
+                          const active = quickLogMinutes === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setQuickLogMinutes(opt.value)}
+                              className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:h-8 sm:min-h-0 sm:min-w-0 ${
+                                active
+                                  ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
+                                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submittingQuickLog || !quickLogText.trim()}
+                        className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-10 sm:w-auto"
+                      >
+                        {submittingQuickLog ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
+                        )}
+                        <span>直记图鉴 (+30 XP)</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {quickLogSyncStatus && (
+              <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
+                <span className="text-[11px] font-semibold text-[#aeb6cc]">
+                  速记同步回执
+                </span>
+                <SyncStatusBadges
+                  syncStatus={quickLogSyncStatus}
+                  variant="compact"
+                />
               </div>
-            </form>
-          )}
-        </div>
-
-        {quickLogSyncStatus && (
-          <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
-            <span className="text-[11.5px] font-semibold text-[#aeb6cc]">
-              速记同步回执
-            </span>
-            <SyncStatusBadges
-              syncStatus={quickLogSyncStatus}
-              variant="compact"
-            />
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ================================================================== */}
-      {/* 2A. BOSS SPOTLIGHT & PHASE COMPLETION MATRIX                       */}
+      {/* TAB 3: 路线图 ('roadmap' — Boss + Phases + Serpentine Timeline)     */}
       {/* ================================================================== */}
-      {(sectionView === 'roadmap' || sectionView === 'all') &&
-        milestones.length > 0 && (
-          <div className="tactile-card rounded-2xl p-4 sm:p-5">
+      {sectionView === 'roadmap' && (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-roadmap"
+          aria-labelledby="coding-view-tab-roadmap"
+          className="space-y-4"
+        >
+          {milestones.length > 0 && (
+            <div className="tactile-card rounded-2xl p-3.5 sm:p-4">
             <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1533,52 +1532,50 @@ export const CodingTab = memo(function CodingTab({
               </div>
             )}
           </div>
-        )}
+          )}
 
-      {/* ================================================================== */}
-      {/* 2B. BESPOKE SERPENTINE RPG QUEST PATH + STAGE LIST                 */}
-      {/* ================================================================== */}
-      {(sectionView === 'all' || sectionView === 'roadmap') && (
-        <RoadmapTimeline
-          milestones={milestones}
-          loading={initialLoading}
-          warning={warning}
-          busyMilestoneId={busyMilestoneId}
-          milestoneSourceUrls={companion.milestoneSourceUrls}
-          onSetMilestoneSourceUrl={setMilestoneSourceUrl}
-          onLaunchMilestone={(milestone, sourceUrl) => {
-            updateCompanion({
-              activeTopic: milestone.title,
-              activeSourceUrl: sourceUrl ?? '',
-            });
-            const prefersReducedMotion =
-              typeof window !== 'undefined' &&
-              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            companionSectionRef.current?.scrollIntoView({
-              behavior: prefersReducedMotion ? 'auto' : 'smooth',
-              block: 'start',
-            });
-            onStartFocus('coding', 2, {
-              openModal: false,
-              toastMessage: `已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`,
-            });
-          }}
-          onCycleStatus={handleCycleStatus}
-          onChangeStatus={handleChangeStatus}
-          onUpdateMilestone={handleUpdateMilestone}
-          onReorderMilestones={handleReorderMilestones}
-          onDeleteMilestone={handleDeleteMilestone}
-          onOpenHistoryImport={() => setImportModalOpen(true)}
-          onOpenCreateModal={() => setCreateModalOpen(true)}
-        />
+          {/* BESPOKE SERPENTINE RPG QUEST PATH + STAGE LIST */}
+          <RoadmapTimeline
+            milestones={milestones}
+            loading={initialLoading}
+            warning={warning}
+            busyMilestoneId={busyMilestoneId}
+            milestoneSourceUrls={companion.milestoneSourceUrls}
+            onSetMilestoneSourceUrl={setMilestoneSourceUrl}
+            onLaunchMilestone={(milestone, sourceUrl) => {
+              updateCompanion({
+                activeTopic: milestone.title,
+                activeSourceUrl: sourceUrl ?? '',
+              });
+              setSectionView('companion');
+              onStartFocus('coding', 2, {
+                openModal: false,
+                toastMessage: `已将「${milestone.title}」填入伴学开工并开启 2m 破冰`,
+              });
+            }}
+            onCycleStatus={handleCycleStatus}
+            onChangeStatus={handleChangeStatus}
+            onUpdateMilestone={handleUpdateMilestone}
+            onReorderMilestones={handleReorderMilestones}
+            onDeleteMilestone={handleDeleteMilestone}
+            onOpenHistoryImport={() => setImportModalOpen(true)}
+            onOpenCreateModal={() => setCreateModalOpen(true)}
+          />
+        </div>
       )}
 
       {/* ================================================================== */}
-      {/* 3A. TECH STACK PITFALL FIREPOWER DISTRIBUTION (踩坑热力标签分布)    */}
+      {/* TAB 4: 踩坑图鉴 ('museum' — Firepower Heatbar + Pitfall Museum)     */}
       {/* ================================================================== */}
-      {(sectionView === 'museum' || sectionView === 'all') &&
-        availableTags.length > 0 && (
-          <div className="tactile-card rounded-2xl p-4 sm:p-5">
+      {sectionView === 'museum' && (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-museum"
+          aria-labelledby="coding-view-tab-museum"
+          className="space-y-4"
+        >
+          {availableTags.length > 0 && (
+            <div className="tactile-card rounded-2xl p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
@@ -1662,23 +1659,21 @@ export const CodingTab = memo(function CodingTab({
           </div>
         )}
 
-      {/* ================================================================== */}
-      {/* 3B. BUG COLLECTOR GALLERY (踩坑图鉴)                                */}
-      {/* ================================================================== */}
-      {(sectionView === 'all' || sectionView === 'museum') && (
-        <PitfallMuseum
-          cards={filteredKnowledgeCards}
-          totalCardsCount={totalCardsCount}
-          availableTags={availableTags}
-          searchQuery={searchQuery}
-          selectedTag={selectedTag}
-          loading={initialLoading || museumLoading}
-          onSearchQueryChange={handleSearchQueryChange}
-          onSelectTag={handleSelectTag}
-          onOpenHistoryImport={() => setImportModalOpen(true)}
-          onOpenCheckout={() => onOpenCheckout('coding')}
-          onToast={(msg) => onToast(msg)}
-        />
+      {/* BUG COLLECTOR GALLERY (踩坑图鉴) */}
+          <PitfallMuseum
+            cards={filteredKnowledgeCards}
+            totalCardsCount={totalCardsCount}
+            availableTags={availableTags}
+            searchQuery={searchQuery}
+            selectedTag={selectedTag}
+            loading={initialLoading || museumLoading}
+            onSearchQueryChange={handleSearchQueryChange}
+            onSelectTag={handleSelectTag}
+            onOpenHistoryImport={() => setImportModalOpen(true)}
+            onOpenCheckout={() => onOpenCheckout('coding')}
+            onToast={(msg) => onToast(msg)}
+          />
+        </div>
       )}
 
       {/* ================================================================== */}

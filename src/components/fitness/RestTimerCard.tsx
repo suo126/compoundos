@@ -187,6 +187,7 @@ interface RestTimerCardProps {
   recommendedSeconds?: number | null;
   recommendedExerciseName?: string | null;
   autoRestAfterLog: boolean;
+  compact?: boolean;
   onToggleAutoRest: () => void;
   onRestFinished?: () => void;
 }
@@ -196,6 +197,7 @@ export const RestTimerCard = memo(function RestTimerCard({
   recommendedSeconds = null,
   recommendedExerciseName = null,
   autoRestAfterLog,
+  compact = false,
   onToggleAutoRest,
   onRestFinished,
 }: RestTimerCardProps) {
@@ -654,7 +656,9 @@ export const RestTimerCard = memo(function RestTimerCard({
   return (
     <section
       aria-label="组间休息倒计时"
-      className={`tactile-card relative rounded-2xl p-4 transition sm:p-5 ${
+      className={`tactile-card relative rounded-2xl transition ${
+        compact ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5'
+      } ${
         isDone
           ? 'ring-1 ring-[#2dd4a8]/60'
           : isFinalTenSeconds
@@ -662,16 +666,16 @@ export const RestTimerCard = memo(function RestTimerCard({
             : ''
       }`}
     >
-      {/* Compact Tactile Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+      {/* Compact Tactile Top Bar (Always 1 line in compact mode) */}
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 className="shrink-0 text-sm font-bold tracking-tight text-[#f7f8fc]">
             组间休息
           </h2>
 
           {isRunning ? (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px] font-semibold ${
                 isFinalTenSeconds
                   ? 'border-[#ffb627]/40 bg-[#ffb627]/14 text-[#ffc44d]'
                   : 'border-[#ff5c5c]/40 bg-[#ff5c5c]/14 text-[#ff8080]'
@@ -684,36 +688,34 @@ export const RestTimerCard = memo(function RestTimerCard({
                     : 'bg-[#ff5c5c] text-[#ff5c5c]'
                 }`}
               />
-              {isFinalTenSeconds ? '最后 10s' : '计时中'}
+              {isFinalTenSeconds ? '10s' : '计时'}
             </span>
           ) : isDone ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2 py-0.5 text-[11px] font-bold text-[#3de0b6]">
-              <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#2dd4a8] text-[#2dd4a8]" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-1.5 py-0.5 text-[10.5px] font-bold text-[#3de0b6]">
               开下一组
             </span>
           ) : isPaused ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/12 px-2 py-0.5 text-[11px] font-semibold text-[#ffc44d]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#ffb627]" />
-              已暂停
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/12 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#ffc44d]">
+              暂停
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#98a2be]">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-[#98a2be]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4a8]/75" />
               待命
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => testTimerChime()}
             aria-label="试听提示音"
             title="试听提示音（同步解锁 iOS 音频）"
-            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] font-semibold text-[#f7f8fc] sm:h-8 sm:min-h-0 sm:min-w-0"
           >
             <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
-            <span>试听</span>
+            <span className="hidden sm:inline">试听</span>
           </button>
 
           <button
@@ -721,14 +723,14 @@ export const RestTimerCard = memo(function RestTimerCard({
             onClick={onToggleAutoRest}
             aria-pressed={autoRestAfterLog}
             title="记完一组后自动启动组间倒计时"
-            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[11px] px-2.5 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 sm:text-[11px] ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-2 text-[11px] font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 ${
               autoRestAfterLog
-                ? 'border border-[#ffb627]/55 border-b-[3px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,235,180,0.2)]'
+                ? 'border border-[#ffb627]/55 border-b-[2.5px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc44d]'
                 : 'btn-secondary text-[#c4cbe0]'
             }`}
           >
             <Zap className="h-3 w-3" />
-            <span>记完自启</span>
+            <span>自启</span>
           </button>
 
           <button
@@ -737,28 +739,25 @@ export const RestTimerCard = memo(function RestTimerCard({
             aria-label={state.muted ? '开启提示音' : '静音提示音'}
             title={
               state.muted
-                ? '提示音已静音（点击开启）'
-                : '提示音已开启（点击静音）'
+                ? '提示音已静音（点击开启）· iPhone 侧边静音拨片会静音网页提示音'
+                : '提示音已开启（点击静音）· 锁屏零丢秒'
             }
-            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] font-semibold sm:h-8 sm:min-h-0 sm:min-w-0"
           >
             {state.muted ? (
-              <>
-                <VolumeX className="h-3.5 w-3.5 text-[#98a2be]" />
-                <span className="text-[#98a2be]">静音</span>
-              </>
+              <VolumeX className="h-3.5 w-3.5 text-[#98a2be]" />
             ) : (
-              <>
-                <Volume2 className="h-3.5 w-3.5 text-[#3de0b6]" />
-                <span className="text-[#f7f8fc]">铃声</span>
-              </>
+              <Volume2 className="h-3.5 w-3.5 text-[#3de0b6]" />
             )}
+            <span className="hidden sm:inline">
+              {state.muted ? '静音' : '铃声'}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Bespoke 60-Tick Circular Chronograph Dial (Click dial to Start / Pause) */}
-      <div className="mt-3.5 flex justify-center">
+      <div className={compact ? 'mt-2 flex justify-center' : 'mt-3.5 flex justify-center'}>
         <button
           type="button"
           onClick={handlePauseOrResume}
@@ -770,11 +769,13 @@ export const RestTimerCard = memo(function RestTimerCard({
                 : `开始 ${state.presetSeconds} 秒组间休息倒计时`
           }
           title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
-          className="group relative flex h-[196px] w-[196px] cursor-pointer items-center justify-center rounded-full bg-[#131621] p-1 shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/[0.08] transition hover:ring-white/[0.16] active:scale-[0.985]"
+          className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-[#131621] p-1 shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/[0.08] transition hover:ring-white/[0.16] active:scale-[0.985] ${
+            compact ? 'h-[132px] w-[132px] sm:h-[144px] sm:w-[144px]' : 'h-[196px] w-[196px]'
+          }`}
         >
           <svg
             viewBox="0 0 200 200"
-            className="h-[188px] w-[188px] select-none"
+            className={`select-none ${compact ? 'h-[124px] w-[124px] sm:h-[136px] sm:w-[136px]' : 'h-[188px] w-[188px]'}`}
             aria-hidden="true"
           >
             <defs>
@@ -880,9 +881,11 @@ export const RestTimerCard = memo(function RestTimerCard({
           </svg>
 
           {/* Centered Countdown Readout & Exercise Telemetry */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
             <span
-              className={`font-mono text-[33px] font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
+              className={`font-mono font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
+                compact ? 'text-[26px]' : 'text-[33px]'
+              } ${
                 isDone
                   ? 'text-[#3de0b6]'
                   : isFinalTenSeconds
@@ -893,32 +896,44 @@ export const RestTimerCard = memo(function RestTimerCard({
               {formatRestClockMs(state.remainingMs)}
             </span>
 
-            <span className="mt-1.5 max-w-[126px] whitespace-nowrap font-mono text-[9.5px] font-semibold tracking-tight tabular-nums text-[#c4cbe0]">
-              目标 {state.totalSeconds}s
-              {recommendedSeconds ? (
-                <span className="text-[#ffc44d]"> · 推 {recommendedSeconds}s</span>
+            <span className="mt-1 max-w-[92px] truncate font-mono text-[9.5px] font-semibold tracking-tight tabular-nums text-[#c4cbe0]">
+              {compact ? (
+                recommendedSeconds ? (
+                  <span className="text-[#ffc44d]">推 {recommendedSeconds}s</span>
+                ) : (
+                  <span>目标 {state.totalSeconds}s</span>
+                )
               ) : (
-                <span className="text-[#98a2be]"> · 默 {defaultRestSeconds}s</span>
+                <>
+                  目标 {state.totalSeconds}s
+                  {recommendedSeconds ? (
+                    <span className="text-[#ffc44d]"> · 推 {recommendedSeconds}s</span>
+                  ) : (
+                    <span className="text-[#98a2be]"> · 默 {defaultRestSeconds}s</span>
+                  )}
+                </>
               )}
             </span>
 
-            <span className="mt-0.5 max-w-[114px] truncate text-[9.5px] font-medium text-[#98a2be]">
-              {isDone
-                ? '组休完成 · 点击重开'
-                : isRunning
-                  ? '点击表盘暂停'
-                  : isPaused
-                    ? '已暂停 · 点击继续'
-                    : recommendedExerciseName
-                      ? `${recommendedExerciseName} · 点击开始`
-                      : '点击表盘开始'}
-            </span>
+            {!compact && (
+              <span className="mt-0.5 max-w-[114px] truncate text-[9.5px] font-medium text-[#98a2be]">
+                {isDone
+                  ? '组休完成 · 点击重开'
+                  : isRunning
+                    ? '点击表盘暂停'
+                    : isPaused
+                      ? '已暂停 · 点击继续'
+                      : recommendedExerciseName
+                        ? `${recommendedExerciseName} · 点击开始`
+                        : '点击表盘开始'}
+              </span>
+            )}
           </div>
         </button>
       </div>
 
       {/* Tactile 4-Preset Row */}
-      <div className="mt-3.5 grid grid-cols-4 gap-2">
+      <div className={compact ? 'mt-2.5 grid grid-cols-4 gap-1.5' : 'mt-3.5 grid grid-cols-4 gap-2'}>
         {REST_PRESETS_SECONDS.map((sec) => {
           const isSelectedPreset = state.presetSeconds === sec;
           const isRecommended = recommendedSeconds === sec;
@@ -1008,13 +1023,15 @@ export const RestTimerCard = memo(function RestTimerCard({
         </button>
       </div>
 
-      <p className="mt-3 text-center text-[11px] leading-relaxed text-[#98a2be]">
-        {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
-          ? '提示音与震动已在设置中关闭 · 锁屏零丢秒'
-          : !prefs.timer_sound_enabled
-            ? '提示音已在设置中关闭 · 震动提醒已开启 · 锁屏零丢秒'
-            : 'iPhone 开启侧边静音拨片时网页音会被静音 · 锁屏零丢秒'}
-      </p>
+      {!compact && (
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-[#98a2be]">
+          {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
+            ? '提示音与震动已在设置中关闭 · 锁屏零丢秒'
+            : !prefs.timer_sound_enabled
+              ? '提示音已在设置中关闭 · 震动提醒已开启 · 锁屏零丢秒'
+              : 'iPhone 开启侧边静音拨片时网页音会被静音 · 锁屏零丢秒'}
+        </p>
+      )}
     </section>
   );
 });

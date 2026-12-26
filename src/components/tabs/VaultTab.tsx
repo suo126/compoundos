@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
   Calendar,
+  ChevronDown,
   ChevronRight,
   Clock,
   Library,
@@ -32,14 +33,15 @@ import {
   invalidateApiCache,
 } from '@/lib/client-cache';
 import { PILLAR_META, getReviewStageLabel } from '@/components/ui-meta';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { VaultCardModal } from '@/components/vault/VaultCardModal';
 import { WeeklyReviewView } from '@/components/vault/WeeklyReviewView';
 
-type VaultViewMode = 'archive' | 'weekly';
+type VaultViewMode = 'due' | 'archive' | 'weekly';
 type VaultRange = '7d' | '30d' | '90d' | 'all';
 
 interface VaultTabProps extends TabCommonProps {
-  initialView?: VaultViewMode;
+  initialView?: 'archive' | 'weekly';
   initialDate?: string | null;
   searchFocusSeq?: number;
   onClearInitialDate?: () => void;
@@ -50,9 +52,9 @@ interface VaultTabProps extends TabCommonProps {
 }
 
 const RANGE_OPTIONS: ReadonlyArray<{ id: VaultRange; label: string }> = [
-  { id: '7d', label: '近 7 天' },
-  { id: '30d', label: '近 30 天' },
-  { id: '90d', label: '近 90 天' },
+  { id: '7d', label: '7天' },
+  { id: '30d', label: '30天' },
+  { id: '90d', label: '90天' },
   { id: 'all', label: '全部' },
 ];
 
@@ -72,7 +74,11 @@ export function VaultTab({
   onOpenFitnessTab,
   onUnauthorized,
 }: VaultTabProps) {
-  const [viewMode, setViewMode] = useState<VaultViewMode>(initialView);
+  const [viewMode, setViewMode] = useState<VaultViewMode>(() => {
+    if (initialView === 'weekly') return 'weekly';
+    if (initialDate || searchFocusSeq > 0) return 'archive';
+    return 'due';
+  });
   const [selectedDate, setSelectedDate] = useState<string | null>(initialDate);
   const [range, setRange] = useState<VaultRange>('90d');
   const [pillarFilter, setPillarFilter] = useState<'all' | Pillar>('all');
@@ -80,7 +86,7 @@ export function VaultTab({
   const [includeMicro, setIncludeMicro] = useState<boolean>(Boolean(initialDate));
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [showAllTags, setShowAllTags] = useState(false);
+  const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const [items, setItems] = useState<VaultItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -106,12 +112,15 @@ export function VaultTab({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
 
-  // Focus search bar when opened via ⌘J (component is keyed by AppShell navSeq)
+  // Focus search bar when opened via ⌘J or /
   useEffect(() => {
     if (searchFocusSeq === 0) return;
     const id = window.setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 60);
+      setViewMode('archive');
+      window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 40);
+    }, 30);
     return () => window.clearTimeout(id);
   }, [searchFocusSeq]);
 
@@ -127,6 +136,11 @@ export function VaultTab({
       const params = new URLSearchParams();
       params.set('limit', String(PAGE_SIZE));
       if (offset > 0) params.set('offset', String(offset));
+      if (viewMode === 'due') {
+        params.set('range', 'all');
+        params.set('include_micro', 'false');
+        return `/api/vault?${params.toString()}`;
+      }
       if (selectedDate) {
         params.set('date', selectedDate);
       } else {
@@ -138,7 +152,15 @@ export function VaultTab({
       params.set('include_micro', includeMicro ? 'true' : 'false');
       return `/api/vault?${params.toString()}`;
     },
-    [debouncedQuery, includeMicro, pillarFilter, range, selectedDate, selectedTag],
+    [
+      debouncedQuery,
+      includeMicro,
+      pillarFilter,
+      range,
+      selectedDate,
+      selectedTag,
+      viewMode,
+    ],
   );
 
   const fetchVault = useCallback(
@@ -155,10 +177,13 @@ export function VaultTab({
       }
 
       const url = buildVaultUrl(offset);
-      const res = await fetchCachedJson<GetVaultResponse | ApiErrorResponse>(url, {
-        staleMs: 25_000,
-        force: force || append,
-      });
+      const res = await fetchCachedJson<GetVaultResponse | ApiErrorResponse>(
+        url,
+        {
+          staleMs: 25_000,
+          force: force || append,
+        },
+      );
 
       if (reqId !== requestSeqRef.current) return;
 
@@ -201,16 +226,19 @@ export function VaultTab({
   );
 
   useEffect(() => {
-    if (viewMode !== 'archive') return;
+    if (viewMode === 'weekly') return;
     let cancelled = false;
     const reqId = ++requestSeqRef.current;
     const url = buildVaultUrl(0);
 
     async function run() {
-      const res = await fetchCachedJson<GetVaultResponse | ApiErrorResponse>(url, {
-        staleMs: 25_000,
-        force: false,
-      });
+      const res = await fetchCachedJson<GetVaultResponse | ApiErrorResponse>(
+        url,
+        {
+          staleMs: 25_000,
+          force: false,
+        },
+      );
       if (cancelled || reqId !== requestSeqRef.current) return;
 
       if (res.status === 401) {
@@ -250,10 +278,10 @@ export function VaultTab({
 
   const handleManualRefresh = () => {
     invalidateApiCache(['/api/vault', API_CACHE_KEYS.weeklyInsights]);
-    if (viewMode === 'archive') {
-      void fetchVault({ append: false, force: true });
-    } else {
+    if (viewMode === 'weekly') {
       setWeeklyRefreshSignal((n) => n + 1);
+    } else {
+      void fetchVault({ append: false, force: true });
     }
   };
 
@@ -271,7 +299,6 @@ export function VaultTab({
       API_CACHE_KEYS.dashboard,
       API_CACHE_KEYS.weeklyInsights,
     ]);
-    // Refetch page 0 so pillarCounts, topTags, and active pillar filter stay accurate
     void fetchVault({ append: false, force: true });
     onReviewsMutated?.();
     void onRefresh();
@@ -309,7 +336,11 @@ export function VaultTab({
     onReviewsMutated?.();
   };
 
-  const visibleTags = showAllTags ? topTags : topTags.slice(0, 8);
+  const dueItems = useMemo(
+    () => items.filter((item) => item.srs.is_due),
+    [items],
+  );
+
   const allPillarCount = ALL_PILLARS.reduce(
     (sum, p) => sum + (pillarCounts?.[p] ?? 0),
     0,
@@ -319,31 +350,85 @@ export function VaultTab({
     0,
   );
 
-  return (
-    <div className="space-y-5">
-      {/* Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[#f7f8fc] sm:text-[26px]">
-              复利资产库 & 周复盘
-            </h1>
-            {viewMode === 'archive' && (
-              <span className="rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
-                {totalCount} 条
-              </span>
-            )}
+  function handleSwitchView(next: VaultViewMode) {
+    setViewMode(next);
+    onViewChange?.(next === 'weekly' ? 'weekly' : 'archive');
+  }
+
+  function renderSummaryCard(item: VaultItem) {
+    const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => setActiveItem(item)}
+        className="tactile-card group flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition hover:border-white/[0.18]"
+      >
+        <div className="flex w-full min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
+              {pMeta.shortLabel}
+            </span>
+            <h3 className="truncate text-[13.5px] font-bold text-[#f7f8fc] group-hover:text-[#ffd275]">
+              {item.title}
+            </h3>
           </div>
-          <p className="mt-1 text-balance text-xs text-[#98a2be]">
-            跨支柱全文检索 · 热力图回放 · 本地 SRS · 周度环比
-          </p>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="font-mono text-[10.5px] tabular-nums text-[#98a2be]">
+              {item.log_date}
+            </span>
+            {item.srs.is_due ? (
+              <span className="rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-1.5 py-0.5 text-[10px] font-bold text-[#ff9999]">
+                到期
+              </span>
+            ) : item.srs.eligible ? (
+              <span className="rounded-md border border-[#2dd4a8]/25 bg-[#2dd4a8]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#3de0b6]">
+                {getReviewStageLabel(item.srs.stage)}
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2">
+          <p className="line-clamp-1 min-w-0 flex-1 text-xs text-[#aeb6cc]">
+            {item.loot_summary}
+          </p>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#f7f8fc]" />
+        </div>
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-3.5">
+      {/* V9 1-Line Compact Header */}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffb627] lg:flex">
+            <Library className="h-4 w-4" />
+          </span>
+          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+            复利资产库
+          </h1>
+          <span className="rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#c4cbe0]">
+            {totalCount} 条
+          </span>
+          {dueItems.length > 0 && (
+            <span className="rounded-lg border border-[#ff5c5c]/32 bg-[#ff5c5c]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ff9999]">
+              {dueItems.length} 待复习
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-            className="btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3.5 text-xs font-extrabold text-white sm:flex-none sm:min-h-0 sm:h-9"
+            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold text-white sm:h-9 sm:min-h-[36px]"
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             <span>记一条卡片</span>
@@ -354,69 +439,133 @@ export function VaultTab({
             onClick={handleManualRefresh}
             aria-label="刷新复利资产库"
             title="刷新数据"
-            className="btn-secondary inline-flex min-h-[40px] w-10 shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] hover:text-[#f7f8fc] sm:min-h-0 sm:h-9 sm:w-9"
+            className="btn-secondary inline-flex min-h-[40px] w-10 shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] hover:text-[#f7f8fc] sm:h-9 sm:min-h-[36px] sm:w-9"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </header>
 
-      {/* 2-View Segmented Toggle */}
-      <div
-        role="tablist"
-        aria-label="复利库视图切换"
-        className="tactile-well grid w-full grid-cols-2 gap-1 rounded-xl p-1 sm:inline-grid sm:w-auto"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={viewMode === 'archive'}
-          onClick={() => {
-            setViewMode('archive');
-            onViewChange?.('archive');
-          }}
-          className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
-            viewMode === 'archive'
-              ? 'border border-white/[0.1] bg-[#252a3d] text-[#f7f8fc] shadow-sm'
-              : 'text-[#98a2be] hover:text-[#f7f8fc]'
-          }`}
-        >
-          <Library className="h-3.5 w-3.5 text-[#ffb627]" />
-          <span>复利档案库</span>
-        </button>
+      {/* V9 3-Tab Segmented Switcher: 待复习（默认）｜ 全部档案 ｜ 周复盘 */}
+      <SegmentedTabs
+        idPrefix="vault-view"
+        ariaLabel="复利库视图切换"
+        value={viewMode}
+        onChange={handleSwitchView}
+        fullWidthOnMobile
+        items={[
+          {
+            id: 'due',
+            label: '待复习',
+            icon: <Brain className="h-3.5 w-3.5" />,
+            badge: dueItems.length > 0 ? dueItems.length : null,
+            badgeTone: 'alert',
+          },
+          {
+            id: 'archive',
+            label: '全部档案',
+            icon: <Library className="h-3.5 w-3.5" />,
+            badge: totalCount > 0 ? totalCount : null,
+            badgeTone: 'default',
+          },
+          {
+            id: 'weekly',
+            label: '周复盘',
+            icon: <TrendingUp className="h-3.5 w-3.5" />,
+          },
+        ]}
+      />
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={viewMode === 'weekly'}
-          onClick={() => {
-            setViewMode('weekly');
-            onViewChange?.('weekly');
-          }}
-          className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
-            viewMode === 'weekly'
-              ? 'border border-white/[0.1] bg-[#252a3d] text-[#f7f8fc] shadow-sm'
-              : 'text-[#98a2be] hover:text-[#f7f8fc]'
-          }`}
-        >
-          <TrendingUp className="h-3.5 w-3.5 text-[#2dd4a8]" />
-          <span>周复盘透视</span>
-        </button>
-      </div>
+      {warning && viewMode !== 'weekly' && (
+        <div className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3.5 py-2 text-xs text-[#ffd275]">
+          {warning}
+        </div>
+      )}
 
-      {viewMode === 'weekly' ? (
-        <WeeklyReviewView
-          refreshSignal={weeklyRefreshSignal}
-          onStartFocus={onStartFocus}
-          onOpenCheckout={onOpenCheckout}
-          onUnauthorized={onUnauthorized}
-          onToast={onToast}
-        />
-      ) : (
-        <div className="space-y-4">
+      {errorMsg && viewMode !== 'weekly' && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2 text-xs text-[#ffb0b0]"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 1: 待复习 ('due', Default — Summary-Only Due List)              */}
+      {/* ================================================================== */}
+      {viewMode === 'due' && (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-due"
+          aria-labelledby="vault-view-tab-due"
+          className="space-y-3"
+        >
+          {loading ? (
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="tactile-card h-20 animate-pulse rounded-2xl"
+                />
+              ))}
+            </div>
+          ) : dueItems.length === 0 ? (
+            <div className="tactile-card flex flex-col items-center justify-center rounded-2xl px-5 py-8 text-center">
+              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/12 text-[#ffb627]">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <h2 className="text-sm font-bold text-[#f7f8fc]">
+                {!configured
+                  ? '尚未接入云端数据库'
+                  : '今日暂无到期复习卡片'}
+              </h2>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#98a2be]">
+                {!configured
+                  ? '配置 Supabase 后，结账与随手记将按本地 SRS 遗忘曲线自动推送复习卡片。'
+                  : '所有到期卡片均已清空，可浏览全部档案回看旧知或新记一条知识卡片。'}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchView('archive')}
+                  className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
+                >
+                  去全部档案
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCheckout('thinking', undefined, 'quick_loot')
+                  }
+                  className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-extrabold sm:h-9 sm:min-h-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>记一条卡片</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+              {dueItems.map((item) => renderSummaryCard(item))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 2: 全部档案 ('archive' — Search + Filters + Summary Cards)      */}
+      {/* ================================================================== */}
+      {viewMode === 'archive' && (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-archive"
+          aria-labelledby="vault-view-tab-archive"
+          className="space-y-3"
+        >
           {/* Date Drill-Down Banner */}
           {selectedDate && (
-            <section className="tactile-card rounded-2xl border-[#ffb627]/35 px-4 py-3.5">
+            <section className="tactile-card rounded-2xl border-[#ffb627]/35 px-3.5 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Calendar className="h-4 w-4 text-[#ffb627]" />
@@ -433,7 +582,7 @@ export function VaultTab({
                 <button
                   type="button"
                   onClick={handleClearDateFilter}
-                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-3 text-xs font-semibold sm:min-h-0 sm:h-8"
+                  className="btn-secondary inline-flex min-h-[38px] items-center gap-1 px-3 text-xs font-semibold sm:h-8 sm:min-h-0"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>查看全部日期</span>
@@ -441,13 +590,13 @@ export function VaultTab({
               </div>
 
               {daySessions.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-white/[0.07] pt-2.5">
+                <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/[0.07] pt-2">
                   {daySessions.map((s) => {
                     const pMeta = PILLAR_META[s.pillar] ?? PILLAR_META.thinking;
                     return (
                       <span
                         key={s.id}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
                       >
                         <Clock className="h-3 w-3" />
                         <span>{pMeta.shortLabel}</span>
@@ -460,59 +609,42 @@ export function VaultTab({
             </section>
           )}
 
-          {/* Filter & Search Bar */}
-          <section className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4">
+          {/* Compact Filter & Search Bar */}
+          <section className="tactile-card space-y-2.5 rounded-2xl p-3 sm:p-3.5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2be]" />
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={searchInput}
-                    maxLength={120}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="搜索标题、结论、笔记、标签或书名… (⌘J)"
-                    aria-label="搜索复利档案"
-                    className="input-obsidian min-h-[44px] w-full rounded-xl pl-9 pr-9 text-sm sm:min-h-[40px] sm:text-xs"
-                  />
-                  {searchInput && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchInput('')}
-                      aria-label="清空搜索词"
-                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#98a2be] hover:bg-white/[0.06] hover:text-[#f7f8fc] sm:h-7 sm:w-7"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {selectedDate && (
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchInput}
+                  maxLength={120}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="搜索标题、结论、标签或书名… (⌘J)"
+                  aria-label="搜索复利档案"
+                  className="input-obsidian min-h-[40px] w-full rounded-xl pl-9 pr-9 text-sm sm:h-9 sm:text-xs"
+                />
+                {searchInput && (
                   <button
                     type="button"
-                    aria-pressed={includeMicro}
-                    onClick={() => setIncludeMicro((v) => !v)}
-                    className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-xl border px-3 text-[11px] font-semibold transition sm:min-h-0 sm:h-10 ${
-                      includeMicro
-                        ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd275]'
-                        : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
-                    }`}
+                    onClick={() => setSearchInput('')}
+                    aria-label="清空搜索词"
+                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#98a2be] hover:bg-white/[0.06] hover:text-[#f7f8fc]"
                   >
-                    含微打卡
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
 
-              {!selectedDate && (
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!selectedDate && (
                   <div className="tactile-well flex items-center gap-0.5 rounded-xl p-1">
                     {RANGE_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => setRange(opt.id)}
-                        className={`min-h-[40px] rounded-lg px-2.5 text-[11px] font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 ${
+                        className={`min-h-[34px] rounded-lg px-2 text-[11px] font-semibold transition sm:h-7 sm:min-h-0 ${
                           range === opt.id
                             ? 'bg-[#252a3d] text-[#f7f8fc]'
                             : 'text-[#98a2be] hover:text-[#f7f8fc]'
@@ -522,36 +654,53 @@ export function VaultTab({
                       </button>
                     ))}
                   </div>
+                )}
 
+                <button
+                  type="button"
+                  aria-pressed={includeMicro}
+                  onClick={() => setIncludeMicro((v) => !v)}
+                  className={`inline-flex min-h-[38px] items-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-semibold transition sm:h-9 sm:min-h-0 ${
+                    includeMicro
+                      ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd275]'
+                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  含微打卡
+                </button>
+
+                {topTags.length > 0 && (
                   <button
                     type="button"
-                    aria-pressed={includeMicro}
-                    onClick={() => setIncludeMicro((v) => !v)}
-                    className={`inline-flex min-h-[40px] items-center rounded-xl border px-3 text-[11px] font-semibold transition sm:min-h-0 sm:h-9 ${
-                      includeMicro
-                        ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd275]'
-                        : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
-                    }`}
+                    aria-expanded={tagsExpanded}
+                    onClick={() => setTagsExpanded((v) => !v)}
+                    className="btn-secondary inline-flex min-h-[38px] items-center gap-1 px-2.5 text-[11px] sm:h-9 sm:min-h-0"
                   >
-                    含微打卡
+                    <Tag className="h-3 w-3 text-[#ffb627]" />
+                    <span>标签</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${
+                        tagsExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
-            {/* Pillar Filter Chips (flex-wrap so zero horizontal clip at 375px) */}
-            <div className="flex flex-wrap gap-1.5">
+            {/* Horizontally Scrollable Pillar Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setPillarFilter('all')}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11.5px] ${
+                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
                   pillarFilter === 'all'
                     ? 'border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffd275]'
                     : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.15]'
                 }`}
               >
                 <span>全部</span>
-                <span className="font-mono text-[10.5px] opacity-80">
+                <span className="font-mono text-[10px] opacity-80">
                   {allPillarCount}
                 </span>
               </button>
@@ -564,15 +713,15 @@ export function VaultTab({
                     key={p}
                     type="button"
                     onClick={() => setPillarFilter(p)}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11.5px] ${
+                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
                       active
                         ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
                         : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.15]'
                     }`}
                   >
-                    <span className={`h-2 w-2 rounded-full ${pMeta.dotColor}`} />
+                    <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                     <span>{pMeta.shortLabel}</span>
-                    <span className="font-mono text-[10.5px] opacity-80">
+                    <span className="font-mono text-[10px] opacity-80">
                       {pillarCounts[p] ?? 0}
                     </span>
                   </button>
@@ -580,18 +729,18 @@ export function VaultTab({
               })}
             </div>
 
-            {/* Top Tags Strip */}
-            {topTags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
-                <Tag className="mr-0.5 h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
-                {visibleTags.map((t) => {
-                  const active = selectedTag.toLowerCase() === t.tag.toLowerCase();
+            {/* Collapsible Top Tags Strip */}
+            {tagsExpanded && topTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2">
+                {topTags.map((t) => {
+                  const active =
+                    selectedTag.toLowerCase() === t.tag.toLowerCase();
                   return (
                     <button
                       key={t.tag}
                       type="button"
                       onClick={() => setSelectedTag(active ? '' : t.tag)}
-                      className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition sm:min-h-0 sm:h-7 ${
+                      className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition sm:h-7 sm:min-h-0 ${
                         active
                           ? 'border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6]'
                           : 'border-white/[0.07] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.15]'
@@ -604,62 +753,50 @@ export function VaultTab({
                     </button>
                   );
                 })}
-                {topTags.length > 8 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllTags((v) => !v)}
-                    className="btn-tertiary min-h-[40px] px-2 text-[11px] sm:min-h-0 sm:h-7"
-                  >
-                    {showAllTags ? '收起标签' : `+${topTags.length - 8} 更多`}
-                  </button>
-                )}
               </div>
             )}
           </section>
 
-          {warning && (
-            <div className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3.5 py-2.5 text-xs text-[#ffd275]">
-              {warning}
-            </div>
-          )}
-
-          {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb0b0]"
-            >
-              {errorMsg}
-            </div>
-          )}
-
-          {/* Results Grid */}
+          {/* Results Summary Grid */}
           {loading ? (
-            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="tactile-card h-32 animate-pulse rounded-2xl" />
+                <div
+                  key={i}
+                  className="tactile-card h-20 animate-pulse rounded-2xl"
+                />
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="tactile-card flex flex-col items-center justify-center rounded-2xl px-5 py-10 text-center">
-              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/12 text-[#ffb627]">
+            <div className="tactile-card flex flex-col items-center justify-center rounded-2xl px-5 py-8 text-center">
+              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/12 text-[#ffb627]">
                 <Sparkles className="h-5 w-5" />
               </div>
               <h2 className="text-sm font-bold text-[#f7f8fc]">
                 {!configured
                   ? '尚未接入云端数据库'
-                  : debouncedQuery || pillarFilter !== 'all' || selectedTag || selectedDate
+                  : debouncedQuery ||
+                      pillarFilter !== 'all' ||
+                      selectedTag ||
+                      selectedDate
                     ? '当前筛选条件下暂无匹配卡片'
                     : '复利档案库还是空的'}
               </h2>
-              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#98a2be]">
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#98a2be]">
                 {!configured
-                  ? '配置 Supabase 环境变量后，所有结账卡片与随手记将自动沉淀于此，并默认次日进入本地 SRS 盲盒抽检。'
-                  : debouncedQuery || pillarFilter !== 'all' || selectedTag || selectedDate
-                    ? '尝试清空搜索词、放宽时间范围，或开启「含微打卡」查看全部记录。'
-                    : '完成一次 3 秒直记或 Gemini 深度结账，你的知识资产就会自动按遗忘曲线排期。'}
+                  ? '配置 Supabase 后，所有结账卡片与随手记将自动沉淀于此。'
+                  : debouncedQuery ||
+                      pillarFilter !== 'all' ||
+                      selectedTag ||
+                      selectedDate
+                    ? '尝试清空搜索词、放宽时间范围，或开启「含微打卡」。'
+                    : '完成一次 3 秒直记或 AI 深度结账，知识资产即刻沉淀入库。'}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {(debouncedQuery || pillarFilter !== 'all' || selectedTag || selectedDate) && (
+                {(debouncedQuery ||
+                  pillarFilter !== 'all' ||
+                  selectedTag ||
+                  selectedDate) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -669,15 +806,17 @@ export function VaultTab({
                       setSelectedTag('');
                       handleClearDateFilter();
                     }}
-                    className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:min-h-0 sm:h-9"
+                    className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
                   >
                     重置全部筛选
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-semibold sm:min-h-0 sm:h-9"
+                  onClick={() =>
+                    onOpenCheckout('thinking', undefined, 'quick_loot')
+                  }
+                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
                 >
                   <Plus className="h-3.5 w-3.5 text-[#ffb627]" />
                   <span>立即记第一条</span>
@@ -686,78 +825,8 @@ export function VaultTab({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-                {items.map((item) => {
-                  const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveItem(item)}
-                      className="tactile-card group flex min-w-0 flex-col justify-between rounded-2xl p-4 text-left transition hover:border-white/[0.18]"
-                    >
-                      <div className="w-full min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="line-clamp-1 min-w-0 flex-1 text-[14px] font-bold text-[#f7f8fc] group-hover:text-[#ffd275]">
-                            {item.title}
-                          </h3>
-                          <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#ffc44d]">
-                            +{item.xp_earned}
-                          </span>
-                        </div>
-
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-semibold ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
-                          >
-                            <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
-                            {pMeta.shortLabel}
-                          </span>
-                          <span className="font-mono text-[#98a2be]">
-                            {item.log_date}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-semibold ${
-                              item.srs.is_due
-                                ? 'border-[#ff5c5c]/35 bg-[#ff5c5c]/14 text-[#ff9999]'
-                                : item.srs.eligible
-                                  ? 'border-[#2dd4a8]/25 bg-[#2dd4a8]/10 text-[#3de0b6]'
-                                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
-                            }`}
-                          >
-                            <Brain className="h-2.5 w-2.5" />
-                            {item.srs.is_due
-                              ? '待复习'
-                              : item.srs.eligible
-                                ? getReviewStageLabel(item.srs.stage)
-                                : '微打卡'}
-                          </span>
-                        </div>
-
-                        <p className="mt-2.5 line-clamp-2 break-words text-xs leading-relaxed text-[#c4cbe0]">
-                          {item.loot_summary}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
-                        <div className="flex min-w-0 flex-wrap gap-1">
-                          {item.tags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag}
-                              className="max-w-[110px] truncate rounded bg-[#131621] px-1.5 py-0.5 text-[10.5px] text-[#98a2be]"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[#98a2be] group-hover:text-[#f7f8fc]">
-                          <span>详情</span>
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {items.map((item) => renderSummaryCard(item))}
               </div>
 
               {hasMore && (
@@ -765,16 +834,41 @@ export function VaultTab({
                   <button
                     type="button"
                     disabled={loadingMore}
-                    onClick={() => void fetchVault({ append: true, force: true })}
-                    className="btn-secondary inline-flex min-h-[44px] items-center gap-2 px-5 text-xs font-bold sm:min-h-0 sm:h-9"
+                    onClick={() =>
+                      void fetchVault({ append: true, force: true })
+                    }
+                    className="btn-secondary inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-bold sm:h-9 sm:min-h-0"
                   >
-                    {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>加载更多（{items.length}/{totalCount}）</span>
+                    {loadingMore && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    <span>
+                      加载更多（{items.length}/{totalCount}）
+                    </span>
                   </button>
                 </div>
               )}
             </>
           )}
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 3: 周复盘 ('weekly' — WeeklyReviewView Preserved)               */}
+      {/* ================================================================== */}
+      {viewMode === 'weekly' && (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-weekly"
+          aria-labelledby="vault-view-tab-weekly"
+        >
+          <WeeklyReviewView
+            refreshSignal={weeklyRefreshSignal}
+            onStartFocus={onStartFocus}
+            onOpenCheckout={onOpenCheckout}
+            onUnauthorized={onUnauthorized}
+            onToast={onToast}
+          />
         </div>
       )}
 

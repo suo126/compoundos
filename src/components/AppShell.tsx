@@ -24,15 +24,14 @@ import {
   RefreshCw,
   Settings,
   Shield,
-  Sparkles,
   WifiOff,
+  Zap,
 } from 'lucide-react';
 import {
   DEFAULT_DAILY_TARGETS,
   type ApiErrorResponse,
   type CheckoutRequest,
   type CheckoutResponse,
-  type DailyCorePillar,
   type DailyTargets,
   type DashboardData,
   type GetVocabResponse,
@@ -84,6 +83,7 @@ import {
 } from './TactileIcons';
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
+import { SegmentedTabs } from './ui/SegmentedTabs';
 import { WeeklyCommitmentsBar } from './WeeklyCommitmentsBar';
 import {
   TodayActionDock,
@@ -244,39 +244,6 @@ const DESKTOP_NAV_ITEMS: readonly SidebarNavItem[] = [
   },
 ] as const;
 
-// 4-Pillar Concentric Compound Ring Geometry (outer -> inner)
-const CONCENTRIC_RINGS: ReadonlyArray<{
-  pillar: DailyCorePillar;
-  radius: number;
-  stroke: string;
-  track: string;
-}> = [
-  {
-    pillar: 'english',
-    radius: 50,
-    stroke: '#4da6ff',
-    track: 'rgba(77, 166, 255, 0.16)',
-  },
-  {
-    pillar: 'coding',
-    radius: 43,
-    stroke: '#a78bfa',
-    track: 'rgba(167, 139, 250, 0.16)',
-  },
-  {
-    pillar: 'reading',
-    radius: 36,
-    stroke: '#ffb627',
-    track: 'rgba(255, 182, 39, 0.16)',
-  },
-  {
-    pillar: 'fitness',
-    radius: 29,
-    stroke: '#2dd4a8',
-    track: 'rgba(45, 212, 168, 0.16)',
-  },
-];
-
 const MOBILE_TAB_ACTIVE_PILL: Record<NavTab, string> = {
   today: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
   english: 'border-[#4da6ff]/35 bg-[#4da6ff]/16 text-[#62b3ff]',
@@ -361,6 +328,7 @@ function pushRouteToUrl(
 
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [todaySubTab, setTodaySubTab] = useState<'action' | 'stats'>('action');
   const [isOffline, setIsOffline] = useState(false);
   const [outboxCount, setOutboxCount] = useState(0);
   const [flushingOutbox, setFlushingOutbox] = useState(false);
@@ -1212,6 +1180,7 @@ export function AppShell() {
 
   const handleOpenBlindBox = useCallback(() => {
     setActiveTab('today');
+    setTodaySubTab('action');
     pushRouteToUrl('today');
     void fetchDashboard(false);
     setFocusBlindBoxSeq((n) => n + 1);
@@ -1352,7 +1321,7 @@ export function AppShell() {
   // ==========================================================================
 
   return (
-    <div style={shellStyle} className="min-h-screen w-full overflow-x-clip">
+    <div style={shellStyle} className="w-full overflow-x-clip">
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {requiresPin && <PinGate onUnlocked={handleUnlocked} />}
@@ -1528,11 +1497,11 @@ export function AppShell() {
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-24 pb-mobile-shell min-h-[calc(100vh-56px)] w-full transition-[padding-left] duration-200 ease-out lg:min-h-screen lg:pb-12 ${
+            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out lg:pb-8 ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 lg:px-10 lg:py-8 xl:px-12">
+            <div className="mx-auto max-w-[1440px] px-3.5 py-3.5 sm:px-6 lg:px-8 lg:py-5 xl:px-10">
               {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"
@@ -1576,27 +1545,7 @@ export function AppShell() {
                   };
                 });
 
-                const barPercentByPillar: Record<DailyCorePillar, number> = {
-                  english:
-                    pillarMetrics.find((m) => m.pillarKey === 'english')?.metric
-                      .barPercent ?? 0,
-                  coding:
-                    pillarMetrics.find((m) => m.pillarKey === 'coding')?.metric
-                      .barPercent ?? 0,
-                  reading:
-                    pillarMetrics.find((m) => m.pillarKey === 'reading')?.metric
-                      .barPercent ?? 0,
-                  fitness:
-                    pillarMetrics.find((m) => m.pillarKey === 'fitness')?.metric
-                      .barPercent ?? 0,
-                };
-
                 const level = effectiveDashboard.stats.level;
-                const xpToNextLevel = Math.max(
-                  0,
-                  effectiveDashboard.stats.next_level_xp -
-                    effectiveDashboard.stats.current_level_xp,
-                );
                 const shieldRemaining =
                   effectiveDashboard.stats.shield_remaining ?? 0;
                 const shieldActive = Boolean(
@@ -1608,494 +1557,431 @@ export function AppShell() {
                     : effectiveDashboard.stats.current_level_xp > 0
                       ? 3
                       : 0;
-                const momentumCue =
-                  isPerfect || completedPillarsCount >= 4
-                    ? '全满贯达成，连胜持续复利中'
-                    : completedPillarsCount === 3
-                      ? '今日已点亮 3/4 支柱 · 再完成最后 1 项即拿全满贯 +50 XP'
-                      : completedPillarsCount > 0
-                        ? `今日已点亮 ${completedPillarsCount}/4 支柱 · 全部点亮再奖 +50 XP`
-                        : totalFocusedMinutes > 0 || todayXp.totalTodayXp > 0
-                          ? '今日已破冰开局 · 点亮全部 4 支柱再奖 +50 XP'
-                          : '今日已点亮 0/4 支柱 · 全部点亮再奖 +50 XP';
 
                 return (
-                  <div className="space-y-6 lg:space-y-7">
+                  <div className="space-y-3.5 lg:space-y-4">
                     {/* ====================================================== */}
-                    {/* 1. HOME HERO HEADER + 4-PILLAR RING + LEVEL STRIP      */}
-                    {/* (Always flex-row on top so mobile ring stays pinned)   */}
-                    {/* ====================================================== */}
-                    <section className="space-y-3.5 pb-1">
-                      <div className="flex flex-row items-center justify-between gap-3 sm:gap-6">
-                        {/* Left: Bold Heading First (Zero Eyebrow Above!) + Meta Row */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[#f7f8fc] sm:text-[28px]">
-                              今日复利进度
-                            </h1>
-                            {isPerfect && (
-                              <span className="inline-flex items-center rounded-lg border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-bold text-[#3de0b6]">
-                                今日全满贯
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
-                            <span className="font-mono text-[11.5px] font-medium tabular-nums text-[#c4cbe0] sm:text-xs">
-                              {dateHeader.monthDay} {dateHeader.weekday}
-                            </span>
-
-                            <span
-                              title={`四支柱参考总目标 ${totalTargetMinutes} 分钟`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#c4cbe0]"
-                            >
-                              <strong className="font-bold text-[#f7f8fc]">
-                                {totalFocusedMinutes}m
-                              </strong>
-                              <span>专注</span>
-                            </span>
-
-                            <span className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
-                              {completedPillarsCount}/4 支柱达标
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Right: Desktop XP Telemetry + 4-Pillar Concentric Ring */}
-                        <div className="flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-                          <div
-                            className="hidden text-right sm:block"
-                            title={`战果流水 +${todayXp.lootXp} XP${
-                              todayXp.focusXp > 0
-                                ? ` · 番茄专注 +${todayXp.focusXp} XP`
-                                : ''
-                            }`}
-                          >
-                            <div className="text-xs font-medium text-[#98a2be]">
-                              今日总 XP
-                            </div>
-                            <div className="mt-1 inline-flex items-center rounded-lg border border-[#ffb627]/32 bg-[#ffb627]/14 px-2.5 py-1 font-mono text-sm font-bold tabular-nums text-[#ffc44d]">
-                              +{todayXp.totalTodayXp} XP
-                            </div>
-                            {todayXp.focusXp > 0 && (
-                              <div className="mt-1 font-mono text-[10.5px] tabular-nums text-[#98a2be]">
-                                战果 {todayXp.lootXp} + 专注 {todayXp.focusXp}
-                              </div>
-                            )}
-                          </div>
-
-                          <div
-                            className="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center sm:h-[108px] sm:w-[108px]"
-                            aria-label={`4 大支柱达成 ${clampedProgress}%`}
-                            title={`4 大支柱达成 ${clampedProgress}%（${completedPillarsCount}/4 支柱达标）`}
-                          >
-                            <svg
-                              viewBox="0 0 112 112"
-                              className="h-full w-full -rotate-90"
-                              aria-hidden="true"
-                            >
-                              {CONCENTRIC_RINGS.map((ring) => {
-                                const circumference = 2 * Math.PI * ring.radius;
-                                const pct = barPercentByPillar[ring.pillar];
-                                const offset = circumference * (1 - pct / 100);
-                                return (
-                                  <g key={ring.pillar}>
-                                    <circle
-                                      cx="56"
-                                      cy="56"
-                                      r={ring.radius}
-                                      fill="none"
-                                      stroke={ring.track}
-                                      strokeWidth="4.8"
-                                    />
-                                    {pct > 0 && (
-                                      <circle
-                                        cx="56"
-                                        cy="56"
-                                        r={ring.radius}
-                                        fill="none"
-                                        stroke={ring.stroke}
-                                        strokeWidth="4.8"
-                                        strokeLinecap="round"
-                                        strokeDasharray={circumference}
-                                        strokeDashoffset={offset}
-                                        className="transition-[stroke-dashoffset] duration-700 ease-out"
-                                      />
-                                    )}
-                                  </g>
-                                );
-                              })}
-                            </svg>
-
-                            <span className="absolute flex items-baseline justify-center font-mono text-[17px] font-bold leading-none tracking-tight tabular-nums text-[#f7f8fc] sm:text-[21px]">
-                              {clampedProgress}
-                              <span className="ml-[1px] text-[10px] font-semibold text-[#98a2be] sm:text-[11px]">
-                                %
-                              </span>
-                            </span>
-                          </div>
-
-                          {/* Mobile compact Mango +XX XP pill pinned under concentric ring */}
-                          <span
-                            title={`战果流水 +${todayXp.lootXp} XP${
-                              todayXp.focusXp > 0
-                                ? ` · 番茄专注 +${todayXp.focusXp} XP`
-                                : ''
-                            }`}
-                            className="inline-flex items-center rounded-full border border-[#ffb627]/32 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[10.5px] font-bold leading-none tabular-nums text-[#ffc44d] sm:hidden"
-                          >
-                            +{todayXp.totalTodayXp} XP
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Visible Level-Up & Daily Win Momentum Strip */}
-                      <div className="tactile-card rounded-2xl border-[#ffb627]/20 px-3.5 py-3 sm:px-4 sm:py-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              title={`当前等级进度 ${xpPercent}% · 总计 ${effectiveDashboard.stats.total_xp.toLocaleString()} XP`}
-                              className="inline-flex items-center rounded-lg border border-[#ffb627]/42 bg-[#ffb627]/18 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
-                            >
-                              Lv.{level}
-                            </span>
-
-                            <span className="text-xs font-medium text-[#c4cbe0]">
-                              距 Lv.{level + 1} 还差{' '}
-                              <strong className="font-mono font-bold tabular-nums text-[#ffc44d]">
-                                {xpToNextLevel} XP
-                              </strong>
-                            </span>
-
-                            <span className="rounded-md border border-white/[0.08] bg-[#131621] px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#c4cbe0]">
-                              {xpPercent}%
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenVault({ view: 'weekly', date: null })}
-                              title="打开 14 天环比周复盘透视与 Gemini 复盘提示词"
-                              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 py-1 text-[11.5px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white sm:min-h-[28px] sm:px-2 sm:py-0.5 sm:text-[11px]"
-                            >
-                              <BarChart3 className="h-3 w-3 shrink-0" />
-                              <span>周复盘</span>
-                            </button>
-
-                            <span
-                              title={`当前连胜 ${effectiveDashboard.stats.current_streak} 天 · 历史最佳 ${effectiveDashboard.stats.best_streak} 天`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]"
-                            >
-                              <FlameStreakSvg className="h-3.5 w-3.5 shrink-0" />
-                              <span>
-                                连胜 {effectiveDashboard.stats.current_streak} 天
-                              </span>
-                            </span>
-
-                            <span
-                              title={
-                                shieldActive
-                                  ? `持有 ${shieldRemaining} 枚连胜护盾，断签时自动保护连胜`
-                                  : '当前暂无可用连胜护盾，达成连续全满贯可补充'
-                              }
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                                shieldActive
-                                  ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-                                  : 'border-white/[0.09] bg-[#131621] text-[#98a2be]'
-                              }`}
-                            >
-                              <Shield className="h-3 w-3 shrink-0" />
-                              <span>护盾 {shieldRemaining}</span>
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Visual Mango XP Progress Bar */}
-                        <div
-                          role="progressbar"
-                          aria-label={`Lv.${level} 升级进度`}
-                          aria-valuenow={xpPercent}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full border border-white/[0.07] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.48)]"
-                        >
-                          <div
-                            className="level-progress-fill h-full rounded-full transition-[width] duration-500 ease-out"
-                            style={{ width: `${levelBarWidth}%` }}
-                          />
-                        </div>
-
-                        {/* Dynamic 1-Line Momentum Cue */}
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                          <div className="flex min-w-0 items-start gap-1.5 sm:items-center">
-                            {isPerfect || completedPillarsCount >= 4 ? (
-                              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[2.8] text-[#3de0b6] sm:mt-0" />
-                            ) : (
-                              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:mt-0" />
-                            )}
-                            <span
-                              className={`font-medium leading-snug ${
-                                isPerfect || completedPillarsCount >= 4
-                                  ? 'text-[#3de0b6]'
-                                  : 'text-[#c4cbe0]'
-                              }`}
-                            >
-                              {momentumCue}
-                            </span>
-                          </div>
-
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#98a2be]">
-                            累计 {effectiveDashboard.stats.total_xp.toLocaleString()} XP
-                          </span>
-                        </div>
-                      </div>
-                    </section>
-
-                    {/* ====================================================== */}
-                    {/* 1.5 WEEKLY IF-THEN COMMITMENTS (AUTO-HIDES WHEN EMPTY) */}
-                    {/* ====================================================== */}
-                    <WeeklyCommitmentsBar
-                      mode="compact"
-                      onToast={handleTabToast}
-                    />
-
-                    {/* ====================================================== */}
-                    {/* 1.8 V8 ATOMIC HABITS FOUR LAWS COCKPIT                 */}
-                    {/* ====================================================== */}
-                    <AtomicHabitsCockpit
-                      dashboard={effectiveDashboard}
-                      context={sidebarContext}
-                      codingMicroNotesCount={codingCompanion.notes.length}
-                      onSelectTab={handleSelectTab}
-                      onStartFocus={handleStartFocus}
-                      onOpenVault={handleOpenVaultDefault}
-                      onOpenBlindBox={handleOpenBlindBox}
-                      onToast={handleTabToast}
-                    />
-
-                    {/* ====================================================== */}
-                    {/* 2. 4-PILLAR TACTILE CARD MATRIX                        */}
+                    {/* 1. V9 COMPACT 1-LINE STATUS BAR + SEGMENTED TABS       */}
                     {/* ====================================================== */}
                     <section
-                      aria-label="四大支柱快切卡"
-                      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+                      aria-label="今日状态概览"
+                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2.5 sm:px-4 sm:py-3"
                     >
-                      {pillarMetrics.map(({ pillarKey, meta, prog, metric }) => {
-                        const isThisTimerActive =
-                          isTimerActive && pomodoro.state.pillar === pillarKey;
-                        const focused = prog?.focused_minutes ?? 0;
-                        const target = prog?.target_minutes ?? 60;
-                        const remainingMins = Math.max(0, target - focused);
+                      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                        {/* Left: Date · Lv · XP Progress Bar · Pillar % · Shield · Weekly Review */}
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+                          <h1 className="sr-only">今日复利工作台</h1>
+                          <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
+                            {dateHeader.monthDay} {dateHeader.weekday}
+                          </span>
 
-                        let statusBadge: {
-                          label: string;
-                          className: string;
-                          kind: 'done' | 'live' | 'progress' | 'idle';
-                        };
+                          <span
+                            title={`当前等级进度 ${xpPercent}% · 累计 ${effectiveDashboard.stats.total_xp.toLocaleString()} XP`}
+                            className="inline-flex items-center rounded-md border border-[#ffb627]/42 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ffd275]"
+                          >
+                            Lv.{level}
+                          </span>
 
-                        if (metric.completed) {
-                          statusBadge = {
-                            label: '已完成',
-                            className:
-                              'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]',
-                            kind: 'done',
-                          };
-                        } else if (isThisTimerActive) {
-                          statusBadge = {
-                            label: '专注中',
-                            className:
-                              'border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffc44d]',
-                            kind: 'live',
-                          };
-                        } else if (focused > 0 && remainingMins > 0) {
-                          statusBadge = {
-                            label: `差 ${remainingMins}m`,
-                            className: `${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText}`,
-                            kind: 'progress',
-                          };
-                        } else {
-                          statusBadge = {
-                            label: pillarKey === 'fitness' ? '待开练' : '未开始',
-                            className:
-                              'border-white/[0.08] bg-[#131621] text-[#c4cbe0]',
-                            kind: 'idle',
-                          };
-                        }
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
+                              {effectiveDashboard.stats.current_level_xp}/
+                              {effectiveDashboard.stats.next_level_xp} XP
+                            </span>
+                            <div
+                              role="progressbar"
+                              aria-label={`Lv.${level} 升级进度`}
+                              aria-valuenow={xpPercent}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              className="h-2 w-16 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-24"
+                            >
+                              <div
+                                className="level-progress-fill h-full rounded-full transition-[width] duration-500 ease-out"
+                                style={{ width: `${levelBarWidth}%` }}
+                              />
+                            </div>
+                          </div>
 
-                        return (
-                          <article
-                            key={pillarKey}
-                            onMouseEnter={() => prefetchTabChunk(pillarKey)}
-                            onTouchStart={() => prefetchTabChunk(pillarKey)}
-                            className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-4 transition hover:border-white/[0.15] sm:p-5 ${
-                              isThisTimerActive
-                                ? 'ring-1 ring-[#ffb627]/55'
-                                : ''
+                          <span
+                            title={`四支柱参考总目标 ${totalTargetMinutes} 分钟 · 今日总 XP +${todayXp.totalTodayXp}`}
+                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                              isPerfect
+                                ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
+                                : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0]'
                             }`}
                           >
-                            {/* Main Card Body Trigger Button (avoids nested interactive elements WCAG 4.1.2) */}
-                            <button
-                              type="button"
-                              onClick={() => handleSelectTab(pillarKey)}
-                              aria-label={`进入${meta.label}专栏`}
-                              className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb627]/60 focus-visible:rounded-xl"
-                            >
-                              {/* Top Row: Custom Tactile Emblem + Pillar Label + Status Pill */}
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                  <PillarEmblemSvg
-                                    pillar={pillarKey}
-                                    className="h-9 w-9"
-                                  />
-                                  <div className="min-w-0">
-                                    <div className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
-                                      {meta.label}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <span
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${statusBadge.className}`}
-                                >
-                                  {statusBadge.kind === 'done' && (
-                                    <Check className="h-3 w-3 stroke-[2.6]" />
-                                  )}
-                                  {statusBadge.kind === 'live' && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
-                                    />
-                                  )}
-                                  <span>{statusBadge.label}</span>
+                            <span>{completedPillarsCount}/4</span>
+                            <span className="text-white/25">·</span>
+                            <span>{totalFocusedMinutes}m</span>
+                            {todayXp.totalTodayXp > 0 && (
+                              <>
+                                <span className="text-white/25">·</span>
+                                <span className="text-[#ffc44d]">
+                                  +{todayXp.totalTodayXp}
                                 </span>
-                              </div>
+                              </>
+                            )}
+                          </span>
 
-                              {/* Big Tabular Metric Readout */}
-                              <div className="mt-3.5 flex items-baseline justify-between gap-2">
-                                <div className="min-w-0 truncate tabular-nums">
-                                  <span className="font-mono text-[28px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[30px]">
-                                    {metric.primaryValue}
-                                  </span>
-                                  {metric.primaryUnit && (
-                                    <span className="ml-1 font-mono text-xs font-medium text-[#98a2be]">
-                                      {metric.primaryUnit}
-                                    </span>
-                                  )}
-                                </div>
-                                <span
-                                  className={`shrink-0 text-xs font-medium tabular-nums ${
-                                    metric.completed
-                                      ? 'text-[#3de0b6]'
-                                      : 'text-[#98a2be]'
-                                  }`}
-                                >
-                                  {metric.secondaryText}
-                                </span>
-                              </div>
+                          <span
+                            title={`连胜 ${effectiveDashboard.stats.current_streak} 天 · 最佳 ${effectiveDashboard.stats.best_streak} 天`}
+                            className="hidden items-center gap-1 rounded-md border border-[#ffb627]/28 bg-[#ffb627]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627] sm:inline-flex"
+                          >
+                            <FlameStreakSvg className="h-3 w-3 shrink-0" />
+                            <span>{effectiveDashboard.stats.current_streak}天</span>
+                          </span>
 
-                              {/* Juicy Rounded Colored Progress Bar */}
-                              <div className="mt-3 h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
-                                <div
-                                  className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
-                                  style={{ width: `${metric.barPercent}%` }}
-                                />
-                              </div>
-                            </button>
+                          <span
+                            title={
+                              shieldActive
+                                ? `持有 ${shieldRemaining} 枚连胜护盾`
+                                : '当前暂无可用护盾'
+                            }
+                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                              shieldActive
+                                ? 'border-[#2dd4a8]/32 bg-[#2dd4a8]/12 text-[#3de0b6]'
+                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                            }`}
+                          >
+                            <Shield className="h-3 w-3 shrink-0" />
+                            <span>护盾 {shieldRemaining}</span>
+                          </span>
 
-                            {/* Footer Row: Sibling Pillar Link + Tactile ▶ 专注 Button */}
-                            <div className="mt-3.5 flex items-center justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleSelectTab(pillarKey)}
-                                className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[32px]"
-                              >
-                                <span>进入专栏</span>
-                                <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                              </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenVault({ view: 'weekly', date: null })
+                            }
+                            title="打开 14 天环比周复盘透视"
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white sm:min-h-[26px]"
+                          >
+                            <BarChart3 className="h-3 w-3 shrink-0" />
+                            <span>周复盘</span>
+                          </button>
+                        </div>
 
-                              <button
-                                type="button"
-                                onClick={() => handleStartFocus(pillarKey)}
-                                title={`开始${meta.shortLabel}专注计时`}
-                                aria-label={`开始${meta.shortLabel}专注`}
-                                className={`inline-flex min-h-[40px] h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-3 text-xs font-bold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11.5px] ${
-                                  isThisTimerActive
-                                    ? 'btn-mint'
-                                    : 'btn-secondary text-[#f7f8fc]'
-                                }`}
-                              >
-                                <Play className="h-3 w-3 shrink-0 fill-current" />
-                                <span>
-                                  {isThisTimerActive
-                                    ? '进行中'
-                                    : `专注 ${workbenchPrefs.focus_defaults[pillarKey]}m`}
-                                </span>
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
+                        {/* Right: SegmentedTabs (今日行动 | 统计与回顾) */}
+                        <SegmentedTabs
+                          idPrefix="today-view"
+                          ariaLabel="今日工作台视图切换"
+                          value={todaySubTab}
+                          onChange={setTodaySubTab}
+                          fullWidthOnMobile
+                          items={[
+                            {
+                              id: 'action',
+                              label: '今日行动',
+                              icon: <Zap className="h-3.5 w-3.5" />,
+                              badge:
+                                completedPillarsCount < 4
+                                  ? `${completedPillarsCount}/4`
+                                  : '满贯',
+                              badgeTone:
+                                completedPillarsCount >= 4 ? 'mint' : 'amber',
+                            },
+                            {
+                              id: 'stats',
+                              label: '统计与回顾',
+                              icon: <BarChart3 className="h-3.5 w-3.5" />,
+                              badge:
+                                sidebarContext.reviews.dueCount > 0
+                                  ? sidebarContext.reviews.dueCount
+                                  : null,
+                              badgeTone: 'alert',
+                            },
+                          ]}
+                        />
+                      </div>
                     </section>
 
                     {/* ====================================================== */}
-                    {/* 3. REVIEW BLIND BOX (ELEVATED INTO FIRST SCREEN)       */}
+                    {/* TAB 1: 今日行动 (Default 1-Screen Main Focus)          */}
                     {/* ====================================================== */}
-                    <ReviewBlindBox
-                      sectionId="review-blind-box"
-                      highlighted={blindBoxHighlighted}
-                      refreshSignal={reviewsRefreshSignal}
-                      onReviewed={handleReviewDone}
-                      onSummaryChange={sidebarContext.applyLiveReviewSummary}
-                      onUnauthorized={handleUnauthorized}
-                      onOpenSettings={handleOpenIntegrationsSettings}
-                      onOpenVault={handleOpenVaultDefault}
-                      onNotify={pushToast}
-                    />
-
-                    {/* ====================================================== */}
-                    {/* 4. COMPACT TODAY NEXT-UP MICRO-WIN ACTION DOCK         */}
-                    {/* ====================================================== */}
-                    <TodayActionDock
-                      dashboard={effectiveDashboard}
-                      context={sidebarContext}
-                      onSelectTab={handleSelectTab}
-                      onStartFocus={handleStartFocus}
-                      onOpenQuickCapture={handleOpenQuickCapture}
-                      onQuickCheckin={handleQuickCheckin}
-                    />
-
-                    {/* ====================================================== */}
-                    {/* 5. 2-COLUMN WORKSPACE (LOOT + 7D CURVE + 90D HEATMAP)  */}
-                    {/* ====================================================== */}
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,57fr)_minmax(0,43fr)] lg:items-start lg:gap-7">
-                      {/* Left Column: Today Loot Ledger + Near 7-Day Area Curve */}
-                      <div className="min-w-0 space-y-6">
-                        <MotivationPanel
+                    {todaySubTab === 'action' ? (
+                      <div
+                        role="tabpanel"
+                        id="today-view-panel-action"
+                        aria-labelledby="today-view-tab-action"
+                        className="space-y-3.5"
+                      >
+                        {/* 1 & 2. Never Miss Twice (1-line) + 继续上次 · 2 分钟启动 */}
+                        <AtomicHabitsCockpit
+                          mode="action"
                           dashboard={effectiveDashboard}
-                          sections="loot"
-                          onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                          context={sidebarContext}
+                          codingMicroNotesCount={codingCompanion.notes.length}
+                          onSelectTab={handleSelectTab}
+                          onStartFocus={handleStartFocus}
                           onOpenVault={handleOpenVaultDefault}
+                          onOpenBlindBox={handleOpenBlindBox}
+                          onToast={handleTabToast}
                         />
 
-                        <div className="hidden lg:block">
-                          <MotivationPanel
-                            dashboard={effectiveDashboard}
-                            sections="weekly"
-                            onOpenQuickLoot={handleOpenQuickFitnessLoot}
-                          />
+                        {/* 3. 4-Pillar Compact Matrix (Desktop 4-Col / Mobile 2x2) */}
+                        <section
+                          aria-label="四大支柱快切卡"
+                          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
+                        >
+                          {pillarMetrics.map(
+                            ({ pillarKey, meta, prog, metric }) => {
+                              const isThisTimerActive =
+                                isTimerActive &&
+                                pomodoro.state.pillar === pillarKey;
+                              const focused = prog?.focused_minutes ?? 0;
+                              const target = prog?.target_minutes ?? 60;
+                              const remainingMins = Math.max(
+                                0,
+                                target - focused,
+                              );
+
+                              let statusBadge: {
+                                label: string;
+                                className: string;
+                                kind: 'done' | 'live' | 'progress' | 'idle';
+                              };
+
+                              if (metric.completed) {
+                                statusBadge = {
+                                  label: '已完成',
+                                  className:
+                                    'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]',
+                                  kind: 'done',
+                                };
+                              } else if (isThisTimerActive) {
+                                statusBadge = {
+                                  label: '专注中',
+                                  className:
+                                    'border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffc44d]',
+                                  kind: 'live',
+                                };
+                              } else if (focused > 0 && remainingMins > 0) {
+                                statusBadge = {
+                                  label: `差 ${remainingMins}m`,
+                                  className: `${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText}`,
+                                  kind: 'progress',
+                                };
+                              } else {
+                                statusBadge = {
+                                  label:
+                                    pillarKey === 'fitness'
+                                      ? '待开练'
+                                      : '未开始',
+                                  className:
+                                    'border-white/[0.08] bg-[#131621] text-[#c4cbe0]',
+                                  kind: 'idle',
+                                };
+                              }
+
+                              return (
+                                <article
+                                  key={pillarKey}
+                                  onMouseEnter={() =>
+                                    prefetchTabChunk(pillarKey)
+                                  }
+                                  onTouchStart={() =>
+                                    prefetchTabChunk(pillarKey)
+                                  }
+                                  className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-3 transition hover:border-white/[0.15] sm:p-3.5 ${
+                                    isThisTimerActive
+                                      ? 'ring-1 ring-[#ffb627]/55'
+                                      : ''
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectTab(pillarKey)}
+                                    aria-label={`进入${meta.label}专栏`}
+                                    className="w-full text-left focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb627]/60"
+                                  >
+                                    <div className="flex items-center justify-between gap-1.5">
+                                      <div className="flex min-w-0 items-center gap-2">
+                                        <PillarEmblemSvg
+                                          pillar={pillarKey}
+                                          className="h-7 w-7 shrink-0"
+                                        />
+                                        <span className="truncate text-[13px] font-bold tracking-tight text-[#f7f8fc]">
+                                          {meta.shortLabel}
+                                        </span>
+                                      </div>
+
+                                      <span
+                                        className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${statusBadge.className}`}
+                                      >
+                                        {statusBadge.kind === 'done' && (
+                                          <Check className="h-2.5 w-2.5 stroke-[2.8]" />
+                                        )}
+                                        {statusBadge.kind === 'live' && (
+                                          <span
+                                            aria-hidden="true"
+                                            className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
+                                          />
+                                        )}
+                                        <span>{statusBadge.label}</span>
+                                      </span>
+                                    </div>
+
+                                    <div className="mt-2.5 flex items-baseline justify-between gap-1.5">
+                                      <div className="min-w-0 truncate tabular-nums">
+                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[24px]">
+                                          {metric.primaryValue}
+                                        </span>
+                                        {metric.primaryUnit && (
+                                          <span className="ml-0.5 font-mono text-[11px] font-medium text-[#98a2be]">
+                                            {metric.primaryUnit}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span
+                                        className={`truncate text-[10.5px] font-medium tabular-nums ${
+                                          metric.completed
+                                            ? 'text-[#3de0b6]'
+                                            : 'text-[#98a2be]'
+                                        }`}
+                                      >
+                                        {metric.secondaryText}
+                                      </span>
+                                    </div>
+
+                                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
+                                      <div
+                                        className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
+                                        style={{
+                                          width: `${metric.barPercent}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </button>
+
+                                  <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSelectTab(pillarKey)}
+                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[30px]"
+                                    >
+                                      <span>进入</span>
+                                      <ArrowUpRight className="h-3 w-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleStartFocus(pillarKey)
+                                      }
+                                      title={`开始${meta.shortLabel}专注计时`}
+                                      aria-label={`开始${meta.shortLabel}专注`}
+                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[30px] sm:px-2.5 ${
+                                        isThisTimerActive
+                                          ? 'btn-mint'
+                                          : 'btn-secondary text-[#f7f8fc]'
+                                      }`}
+                                    >
+                                      <Play className="h-2.5 w-2.5 shrink-0 fill-current" />
+                                      <span>
+                                        {isThisTimerActive
+                                          ? '进行中'
+                                          : `${workbenchPrefs.focus_defaults[pillarKey]}m`}
+                                      </span>
+                                    </button>
+                                  </div>
+                                </article>
+                              );
+                            },
+                          )}
+                        </section>
+
+                        {/* 4. Compact 「3 秒起手」 Quick Checkin Bar (micro-actions collapsed) */}
+                        <TodayActionDock
+                          dashboard={effectiveDashboard}
+                          context={sidebarContext}
+                          onSelectTab={handleSelectTab}
+                          onStartFocus={handleStartFocus}
+                          onOpenQuickCapture={handleOpenQuickCapture}
+                          onQuickCheckin={handleQuickCheckin}
+                        />
+
+                        {/* 5. Collapsible 1-Line Review Blind Box Strip */}
+                        <ReviewBlindBox
+                          sectionId="review-blind-box"
+                          defaultCollapsed
+                          forceExpandSignal={focusBlindBoxSeq}
+                          highlighted={blindBoxHighlighted}
+                          refreshSignal={reviewsRefreshSignal}
+                          onReviewed={handleReviewDone}
+                          onSummaryChange={sidebarContext.applyLiveReviewSummary}
+                          onUnauthorized={handleUnauthorized}
+                          onOpenSettings={handleOpenIntegrationsSettings}
+                          onOpenVault={handleOpenVaultDefault}
+                          onNotify={pushToast}
+                        />
+                      </div>
+                    ) : (
+                      /* ====================================================== */
+                      /* TAB 2: 统计与回顾 (Full Analytics + Review + Habits)    */
+                      /* ====================================================== */
+                      <div
+                        role="tabpanel"
+                        id="today-view-panel-stats"
+                        aria-labelledby="today-view-tab-stats"
+                        className="space-y-4"
+                      >
+                        <ReviewBlindBox
+                          sectionId="review-blind-box"
+                          highlighted={blindBoxHighlighted}
+                          refreshSignal={reviewsRefreshSignal}
+                          onReviewed={handleReviewDone}
+                          onSummaryChange={sidebarContext.applyLiveReviewSummary}
+                          onUnauthorized={handleUnauthorized}
+                          onOpenSettings={handleOpenIntegrationsSettings}
+                          onOpenVault={handleOpenVaultDefault}
+                          onNotify={pushToast}
+                        />
+
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+                          <div className="min-w-0 space-y-4">
+                            <MotivationPanel
+                              dashboard={effectiveDashboard}
+                              sections="loot"
+                              onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                              onOpenVault={handleOpenVaultDefault}
+                            />
+
+                            <MotivationPanel
+                              dashboard={effectiveDashboard}
+                              sections="weekly"
+                              onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                            />
+
+                            <WeeklyCommitmentsBar
+                              mode="full"
+                              onToast={handleTabToast}
+                            />
+                          </div>
+
+                          <div className="min-w-0 space-y-4">
+                            <MotivationPanel
+                              dashboard={effectiveDashboard}
+                              sections="heatmap_studio"
+                              onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                              onInspectDate={handleInspectHeatmapDate}
+                            />
+
+                            <AtomicHabitsCockpit
+                              mode="stats"
+                              dashboard={effectiveDashboard}
+                              context={sidebarContext}
+                              codingMicroNotesCount={
+                                codingCompanion.notes.length
+                              }
+                              onSelectTab={handleSelectTab}
+                              onStartFocus={handleStartFocus}
+                              onOpenVault={handleOpenVaultDefault}
+                              onOpenBlindBox={handleOpenBlindBox}
+                              onToast={handleTabToast}
+                            />
+                          </div>
                         </div>
                       </div>
-
-                      {/* Right Column: 90-Day Compounding Heatmap Studio Panel */}
-                      <MotivationPanel
-                        dashboard={effectiveDashboard}
-                        sections="heatmap_studio"
-                        collapsibleAnalyticsOnMobile
-                        onOpenQuickLoot={handleOpenQuickFitnessLoot}
-                        onInspectDate={handleInspectHeatmapDate}
-                      />
-                    </div>
+                    )}
                   </div>
                 );
               })()}
