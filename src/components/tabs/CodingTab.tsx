@@ -282,6 +282,7 @@ export const CodingTab = memo(function CodingTab({
   );
 
   const hasLoadedOnceRef = useRef(Boolean(initialCached));
+  const companionSectionRef = useRef<HTMLDivElement | null>(null);
 
   const handleUnauthorized = useCallback(() => {
     onToast('访问会话已失效，请重新输入 PIN 码解锁');
@@ -1158,7 +1159,8 @@ export const CodingTab = memo(function CodingTab({
       {/* ================================================================== */}
       {/* 1.5 V8 Active Coding Companion Cockpit                             */}
       {/* ================================================================== */}
-      <CodingCompanionCard
+      <div ref={companionSectionRef}>
+        <CodingCompanionCard
         activeBoss={activeBoss}
         focusedMinutesToday={focusedMinutes}
         activeMode={companion.activeMode}
@@ -1176,6 +1178,7 @@ export const CodingTab = memo(function CodingTab({
         onOpenCheckout={onOpenCheckout}
         onToast={onToast}
       />
+      </div>
 
       {/* ================================================================== */}
       {/* 2.0 INLINE 3-SECOND PITFALL / PROGRESS QUICK-LOG BAR               */}
@@ -1515,6 +1518,10 @@ export const CodingTab = memo(function CodingTab({
               activeSourceUrl: sourceUrl ?? '',
             });
             onStartFocus('coding', 2);
+            companionSectionRef.current?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
             onToast(`已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`);
           }}
           onCycleStatus={handleCycleStatus}

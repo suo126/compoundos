@@ -2,16 +2,23 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Check,
+  CopyPlus,
   Loader2,
   Minus,
   Plus,
   Search,
   Timer,
   Trash2,
+  TrendingUp,
   Trophy,
   X,
 } from 'lucide-react';
+import {
+  computeProgressiveOverloadTarget,
+  findSameMuscleAlternatives,
+} from '@/lib/fitness-overload';
 import type {
   ApiErrorResponse,
   WorkoutLog,
@@ -137,6 +144,8 @@ export function LiftPRLogger({
   const [showNotesField, setShowNotesField] = useState<boolean>(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [repeatingLastSet, setRepeatingLastSet] = useState(false);
+  const [showAlternatives, setShowAlternatives] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [prCelebration, setPrCelebration] = useState<PrCelebrationState | null>(
     null,
@@ -246,6 +255,24 @@ export function LiftPRLogger({
     [exerciseHistoryMap, exerciseName],
   );
 
+  const overloadTarget = useMemo(
+    () => computeProgressiveOverloadTarget(activeHistory, activeExerciseSpec),
+    [activeHistory, activeExerciseSpec],
+  );
+
+  const sameMuscleAlternatives = useMemo(
+    () => findSameMuscleAlternatives(exerciseName, 3),
+    [exerciseName],
+  );
+
+  const latestRepeatCandidate = useMemo(() => {
+    const activeKey = normalizeExerciseKey(exerciseName);
+    const sameExerciseToday = todayLogs.find(
+      (l) => normalizeExerciseKey(l.exercise_name) === activeKey,
+    );
+    return sameExerciseToday ?? todayLogs[0] ?? null;
+  }, [exerciseName, todayLogs]);
+
   const currentMetricKey = `${selectedSplit}::${normalizeExerciseKey(exerciseName)}`;
   const defaultWeight = activeHistory
     ? formatKg(activeHistory.last.weight_kg)
@@ -314,7 +341,55 @@ export function LiftPRLogger({
   function handleSelectQuickExercise(name: string) {
     setExerciseOverride({ split: selectedSplit, name });
     setMetricsOverride(null);
+    setShowAlternatives(false);
     setFormError(null);
+  }
+
+  async function handleQuickRepeatLastSet() {
+    if (!latestRepeatCandidate || repeatingLastSet || submitting) return;
+    setFormError(null);
+    primeAudioContext();
+    setRepeatingLastSet(true);
+    try {
+      const res = await fetch('/api/fitness/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          split_type: latestRepeatCandidate.split_type || selectedSplit,
+          exercise_name: latestRepeatCandidate.exercise_name,
+          weight_kg: latestRepeatCandidate.weight_kg,
+          reps: latestRepeatCandidate.reps,
+          sets: 1,
+          notes: null,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | CreateWorkoutLogExtendedResponse
+        | ApiErrorResponse
+        | null;
+
+      if (!res.ok || !data || !data.ok) {
+        const msg =
+          data && !data.ok && data.error
+            ? data.error
+            : `快速记组失败（HTTP ${res.status}）`;
+        setFormError(msg);
+        return;
+      }
+
+      onToast(
+        `+1 组完成：${data.log.exercise_name} ${formatLiftDisplay(data.log.weight_kg, data.log.reps)} · 已自动开组休`,
+        data.xp_earned,
+      );
+      await onLogSubmitted(data);
+      if (!autoRestAfterLog) {
+        onStartRestTimer?.();
+      }
+    } catch {
+      setFormError('网络异常，快速记组未完成，请重试');
+    } finally {
+      setRepeatingLastSet(false);
+    }
   }
 
   function handleStepWeight(delta: number) {
@@ -661,31 +736,73 @@ export function LiftPRLogger({
             {/* Right: Exercise Telemetry, Muscle Pills, Coaching Cue & PR Strip */}
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
               <div className="space-y-2">
-                {/* Active Exercise Name + Style & Rest Badges */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="max-w-full truncate text-base font-bold tracking-tight text-[#f7f8fc]">
-                    {exerciseName.trim() || '自定义动作'}
-                  </span>
-
-                  {activeExerciseSpec ? (
-                    <>
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
-                      >
-                        {TACTILE_REP_STYLE[activeExerciseSpec.repStyle].label}{' '}
-                        {activeExerciseSpec.repRange}
-                      </span>
-                      <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
-                        推荐组休 {activeExerciseSpec.restSeconds}s
-                      </span>
-                    </>
-                  ) : (
-                    <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-2 py-0.5 text-[10.5px] font-semibold text-[#c4cbe0]">
-                      自定义动作 ·{' '}
-                      {EXERCISE_MUSCLE_GROUP_META[activeMuscleGroupFallback].label}
+                {/* Active Exercise Name + Style & Rest Badges + Machine-Occupied Swap */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="max-w-full truncate text-base font-bold tracking-tight text-[#f7f8fc]">
+                      {exerciseName.trim() || '自定义动作'}
                     </span>
+
+                    {activeExerciseSpec ? (
+                      <>
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
+                        >
+                          {TACTILE_REP_STYLE[activeExerciseSpec.repStyle].label}{' '}
+                          {activeExerciseSpec.repRange}
+                        </span>
+                        <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
+                          推荐组休 {activeExerciseSpec.restSeconds}s
+                        </span>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-2 py-0.5 text-[10.5px] font-semibold text-[#c4cbe0]">
+                        自定义动作 ·{' '}
+                        {EXERCISE_MUSCLE_GROUP_META[activeMuscleGroupFallback].label}
+                      </span>
+                    )}
+                  </div>
+
+                  {sameMuscleAlternatives.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={showAlternatives}
+                      onClick={() => setShowAlternatives((v) => !v)}
+                      title="器械排队时一键切换同肌群替代动作"
+                      className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold text-[#c4cbe0] sm:min-h-[30px]"
+                    >
+                      <ArrowLeftRight className="h-3 w-3 text-[#ffb627]" />
+                      <span>换个同肌群动作</span>
+                    </button>
                   )}
                 </div>
+
+                {/* Machine-Occupied Same-Muscle Alternatives Drawer */}
+                {showAlternatives && sameMuscleAlternatives.length > 0 && (
+                  <div className="rounded-xl border border-[#ffb627]/30 bg-[#1d202e] p-2.5">
+                    <p className="mb-1.5 text-[11px] font-semibold text-[#ffd275]">
+                      器械占用？点一下无缝替换同肌群动作：
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sameMuscleAlternatives.map((alt) => (
+                        <button
+                          key={alt.name}
+                          type="button"
+                          onClick={() => {
+                            handleSelectQuickExercise(alt.name);
+                            onToast(`已切换为替代动作「${alt.name}」`);
+                          }}
+                          className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[#f7f8fc] sm:min-h-[32px]"
+                        >
+                          <span>{alt.name}</span>
+                          <span className="font-mono text-[10px] font-medium text-[#98a2be]">
+                            {alt.repRange}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Primary (Coral) & Secondary (Mango) Muscle Pills */}
                 {activeExerciseSpec ? (
@@ -718,6 +835,65 @@ export function LiftPRLogger({
                   </p>
                 )}
               </div>
+
+              {/* V8 Progressive Overload Reference & 1-Tap Breakthrough Targets */}
+              {overloadTarget && (
+                <div className="rounded-xl border border-[#2dd4a8]/30 bg-[#152a26] px-3 py-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tabular-nums text-[#c4f7e8]">
+                      <TrendingUp className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                      <span>
+                        {overloadTarget.referenceLabel}：
+                        <strong className="font-bold text-white">
+                          {formatLiftDisplay(
+                            overloadTarget.lastWeightKg,
+                            overloadTarget.lastReps,
+                          )}
+                        </strong>
+                        {overloadTarget.lastEstimated1RM > 0
+                          ? `（估 1RM ${overloadTarget.lastEstimated1RM}kg）`
+                          : ''}
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!overloadTarget.isBodyweight && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMetricsOverride({
+                              key: currentMetricKey,
+                              weight: formatKg(overloadTarget.targetWeightKg),
+                              reps: String(overloadTarget.targetWeightReps),
+                            });
+                            onToast(
+                              `已套用渐进目标：${formatKg(overloadTarget.targetWeightKg)}kg × ${overloadTarget.targetWeightReps}`,
+                            );
+                          }}
+                          className="min-h-[34px] rounded-lg border border-[#ffb627]/45 bg-[#ffb627]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275] transition hover:bg-[#ffb627]/25 sm:min-h-[28px]"
+                        >
+                          目标 +{overloadTarget.weightStepKg}kg ({formatKg(overloadTarget.targetWeightKg)}×{overloadTarget.targetWeightReps})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMetricsOverride({
+                            key: currentMetricKey,
+                            weight: formatKg(overloadTarget.targetRepsWeightKg),
+                            reps: String(overloadTarget.targetReps),
+                          });
+                          onToast(
+                            `已套用渐进目标：${formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)}`,
+                          );
+                        }}
+                        className="min-h-[34px] rounded-lg border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#8df5d8] transition hover:bg-[#2dd4a8]/25 sm:min-h-[28px]"
+                      >
+                        目标 +1 次 ({formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Live 1RM & Historical PR Telemetry Bar */}
               <div
@@ -960,6 +1136,34 @@ export function LiftPRLogger({
             >
               {formError}
             </p>
+          )}
+
+          {/* V8 One-Handed Sweaty-Palm Quick Repeat Bar */}
+          {latestRepeatCandidate && (
+            <button
+              type="button"
+              disabled={repeatingLastSet || submitting}
+              onClick={() => void handleQuickRepeatLastSet()}
+              className="btn-mint flex min-h-[48px] w-full items-center justify-between gap-2 px-4 text-xs font-extrabold disabled:opacity-50"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {repeatingLastSet ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                ) : (
+                  <CopyPlus className="h-4 w-4 shrink-0" />
+                )}
+                <span className="truncate">
+                  复制上一组 / +1 组完成 · {latestRepeatCandidate.exercise_name}{' '}
+                  {formatLiftDisplay(
+                    latestRepeatCandidate.weight_kg,
+                    latestRepeatCandidate.reps,
+                  )}
+                </span>
+              </span>
+              <span className="shrink-0 rounded-md bg-black/15 px-2 py-0.5 font-mono text-[10.5px] font-bold">
+                自动开组休
+              </span>
+            </button>
           )}
 
           {/* Main CTA Row: Juicy Coral/Mango Log Keycap + Secondary Rest Timer Keycap */}

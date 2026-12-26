@@ -60,6 +60,8 @@ import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
+import { useCodingCompanionStore } from '@/lib/v8-storage';
+import { AtomicHabitsCockpit } from './AtomicHabitsCockpit';
 import { initPushOnLoad } from '@/lib/push-client';
 import {
   enqueueOfflineWrite,
@@ -380,6 +382,7 @@ export function AppShell() {
   const persistedSyncStatus = usePersistedSyncStatus();
   const workbenchPrefs = useWorkbenchPreferences();
   const localCoreOverride = useLocalCoreSettingsOverride();
+  const { companion: codingCompanion } = useCodingCompanionStore();
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -1373,7 +1376,9 @@ export function AppShell() {
             onPrefetchTab={prefetchTabChunk}
             onOpenCheckout={handleOpenDefaultCheckout}
             onOpenBlindBox={handleOpenBlindBox}
+            onOpenVault={handleOpenVaultDefault}
             onOpenSettings={handleOpenSidebarSettings}
+            codingMicroNotesCount={codingCompanion.notes.length}
             context={sidebarContext}
             sessionSyncStatus={lastSyncStatus}
             persistedSyncStatus={persistedSyncStatus}
@@ -1802,6 +1807,20 @@ export function AppShell() {
                     {/* ====================================================== */}
                     <WeeklyCommitmentsBar
                       mode="compact"
+                      onToast={handleTabToast}
+                    />
+
+                    {/* ====================================================== */}
+                    {/* 1.8 V8 ATOMIC HABITS FOUR LAWS COCKPIT                 */}
+                    {/* ====================================================== */}
+                    <AtomicHabitsCockpit
+                      dashboard={effectiveDashboard}
+                      context={sidebarContext}
+                      codingMicroNotesCount={codingCompanion.notes.length}
+                      onSelectTab={handleSelectTab}
+                      onStartFocus={handleStartFocus}
+                      onOpenVault={handleOpenVaultDefault}
+                      onOpenBlindBox={handleOpenBlindBox}
                       onToast={handleTabToast}
                     />
 

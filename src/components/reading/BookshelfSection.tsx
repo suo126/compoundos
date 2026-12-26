@@ -685,23 +685,25 @@ function BookRowCard({
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
 
-      const rangeStart = Math.max(1, book.current_page + 1);
-      const rangeEnd = data.book.current_page;
-      const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
-      const matched = matchChapterByProgress(tocChapters, {
-        startPage: rangeStart,
-        endPage: rangeEnd,
-        chapter: chapterInfo?.chapter,
-      });
-      onTriggerOutputLaunch?.({
-        bookTitle: book.title,
-        matchedChapters: matched,
-        chapterLabel:
-          matched.length > 0
-            ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
-            : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
-        pageRangeLabel,
-      });
+      if (data.delta_pages > 0) {
+        const rangeStart = Math.max(1, book.current_page + 1);
+        const rangeEnd = data.book.current_page;
+        const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
+        const matched = matchChapterByProgress(tocChapters, {
+          startPage: rangeStart,
+          endPage: rangeEnd,
+          chapter: chapterInfo?.chapter,
+        });
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel:
+            matched.length > 0
+              ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+              : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
+          pageRangeLabel,
+        });
+      }
 
       if (data.just_finished) {
         onToast(
@@ -977,23 +979,25 @@ function BookRowCard({
       setTrackedSavedPage(data.book.current_page);
       onUpdated(data);
 
-      const rangeStart = Math.max(1, book.current_page + 1);
-      const rangeEnd = data.book.current_page;
-      const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
-      const matched = matchChapterByProgress(tocChapters, {
-        startPage: rangeStart,
-        endPage: rangeEnd,
-        chapter: chapterInfo?.chapter,
-      });
-      onTriggerOutputLaunch?.({
-        bookTitle: book.title,
-        matchedChapters: matched,
-        chapterLabel:
-          matched.length > 0
-            ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
-            : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
-        pageRangeLabel,
-      });
+      if (data.delta_pages > 0) {
+        const rangeStart = Math.max(1, book.current_page + 1);
+        const rangeEnd = data.book.current_page;
+        const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
+        const matched = matchChapterByProgress(tocChapters, {
+          startPage: rangeStart,
+          endPage: rangeEnd,
+          chapter: chapterInfo?.chapter,
+        });
+        onTriggerOutputLaunch?.({
+          bookTitle: book.title,
+          matchedChapters: matched,
+          chapterLabel:
+            matched.length > 0
+              ? matched.map((m) => `${m.chapter}《${m.title}》`).join(' / ')
+              : chapterInfo?.chapter || `第 ${rangeEnd} 页`,
+          pageRangeLabel,
+        });
+      }
 
       if (data.just_finished) {
         onToast(

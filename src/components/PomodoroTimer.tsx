@@ -604,7 +604,7 @@ export function PomodoroTimer({
   const customMinutes = customMinutesDraft ?? String(state.durationMinutes);
   const pillarDefaultMinutes = prefs.focus_defaults[state.pillar];
   const presetDurations = Array.from(
-    new Set([pillarDefaultMinutes, ...PRESET_DURATIONS]),
+    new Set([2, pillarDefaultMinutes, ...PRESET_DURATIONS]),
   ).sort((a, b) => a - b);
 
   const isStopwatch = state.mode === 'stopwatch';
@@ -1006,9 +1006,11 @@ export function PomodoroTimer({
                       onChangeDuration(mins);
                     }}
                     title={
-                      mins === pillarDefaultMinutes
-                        ? `${meta.shortLabel}默认专注时长`
-                        : `设定为 ${mins} 分钟`
+                      mins === 2
+                        ? '2 分钟破冰版（原子习惯 · 简便易行）'
+                        : mins === pillarDefaultMinutes
+                          ? `${meta.shortLabel}默认专注时长`
+                          : `设定为 ${mins} 分钟`
                     }
                     className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-xl px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-3.5 ${
                       state.durationMinutes === mins
@@ -1016,7 +1018,7 @@ export function PomodoroTimer({
                         : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
                     }`}
                   >
-                    {mins}m
+                    {mins === 2 ? '2m 破冰' : `${mins}m`}
                   </button>
                 ))}
               </div>
@@ -1232,6 +1234,23 @@ export function PomodoroTimer({
                     </span>
                   </button>
                 </div>
+
+                {settledMinutes <= 2 && pillarDefaultMinutes > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickNote('');
+                      setLootError(null);
+                      onStart(state.pillar, pillarDefaultMinutes);
+                    }}
+                    className="btn-sky mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-9"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>
+                      已破冰！顺势续接 {pillarDefaultMinutes}m 常规「{meta.shortLabel}」番茄钟
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

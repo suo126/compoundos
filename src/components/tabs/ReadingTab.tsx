@@ -662,6 +662,16 @@ export const ReadingTab = memo(function ReadingTab({
 
             <button
               type="button"
+              onClick={() => onStartFocus('reading', 2)}
+              title="2 分钟破冰版：翻开书读 1 页即可起势"
+              className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1 px-3 text-xs font-extrabold sm:min-h-0 sm:min-w-0 sm:h-9"
+            >
+              <Timer className="h-3.5 w-3.5 shrink-0" />
+              <span>2m 破冰</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onStartFocus('reading', readingFocusDefault)}
               title={`开启 ${readingFocusDefault} 分钟深度阅读番茄钟（今日已专注 ${focusedMinutes}/${targetMinutes}m）`}
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-9"

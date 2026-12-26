@@ -178,7 +178,7 @@ export function VocabImportModal({
                 导入词库卡片
               </h2>
               <p className="truncate text-[11px] text-[#aeb6cc]">
-                支持 word - 释义、CSV 或纯词表，自动去重
+                支持实验区 JSON / Markdown 表格 / word - 释义 | 例句 / CSV，自动去重
               </p>
             </div>
           </div>
@@ -303,9 +303,9 @@ export function VocabImportModal({
                       if (error) setError(null);
                     }}
                     placeholder={[
-                      '每行一个词条，支持混贴：',
-                      'ubiquitous - 无处不在的',
-                      'idempotent, 幂等的, Retries must be idempotent.',
+                      '支持四级实验区 JSON 数组、Markdown 表格或逐行词表：',
+                      '[{"word":"inevitable","meaning":"不可避免的","example":"Change is inevitable."}]',
+                      'ubiquitous - 无处不在的 | Smartphones are ubiquitous.',
                       'resilient /rɪˈzɪl.jənt/ 有韧性的 | Stay resilient.',
                     ].join('\n')}
                     className="input-obsidian w-full resize-y rounded-xl px-3 py-2.5 font-mono text-xs leading-relaxed"

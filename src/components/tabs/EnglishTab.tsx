@@ -18,9 +18,13 @@ import {
   Check,
   ClipboardPaste,
   Clock3,
+  Copy,
   Download,
   Eye,
+  EyeOff,
   Flame,
+  FlaskConical,
+  KeyRound,
   Layers,
   Loader2,
   Maximize2,
@@ -39,6 +43,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import {
+  buildSentenceMiningWarmupPrompt,
+  resolveEnglishLabUrl,
+} from '@/lib/english-lab';
+import { useEnglishLabLocalAuth } from '@/lib/v8-storage';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -274,6 +284,10 @@ export const EnglishTab = memo(function EnglishTab({
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
   const localCoreOverride = useLocalCoreSettingsOverride();
+  const [labLocalAuthCode, setLabLocalAuthCode] = useEnglishLabLocalAuth();
+  const [showLabAuthInput, setShowLabAuthInput] = useState(false);
+  const [revealLabAuth, setRevealLabAuth] = useState(false);
+  const [copiedLabAuth, setCopiedLabAuth] = useState(false);
 
   const [subView, setSubView] = useState<EnglishSubView>('decks');
   const wordTableRef = useRef<HTMLElement | null>(null);
@@ -448,9 +462,29 @@ export const EnglishTab = memo(function EnglishTab({
     '';
   const hasEnglishUrl = isValidHttpUrl(englishSiteUrl);
   const englishSiteHost = hasEnglishUrl ? extractHostname(englishSiteUrl) : null;
+  const englishLabUrl = useMemo(
+    () => resolveEnglishLabUrl(englishSiteUrl, prefs.english_lab_url),
+    [englishSiteUrl, prefs.english_lab_url],
+  );
+  const hasEnglishLabUrl = isValidHttpUrl(englishLabUrl);
 
   const today = decksData?.today ?? dashboard?.date ?? getTodaySGT();
   const allCards = useMemo(() => decksData?.cards ?? [], [decksData]);
+
+  const sentenceWarmupCards = useMemo(() => {
+    const due = allCards.filter(
+      (c) => !c.next_review_date || c.next_review_date <= today,
+    );
+    const pool = due.length > 0 ? due : allCards;
+    const withExample = pool.filter((c) => Boolean(c.example?.trim()));
+    const withoutExample = pool.filter((c) => !c.example?.trim());
+    return [...withExample, ...withoutExample].slice(0, 5);
+  }, [allCards, today]);
+
+  const sentenceWarmupPrompt = useMemo(
+    () => buildSentenceMiningWarmupPrompt(sentenceWarmupCards),
+    [sentenceWarmupCards],
+  );
 
   const deckSummaries: VocabDeckSummary[] = useMemo(() => {
     if (decksData?.decks) return decksData.decks;
@@ -1357,6 +1391,186 @@ export const EnglishTab = memo(function EnglishTab({
       )}
 
       {/* ==================================================================== */}
+      {/* 1.5 V8 实验精学区（CET-4 Lab）直达卡 + 科学语境热身                  */}
+      {/* ==================================================================== */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+        {/* CET-4 Lab Direct Card (Zero Hardcoded Auth Code) */}
+        <section
+          aria-label="实验精学区 CET-4 Lab 直达卡"
+          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#4da6ff]/30 p-4"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="h-4 w-4 shrink-0 text-[#4da6ff]" />
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  实验精学区 · CET-4 Lab
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLabAuthInput((v) => !v)}
+                className="btn-tertiary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be]"
+              >
+                <KeyRound className="h-3 w-3 text-[#ffb627]" />
+                <span>{labLocalAuthCode ? '本地认证码已存' : '本机认证码'}</span>
+              </button>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#c4cbe0]">
+              {prefs.english_lab_note ||
+                '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
+            </p>
+
+            {showLabAuthInput && (
+              <div className="tactile-well space-y-1.5 rounded-xl p-2.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type={revealLabAuth ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={labLocalAuthCode}
+                    onChange={(e) => setLabLocalAuthCode(e.target.value)}
+                    placeholder="仅填你自己的实验区认证码（留空亦可）"
+                    aria-label="实验精学区本地认证码"
+                    className="input-obsidian min-h-[38px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRevealLabAuth((v) => !v)}
+                    aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
+                    className="btn-secondary flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[#c4cbe0]"
+                  >
+                    {revealLabAuth ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  {labLocalAuthCode && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await copyTextToClipboard(labLocalAuthCode);
+                        if (ok) {
+                          setCopiedLabAuth(true);
+                          window.setTimeout(() => setCopiedLabAuth(false), 1800);
+                          onToast('已复制本地认证码');
+                        }
+                      }}
+                      className="btn-secondary inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-[11px]"
+                    >
+                      {copiedLabAuth ? (
+                        <Check className="h-3 w-3 text-[#3de0b6]" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>{copiedLabAuth ? '已复制' : '复制'}</span>
+                    </button>
+                  )}
+                </div>
+                <p className="text-[10.5px] text-[#98a2be]">
+                  安全承诺：认证码仅存于当前浏览器 localStorage，绝不上传服务端、绝不写入代码库。
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {hasEnglishLabUrl ? (
+              <a
+                href={englishLabUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-sky inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
+              >
+                <span>进入实验精学区</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenSettings?.('focus', true)}
+                className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
+              >
+                <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />
+                <span>配置实验区网址</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openImportModal('cet4')}
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
+            >
+              <Upload className="h-3.5 w-3.5 text-[#2dd4a8]" />
+              <span>导入实验区 JSON / MD 词卡</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
+        <section
+          aria-label="今日 2 分钟语境热身"
+          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#ffb627]/30 p-4"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
+                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  今日 2 分钟语境热身
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartFocus('english', 2)}
+                className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                <span>2m 破冰</span>
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-[#c4cbe0]">
+              少背孤立词表，多从原句/听力里挖 3–5 个高价值表达并开口造句。
+            </p>
+            {sentenceWarmupCards.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {sentenceWarmupCards.map((c) => (
+                  <span
+                    key={c.id}
+                    title={c.example || c.meaning || c.word}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                      c.example
+                        ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#8df5d8]'
+                        : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0]'
+                    }`}
+                  >
+                    <span>{c.word}</span>
+                    {c.example && (
+                      <span className="text-[9.5px] font-normal text-[#3de0b6]">
+                        含原句
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <AiLaunchBar
+            prompt={sentenceWarmupPrompt}
+            pillar="english"
+            label="语境造句拷问提示词"
+            compact
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+            checkoutLabel="粘回 JSON 结账"
+          />
+        </section>
+      </div>
+
+      {/* ==================================================================== */}
       {/* 2. 3-MODE TACTILE SECONDARY IA SWITCHER                              */}
       {/* ==================================================================== */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1692,9 +1906,33 @@ export const EnglishTab = memo(function EnglishTab({
                           {currentSprintCard.meaning ||
                             '暂未录入中文释义（可直接造句回忆）'}
                         </p>
-                        {currentSprintCard.example && (
-                          <p className="rounded-lg border border-white/[0.07] bg-[#10131e] px-3 py-2 text-xs leading-relaxed text-[#d4dcf0]">
-                            {currentSprintCard.example}
+                        {currentSprintCard.example ? (
+                          <div className="flex items-start justify-between gap-2 rounded-lg border border-[#4da6ff]/28 bg-[#101624] px-3 py-2">
+                            <div className="min-w-0 flex-1">
+                              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-[#8ac6ff]">
+                                原句上下文 · Sentence Mining
+                              </span>
+                              <p className="text-xs leading-relaxed text-[#e6eeff]">
+                                {currentSprintCard.example}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakSprintWord(currentSprintCard.example!);
+                              }}
+                              aria-label="跟读原句发音"
+                              title="跟读原句 (Shadowing)"
+                              className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-[#8ac6ff]"
+                            >
+                              <Volume2 className="h-3.5 w-3.5" />
+                              <span>跟读</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-white/[0.12] bg-[#10131e] px-3 py-1.5 text-[11px] text-[#98a2be]">
+                            暂无原句上下文 — 建议点上方「语境造句拷问」为它补 1 句真实造句，告别孤立死记。
                           </p>
                         )}
                       </div>

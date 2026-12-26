@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { ModalShell } from './ModalShell';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   BellRing,
   Check,
   CheckCircle2,
@@ -11,6 +13,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  FlaskConical,
   Link2,
   Loader2,
   Lock,
@@ -22,6 +25,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Target,
   Timer,
   Upload,
@@ -33,6 +37,7 @@ import {
   ALL_PILLARS,
   DEFAULT_DAILY_TARGETS,
   DEFAULT_WORKBENCH_PREFERENCES,
+  type AiProviderId,
   type ApiErrorResponse,
   type AuthResponse,
   type DailyCorePillar,
@@ -49,6 +54,7 @@ import {
   type SystemDiagnostics,
   type WorkbenchPreferences,
 } from '@/types/compound';
+import { AI_PROVIDER_META } from '@/lib/ai-launch';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -698,6 +704,13 @@ export function SettingsModal({
       return;
     }
 
+    const cleanEnglishLabUrl = normalizeOptionalUrlForCheck(prefsDraft.english_lab_url);
+    if (cleanEnglishLabUrl && !isValidHttpUrl(cleanEnglishLabUrl)) {
+      setError('英语实验精学区 URL 必须是有效的 http:// 或 https:// 网址');
+      setActiveSection('focus');
+      return;
+    }
+
     const normalizedFocus = {
       english: clampFocusMinutes(
         focusInputs.english,
@@ -737,6 +750,7 @@ export function SettingsModal({
       focus_defaults: normalizedFocus,
       coding_site_url: cleanCodingUrl,
       reading_site_url: cleanReadingUrl,
+      english_lab_url: cleanEnglishLabUrl,
     };
 
     setSaving(true);
@@ -1617,6 +1631,49 @@ export function SettingsModal({
                     </div>
                   </div>
                 </div>
+
+                {/* 1D. V8 Atomic Habits If-Then Implementation Intentions */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    四大支柱 If-Then 实施意图（原子习惯·显而易见）
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    为每项支柱绑定明确触发情境，例如「吃完晚饭坐回桌前 → 先开编程伴学 2 分钟」
+                  </p>
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {CORE_PILLAR_ORDER.map((pillar) => {
+                      const meta = PILLAR_META[pillar];
+                      return (
+                        <div key={pillar} className="tactile-well rounded-xl p-3">
+                          <label
+                            htmlFor={`atomic-cue-${pillar}`}
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                          >
+                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                            <span>{meta.shortLabel} 触发线索</span>
+                          </label>
+                          <input
+                            id={`atomic-cue-${pillar}`}
+                            type="text"
+                            maxLength={160}
+                            value={prefsDraft.atomic_cues[pillar]}
+                            onChange={(e) =>
+                              setPrefsDraft((p) => ({
+                                ...p,
+                                atomic_cues: {
+                                  ...p.atomic_cues,
+                                  [pillar]: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder={`当……时 → 先做${meta.shortLabel} 2 分钟破冰…`}
+                            className="input-obsidian mt-2 min-h-[40px] w-full rounded-lg px-2.5 text-xs sm:min-h-0 sm:h-9"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1920,6 +1977,166 @@ export function SettingsModal({
                         <ExternalLink className="h-3.5 w-3.5 text-[#ffb627]" />
                       </button>
                     </div>
+                  </div>
+
+                  {/* V8 CET-4 Lab Direct URL & Note (Zero Auth Codes) */}
+                  <div className="tactile-well space-y-2.5 rounded-xl p-3">
+                    <label
+                      htmlFor="english-lab-url"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                    >
+                      <FlaskConical className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      <span>英语实验精学区（CET-4 Lab）直达网址（选填）</span>
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        id="english-lab-url"
+                        type="url"
+                        value={prefsDraft.english_lab_url}
+                        onChange={(e) => {
+                          setPrefsDraft((p) => ({
+                            ...p,
+                            english_lab_url: e.target.value,
+                          }));
+                          if (error) setError(null);
+                        }}
+                        placeholder="留空则自动使用 英语网站/lab"
+                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTestExternalUrl(
+                            prefsDraft.english_lab_url,
+                            '英语实验精学区',
+                          )
+                        }
+                        disabled={!prefsDraft.english_lab_url.trim()}
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
+                      >
+                        <span>测试跳转</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      </button>
+                    </div>
+                    <input
+                      id="english-lab-note"
+                      type="text"
+                      maxLength={300}
+                      value={prefsDraft.english_lab_note}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          english_lab_note: e.target.value,
+                        }))
+                      }
+                      placeholder="可选说明（请勿在此填写认证码/密码，认证码请在英语页本地填写）…"
+                      aria-label="英语实验精学区说明"
+                      className="input-obsidian min-h-[38px] w-full rounded-xl px-3 text-xs sm:min-h-0 sm:h-9"
+                    />
+                  </div>
+                </div>
+
+                {/* 2C-bis. V8 Multi-AI Launcher Order & Selection */}
+                <div className="border-t border-white/[0.08] pt-4">
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
+                    <Sparkles className="h-4 w-4 text-[#ffb627]" />
+                    <span>常用 AI 一键直达配置（勾选与排序）</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                    控制阅读、编程、英语、健身中「复制提示词并打开 AI」按钮的展示与先后顺序
+                  </p>
+
+                  <div className="mt-3 space-y-1.5">
+                    {prefsDraft.ai_providers_order.map((providerId: AiProviderId, idx: number) => {
+                      const meta = AI_PROVIDER_META[providerId];
+                      const enabled = prefsDraft.ai_providers_enabled.includes(providerId);
+                      return (
+                        <div
+                          key={providerId}
+                          className="tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                        >
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={enabled}
+                            onClick={() => {
+                              setPrefsDraft((p) => {
+                                const has = p.ai_providers_enabled.includes(providerId);
+                                if (has && p.ai_providers_enabled.length <= 1) {
+                                  return p;
+                                }
+                                return {
+                                  ...p,
+                                  ai_providers_enabled: has
+                                    ? p.ai_providers_enabled.filter((id) => id !== providerId)
+                                    : [...p.ai_providers_enabled, providerId],
+                                };
+                              });
+                            }}
+                            className="flex min-h-[36px] min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                enabled
+                                  ? 'border-[#2dd4a8] bg-[#2dd4a8] text-[#081e18]'
+                                  : 'border-white/20 bg-[#131621]'
+                              }`}
+                            >
+                              {enabled && <Check className="h-3 w-3 stroke-[3]" />}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 shrink-0 rounded-full ${meta.accentDot}`}
+                            />
+                            <span className="text-xs font-bold text-[#f7f8fc]">
+                              {meta.name}
+                            </span>
+                            <span className="hidden truncate font-mono text-[10.5px] text-[#98a2be] sm:inline">
+                              {meta.url}
+                            </span>
+                          </button>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              aria-label={`上移 ${meta.name}`}
+                              onClick={() => {
+                                setPrefsDraft((p) => {
+                                  const next = [...p.ai_providers_order];
+                                  if (idx <= 0) return p;
+                                  const tmp = next[idx - 1]!;
+                                  next[idx - 1] = next[idx]!;
+                                  next[idx] = tmp;
+                                  return { ...p, ai_providers_order: next };
+                                });
+                              }}
+                              className="btn-secondary flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === prefsDraft.ai_providers_order.length - 1}
+                              aria-label={`下移 ${meta.name}`}
+                              onClick={() => {
+                                setPrefsDraft((p) => {
+                                  const next = [...p.ai_providers_order];
+                                  if (idx >= next.length - 1) return p;
+                                  const tmp = next[idx + 1]!;
+                                  next[idx + 1] = next[idx]!;
+                                  next[idx] = tmp;
+                                  return { ...p, ai_providers_order: next };
+                                });
+                              }}
+                              className="btn-secondary flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 

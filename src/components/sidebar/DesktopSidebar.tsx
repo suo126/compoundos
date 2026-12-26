@@ -8,11 +8,13 @@ import {
   Check,
   Compass,
   Dumbbell,
+  Layers,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Settings,
 } from 'lucide-react';
+import { computeKnowledgeLoopStats } from '@/lib/atomic-habits';
 import type {
   DailyCorePillar,
   DashboardData,
@@ -54,7 +56,9 @@ interface DesktopSidebarProps {
   onPrefetchTab?: (tab: NavTab) => void;
   onOpenCheckout: () => void;
   onOpenBlindBox: () => void;
+  onOpenVault?: () => void;
   onOpenSettings: (section?: SettingsSectionTab) => void;
+  codingMicroNotesCount?: number;
   context: SidebarContextData;
   sessionSyncStatus: SyncStatus | null;
   persistedSyncStatus: SyncStatus | null;
@@ -323,7 +327,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onPrefetchTab,
   onOpenCheckout,
   onOpenBlindBox,
+  onOpenVault,
   onOpenSettings,
+  codingMicroNotesCount = 0,
   context,
   sessionSyncStatus,
   persistedSyncStatus,
@@ -350,6 +356,16 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   const syncIsActive =
     syncing ||
     syncRows.some((row) => row.tone === 'syncing' || row.tone === 'checking');
+
+  const weeklyLogsCount = (dashboard.heatmap_90d ?? [])
+    .slice(-7)
+    .reduce((sum, d) => sum + (Number(d.logs_count) || 0), 0);
+  const loopStats = computeKnowledgeLoopStats({
+    pendingInboxCount: context.pendingInboxCount,
+    codingMicroNotesCount,
+    weeklyLogsCount,
+    dueReviewsCount: context.reviews.dueCount,
+  });
 
   // Tiny circular XP ring geometry (footer)
   const xpRingRadius = 7.5;
@@ -775,6 +791,56 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     ? `${context.todayFitnessSets} 组`
                     : '去开练'}
                 </span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* 3.5 V8 「我 ↔ AI ↔ 知识库」 DISTANCE CAPSULE */}
+        {!collapsed && (
+          <section
+            aria-label="我与 AI 与知识库闭环胶囊"
+            className="mt-2.5 border-t border-white/[0.07] pt-2"
+          >
+            <div className="flex items-center justify-between px-2.5 pb-1 text-[10.5px] font-semibold text-[#98a2be]">
+              <span className="inline-flex items-center gap-1">
+                <Layers className="h-3 w-3 text-[#ffb627]" />
+                <span>我 ↔ AI ↔ 知识库</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 px-1">
+              <button
+                type="button"
+                onClick={() => onSelectTab('reading')}
+                title="待拷问草稿（阅读闪记 + 编程微笔记）"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1.5 text-center transition hover:border-[#ffb627]/35 hover:bg-[#1d202e]"
+              >
+                <span className="font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                  {loopStats.pendingDraftsCount}
+                </span>
+                <span className="text-[9.5px] text-[#98a2be]">待拷问</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenVault ? onOpenVault() : onSelectTab('vault'))}
+                title="本周已入库卡片"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1.5 text-center transition hover:border-[#2dd4a8]/35 hover:bg-[#1d202e]"
+              >
+                <span className="font-mono text-xs font-bold tabular-nums text-[#74edd0]">
+                  {loopStats.weeklyCardsCount}
+                </span>
+                <span className="text-[9.5px] text-[#98a2be]">本周入库</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenBlindBox}
+                title="本地 + Notion 复习待办"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1.5 text-center transition hover:border-[#4da6ff]/35 hover:bg-[#1d202e]"
+              >
+                <span className="font-mono text-xs font-bold tabular-nums text-[#8ac6ff]">
+                  {loopStats.dueReviewsCount}
+                </span>
+                <span className="text-[9.5px] text-[#98a2be]">待复习</span>
               </button>
             </div>
           </section>
