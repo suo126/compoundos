@@ -71,6 +71,7 @@ import {
 } from './TactileIcons';
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
+import { WeeklyCommitmentsBar } from './WeeklyCommitmentsBar';
 import {
   TodayActionDock,
   type QuickCheckinInput,
@@ -1695,6 +1696,14 @@ export function AppShell() {
                         </div>
                       </div>
                     </section>
+
+                    {/* ====================================================== */}
+                    {/* 1.5 WEEKLY IF-THEN COMMITMENTS (AUTO-HIDES WHEN EMPTY) */}
+                    {/* ====================================================== */}
+                    <WeeklyCommitmentsBar
+                      mode="compact"
+                      onToast={handleTabToast}
+                    />
 
                     {/* ====================================================== */}
                     {/* 2. 4-PILLAR TACTILE CARD MATRIX                        */}

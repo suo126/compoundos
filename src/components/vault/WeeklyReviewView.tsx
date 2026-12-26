@@ -29,6 +29,7 @@ import type {
   WeeklyInsightsResponse,
 } from '@/types/compound';
 import { PILLAR_META, copyTextToClipboard } from '@/components/ui-meta';
+import { WeeklyCommitmentsBar } from '@/components/WeeklyCommitmentsBar';
 
 interface WeeklyReviewViewProps {
   refreshSignal: number;
@@ -545,6 +546,9 @@ export function WeeklyReviewView({
           )}
         </div>
       </section>
+
+      {/* Weekly If-Then Commitments Loop (Pin Next Week's Top 3 Rules to Today Top Bar) */}
+      <WeeklyCommitmentsBar mode="full" onToast={onToast} />
     </div>
   );
 }

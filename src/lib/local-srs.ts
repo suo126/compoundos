@@ -6,6 +6,7 @@ import {
   type VaultItem,
   type VaultTagCount,
 } from '@/types/compound';
+import { computeFsrsSchedule, type FsrsState } from '@/lib/fsrs';
 
 function addDaysToDateString(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -359,7 +360,32 @@ export function computeUpdatedSrsPayload(
     };
   }
 
-  const schedule = computeLocalReviewSchedule(action, currentStage, today);
+  const prevFsrsRaw = asRecord(prevSrs.fsrs);
+  const prevFsrs: Partial<FsrsState> | null = prevFsrsRaw
+    ? {
+        stability_days:
+          typeof prevFsrsRaw.stability_days === 'number'
+            ? prevFsrsRaw.stability_days
+            : undefined,
+        difficulty:
+          typeof prevFsrsRaw.difficulty === 'number' ? prevFsrsRaw.difficulty : undefined,
+        reps: typeof prevFsrsRaw.reps === 'number' ? prevFsrsRaw.reps : undefined,
+        lapses: typeof prevFsrsRaw.lapses === 'number' ? prevFsrsRaw.lapses : undefined,
+        last_reviewed_date:
+          typeof prevFsrsRaw.last_reviewed_date === 'string'
+            ? prevFsrsRaw.last_reviewed_date
+            : typeof prevSrs.last_reviewed_at === 'string'
+              ? prevSrs.last_reviewed_at.slice(0, 10)
+              : null,
+      }
+    : null;
+
+  const schedule = computeFsrsSchedule({
+    rating: action,
+    currentStage,
+    today,
+    prevState: prevFsrs,
+  });
   const nextRawPayload: Record<string, unknown> = {
     ...base,
     _srs: {
@@ -369,6 +395,8 @@ export function computeUpdatedSrsPayload(
       last_reviewed_at: new Date().toISOString(),
       review_count: reviewCount + 1,
       suspended: false,
+      algorithm: 'fsrs',
+      fsrs: schedule.state,
     },
   };
 
