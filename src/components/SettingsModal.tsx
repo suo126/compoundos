@@ -381,11 +381,21 @@ export function SettingsModal({
 
         if (reviewsRes.ok && reviewsRes.data && reviewsRes.data.ok) {
           const revData = reviewsRes.data;
+          const isNotionConfigured =
+            typeof revData.notion_configured === 'boolean'
+              ? revData.notion_configured
+              : revData.configured !== false;
+          const notionWarn =
+            revData.notion_warning !== undefined
+              ? revData.notion_warning
+              : isNotionConfigured
+                ? revData.warning ?? null
+                : null;
           setNotionProbe({
             checked: true,
-            ok: revData.configured !== false && !revData.warning,
-            dueCount: revData.due_count ?? 0,
-            warning: revData.warning ?? null,
+            ok: isNotionConfigured && !notionWarn,
+            dueCount: revData.total_due_count ?? revData.due_count ?? 0,
+            warning: notionWarn,
           });
         }
       } finally {
@@ -401,9 +411,10 @@ export function SettingsModal({
     void probeSystemHealth(true);
 
     if (focusEnglishUrl) {
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
         urlInputRef.current?.focus();
       }, 140);
+      return () => window.clearTimeout(timer);
     }
   }, [open, focusEnglishUrl, probeSystemHealth]);
 
@@ -742,7 +753,11 @@ export function SettingsModal({
         | null;
 
       if (res.status === 503 || (data && !data.ok && data.code === 'SUPABASE_NOT_CONFIGURED')) {
-        invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+        invalidateApiCache([
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.settings,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       await onSettingsSaved();
         onNotify({
           message: '工作台设置已在当前设备保存并生效（云端 Supabase 未配置）',
@@ -761,7 +776,11 @@ export function SettingsModal({
         return;
       }
 
-      invalidateApiCache([API_CACHE_KEYS.dashboard, API_CACHE_KEYS.settings]);
+      invalidateApiCache([
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.settings,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       await onSettingsSaved();
       onNotify({ message: '系统设置与工作台偏好已保存', tone: 'success' });
       onClose();

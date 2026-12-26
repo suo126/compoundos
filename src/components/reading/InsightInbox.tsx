@@ -366,6 +366,8 @@ export function InsightInbox({
         API_CACHE_KEYS.readingOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
 
       // 2) 自动将对应闪记条目标记为已归档，严格检查响应与 401，避免静默失败导致刷新后重复升格

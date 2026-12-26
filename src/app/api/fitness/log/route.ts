@@ -118,7 +118,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const targetDate = parsed.data.log_date ?? getTodayDateString();
+  const today = getTodayDateString();
+  const targetDate = parsed.data.log_date ?? today;
+  if (targetDate > today) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: `训练日期不能晚于今天（${today}）`,
+        code: 'VALIDATION_ERROR',
+      },
+      { status: 400 },
+    );
+  }
   const splitType = parsed.data.split_type;
   const cleanExerciseName = parsed.data.exercise_name.trim().replace(/\s+/g, ' ');
   const normalizedTargetKey = normalizeExerciseKey(cleanExerciseName);

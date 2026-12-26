@@ -361,7 +361,10 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleBookUpdated(res: PatchBookExtendedResponse) {
-    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.weeklyInsights,
+    ]);
     setBooks((prev) =>
       sortBookshelf(
         prev.map((item) => (item.id === res.book.id ? res.book : item)),
@@ -446,7 +449,10 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleBookModalDeleted(bookId: string) {
-    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.weeklyInsights,
+    ]);
     setBooks((prev) => prev.filter((b) => b.id !== bookId));
     onToast('已从书架移除该书籍');
   }
@@ -458,7 +464,10 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleInboxArchived(archivedIds: string[]) {
-    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.weeklyInsights,
+    ]);
     const idSet = new Set(archivedIds);
     setInbox((prev) => prev.filter((item) => !idSet.has(item.id)));
     setProcessedInboxCount((c) => c + archivedIds.length);
@@ -476,7 +485,10 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleInboxDeleted(deletedId: string) {
-    invalidateApiCache([API_CACHE_KEYS.readingOverview]);
+    invalidateApiCache([
+      API_CACHE_KEYS.readingOverview,
+      API_CACHE_KEYS.weeklyInsights,
+    ]);
     setInbox((prev) => prev.filter((item) => item.id !== deletedId));
   }
 

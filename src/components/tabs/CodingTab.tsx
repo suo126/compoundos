@@ -618,7 +618,10 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
-      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
 
       if (data.xp_earned && data.xp_earned > 0) {
         invalidateApiCache([API_CACHE_KEYS.dashboard]);
@@ -680,7 +683,10 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
-      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
 
       if (nextStatus === 'done') {
         if (data.xp_earned && data.xp_earned > 0) {
@@ -772,7 +778,10 @@ export const CodingTab = memo(function CodingTab({
       );
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
-      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
 
       if (data.xp_earned && data.xp_earned > 0) {
         invalidateApiCache([API_CACHE_KEYS.dashboard]);
@@ -823,7 +832,10 @@ export const CodingTab = memo(function CodingTab({
 
       setMilestones(data.milestones);
       setSummary(computeRoadmapSummary(data.milestones));
-      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast('已更新路线图节点顺序');
     } catch {
       onToast('网络异常，调整顺序失败');
@@ -859,7 +871,10 @@ export const CodingTab = memo(function CodingTab({
       const nextList = milestones.filter((item) => item.id !== id);
       setMilestones(nextList);
       setSummary(computeRoadmapSummary(nextList));
-      invalidateApiCache([API_CACHE_KEYS.codingRoadmap]);
+      invalidateApiCache([
+        API_CACHE_KEYS.codingRoadmap,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast('已删除里程碑节点');
     } catch {
       onToast('网络异常，删除节点失败');

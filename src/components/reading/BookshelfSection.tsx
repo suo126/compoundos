@@ -595,6 +595,8 @@ function BookRowCard({
         API_CACHE_KEYS.readingOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
       setLastSyncStatus(data.sync_status);
       onChapterLogged(snapshot, data);
@@ -768,6 +770,8 @@ function BookRowCard({
         API_CACHE_KEYS.readingOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
 
       // 若同时填了选填页码，静默更新 books.current_page（skip_activity_log 避免重复记账）

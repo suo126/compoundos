@@ -1,10 +1,11 @@
 'use client';
 
-import { memo, useId, useMemo, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Library,
   Plus,
 } from 'lucide-react';
 import {
@@ -28,6 +29,8 @@ import {
 interface MotivationPanelProps {
   dashboard: DashboardResponse;
   onOpenQuickLoot: () => void;
+  onOpenVault?: () => void;
+  onInspectDate?: (date: string) => void;
   /** 手机端默认折叠 90 天热力图与 7 日分布，避免首屏过长；桌面端始终展开 */
   collapsibleAnalyticsOnMobile?: boolean;
   /** 可按需独立渲染不同区块（all | loot | weekly | heatmap_studio | analytics） */
@@ -137,11 +140,25 @@ function buildMonotoneCurvePaths(
 export const MotivationPanel = memo(function MotivationPanel({
   dashboard,
   onOpenQuickLoot,
+  onOpenVault,
+  onInspectDate,
   collapsibleAnalyticsOnMobile = false,
   sections = 'all',
 }: MotivationPanelProps) {
   const chartUid = useId().replace(/:/g, '');
+  const heatmapScrollRef = useRef<HTMLDivElement | null>(null);
   const [mobileAnalyticsOpen, setMobileAnalyticsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileAnalyticsOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const el = heatmapScrollRef.current;
+      if (el && el.scrollWidth > el.clientWidth) {
+        el.scrollLeft = el.scrollWidth;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [mobileAnalyticsOpen]);
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<Set<string>>(
     () => new Set(),
   );
@@ -400,15 +417,28 @@ export const MotivationPanel = memo(function MotivationPanel({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenQuickLoot}
-          title="10 秒极速记录一条复利战果"
-          className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5"
-        >
-          <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#ffb627]" />
-          <span>快记</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenVault && (
+            <button
+              type="button"
+              onClick={onOpenVault}
+              title="前往复利资产库检索全部历史"
+              className="btn-tertiary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2"
+            >
+              <Library className="h-3.5 w-3.5 text-[#98a2be]" />
+              <span>全部档案</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenQuickLoot}
+            title="10 秒极速记录一条复利战果"
+            className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#ffb627]" />
+            <span>快记</span>
+          </button>
+        </div>
       </div>
 
       {groupedLoot.length === 0 ? (
@@ -486,7 +516,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                               rel="noopener noreferrer"
                               title="在 Notion 中查看"
                               aria-label={`在 Notion 中查看 ${row.title}`}
-                              className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:text-[#62b3ff] sm:min-h-0 sm:min-w-0"
+                              className="-my-2.5 inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:text-[#62b3ff] sm:my-0 sm:min-h-0 sm:min-w-0"
                             >
                               <ExternalLink className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             </a>
@@ -598,7 +628,7 @@ export const MotivationPanel = memo(function MotivationPanel({
       </div>
 
       {/* Smooth SVG Area Curve Canvas */}
-      <div className="tactile-well rounded-xl px-2.5 pb-2 pt-2.5">
+      <div className="tactile-well rounded-xl px-1 pb-2 pt-2.5 sm:px-2.5">
         <svg
           viewBox={`0 0 ${weeklyChartGeometry.width} ${weeklyChartGeometry.height}`}
           className="h-[148px] w-full overflow-visible"
@@ -767,7 +797,7 @@ export const MotivationPanel = memo(function MotivationPanel({
         </svg>
 
         {/* Accessible 7-Day Interactive Selector Strip (>= 44px mobile touch targets) */}
-        <div className="mt-1 grid grid-cols-7 gap-1">
+        <div className="mt-1 grid grid-cols-7 gap-0.5 sm:gap-1">
           {weeklyChartGeometry.nodes.map((node) => {
             const isSelected = activeWeekNode?.day.date === node.day.date;
             return (
@@ -778,7 +808,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                 onFocus={() => setSelectedWeekDay(node.day)}
                 onClick={() => setSelectedWeekDay(node.day)}
                 aria-label={`${node.day.date}：专注 ${node.mins} 分钟，获得 ${node.xp} XP`}
-                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border px-0.5 py-1 transition sm:min-h-[38px] ${
+                className={`flex min-h-[44px] min-w-[40px] flex-col items-center justify-center gap-0.5 rounded-lg border px-0.5 py-1 transition sm:min-h-[38px] sm:min-w-0 ${
                   isSelected
                     ? 'border-[#ffb627]/40 bg-[#ffb627]/14 text-[#ffc44d]'
                     : 'border-transparent bg-transparent text-[#98a2be] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
@@ -878,62 +908,70 @@ export const MotivationPanel = memo(function MotivationPanel({
         </div>
       </div>
 
-      {/* Crisp 13×7 Rounded-Square Matrix */}
-      <div className="mt-4 flex items-center gap-2 overflow-hidden">
-        <div className="flex shrink-0 flex-col justify-between self-stretch py-0.5 text-[10px] font-medium leading-none text-[#98a2be]">
+      {/* Crisp 13×7 Rounded-Square Matrix (Horizontally scrollable bigger cells on mobile) */}
+      <div className="mt-4 flex items-start gap-2">
+        <div className="flex shrink-0 flex-col justify-between self-stretch py-1 text-[10px] font-medium leading-none text-[#98a2be]">
           <span>日</span>
           <span>三</span>
           <span>六</span>
         </div>
 
         <div
-          className="grid flex-1 gap-[5px]"
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(1, heatmapColumns.length)}, minmax(0, 1fr))`,
-          }}
+          ref={heatmapScrollRef}
+          className="min-w-0 flex-1 overflow-x-auto pb-1 sm:overflow-visible sm:pb-0"
         >
-          {heatmapColumns.map((col, colIdx) => (
-            <div key={colIdx} className="flex flex-col gap-[5px]">
-              {col.map((day, rowIdx) => {
-                if (!day) {
+          <div
+            className="grid min-w-[430px] gap-[5px] sm:min-w-0"
+            style={{
+              gridTemplateColumns: `repeat(${Math.max(1, heatmapColumns.length)}, minmax(0, 1fr))`,
+            }}
+          >
+            {heatmapColumns.map((col, colIdx) => (
+              <div key={colIdx} className="flex flex-col gap-[5px]">
+                {col.map((day, rowIdx) => {
+                  if (!day) {
+                    return (
+                      <div
+                        key={`empty-${colIdx}-${rowIdx}`}
+                        className="aspect-square w-full rounded-[5px] bg-transparent"
+                      />
+                    );
+                  }
+                  const isSelected = activeHeatmapDay?.date === day.date;
+                  const isToday = day.date === dashboard.date;
                   return (
-                    <div
-                      key={`empty-${colIdx}-${rowIdx}`}
-                      className="aspect-square w-full rounded-[4px] bg-transparent"
+                    <button
+                      key={day.date}
+                      type="button"
+                      onMouseEnter={() => setInspectedDay(day)}
+                      onFocus={() => setInspectedDay(day)}
+                      onClick={() => setInspectedDay(day)}
+                      aria-label={`${day.date}：专注 ${day.total_minutes} 分钟，战利品 ${day.logs_count} 条，总 XP +${day.xp_earned}`}
+                      className={`aspect-square w-full rounded-[5px] transition-colors focus:outline-none ${
+                        HEATMAP_LEVEL_CLASSES[day.level]
+                      } ${
+                        isToday
+                          ? 'ring-[1.5px] ring-[#ffb627] ring-offset-1 ring-offset-[#1d202e]'
+                          : isSelected
+                            ? 'ring-[1.5px] ring-[#f7f8fc] ring-offset-1 ring-offset-[#1d202e]'
+                            : 'hover:brightness-125'
+                      }`}
                     />
                   );
-                }
-                const isSelected = activeHeatmapDay?.date === day.date;
-                const isToday = day.date === dashboard.date;
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    onMouseEnter={() => setInspectedDay(day)}
-                    onFocus={() => setInspectedDay(day)}
-                    onClick={() => setInspectedDay(day)}
-                    aria-label={`${day.date}：专注 ${day.total_minutes} 分钟，战利品 ${day.logs_count} 条，总 XP +${day.xp_earned}`}
-                    className={`aspect-square w-full rounded-[4px] transition-colors focus:outline-none ${
-                      HEATMAP_LEVEL_CLASSES[day.level]
-                    } ${
-                      isToday
-                        ? 'ring-[1.5px] ring-[#ffb627] ring-offset-1 ring-offset-[#1d202e]'
-                        : isSelected
-                          ? 'ring-[1.5px] ring-[#f7f8fc] ring-offset-1 ring-offset-[#1d202e]'
-                          : 'hover:brightness-125'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          ))}
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
+      <p className="mt-1 text-right text-[10px] text-[#98a2be] sm:hidden">
+        ← 左右滑动选择历史日期 →
+      </p>
 
       {/* Selected Day Hover/Click Readout + 5-Step Legend */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-[11.5px]">
         {activeHeatmapDay ? (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono tabular-nums text-[#c4cbe0]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono tabular-nums text-[#c4cbe0]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#f7f8fc]">
               <span>{activeHeatmapDay.date}</span>
               {activeHeatmapDay.date === dashboard.date && (
@@ -950,6 +988,15 @@ export const MotivationPanel = memo(function MotivationPanel({
             >
               +{activeHeatmapDay.xp_earned} XP
             </span>
+            {onInspectDate && (
+              <button
+                type="button"
+                onClick={() => onInspectDate(activeHeatmapDay.date)}
+                className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-lg px-2.5 font-sans text-[11px] font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-7 sm:px-2"
+              >
+                查看当日明细
+              </button>
+            )}
           </div>
         ) : (
           <span className="text-[#98a2be]">点击或悬停方格查看当日明细</span>

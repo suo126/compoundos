@@ -166,7 +166,18 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsedReq.data;
-  const logDate = input.log_date ?? getTodayDateString();
+  const today = getTodayDateString();
+  const logDate = input.log_date ?? today;
+  if (logDate > today) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: `log_date 不能晚于今天（${today}），请核对日期后重试`,
+        code: 'VALIDATION_ERROR',
+      },
+      { status: 400 },
+    );
+  }
   const createdAt = new Date().toISOString();
 
   // 1) 标准化为严格 CheckoutPayload

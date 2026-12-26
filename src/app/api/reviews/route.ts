@@ -1,35 +1,55 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import type {
-  ApiErrorResponse,
-  GetReviewsResponse,
-  PatchReviewResponse,
+import {
+  ALL_PILLARS,
+  type ApiErrorResponse,
+  type DailyLogRecord,
+  type GetReviewsResponse,
+  type PatchReviewResponse,
+  type Pillar,
+  type ReviewCard,
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import {
-  computeNextReviewSchedule,
+  buildLocalReviewCard,
+  computeUpdatedSrsPayload,
+  extractVaultItem,
+  mergeAndDedupReviewCards,
+} from '@/lib/local-srs';
+import {
   getDueNotionReviewCards,
+  isNotionConfigured,
   updateNotionReviewStatus,
 } from '@/lib/notion';
 import {
   XP_REWARDS,
   addXpToUserStats,
+  addDaysToDateString,
   getSupabaseClient,
   getTodayDateString,
+  supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
+
+const PILLAR_SET = new Set<string>(ALL_PILLARS);
 
 const patchReviewSchema = z.object({
   card_id: z.string({ error: '缺少 card_id' }).trim().min(1, 'card_id 不能为空'),
-  action: z.enum(['remembered', 'forgot'], {
-    error: 'action 必须是 remembered 或 forgot',
+  action: z.enum(['remembered', 'forgot', 'enqueue_today'], {
+    error: 'action 必须是 remembered、forgot 或 enqueue_today',
   }),
   source: z.enum(['notion', 'local']).optional().default('notion'),
-  current_stage: z.number().int().min(0).max(100).optional(),
+  current_stage: z
+    .number({ error: 'current_stage 必须是整数' })
+    .int('current_stage 必须是整数')
+    .min(0, 'current_stage 不能小于 0')
+    .max(100, 'current_stage 不能超过 100')
+    .optional(),
 });
 
 /**
- * GET /api/reviews — 拉取今日到期旧知复习卡片（NextReviewDate <= 今天，升序最多 3 条）
- * 若 Notion 尚未配置，返回空数组 + configured: false，绝不 500 崩溃。
+ * GET /api/reviews — 合并拉取 Notion 与本地原生 SRS（daily_logs.raw_payload._srs）到期盲盒卡片
+ * - 无 Notion 时只要有 Supabase 数据即可独立运转，且独立返回 `notion_configured` 避免侧边栏误报绿灯；
+ * - 二者均未配置时返回空数组 + configured: false，绝不 500 崩溃。
  */
 export async function GET(request: NextRequest) {
   const authError = requireAuth(request);
@@ -37,28 +57,108 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const limitParam = searchParams.get('limit')?.trim();
-  const limitRaw = limitParam ? Number(limitParam) : 3;
+  const limitRaw = limitParam ? Number(limitParam) : 5;
   const limit = Number.isFinite(limitRaw)
-    ? Math.max(1, Math.min(10, Math.floor(limitRaw)))
-    : 3;
+    ? Math.max(1, Math.min(20, Math.floor(limitRaw)))
+    : 5;
+
+  const pillarParam = searchParams.get('pillar')?.trim().toLowerCase() ?? '';
+  const pillarFilter: Pillar | null = PILLAR_SET.has(pillarParam)
+    ? (pillarParam as Pillar)
+    : null;
 
   const today = getTodayDateString();
-  const result = await getDueNotionReviewCards(today, limit);
+  const threeDaysLater = addDaysToDateString(today, 3);
+
+  const notionConfigured = isNotionConfigured();
+  const supabase = getSupabaseClient();
+  const supabaseConfigured = Boolean(supabase);
+
+  const [notionResult, localQuery] = await Promise.all([
+    notionConfigured
+      ? getDueNotionReviewCards(today, Math.min(10, limit))
+      : Promise.resolve({ configured: false, cards: [] as ReviewCard[], warning: null }),
+    supabase
+      ? supabase
+          .from('daily_logs')
+          .select(
+            'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
+          )
+          .order('created_at', { ascending: false })
+          .range(0, 999)
+      : Promise.resolve(null),
+  ]);
+
+  const localDueCards: ReviewCard[] = [];
+  let localPoolCount = 0;
+  let upcoming3dCount = 0;
+  let localWarning: string | null = null;
+
+  if (localQuery) {
+    if (localQuery.error) {
+      localWarning = `读取本地记忆库失败：${localQuery.error.message}`;
+    } else {
+      const rows = (localQuery.data ?? []) as DailyLogRecord[];
+      for (const row of rows) {
+        const item = extractVaultItem(row, today);
+        if (!item.srs.eligible) continue;
+        if (pillarFilter && item.pillar !== pillarFilter) continue;
+        localPoolCount += 1;
+        if (item.srs.is_due) {
+          localDueCards.push(buildLocalReviewCard(item));
+        } else if (
+          item.srs.next_review_date > today &&
+          item.srs.next_review_date <= threeDaysLater
+        ) {
+          upcoming3dCount += 1;
+        }
+      }
+    }
+  }
+
+  const notionCardsFiltered = pillarFilter
+    ? notionResult.cards.filter((c) => c.pillar === pillarFilter)
+    : notionResult.cards;
+
+  const allMergedCards = mergeAndDedupReviewCards(
+    notionCardsFiltered,
+    localDueCards,
+    100,
+  );
+  const totalDueCount = allMergedCards.length;
+  const mergedCards = allMergedCards.slice(0, limit);
+
+  const hasNotionCard = mergedCards.some((c) => c.source === 'notion');
+  const source: GetReviewsResponse['source'] =
+    mergedCards.length === 0 ? 'empty' : hasNotionCard ? 'notion' : 'local';
+
+  const notionWarning = notionConfigured ? notionResult.warning : null;
+  // 若本地 SRS 可用，则不把 Notion 未配置当成阻断性警告
+  const warning = supabaseConfigured
+    ? notionWarning ?? localWarning
+    : notionConfigured
+      ? notionResult.warning
+      : '尚未配置 Supabase 或 Notion，旧知盲盒暂为空。';
 
   const response: GetReviewsResponse & { configured: boolean } = {
     ok: true,
-    cards: result.cards,
-    due_count: result.cards.length,
-    source: result.cards.length > 0 ? 'notion' : 'empty',
-    warning: result.warning,
-    configured: result.configured,
+    cards: mergedCards,
+    due_count: mergedCards.length,
+    total_due_count: totalDueCount,
+    source,
+    configured: notionConfigured || supabaseConfigured,
+    notion_configured: notionConfigured,
+    notion_warning: notionWarning,
+    local_pool_count: localPoolCount,
+    upcoming_3d_count: upcoming3dCount,
+    warning,
   };
 
   return NextResponse.json(response);
 }
 
 /**
- * PATCH /api/reviews — 回写复习状态（间隔阶梯 [1, 3, 7, 14, 30] 天）并奖励 +10 XP
+ * PATCH /api/reviews — 回写复习状态（间隔阶梯 [1, 3, 7, 14, 30] 天）或将本地卡片排入今日盲盒
  */
 export async function PATCH(request: NextRequest) {
   const authError = requireAuth(request);
@@ -90,10 +190,18 @@ export async function PATCH(request: NextRequest) {
   const { card_id, action, source, current_stage } = parsed.data;
   const today = getTodayDateString();
 
-  let newStage: number;
-  let nextReviewDate: string;
-
   if (source === 'notion') {
+    if (action === 'enqueue_today') {
+      return NextResponse.json<ApiErrorResponse>(
+        {
+          ok: false,
+          error: '仅本地复利档案卡片支持一键排入今日盲盒',
+          code: 'VALIDATION_ERROR',
+        },
+        { status: 400 },
+      );
+    }
+
     const notionRes = await updateNotionReviewStatus(card_id, action, {
       currentStage: current_stage,
       today,
@@ -110,33 +218,137 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    newStage = notionRes.newStage;
-    nextReviewDate = notionRes.nextReviewDate;
-  } else {
-    const schedule = computeNextReviewSchedule(action, current_stage ?? 0, today);
-    newStage = schedule.newStage;
-    nextReviewDate = schedule.nextReviewDate;
-  }
+    let totalXp: number = XP_REWARDS.REVIEW;
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      // 同步回写关联本地 daily_logs._srs（若该 Notion 卡存在本地副本，消除 Vault 红标撕裂）
+      try {
+        const cleanPageId = card_id.replace(/-/g, '').toLowerCase();
+        const { data: matchingLogs } = await supabase
+          .from('daily_logs')
+          .select('id, notion_url, raw_payload')
+          .not('notion_url', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(200);
+        const match = (matchingLogs ?? []).find((row) => {
+          const url = String(row.notion_url ?? '').replace(/-/g, '').toLowerCase();
+          return cleanPageId.length >= 12 && url.includes(cleanPageId);
+        });
+        if (match) {
+          const { nextRawPayload } = computeUpdatedSrsPayload(
+            match.raw_payload,
+            action,
+            today,
+          );
+          await supabase
+            .from('daily_logs')
+            .update({ raw_payload: nextRawPayload })
+            .eq('id', match.id);
+        }
+      } catch {
+        // 最佳努力同步本地副本，不影响 Notion 复习结果
+      }
 
-  // 奖励 +10 XP（Supabase 未配置时优雅降级，不拖垮回写）
-  let totalXp: number = XP_REWARDS.REVIEW;
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      const updatedStats = await addXpToUserStats(supabase, XP_REWARDS.REVIEW, today);
-      totalXp = updatedStats.total_xp;
-    } catch {
-      // 保留 Notion 已成功回写的状态，降级返回本次奖励值
+      try {
+        const updatedStats = await addXpToUserStats(supabase, XP_REWARDS.REVIEW, today);
+        totalXp = updatedStats.total_xp;
+      } catch {
+        // 保留 Notion 已成功回写的状态，降级返回本次奖励值
+      }
     }
+
+    return NextResponse.json<PatchReviewResponse>({
+      ok: true,
+      card_id,
+      action,
+      new_stage: notionRes.newStage,
+      next_review_date: notionRes.nextReviewDate,
+      xp_earned: XP_REWARDS.REVIEW,
+      total_xp: totalXp,
+    });
   }
 
-  return NextResponse.json<PatchReviewResponse>({
-    ok: true,
-    card_id,
-    action,
-    new_stage: newStage,
-    next_review_date: nextReviewDate,
-    xp_earned: XP_REWARDS.REVIEW,
-    total_xp: totalXp,
-  });
+  // source === 'local': 严格持久化到 daily_logs.raw_payload._srs
+  const uuidCheck = z.string().uuid().safeParse(card_id);
+  if (!uuidCheck.success) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: '本地复习卡片 ID 必须是有效的 UUID',
+        code: 'VALIDATION_ERROR',
+      },
+      { status: 400 },
+    );
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return supabaseNotConfiguredResponse('更新本地记忆卡片复习进度');
+  }
+
+  try {
+    const { data: existing, error: fetchError } = await supabase
+      .from('daily_logs')
+      .select('id, raw_payload')
+      .eq('id', uuidCheck.data)
+      .maybeSingle<{ id: string; raw_payload: unknown }>();
+
+    if (fetchError) {
+      throw new Error(`查询本地复习卡片失败: ${fetchError.message}`);
+    }
+
+    if (!existing) {
+      return NextResponse.json<ApiErrorResponse>(
+        { ok: false, error: '未找到该本地复习卡片或已被删除', code: 'NOT_FOUND' },
+        { status: 404 },
+      );
+    }
+
+    // Always derive current SRS stage from authoritative DB row (never trust client current_stage override)
+    const { nextRawPayload, newStage, nextReviewDate } = computeUpdatedSrsPayload(
+      existing.raw_payload,
+      action,
+      today,
+    );
+
+    const { error: updateError } = await supabase
+      .from('daily_logs')
+      .update({ raw_payload: nextRawPayload })
+      .eq('id', uuidCheck.data);
+
+    if (updateError) {
+      throw new Error(`回写本地复习状态失败: ${updateError.message}`);
+    }
+
+    const xpEarned = action === 'enqueue_today' ? 0 : XP_REWARDS.REVIEW;
+    let totalXp = 0;
+
+    if (xpEarned > 0) {
+      const updatedStats = await addXpToUserStats(supabase, xpEarned, today);
+      totalXp = updatedStats.total_xp;
+    } else {
+      const { data: statsRow } = await supabase
+        .from('user_stats')
+        .select('total_xp')
+        .eq('id', 1)
+        .maybeSingle<{ total_xp: number }>();
+      totalXp = Number(statsRow?.total_xp) || 0;
+    }
+
+    return NextResponse.json<PatchReviewResponse>({
+      ok: true,
+      card_id: uuidCheck.data,
+      action,
+      new_stage: newStage,
+      next_review_date: nextReviewDate,
+      xp_earned: xpEarned,
+      total_xp: totalXp,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '更新本地复习进度失败';
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { status: 500 },
+    );
+  }
 }

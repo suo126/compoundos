@@ -5,6 +5,7 @@ import {
   Brain,
   Check,
   ExternalLink,
+  Library,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -32,9 +33,12 @@ interface ReviewBlindBoxProps {
   onReviewed: (xpEarned: number, action: ReviewAction) => Promise<void>;
   onUnauthorized: () => void;
   onOpenSettings?: () => void;
+  onOpenVault?: () => void;
   onSummaryChange?: (summary: {
     dueCount: number;
     configured: boolean | null;
+    notionConfigured?: boolean | null;
+    notionWarning?: string | null;
     warning: string | null;
   }) => void;
   onNotify: (payload: {
@@ -55,23 +59,49 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
   onReviewed,
   onUnauthorized,
   onOpenSettings,
+  onOpenVault,
   onSummaryChange,
   onNotify,
 }: ReviewBlindBoxProps) {
   const initialCached = getCachedApiData<ExtendedReviewsResponse>(
     API_CACHE_KEYS.reviews,
   );
-  const initialTopThree =
+  const initialTopCards =
     initialCached && initialCached.ok && Array.isArray(initialCached.cards)
-      ? initialCached.cards.slice(0, 3)
+      ? initialCached.cards.slice(0, 5)
       : [];
 
-  const [cards, setCards] = useState<ReviewCard[]>(initialTopThree);
-  const [totalInitial, setTotalInitial] = useState(initialTopThree.length);
+  const [cards, setCards] = useState<ReviewCard[]>(initialTopCards);
+  const [totalInitial, setTotalInitial] = useState(initialTopCards.length);
+  const [totalDueCount, setTotalDueCount] = useState<number>(
+    initialCached && initialCached.ok
+      ? typeof initialCached.total_due_count === 'number'
+        ? initialCached.total_due_count
+        : typeof initialCached.due_count === 'number'
+          ? initialCached.due_count
+          : initialTopCards.length
+      : initialTopCards.length,
+  );
   const [reviewedCount, setReviewedCount] = useState(0);
   const [loading, setLoading] = useState(!initialCached);
   const [configured, setConfigured] = useState<boolean>(
     initialCached ? initialCached.configured !== false : true,
+  );
+  const [notionConfigured, setNotionConfigured] = useState<boolean>(
+    initialCached
+      ? typeof initialCached.notion_configured === 'boolean'
+        ? initialCached.notion_configured
+        : initialCached.configured !== false
+      : false,
+  );
+  const [notionWarning, setNotionWarning] = useState<string | null>(
+    initialCached?.notion_warning ?? null,
+  );
+  const [localPoolCount, setLocalPoolCount] = useState<number>(
+    initialCached?.local_pool_count ?? 0,
+  );
+  const [upcoming3dCount, setUpcoming3dCount] = useState<number>(
+    initialCached?.upcoming_3d_count ?? 0,
   );
   const [warning, setWarning] = useState<string | null>(
     initialCached?.warning ?? null,
@@ -82,6 +112,14 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
   );
   const [slidingOut, setSlidingOut] = useState<'left' | 'right' | null>(null);
   const lastSignalRef = useRef(refreshSignal);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchReviewsData = useCallback(
     async (force = false) => {
@@ -110,19 +148,36 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           return;
         }
 
-        const topThree = Array.isArray(data.cards) ? data.cards.slice(0, 3) : [];
+        const topCards = Array.isArray(data.cards) ? data.cards.slice(0, 5) : [];
+        const resolvedDueCount =
+          typeof data.total_due_count === 'number'
+            ? data.total_due_count
+            : typeof data.due_count === 'number'
+              ? data.due_count
+              : topCards.length;
         const nextConfigured = data.configured !== false;
+        const nextNotionConfigured =
+          typeof data.notion_configured === 'boolean'
+            ? data.notion_configured
+            : nextConfigured;
+        const nextNotionWarning = data.notion_warning ?? null;
         const nextWarning = data.warning ?? null;
-        setCards(topThree);
-        setTotalInitial(topThree.length);
+        setCards(topCards);
+        setTotalInitial(topCards.length);
+        setTotalDueCount(resolvedDueCount);
         setReviewedCount(0);
         setConfigured(nextConfigured);
+        setNotionConfigured(nextNotionConfigured);
+        setNotionWarning(nextNotionWarning);
+        setLocalPoolCount(data.local_pool_count ?? 0);
+        setUpcoming3dCount(data.upcoming_3d_count ?? 0);
         setWarning(nextWarning);
         setFlipped(false);
         onSummaryChange?.({
-          dueCount:
-            typeof data.due_count === 'number' ? data.due_count : topThree.length,
+          dueCount: resolvedDueCount,
           configured: nextConfigured,
+          notionConfigured: nextNotionConfigured,
+          notionWarning: nextNotionWarning,
           warning: nextWarning,
         });
       } catch {
@@ -178,21 +233,36 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           return;
         }
 
-        const topThree = Array.isArray(data.cards) ? data.cards.slice(0, 3) : [];
+        const topCards = Array.isArray(data.cards) ? data.cards.slice(0, 5) : [];
+        const resolvedDueCount =
+          typeof data.total_due_count === 'number'
+            ? data.total_due_count
+            : typeof data.due_count === 'number'
+              ? data.due_count
+              : topCards.length;
         const nextConfigured = data.configured !== false;
+        const nextNotionConfigured =
+          typeof data.notion_configured === 'boolean'
+            ? data.notion_configured
+            : nextConfigured;
+        const nextNotionWarning = data.notion_warning ?? null;
         const nextWarning = data.warning ?? null;
-        setCards(topThree);
-        setTotalInitial(topThree.length);
+        setCards(topCards);
+        setTotalInitial(topCards.length);
+        setTotalDueCount(resolvedDueCount);
         setReviewedCount(0);
         setConfigured(nextConfigured);
+        setNotionConfigured(nextNotionConfigured);
+        setNotionWarning(nextNotionWarning);
+        setLocalPoolCount(data.local_pool_count ?? 0);
+        setUpcoming3dCount(data.upcoming_3d_count ?? 0);
         setWarning(nextWarning);
         setFlipped(false);
         onSummaryChange?.({
-          dueCount:
-            typeof data.due_count === 'number'
-              ? data.due_count
-              : topThree.length,
+          dueCount: resolvedDueCount,
           configured: nextConfigured,
+          notionConfigured: nextNotionConfigured,
+          notionWarning: nextNotionWarning,
           warning: nextWarning,
         });
       } catch {
@@ -261,16 +331,25 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
 
       setSlidingOut(action === 'remembered' ? 'right' : 'left');
       await new Promise((resolve) => window.setTimeout(resolve, 180));
+      if (!mountedRef.current) return;
 
-      const remainingCount = Math.max(0, cards.length - 1);
-      invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.dashboard]);
+      const remainingCount = Math.max(0, totalDueCount - 1);
+      invalidateApiCache([
+        API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
+      ]);
       setCards((prev) => prev.slice(1));
+      setTotalDueCount(remainingCount);
       setReviewedCount((c) => c + 1);
       setFlipped(false);
       setSlidingOut(null);
       onSummaryChange?.({
         dueCount: remainingCount,
         configured,
+        notionConfigured,
+        notionWarning,
         warning,
       });
 
@@ -282,10 +361,53 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
     }
   }
 
+  const handleActionRef = useRef(handleAction);
+  handleActionRef.current = handleAction;
+
+  // Desktop keyboard shortcuts: Space flip, 1 forgot, 2 remembered
+  useEffect(() => {
+    if (!currentCard || loading || submittingAction !== null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"]')
+        ) {
+          return;
+        }
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+
+      if (e.code === 'Space' && !flipped) {
+        if (
+          target &&
+          target.closest('button, a, [role="button"], [role="link"]')
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setFlipped(true);
+      } else if (flipped && e.key === '1') {
+        e.preventDefault();
+        void handleActionRef.current('forgot');
+      } else if (flipped && e.key === '2') {
+        e.preventDefault();
+        void handleActionRef.current('remembered');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentCard, flipped, loading, submittingAction]);
+
   const slotTotal = Math.max(totalInitial, reviewedCount + cards.length);
   const currentStep = Math.min(reviewedCount + 1, Math.max(1, slotTotal));
-  const isNotionMissing =
-    !configured || Boolean(warning && /notion/i.test(warning));
+  const isUnconfiguredBoth = !configured;
 
   // ==========================================================================
   // Collapsed 1-Line Tactile Ribbon when Loading, Unconfigured, or Empty
@@ -326,20 +448,36 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           <span className="truncate text-xs text-[#98a2be]">
             {reviewedCount > 0 ? (
               <span className="font-medium tabular-nums text-[#3de0b6]">
-                今日 {reviewedCount} 张已复习完成
+                今日已完成 {reviewedCount} 张旧知复习
               </span>
-            ) : isNotionMissing ? (
-              '接入 Notion 后按遗忘曲线推送回忆卡'
+            ) : isUnconfiguredBoth ? (
+              '接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡'
+            ) : localPoolCount > 0 ? (
+              `已排期 ${localPoolCount} 张 · ${
+                upcoming3dCount > 0
+                  ? `3 日内将到期 ${upcoming3dCount} 张`
+                  : '今日暂无到期复习卡片'
+              }`
             ) : warning ? (
               warning
             ) : (
-              '今日暂无到期复习卡片'
+              '今日暂无到期复习卡片 · 结账任意知识卡片次日自动排期'
             )}
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {isNotionMissing && onOpenSettings && (
+          {onOpenVault && (
+            <button
+              type="button"
+              onClick={onOpenVault}
+              className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
+            >
+              <Library className="h-3.5 w-3.5 text-[#ffb627]" />
+              <span>复利库</span>
+            </button>
+          )}
+          {isUnconfiguredBoth && onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
@@ -432,6 +570,15 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               <span className="text-[#98a2be]">
                 {getReviewStageLabel(currentCard.review_stage)}
               </span>
+              <span
+                className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  currentCard.source === 'notion'
+                    ? 'border-white/[0.12] bg-white/[0.05] text-[#c4cbe0]'
+                    : 'border-[#2dd4a8]/30 bg-[#2dd4a8]/12 text-[#3de0b6]'
+                }`}
+              >
+                {currentCard.source === 'notion' ? 'Notion' : '本地记忆'}
+              </span>
             </div>
 
             {currentCard.notion_url &&
@@ -464,6 +611,9 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                   '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
               </p>
               <div className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-[#c4cbe0] transition group-hover:text-[#ffc44d]">
+                <kbd className="hidden rounded border border-white/15 bg-black/25 px-1.5 py-0.5 font-mono text-[10px] text-[#98a2be] sm:inline">
+                  Space
+                </kbd>
                 <span>点击翻面核对答案</span>
                 <RotateCcw className="h-3.5 w-3.5" />
               </div>
@@ -531,6 +681,9 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                     <RotateCcw className="h-3.5 w-3.5 text-[#c4cbe0]" />
                   )}
                   <span>模糊，明天再见</span>
+                  <kbd className="hidden rounded border border-white/15 bg-black/25 px-1 py-0.5 font-mono text-[10px] text-[#98a2be] sm:inline">
+                    1
+                  </kbd>
                 </button>
 
                 <button
@@ -545,6 +698,9 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                     <Check className="h-3.5 w-3.5 stroke-[2.6]" />
                   )}
                   <span>彻底记住</span>
+                  <kbd className="hidden rounded border border-black/20 bg-black/15 px-1 py-0.5 font-mono text-[10px] text-[#081e18] sm:inline">
+                    2
+                  </kbd>
                 </button>
               </div>
             </div>

@@ -95,10 +95,16 @@ export async function POST(request: NextRequest) {
   }
 
   const { pillar, duration_minutes, completed_at } = parsed.data;
-  const completedDate =
+  const nowMs = Date.now();
+  const maxFutureMs = nowMs + 5 * 60 * 1000;
+  const minPastMs = nowMs - 30 * 24 * 60 * 60 * 1000;
+  let completedDate =
     completed_at && !Number.isNaN(Date.parse(completed_at))
       ? new Date(completed_at)
-      : new Date();
+      : new Date(nowMs);
+  if (completedDate.getTime() > maxFutureMs || completedDate.getTime() < minPastMs) {
+    completedDate = new Date(nowMs);
+  }
   const completedIso = completedDate.toISOString();
   const sessionLocalDate = toLocalDateString(completedDate) || getTodayDateString();
 

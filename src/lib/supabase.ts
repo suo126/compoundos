@@ -127,7 +127,9 @@ export function getTodayDateString(now: Date = new Date()): string {
  * 校验 YYYY-MM-DD 日期字符串。
  */
 export function isValidDateString(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const dt = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === value;
 }
 
 /**

@@ -828,7 +828,11 @@ export const EnglishTab = memo(function EnglishTab({
       }
 
       setConfirmDeleteId(null);
-      invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
+      invalidateApiCache([
+        API_CACHE_KEYS.vocabDecksAll,
+        API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast(`已删除误录词条「${card.word}」`);
       await fetchDecks(true, true);
     } catch {
@@ -985,6 +989,7 @@ export const EnglishTab = memo(function EnglishTab({
       invalidateApiCache([
         API_CACHE_KEYS.vocabDecksAll,
         API_CACHE_KEYS.dashboard,
+        API_CACHE_KEYS.weeklyInsights,
       ]);
       await fetchDecks(true, true);
       setSprintFlipped(false);
@@ -2604,7 +2609,11 @@ export const EnglishTab = memo(function EnglishTab({
           initialDeck={importState.deck}
           onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
           onImported={async () => {
-            invalidateApiCache([API_CACHE_KEYS.vocabDecksAll, API_CACHE_KEYS.dashboard]);
+            invalidateApiCache([
+              API_CACHE_KEYS.vocabDecksAll,
+              API_CACHE_KEYS.dashboard,
+              API_CACHE_KEYS.weeklyInsights,
+            ]);
             await fetchDecks(true, true);
           }}
           onToast={onToast}

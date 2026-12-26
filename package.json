@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/parser.test.mjs scripts/pomodoro.test.mjs workers/push-scheduler/test/webpush.test.mjs",
+    "test": "node --test scripts/parser.test.mjs scripts/pomodoro.test.mjs scripts/vault-srs.test.mjs scripts/auth.test.mjs workers/push-scheduler/test/webpush.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "build:cf": "opennextjs-cloudflare build",
     "preview:cf": "opennextjs-cloudflare preview",

@@ -307,7 +307,8 @@ export async function sendWebPush(env, subscription, notification, options = {})
 
   const payload =
     typeof notification === 'string' ? notification : JSON.stringify(notification);
-  if (payload.length > 3990) {
+  const payloadBytes = new TextEncoder().encode(payload).byteLength;
+  if (payloadBytes > 3990) {
     throw new Error('Push payload exceeds 3993-byte aes128gcm limit');
   }
 

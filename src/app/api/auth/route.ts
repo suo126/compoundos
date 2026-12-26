@@ -4,9 +4,14 @@ import type { ApiErrorResponse, AuthResponse } from '@/types/compound';
 import {
   AUTH_COOKIE_NAME,
   buildSessionCookieConfig,
+  checkPinRateLimit,
   checkRequestAuth,
+  clearPinFailures,
   createSessionToken,
+  getClientIp,
   getConfiguredPin,
+  isProductionUnconfiguredLockout,
+  recordPinFailure,
   verifyPin,
 } from '@/lib/auth';
 
@@ -34,12 +39,38 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const configuredPin = getConfiguredPin();
 
-  // 未配置 APP_ACCESS_PIN 时自动放行（本地开发调试模式）
+  // 生产非本机漏配 PIN 时 Fail-Closed，避免裸奔暴露全库
   if (!configuredPin) {
+    if (isProductionUnconfiguredLockout(request)) {
+      return NextResponse.json<ApiErrorResponse>(
+        {
+          ok: false,
+          error: '服务端生产环境尚未配置 APP_ACCESS_PIN，已触发安全锁定。',
+          code: 'AUTH_NOT_CONFIGURED',
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json<AuthResponse>({
       ok: true,
       authenticated: true,
     });
+  }
+
+  const clientIp = getClientIp(request);
+  const rateLimit = checkPinRateLimit(clientIp);
+  if (!rateLimit.allowed) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: `PIN 码尝试次数过多，请 ${Math.ceil(rateLimit.retryAfterSeconds / 60)} 分钟后再试`,
+        code: 'RATE_LIMITED',
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      },
+    );
   }
 
   let rawBody: unknown;
@@ -70,16 +101,31 @@ export async function POST(request: NextRequest) {
   }
 
   if (!verifyPin(parsed.data.pin)) {
+    const failure = recordPinFailure(clientIp);
+    if (failure.blocked) {
+      return NextResponse.json<ApiErrorResponse>(
+        {
+          ok: false,
+          error: '连续输错次数过多，登录已临时锁定 15 分钟',
+          code: 'RATE_LIMITED',
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(failure.retryAfterSeconds) },
+        },
+      );
+    }
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: 'PIN 码错误，请核对后重试',
+        error: `PIN 码错误，请核对后重试（剩余尝试 ${failure.remaining} 次）`,
         code: 'UNAUTHORIZED',
       },
       { status: 401 },
     );
   }
 
+  clearPinFailures(clientIp);
   const session = createSessionToken(configuredPin);
   const response = NextResponse.json<AuthResponse>({
     ok: true,

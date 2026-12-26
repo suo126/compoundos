@@ -310,6 +310,7 @@ export const FitnessTab = memo(function FitnessTab({
   );
 
   const handleSelectSplit = async (split: WorkoutSplitType) => {
+    if (savingSplit) return;
     const previousManualSplit = manualSplit;
     const previousManualScheme = manualScheme;
     const previousDaily = overview?.daily ?? null;
@@ -402,7 +403,10 @@ export const FitnessTab = memo(function FitnessTab({
             }
           : prev,
       );
-      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       void onRefresh();
       onToast(`今日分化已保存：${SPLIT_META[split].label}日`);
     } catch {
@@ -416,6 +420,7 @@ export const FitnessTab = memo(function FitnessTab({
   const handleToggleSupplement = async (
     field: 'protein_taken' | 'creatine_taken',
   ) => {
+    if (savingSupps) return;
     const previousDaily = overview?.daily ?? null;
     const previousRecentSplits = overview?.recent_splits_7d ?? null;
     const currentVal = Boolean(previousDaily?.[field]);
@@ -506,6 +511,7 @@ export const FitnessTab = memo(function FitnessTab({
 
       invalidateApiCache([
         API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
         ...(data.supplement_bonus_awarded && data.xp_earned
           ? [API_CACHE_KEYS.dashboard]
           : []),
@@ -553,7 +559,10 @@ export const FitnessTab = memo(function FitnessTab({
         return;
       }
 
-      invalidateApiCache([API_CACHE_KEYS.fitnessOverview]);
+      invalidateApiCache([
+        API_CACHE_KEYS.fitnessOverview,
+        API_CACHE_KEYS.weeklyInsights,
+      ]);
       onToast(`今日体重已记录：${formatKg(kg)} kg`);
       await fetchOverview(true, true);
     } catch {
@@ -579,6 +588,8 @@ export const FitnessTab = memo(function FitnessTab({
         API_CACHE_KEYS.fitnessOverview,
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
       ]);
       await Promise.resolve(onRefresh());
       await fetchOverview(true, false);
@@ -618,6 +629,8 @@ export const FitnessTab = memo(function FitnessTab({
           API_CACHE_KEYS.fitnessOverview,
           API_CACHE_KEYS.dashboard,
           API_CACHE_KEYS.reviews,
+          API_CACHE_KEYS.weeklyInsights,
+          '/api/vault',
         ]);
         await Promise.resolve(onRefresh());
         await fetchOverview(true, false);

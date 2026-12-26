@@ -17,6 +17,7 @@ import {
   Code2,
   Dumbbell,
   LayoutDashboard,
+  Library,
   Play,
   Plus,
   RefreshCw,
@@ -46,6 +47,7 @@ import {
   clearApiCache,
   fetchCachedJson,
   invalidateApiCache,
+  subscribeUnauthorized,
 } from '@/lib/client-cache';
 import {
   usePomodoroTimer,
@@ -66,6 +68,7 @@ import {
   PillarEmblemSvg,
 } from './TactileIcons';
 import { ToastStack, type ToastItem } from './ToastStack';
+import { TabErrorBoundary } from './TabErrorBoundary';
 import {
   TodayActionDock,
   type QuickCheckinInput,
@@ -108,6 +111,8 @@ const loadReadingTab = () =>
   import('./tabs/ReadingTab').then((m) => m.ReadingTab);
 const loadFitnessTab = () =>
   import('./tabs/FitnessTab').then((m) => m.FitnessTab);
+const loadVaultTab = () =>
+  import('./tabs/VaultTab').then((m) => m.VaultTab);
 
 const EnglishTab = dynamic(loadEnglishTab, {
   ssr: false,
@@ -122,6 +127,10 @@ const ReadingTab = dynamic(loadReadingTab, {
   loading: () => <TabChunkSkeleton />,
 });
 const FitnessTab = dynamic(loadFitnessTab, {
+  ssr: false,
+  loading: () => <TabChunkSkeleton />,
+});
+const VaultTab = dynamic(loadVaultTab, {
   ssr: false,
   loading: () => <TabChunkSkeleton />,
 });
@@ -160,6 +169,9 @@ function prefetchTabChunk(tab: NavTab) {
     case 'fitness':
       void loadFitnessTab();
       break;
+    case 'vault':
+      void loadVaultTab();
+      break;
     default:
       break;
   }
@@ -169,7 +181,7 @@ function prefetchTabChunk(tab: NavTab) {
 // Navigation Registry (Desktop Sidebar + Mobile 5-Slot Native Tab Bar)
 // ============================================================================
 
-const NAV_ITEMS: readonly SidebarNavItem[] = [
+const MOBILE_NAV_ITEMS: readonly SidebarNavItem[] = [
   {
     id: 'today',
     label: '今日',
@@ -203,6 +215,16 @@ const NAV_ITEMS: readonly SidebarNavItem[] = [
     title: '体能健身',
     pillar: 'fitness',
     icon: Dumbbell,
+  },
+] as const;
+
+const DESKTOP_NAV_ITEMS: readonly SidebarNavItem[] = [
+  ...MOBILE_NAV_ITEMS,
+  {
+    id: 'vault',
+    label: '复利库',
+    title: '复利资产库',
+    icon: Library,
   },
 ] as const;
 
@@ -245,6 +267,7 @@ const MOBILE_TAB_ACTIVE_PILL: Record<NavTab, string> = {
   coding: 'border-[#a78bfa]/35 bg-[#a78bfa]/16 text-[#b79dff]',
   reading: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
   fitness: 'border-[#2dd4a8]/35 bg-[#2dd4a8]/16 text-[#3de0b6]',
+  vault: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
 };
 
 interface CheckoutModalState {
@@ -270,6 +293,12 @@ export function AppShell() {
   const [sidebarRefreshSignal, setSidebarRefreshSignal] = useState(0);
   const [focusBlindBoxSeq, setFocusBlindBoxSeq] = useState(0);
   const [blindBoxHighlighted, setBlindBoxHighlighted] = useState(false);
+  const [vaultNavState, setVaultNavState] = useState<{
+    view: 'archive' | 'weekly';
+    date: string | null;
+    searchFocusSeq: number;
+    navSeq: number;
+  }>({ view: 'archive', date: null, searchFocusSeq: 0, navSeq: 0 });
 
   const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } =
     useSidebarCollapsed();
@@ -395,6 +424,8 @@ export function AppShell() {
       API_CACHE_KEYS.codingRoadmap,
       API_CACHE_KEYS.fitnessOverview,
       API_CACHE_KEYS.pendingVocab,
+      API_CACHE_KEYS.weeklyInsights,
+      '/api/vault',
     ]);
     setSidebarRefreshSignal((n) => n + 1);
     await fetchDashboard(true);
@@ -402,12 +433,16 @@ export function AppShell() {
 
   // Start cross-pillar snapshot fetch in parallel immediately (eliminating 2-stage waterfall)
   const sidebarContext = useSidebarContext({
-    enabled: !requiresPin,
+    enabled: !requiresPin && (!loading || dashboard !== null),
     refreshSignal: sidebarRefreshSignal,
     deferReviewsFetch: activeTab === 'today',
     preferredSplitScheme: workbenchPrefs.fitness_default_scheme,
     onUnauthorized: handleUnauthorized,
   });
+
+  useEffect(() => {
+    return subscribeUnauthorized(handleUnauthorized);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     // If background push was enabled on this device, make sure /sw.js stays registered.
@@ -468,6 +503,7 @@ export function AppShell() {
 
   const handlePomodoroSettled = useCallback(
     (result: LastSettledSession) => {
+      invalidateApiCache([API_CACHE_KEYS.weeklyInsights, '/api/vault']);
       void fetchDashboard();
       setPomodoroOpen(true);
       pushToast({
@@ -625,6 +661,8 @@ export function AppShell() {
         invalidateApiCache([
           API_CACHE_KEYS.reviews,
           API_CACHE_KEYS.vocabDecksAll,
+          API_CACHE_KEYS.weeklyInsights,
+          '/api/vault',
         ]);
         await refreshAll();
         setReviewsRefreshSignal((n) => n + 1);
@@ -668,7 +706,12 @@ export function AppShell() {
     async (res: CheckoutResponse) => {
       setLastSyncStatus(res.sync_status);
       savePersistedSyncStatus(res.sync_status);
-      invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.vocabDecksAll]);
+      invalidateApiCache([
+        API_CACHE_KEYS.reviews,
+        API_CACHE_KEYS.vocabDecksAll,
+        API_CACHE_KEYS.weeklyInsights,
+        '/api/vault',
+      ]);
       await refreshAll();
       setReviewsRefreshSignal((n) => n + 1);
       pushToast({
@@ -682,6 +725,7 @@ export function AppShell() {
 
   const handleReviewDone = useCallback(
     async (xpEarned: number, action: ReviewAction) => {
+      invalidateApiCache([API_CACHE_KEYS.weeklyInsights, '/api/vault']);
       await fetchDashboard(true);
       pushToast({
         message:
@@ -843,10 +887,11 @@ export function AppShell() {
     isTimerActive || pomodoro.state.status === 'completed';
 
   const activeNavMeta =
-    NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+    DESKTOP_NAV_ITEMS.find((item) => item.id === activeTab) ??
+    DESKTOP_NAV_ITEMS[0];
 
   const defaultCheckoutPillar: Pillar =
-    activeTab === 'today' ? 'english' : activeTab;
+    activeTab === 'today' || activeTab === 'vault' ? 'english' : activeTab;
 
   const handleOpenDefaultCheckout = useCallback(() => {
     openCheckoutModal(defaultCheckoutPillar);
@@ -868,7 +913,12 @@ export function AppShell() {
   }, []);
 
   const handlePomodoroLootSaved = useCallback(() => {
-    invalidateApiCache([API_CACHE_KEYS.reviews, API_CACHE_KEYS.vocabDecksAll]);
+    invalidateApiCache([
+      API_CACHE_KEYS.reviews,
+      API_CACHE_KEYS.vocabDecksAll,
+      API_CACHE_KEYS.weeklyInsights,
+      '/api/vault',
+    ]);
     void refreshAll();
     setReviewsRefreshSignal((n) => n + 1);
   }, [refreshAll]);
@@ -896,6 +946,62 @@ export function AppShell() {
     setFocusBlindBoxSeq((n) => n + 1);
   }, [fetchDashboard]);
 
+  const handleOpenVault = useCallback(
+    (options?: {
+      view?: 'archive' | 'weekly';
+      date?: string | null;
+      focusSearch?: boolean;
+    }) => {
+      const keepMounted =
+        activeTab === 'vault' &&
+        options?.focusSearch &&
+        options?.view === undefined &&
+        options?.date === undefined;
+
+      setVaultNavState((prev) => ({
+        view: options?.view ?? (keepMounted ? prev.view : 'archive'),
+        date:
+          options?.date !== undefined
+            ? options.date
+            : keepMounted
+              ? prev.date
+              : null,
+        searchFocusSeq: options?.focusSearch
+          ? prev.searchFocusSeq + 1
+          : prev.searchFocusSeq,
+        navSeq: keepMounted ? prev.navSeq : prev.navSeq + 1,
+      }));
+      setActiveTab('vault');
+      if (typeof window !== 'undefined' && window.scrollY > 0 && !keepMounted) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    },
+    [activeTab],
+  );
+
+  const handleInspectHeatmapDate = useCallback(
+    (date: string) => {
+      handleOpenVault({ view: 'archive', date });
+    },
+    [handleOpenVault],
+  );
+
+  const handleVaultClearDate = useCallback(() => {
+    setVaultNavState((prev) => ({ ...prev, date: null }));
+  }, []);
+
+  const handleVaultReviewsMutated = useCallback(() => {
+    setReviewsRefreshSignal((n) => n + 1);
+  }, []);
+
+  const handleOpenFitnessTab = useCallback(() => {
+    handleSelectTab('fitness');
+  }, [handleSelectTab]);
+
+  const handleOpenVaultDefault = useCallback(() => {
+    handleOpenVault({ view: 'archive', date: null });
+  }, [handleOpenVault]);
+
   useEffect(() => {
     if (focusBlindBoxSeq === 0 || activeTab !== 'today') return;
     let highlightTimer: number | undefined;
@@ -919,14 +1025,34 @@ export function AppShell() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (requiresPin || e.shiftKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable),
+      );
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        openCheckoutModal(activeTab === 'today' ? 'english' : activeTab);
+        openCheckoutModal(
+          activeTab === 'today' || activeTab === 'vault' ? 'english' : activeTab,
+        );
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && !isEditable) {
+        e.preventDefault();
+        handleOpenVault({ focusSearch: true });
+      } else if (!e.metaKey && !e.ctrlKey && e.key === '/' && !isEditable) {
+        e.preventDefault();
+        handleOpenVault({ focusSearch: true });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, openCheckoutModal]);
+  }, [activeTab, handleOpenVault, openCheckoutModal, requiresPin]);
 
   const shellStyle = useMemo(
     () =>
@@ -1003,7 +1129,7 @@ export function AppShell() {
           {/* DESKTOP TACTILE RAIL SIDEBAR (lg+)                             */}
           {/* ============================================================== */}
           <DesktopSidebar
-            navItems={NAV_ITEMS}
+            navItems={DESKTOP_NAV_ITEMS}
             activeTab={activeTab}
             dashboard={effectiveDashboard}
             clampedProgress={clampedProgress}
@@ -1033,32 +1159,38 @@ export function AppShell() {
           {/* MOBILE STICKY TOP BAR (< lg)                                   */}
           {/* ============================================================== */}
           <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/[0.98] pt-safe lg:hidden">
-            <div className="flex h-14 items-center justify-between gap-2 px-4">
+            <div className="flex h-14 items-center justify-between gap-1.5 px-3">
               {/* Left: Brand / Pillar Emblem + Title + Progress Pill */}
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 {activeTab === 'today' ? (
-                  <CompoundBrandGlyph className="h-7 w-7" />
+                  <CompoundBrandGlyph className="h-7 w-7 shrink-0" />
+                ) : activeTab === 'vault' ? (
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffb627]">
+                    <Library className="h-4 w-4" />
+                  </span>
                 ) : activeNavMeta.pillar ? (
                   <PillarEmblemSvg
                     pillar={activeNavMeta.pillar}
-                    className="h-7 w-7"
+                    className="h-7 w-7 shrink-0"
                   />
                 ) : null}
-                <span className="truncate text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+                <span className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
                   {activeTab === 'today' ? 'CompoundOS' : activeNavMeta.title}
                 </span>
-                <span
-                  title={`4 大支柱达成 ${clampedProgress}%`}
-                  className={`shrink-0 rounded-lg border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                    isPerfect ? 'text-[#3de0b6]' : 'text-[#ffc44d]'
-                  }`}
-                >
-                  {clampedProgress}%
-                </span>
+                {activeTab !== 'today' && (
+                  <span
+                    title={`4 大支柱达成 ${clampedProgress}%`}
+                    className={`shrink-0 rounded-lg border border-white/[0.09] bg-[#1d202e] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                      isPerfect ? 'text-[#3de0b6]' : 'text-[#ffc44d]'
+                    }`}
+                  >
+                    {clampedProgress}%
+                  </span>
+                )}
               </div>
 
-              {/* Right: Juicy Coral + 结账 Keycap & >=40px Settings Icon */}
-              <div className="flex shrink-0 items-center gap-2">
+              {/* Right: Juicy Coral + 结账 Keycap, >=40px Vault Icon & Settings Icon */}
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => openCheckoutModal(defaultCheckoutPillar)}
@@ -1067,6 +1199,23 @@ export function AppShell() {
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5] text-white" />
                   <span>结账</span>
+                </button>
+
+                <button
+                  type="button"
+                  onMouseEnter={() => prefetchTabChunk('vault')}
+                  onTouchStart={() => prefetchTabChunk('vault')}
+                  onClick={handleOpenVaultDefault}
+                  aria-label="打开复利资产库与周复盘"
+                  aria-current={activeTab === 'vault' ? 'page' : undefined}
+                  title="复利资产库与周复盘"
+                  className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] border transition ${
+                    activeTab === 'vault'
+                      ? 'border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffc44d]'
+                      : 'btn-secondary text-[#c4cbe0] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  <Library className="h-4 w-4" />
                 </button>
 
                 <button
@@ -1566,6 +1715,7 @@ export function AppShell() {
                       onSummaryChange={sidebarContext.applyLiveReviewSummary}
                       onUnauthorized={handleUnauthorized}
                       onOpenSettings={handleOpenIntegrationsSettings}
+                      onOpenVault={handleOpenVaultDefault}
                       onNotify={pushToast}
                     />
 
@@ -1579,6 +1729,7 @@ export function AppShell() {
                           dashboard={effectiveDashboard}
                           sections="loot"
                           onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                          onOpenVault={handleOpenVaultDefault}
                         />
 
                         <div className="hidden lg:block">
@@ -1596,16 +1747,48 @@ export function AppShell() {
                         sections="heatmap_studio"
                         collapsibleAnalyticsOnMobile
                         onOpenQuickLoot={handleOpenQuickFitnessLoot}
+                        onInspectDate={handleInspectHeatmapDate}
                       />
                     </div>
                   </div>
                 );
               })()}
 
-              {activeTab === 'english' && <EnglishTab {...tabCommonProps} />}
-              {activeTab === 'coding' && <CodingTab {...tabCommonProps} />}
-              {activeTab === 'reading' && <ReadingTab {...tabCommonProps} />}
-              {activeTab === 'fitness' && <FitnessTab {...tabCommonProps} />}
+              {activeTab === 'english' && (
+                <TabErrorBoundary tabName="english" onResetToToday={() => handleSelectTab('today')}>
+                  <EnglishTab {...tabCommonProps} />
+                </TabErrorBoundary>
+              )}
+              {activeTab === 'coding' && (
+                <TabErrorBoundary tabName="coding" onResetToToday={() => handleSelectTab('today')}>
+                  <CodingTab {...tabCommonProps} />
+                </TabErrorBoundary>
+              )}
+              {activeTab === 'reading' && (
+                <TabErrorBoundary tabName="reading" onResetToToday={() => handleSelectTab('today')}>
+                  <ReadingTab {...tabCommonProps} />
+                </TabErrorBoundary>
+              )}
+              {activeTab === 'fitness' && (
+                <TabErrorBoundary tabName="fitness" onResetToToday={() => handleSelectTab('today')}>
+                  <FitnessTab {...tabCommonProps} />
+                </TabErrorBoundary>
+              )}
+              {activeTab === 'vault' && (
+                <TabErrorBoundary tabName="vault" onResetToToday={() => handleSelectTab('today')}>
+                  <VaultTab
+                    key={vaultNavState.navSeq}
+                    {...tabCommonProps}
+                    initialView={vaultNavState.view}
+                    initialDate={vaultNavState.date}
+                    searchFocusSeq={vaultNavState.searchFocusSeq}
+                    onClearInitialDate={handleVaultClearDate}
+                    onReviewsMutated={handleVaultReviewsMutated}
+                    onOpenFitnessTab={handleOpenFitnessTab}
+                    onUnauthorized={handleUnauthorized}
+                  />
+                </TabErrorBoundary>
+              )}
             </div>
           </main>
 
@@ -1636,7 +1819,7 @@ export function AppShell() {
             className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#11131b]/[0.98] lg:hidden"
           >
             <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1.5">
-              {NAV_ITEMS.map((item) => {
+              {MOBILE_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 const isDone = item.pillar

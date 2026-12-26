@@ -404,10 +404,20 @@ export interface ReviewCard {
 
 export interface GetReviewsResponse {
   ok: true;
-  /** 今日到期旧知盲盒卡片列表 */
+  /** 今日到期旧知盲盒卡片列表（截断至 limit） */
   cards: ReviewCard[];
   due_count: number;
+  /** 未截断的合并到期总数 */
+  total_due_count?: number;
   source: ReviewCardSource | 'empty';
+  /** Notion 外部知识库是否已配置（与 local SRS 独立解耦） */
+  notion_configured?: boolean;
+  /** 仅属于 Notion 通道的异常警告（避免本地数据库报错误归咎于 Notion） */
+  notion_warning?: string | null;
+  /** 本地可参与 SRS 抽检的知识卡片总数 */
+  local_pool_count?: number;
+  /** 未来 3 日内将到期的本地卡片数 */
+  upcoming_3d_count?: number;
   /** 若外部源未配置或降级时的提示信息 */
   warning?: string | null;
 }
@@ -415,8 +425,8 @@ export interface GetReviewsResponse {
 export interface PatchReviewRequest {
   /** 待回写的卡片 ID */
   card_id: string;
-  /** 用户的自测结果：记住了（推进间隔）或忘了（重置间隔） */
-  action: ReviewAction;
+  /** 用户的自测结果：记住了（推进间隔）/ 忘了（重置间隔）/ enqueue_today（本地卡片立刻排入今日盲盒） */
+  action: ReviewAction | 'enqueue_today';
   /** 卡片来源（默认 'notion'） */
   source?: ReviewCardSource;
   /** 可选：卡片当前阶段，辅助计算下一复习节点 */
@@ -426,7 +436,7 @@ export interface PatchReviewRequest {
 export interface PatchReviewResponse {
   ok: true;
   card_id: string;
-  action: ReviewAction;
+  action: ReviewAction | 'enqueue_today';
   new_stage: number;
   /** 更新后的下次复习日期（YYYY-MM-DD） */
   next_review_date: string;
@@ -588,8 +598,14 @@ export interface AuthResponse {
 // 13. CompoundOS V2.0 — 导航契约与栏目公共 Props
 // ============================================================================
 
-/** V2.0 五大一级栏目 Tab */
-export type NavTab = 'today' | 'english' | 'coding' | 'reading' | 'fitness';
+/** V2.0 / V7 一级栏目 Tab */
+export type NavTab =
+  | 'today'
+  | 'english'
+  | 'coding'
+  | 'reading'
+  | 'fitness'
+  | 'vault';
 
 export const NAV_TABS: readonly NavTab[] = [
   'today',
@@ -597,6 +613,7 @@ export const NAV_TABS: readonly NavTab[] = [
   'coding',
   'reading',
   'fitness',
+  'vault',
 ] as const;
 
 /** DashboardResponse 语义别名，供 V2 栏目组件消费 */
@@ -1135,4 +1152,164 @@ export interface PushTestResponse {
   delivered: boolean;
   /** 推送服务返回的 HTTP 状态码（通常 201） */
   status: number;
+}
+
+// ============================================================================
+// 17. CompoundOS V7 — 复利档案库、原生本地 SRS 与周复盘引擎契约
+// ============================================================================
+
+export interface VaultSrsMeta {
+  stage: number;
+  /** YYYY-MM-DD */
+  next_review_date: string;
+  last_reviewed_at: string | null;
+  review_count: number;
+  is_due: boolean;
+  eligible: boolean;
+}
+
+export interface VaultItem {
+  id: string;
+  /** YYYY-MM-DD */
+  log_date: string;
+  pillar: Pillar;
+  title: string;
+  loot_summary: string;
+  xp_earned: number;
+  notion_url: string | null;
+  doc_ref: string | null;
+  created_at: string;
+  takeaways: string[];
+  action_scenario: string;
+  review_question: string;
+  tags: string[];
+  full_notes: string;
+  source_type: string;
+  source_name: string | null;
+  chapter: string | null;
+  srs: VaultSrsMeta;
+  is_micro_log: boolean;
+  is_workout_linked: boolean;
+}
+
+export interface VaultTagCount {
+  tag: string;
+  count: number;
+}
+
+export interface GetVaultResponse {
+  ok: true;
+  items: VaultItem[];
+  total_count: number;
+  has_more: boolean;
+  pillar_counts: Record<Pillar, number>;
+  top_tags: VaultTagCount[];
+  date_filter: string | null;
+  day_sessions?: FocusSessionRecord[];
+  configured?: boolean;
+  warning?: string | null;
+}
+
+export interface PatchVaultRequest {
+  id: string;
+  title?: string;
+  loot_summary?: string;
+  pillar?: Pillar;
+  tags?: string[];
+  takeaways?: string[];
+  action_scenario?: string;
+  review_question?: string;
+  full_notes?: string;
+  enqueue_review?: boolean;
+}
+
+export interface PatchVaultResponse {
+  ok: true;
+  item: VaultItem;
+}
+
+export interface DeleteVaultResponse {
+  ok: true;
+  id: string;
+  xp_reverted: number;
+  total_xp: number;
+}
+
+export interface WeeklyPillarComparison {
+  pillar: Pillar;
+  current_minutes: number;
+  prev_minutes: number;
+  delta_minutes: number;
+  delta_pct: number | null;
+  current_logs: number;
+  prev_logs: number;
+  weekly_target_minutes: number;
+  target_completion_pct: number;
+}
+
+export interface WeeklyHighlightItem {
+  id: string;
+  log_date: string;
+  pillar: Pillar;
+  title: string;
+  loot_summary: string;
+  takeaways: string[];
+  tags: string[];
+}
+
+export interface WeeklyInsightsResponse {
+  ok: true;
+  generated_date: string;
+  window: {
+    current_start: string;
+    current_end: string;
+    prev_start: string;
+    prev_end: string;
+  };
+  summary: {
+    current_minutes: number;
+    prev_minutes: number;
+    minutes_delta_pct: number | null;
+    current_xp: number;
+    prev_xp: number;
+    xp_delta_pct: number | null;
+    current_logs: number;
+    prev_logs: number;
+    active_days: number;
+    perfect_days: number;
+    current_streak: number;
+    best_streak: number;
+    shield_remaining: number;
+    level: number;
+    total_xp: number;
+  };
+  pillars: WeeklyPillarComparison[];
+  diagnosis: {
+    strongest_pillar: DailyCorePillar | null;
+    weakest_pillar: DailyCorePillar | null;
+    headline: string;
+    suggestion: string;
+  };
+  milestones: {
+    fitness_sets_7d: number;
+    fitness_prs_7d: number;
+    fitness_top_pr: string | null;
+    protein_days_7d: number;
+    creatine_days_7d: number;
+    latest_bodyweight_kg: number | null;
+    bodyweight_delta_kg: number | null;
+    vocab_total: number;
+    vocab_due: number;
+    vocab_mastered: number;
+    coding_done: number;
+    coding_total: number;
+    books_reading: number;
+    books_finished: number;
+    inbox_pending: number;
+  };
+  top_tags: VaultTagCount[];
+  highlights: WeeklyHighlightItem[];
+  weekly_review_prompt: string;
+  configured?: boolean;
+  warning?: string | null;
 }

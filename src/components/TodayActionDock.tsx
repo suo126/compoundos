@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_PILLARS,
+  type DailyCorePillar,
   type DashboardData,
   type NavTab,
   type Pillar,
@@ -51,11 +52,11 @@ interface TodayActionDockProps {
 }
 
 const QUICK_BAR_PLACEHOLDERS: Record<Pillar, string> = {
-  english: '记一句今日英语战果，如：不背单词 30 词 / 精读完 1 段外刊…',
-  coding: '记一句今日编程推进，如：修完登录态 Bug / 写完接口测试…',
-  reading: '记一句今日阅读收获，如：读完 1 章并记下核心反直觉观点…',
-  fitness: '记一句今日训练成果，如：完成推胸 12 组 / 有氧慢跑 30 分钟…',
-  thinking: '记一句今日灵感提纯，如：拆解 1 条高价值推文的决策模型…',
+  english: '记一句英语战果，回车直记…',
+  coding: '记一句编程推进，回车直记…',
+  reading: '记一句阅读收获，回车直记…',
+  fitness: '记一句训练成果，回车直记…',
+  thinking: '记一句灵感提纯，回车直记…',
 };
 
 const QUICK_BAR_PILLAR_ORDER: readonly Pillar[] = [
@@ -179,7 +180,7 @@ export const TodayActionDock = memo(function TodayActionDock({
     : 0;
 
   const actions: Array<{
-    id: Exclude<NavTab, 'today'>;
+    id: DailyCorePillar;
     title: string;
     primaryText: string;
     subText: string;
