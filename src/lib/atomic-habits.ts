@@ -61,8 +61,47 @@ const PILLAR_SHORT: Record<DailyCorePillar, string> = {
 };
 
 /**
+ * 纯日历日期加减（YYYY-MM-DD -> 偏移天数后的 YYYY-MM-DD）；输入非法时返回 null。
+ */
+function shiftCalendarDate(dateStr: string, deltaDays: number): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const utc = new Date(Date.UTC(y!, m! - 1, d!));
+  if (
+    Number.isNaN(utc.getTime()) ||
+    utc.toISOString().slice(0, 10) !== dateStr
+  ) {
+    return null;
+  }
+  utc.setUTCDate(utc.getUTCDate() + deltaDays);
+  return utc.toISOString().slice(0, 10);
+}
+
+function isYesterdayPillarActive(
+  row: WeeklyPillarDay,
+  pillar: DailyCorePillar,
+): boolean {
+  if ((Number(row[pillar]) || 0) > 0) return true;
+  if (
+    Array.isArray(row.completed_pillars) &&
+    row.completed_pillars.includes(pillar)
+  ) {
+    return true;
+  }
+  if ((Number(row.logs_by_pillar?.[pillar]) || 0) > 0) return true;
+  if (pillar === 'reading' && (Number(row.logs_by_pillar?.thinking) || 0) > 0) {
+    return true;
+  }
+  if (pillar === 'fitness' && (Number(row.fitness_sets) || 0) > 0) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * 「从不连续错过两次（Never Miss Twice）」温和护盾计算：
- * 若某支柱昨天为 0 分钟且今天也未开始（0 分钟且未 completed），温和提示续上，绝不红色羞辱。
+ * 严格按 todayDate-1（YYYY-MM-DD）查找昨日记录，综合专注分钟数与非计时完成信号
+ *（completed_pillars / logs_by_pillar / fitness_sets），避免日期缺口或非计时打卡误报 at_risk。
  */
 export function computeNeverMissTwiceStatus(
   weeklyDistribution: readonly WeeklyPillarDay[],
@@ -76,17 +115,10 @@ export function computeNeverMissTwiceStatus(
     'fitness',
   ];
 
-  // Find yesterday entry strictly before todayDate
-  const sorted = [...weeklyDistribution].sort((a, b) =>
-    a.date.localeCompare(b.date),
-  );
-  const todayIdx = sorted.findIndex((d) => d.date === todayDate);
-  const yesterdayRow =
-    todayIdx > 0
-      ? sorted[todayIdx - 1]
-      : sorted.length >= 2
-        ? sorted[sorted.length - 2]
-        : null;
+  const yesterdayDate = shiftCalendarDate(todayDate, -1);
+  const yesterdayRow = yesterdayDate
+    ? (weeklyDistribution.find((d) => d.date === yesterdayDate) ?? null)
+    : null;
 
   return corePillars.map((pillar) => {
     const prog = pillars[pillar];
@@ -94,9 +126,11 @@ export function computeNeverMissTwiceStatus(
       Boolean(prog?.completed) ||
       (prog?.focused_minutes ?? 0) > 0 ||
       (prog?.logs_count ?? 0) > 0;
-    const yesterdayMins = yesterdayRow ? Number(yesterdayRow[pillar]) || 0 : 0;
+    const yesterdayActive = yesterdayRow
+      ? isYesterdayPillarActive(yesterdayRow, pillar)
+      : false;
 
-    if (!todayActive && yesterdayRow && yesterdayMins <= 0) {
+    if (!todayActive && yesterdayRow && !yesterdayActive) {
       return {
         pillar,
         state: 'at_risk',
@@ -104,7 +138,7 @@ export function computeNeverMissTwiceStatus(
       };
     }
 
-    if (todayActive && yesterdayRow && yesterdayMins <= 0) {
+    if (todayActive && yesterdayRow && !yesterdayActive) {
       return {
         pillar,
         state: 'saved',
@@ -238,4 +272,19 @@ export function computeKnowledgeLoopStats(input: {
     weeklyCardsCount: Math.max(0, Number(input.weeklyLogsCount) || 0),
     dueReviewsCount: Math.max(0, Number(input.dueReviewsCount) || 0),
   };
+}
+
+/**
+ * 「待拷问」胶囊智能跳转：编程微笔记有草稿且阅读闪记为空时跳 coding，否则跳 reading。
+ */
+export function resolvePendingDraftsTargetTab(
+  pendingInboxCount: number,
+  codingMicroNotesCount: number,
+): 'coding' | 'reading' {
+  const readingCount = Math.max(0, Number(pendingInboxCount) || 0);
+  const codingCount = Math.max(0, Number(codingMicroNotesCount) || 0);
+  if (codingCount > 0 && readingCount === 0) {
+    return 'coding';
+  }
+  return 'reading';
 }

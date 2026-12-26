@@ -258,6 +258,12 @@ export interface WeeklyPillarDay {
   thinking: number;
   fitness: number;
   total_minutes: number;
+  /** 每日各支柱非计时日志条数（如健身记组、单词快刷、Quick Loot） */
+  logs_by_pillar?: Partial<Record<Pillar, number>>;
+  /** 当日已达标的核心支柱列表 */
+  completed_pillars?: DailyCorePillar[];
+  /** 当日健身训练有效组数（可选） */
+  fitness_sets?: number;
 }
 
 export interface DashboardResponse {
@@ -1370,17 +1376,33 @@ export interface CodingMicroNote {
   createdAt: string;
 }
 
+export interface BookTocMetaEntry {
+  /** 最近一次更新或删除的 ISO-8601 时间戳 */
+  updatedAt: string;
+  /** 为 true 表示该书目录已被用户显式清空/删除，防远端 hydration 复活 */
+  deleted?: boolean;
+}
+
+export type BookTocMetaMap = Record<string, BookTocMetaEntry>;
+
 export interface CodingCompanionState {
   activeMode: CodingStudyMode;
   activeTopic: string;
   activeSourceUrl: string;
   notes: CodingMicroNote[];
   milestoneSourceUrls: Record<string, string>;
+  /** 最近一次本地/远端变更时间（兼容旧数据，可选） */
+  updatedAt?: string;
+  /** 已删除微笔记 tombstone：noteId -> deletedAt ISO 时间戳 */
+  deletedNoteIds?: Record<string, string>;
+  /** 已删除里程碑来源链接 tombstone：milestoneId -> deletedAt ISO 时间戳 */
+  deletedMilestoneUrls?: Record<string, string>;
 }
 
 export interface LearningLoopPayload {
   ok: true;
   book_toc: Record<string, BookTocChapter[]>;
+  book_toc_meta?: BookTocMetaMap;
   coding_companion: CodingCompanionState;
   configured?: boolean;
   warning?: string | null;

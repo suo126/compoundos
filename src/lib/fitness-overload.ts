@@ -22,6 +22,7 @@ export interface ProgressiveOverloadTarget {
   lastReps: number;
   lastEstimated1RM: number;
   weightStepKg: number;
+  repStep: number;
   targetWeightKg: number;
   targetWeightReps: number;
   targetRepsWeightKg: number;
@@ -30,7 +31,9 @@ export interface ProgressiveOverloadTarget {
 }
 
 /**
- * 基于历史记录计算「上次表现」与「今日突破小目标（+2.5kg 或 +1 次）」
+ * 基于历史记录计算「上次表现」与「今日突破小目标」：
+ * - 大重量/常规增肌动作：+2.5kg 或 +1 次
+ * - 小重量多次（pump 泵感孤立动作）：+1.25kg 或 +2 次
  */
 export function computeProgressiveOverloadTarget(
   history: ExerciseHistorySummary | null | undefined,
@@ -44,7 +47,9 @@ export function computeProgressiveOverloadTarget(
   const lastReps = Math.max(1, Math.round(Number(ref.reps) || 1));
   const lastEstimated1RM = calcEpley1RM(lastWeightKg, lastReps);
   const isBodyweight = lastWeightKg <= 0;
-  const weightStepKg = spec?.repStyle === 'pump' ? 2.5 : 2.5;
+  const isPumpStyle = spec?.repStyle === 'pump';
+  const weightStepKg = isPumpStyle ? 1.25 : 2.5;
+  const repStep = isPumpStyle ? 2 : 1;
 
   return {
     referenceLabel,
@@ -52,12 +57,13 @@ export function computeProgressiveOverloadTarget(
     lastReps,
     lastEstimated1RM,
     weightStepKg,
+    repStep,
     targetWeightKg: isBodyweight
       ? 0
       : Math.round((lastWeightKg + weightStepKg) * 100) / 100,
     targetWeightReps: lastReps,
     targetRepsWeightKg: lastWeightKg,
-    targetReps: lastReps + 1,
+    targetReps: lastReps + repStep,
     isBodyweight,
   };
 }

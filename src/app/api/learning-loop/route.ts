@@ -3,16 +3,19 @@ import { z } from 'zod';
 import type {
   ApiErrorResponse,
   BookTocChapter,
+  BookTocMetaMap,
   CodingCompanionState,
   LearningLoopPayload,
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
+import { normalizeBookTocKey } from '@/lib/book-toc';
 import {
   getSupabaseClient,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
 
 const BOOK_TOC_SETTING_KEY = 'v8_book_toc_json';
+const BOOK_TOC_META_SETTING_KEY = 'v8_book_toc_meta_json';
 const CODING_COMPANION_SETTING_KEY = 'v8_coding_companion_json';
 
 const DEFAULT_CODING_COMPANION: CodingCompanionState = {
@@ -25,7 +28,9 @@ const DEFAULT_CODING_COMPANION: CodingCompanionState = {
 
 const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_BOOK_TOC_ENTRIES = 100;
+const MAX_BOOK_TOC_META_ENTRIES = 200;
 const MAX_MILESTONE_SOURCE_URLS = 200;
+const MAX_TOMBSTONE_ENTRIES = 400;
 
 function isSafeRecordKey(key: string): boolean {
   return Boolean(key) && !FORBIDDEN_RECORD_KEYS.has(key);
@@ -57,13 +62,35 @@ function sanitizeHttpUrl(raw: string): string {
   }
 }
 
-const chapterSchema = z.object({
-  chapter: z.string().trim().min(1).max(60),
-  startPage: z.number().int().min(1).max(5000).nullable(),
-  endPage: z.number().int().min(1).max(5000).nullable(),
-  title: z.string().trim().min(1).max(160),
-  keywords: z.array(z.string().trim().min(1).max(40)).max(10),
+const chapterSchema = z
+  .object({
+    chapter: z.string().trim().min(1).max(60),
+    startPage: z.number().int().min(1).max(5000).nullable(),
+    endPage: z.number().int().min(1).max(5000).nullable(),
+    title: z.string().trim().min(1).max(160),
+    keywords: z.array(z.string().trim().min(1).max(40)).max(10),
+  })
+  .refine(
+    (ch) =>
+      ch.startPage === null ||
+      ch.endPage === null ||
+      ch.endPage >= ch.startPage,
+    {
+      message: '结束页码（endPage）不能小于起始页码（startPage）',
+      path: ['endPage'],
+    },
+  );
+
+const bookTocMetaEntrySchema = z.object({
+  updatedAt: z.string().trim().min(1).max(60),
+  deleted: z.boolean().optional(),
 });
+
+const tombstoneRecordSchema = z
+  .record(z.string().trim().min(1).max(120), z.string().trim().min(1).max(60))
+  .refine((r) => Object.keys(r).length <= MAX_TOMBSTONE_ENTRIES, {
+    message: `删除标记数量不能超过 ${MAX_TOMBSTONE_ENTRIES} 条`,
+  });
 
 const microNoteSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -84,6 +111,9 @@ const codingCompanionSchema = z.object({
     .refine((r) => Object.keys(r).length <= MAX_MILESTONE_SOURCE_URLS, {
       message: `里程碑来源链接数量不能超过 ${MAX_MILESTONE_SOURCE_URLS} 条`,
     }),
+  updatedAt: z.string().trim().min(1).max(60).optional(),
+  deletedNoteIds: tombstoneRecordSchema.optional(),
+  deletedMilestoneUrls: tombstoneRecordSchema.optional(),
 });
 
 const patchSchema = z
@@ -94,11 +124,20 @@ const patchSchema = z
         message: `书籍目录地图数量不能超过 ${MAX_BOOK_TOC_ENTRIES} 本`,
       })
       .optional(),
+    book_toc_meta: z
+      .record(z.string().trim().min(1).max(120), bookTocMetaEntrySchema)
+      .refine((r) => Object.keys(r).length <= MAX_BOOK_TOC_META_ENTRIES, {
+        message: `书籍目录元数据数量不能超过 ${MAX_BOOK_TOC_META_ENTRIES} 条`,
+      })
+      .optional(),
     coding_companion: codingCompanionSchema.optional(),
   })
   .refine(
-    (data) => data.book_toc !== undefined || data.coding_companion !== undefined,
-    { message: '请至少提供 book_toc 或 coding_companion 之一' },
+    (data) =>
+      data.book_toc !== undefined ||
+      data.book_toc_meta !== undefined ||
+      data.coding_companion !== undefined,
+    { message: '请至少提供 book_toc、book_toc_meta 或 coding_companion 之一' },
   );
 
 function safeParseBookToc(raw?: string | null): Record<string, BookTocChapter[]> {
@@ -110,21 +149,61 @@ function safeParseBookToc(raw?: string | null): Record<string, BookTocChapter[]>
     let count = 0;
     for (const [bookKey, list] of Object.entries(parsed as Record<string, unknown>)) {
       if (count >= MAX_BOOK_TOC_ENTRIES) break;
-      const trimmedKey = bookKey.trim().slice(0, 120);
-      if (!isSafeRecordKey(trimmedKey) || !Array.isArray(list)) continue;
+      const normalizedKey = normalizeBookTocKey(bookKey);
+      if (!isSafeRecordKey(normalizedKey) || !Array.isArray(list)) continue;
       const validList = list
         .map((item) => chapterSchema.safeParse(item))
         .filter((r) => r.success)
         .map((r) => r.data);
       if (validList.length > 0) {
-        out[trimmedKey] = validList.slice(0, 200);
-        count += 1;
+        if (!(normalizedKey in out)) count += 1;
+        out[normalizedKey] = validList.slice(0, 200);
       }
     }
     return out;
   } catch {
     return {};
   }
+}
+
+function safeParseBookTocMeta(raw?: string | null): BookTocMetaMap {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: BookTocMetaMap = {};
+    let count = 0;
+    for (const [bookKey, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (count >= MAX_BOOK_TOC_META_ENTRIES) break;
+      const normalizedKey = normalizeBookTocKey(bookKey);
+      if (!isSafeRecordKey(normalizedKey)) continue;
+      const validated = bookTocMetaEntrySchema.safeParse(entry);
+      if (!validated.success) continue;
+      if (!Number.isFinite(Date.parse(validated.data.updatedAt))) continue;
+      if (!(normalizedKey in out)) count += 1;
+      out[normalizedKey] = validated.data;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function sanitizeTombstones(
+  raw?: Record<string, string>,
+): Record<string, string> | undefined {
+  if (!raw) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [id, ts] of Object.entries(raw)) {
+    if (count >= MAX_TOMBSTONE_ENTRIES) break;
+    const trimmedId = id.trim().slice(0, 120);
+    if (!isSafeRecordKey(trimmedId)) continue;
+    if (!Number.isFinite(Date.parse(ts))) continue;
+    out[trimmedId] = ts.trim().slice(0, 60);
+    count += 1;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
@@ -146,12 +225,23 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
         urlCount += 1;
       }
     }
+    const deletedNoteIds = sanitizeTombstones(parsed.data.deletedNoteIds);
+    const deletedMilestoneUrls = sanitizeTombstones(
+      parsed.data.deletedMilestoneUrls,
+    );
+    const updatedAt =
+      parsed.data.updatedAt && Number.isFinite(Date.parse(parsed.data.updatedAt))
+        ? parsed.data.updatedAt
+        : undefined;
     return {
       activeMode: parsed.data.activeMode,
       activeTopic: parsed.data.activeTopic,
       activeSourceUrl: sanitizeHttpUrl(parsed.data.activeSourceUrl),
       notes: parsed.data.notes.slice(-200),
       milestoneSourceUrls: cleanMilestoneUrls,
+      ...(updatedAt ? { updatedAt } : {}),
+      ...(deletedNoteIds ? { deletedNoteIds } : {}),
+      ...(deletedMilestoneUrls ? { deletedMilestoneUrls } : {}),
     };
   } catch {
     return { ...DEFAULT_CODING_COMPANION, notes: [], milestoneSourceUrls: {} };
@@ -170,6 +260,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json<LearningLoopPayload>({
       ok: true,
       book_toc: {},
+      book_toc_meta: {},
       coding_companion: {
         ...DEFAULT_CODING_COMPANION,
         notes: [],
@@ -184,7 +275,11 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase
       .from('app_settings')
       .select('key, value')
-      .in('key', [BOOK_TOC_SETTING_KEY, CODING_COMPANION_SETTING_KEY]);
+      .in('key', [
+        BOOK_TOC_SETTING_KEY,
+        BOOK_TOC_META_SETTING_KEY,
+        CODING_COMPANION_SETTING_KEY,
+      ]);
 
     if (error) {
       throw new Error(`读取 learning-loop 设置失败: ${error.message}`);
@@ -200,6 +295,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json<LearningLoopPayload>({
       ok: true,
       book_toc: safeParseBookToc(rowMap.get(BOOK_TOC_SETTING_KEY)),
+      book_toc_meta: safeParseBookTocMeta(rowMap.get(BOOK_TOC_META_SETTING_KEY)),
       coding_companion: safeParseCodingCompanion(
         rowMap.get(CODING_COMPANION_SETTING_KEY),
       ),
@@ -253,7 +349,11 @@ export async function PATCH(request: NextRequest) {
     const { data: existingRows } = await supabase
       .from('app_settings')
       .select('key, value')
-      .in('key', [BOOK_TOC_SETTING_KEY, CODING_COMPANION_SETTING_KEY]);
+      .in('key', [
+        BOOK_TOC_SETTING_KEY,
+        BOOK_TOC_META_SETTING_KEY,
+        CODING_COMPANION_SETTING_KEY,
+      ]);
 
     const rowMap = new Map<string, string>();
     for (const row of existingRows ?? []) {
@@ -264,6 +364,9 @@ export async function PATCH(request: NextRequest) {
 
     const upserts: Array<{ key: string; value: string }> = [];
     let nextBookToc = safeParseBookToc(rowMap.get(BOOK_TOC_SETTING_KEY));
+    let nextBookTocMeta = safeParseBookTocMeta(
+      rowMap.get(BOOK_TOC_META_SETTING_KEY),
+    );
     let nextCompanion = safeParseCodingCompanion(
       rowMap.get(CODING_COMPANION_SETTING_KEY),
     );
@@ -273,15 +376,36 @@ export async function PATCH(request: NextRequest) {
       let count = 0;
       for (const [bookKey, chapters] of Object.entries(parsed.data.book_toc)) {
         if (count >= MAX_BOOK_TOC_ENTRIES) break;
-        const trimmedKey = bookKey.trim().slice(0, 120);
-        if (!isSafeRecordKey(trimmedKey)) continue;
-        cleanMap[trimmedKey] = chapters.slice(0, 200);
-        count += 1;
+        const normalizedKey = normalizeBookTocKey(bookKey);
+        if (!isSafeRecordKey(normalizedKey)) continue;
+        if (!(normalizedKey in cleanMap)) count += 1;
+        cleanMap[normalizedKey] = chapters.slice(0, 200);
       }
       nextBookToc = cleanMap;
       upserts.push({
         key: BOOK_TOC_SETTING_KEY,
         value: JSON.stringify(nextBookToc),
+      });
+    }
+
+    if (parsed.data.book_toc_meta !== undefined) {
+      const cleanMeta: BookTocMetaMap = {};
+      let count = 0;
+      for (const [bookKey, entry] of Object.entries(parsed.data.book_toc_meta)) {
+        if (count >= MAX_BOOK_TOC_META_ENTRIES) break;
+        const normalizedKey = normalizeBookTocKey(bookKey);
+        if (!isSafeRecordKey(normalizedKey)) continue;
+        if (!Number.isFinite(Date.parse(entry.updatedAt))) continue;
+        if (!(normalizedKey in cleanMeta)) count += 1;
+        cleanMeta[normalizedKey] = {
+          updatedAt: entry.updatedAt.trim().slice(0, 60),
+          ...(entry.deleted === true ? { deleted: true } : {}),
+        };
+      }
+      nextBookTocMeta = cleanMeta;
+      upserts.push({
+        key: BOOK_TOC_META_SETTING_KEY,
+        value: JSON.stringify(nextBookTocMeta),
       });
     }
 
@@ -322,12 +446,24 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
+      const deletedNoteIds = sanitizeTombstones(incoming.deletedNoteIds);
+      const deletedMilestoneUrls = sanitizeTombstones(
+        incoming.deletedMilestoneUrls,
+      );
+      const updatedAt =
+        incoming.updatedAt && Number.isFinite(Date.parse(incoming.updatedAt))
+          ? incoming.updatedAt
+          : undefined;
+
       nextCompanion = {
         activeMode: incoming.activeMode,
         activeTopic: incoming.activeTopic,
         activeSourceUrl: safeActiveUrl,
         notes: incoming.notes.slice(-200),
         milestoneSourceUrls: cleanUrls,
+        ...(updatedAt ? { updatedAt } : {}),
+        ...(deletedNoteIds ? { deletedNoteIds } : {}),
+        ...(deletedMilestoneUrls ? { deletedMilestoneUrls } : {}),
       };
       upserts.push({
         key: CODING_COMPANION_SETTING_KEY,
@@ -347,6 +483,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json<LearningLoopPayload>({
       ok: true,
       book_toc: nextBookToc,
+      book_toc_meta: nextBookTocMeta,
       coding_companion: nextCompanion,
       configured: true,
     });

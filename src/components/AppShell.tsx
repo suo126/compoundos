@@ -61,7 +61,10 @@ import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
-import { useCodingCompanionStore } from '@/lib/v8-storage';
+import {
+  clearEnglishLabLocalAuth,
+  useCodingCompanionStore,
+} from '@/lib/v8-storage';
 import { AtomicHabitsCockpit } from './AtomicHabitsCockpit';
 import { initPushOnLoad } from '@/lib/push-client';
 import {
@@ -439,6 +442,7 @@ export function AppShell() {
 
   const handleUnauthorized = useCallback(() => {
     clearApiCache();
+    clearEnglishLabLocalAuth();
     setRequiresPin(true);
   }, []);
 
@@ -2263,7 +2267,10 @@ export function AppShell() {
               }
               onSettingsSaved={handleSettingsSaved}
               onUnauthorized={handleUnauthorized}
-              onLocked={() => setRequiresPin(true)}
+              onLocked={() => {
+                clearEnglishLabLocalAuth();
+                setRequiresPin(true);
+              }}
               onResetPomodoro={() => pomodoro.reset()}
               onNotify={pushToast}
             />

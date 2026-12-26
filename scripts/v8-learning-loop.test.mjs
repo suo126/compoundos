@@ -8,9 +8,16 @@ const {
   buildBookTocWarmupPrompt,
   buildChapterSocraticPrompt,
   matchChapterByProgress,
+  normalizeBookTocKey,
   parseBookTocInput,
   parseReadingProgressQuery,
 } = await import('../src/lib/book-toc.ts');
+
+const {
+  mergeBookTocState,
+  mergeCodingCompanionState,
+  requeueFailedLearningLoopPatch,
+} = await import('../src/lib/v8-sync.ts');
 
 const {
   buildCodingCompanionStartPrompt,
@@ -35,7 +42,12 @@ const {
   computeNeverMissTwiceStatus,
   computeWeeklyLogsCountFromHeatmap,
   formatNeverMissTwiceBanner,
+  resolvePendingDraftsTargetTab,
 } = await import('../src/lib/atomic-habits.ts');
+
+const { lookupExerciseSpec } = await import(
+  '../src/components/fitness/fitness-meta.ts'
+);
 
 const { computeWeeklyInsights } = await import('../src/lib/weekly-insights.ts');
 const { DEFAULT_ENGLISH_SITE_URL } = await import('../src/lib/supabase.ts');
@@ -637,4 +649,372 @@ test('Identity votes, Knowledge Loop capsule, and WeeklyInsights stay consistent
   assert.ok(rAfter.todayVotes > rBefore.todayVotes);
   assert.ok(rAfter.totalVotes > rBefore.totalVotes);
   assert.ok(rAfter.totalVotes >= rAfter.todayVotes);
+});
+
+// ============================================================================
+// 6. V8 Round 3 P1/P2 Regression Tests
+// ============================================================================
+
+test('computeNeverMissTwiceStatus handles date gaps, yesterday non-timed completions, real misses, and today active', () => {
+  const emptyPillars = {
+    english: { pillar: 'english', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    coding: { pillar: 'coding', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    reading: { pillar: 'reading', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    fitness: { pillar: 'fitness', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+  };
+
+  // Case A: Date gap (missing 2026-12-25; only 2026-12-23 and 2026-12-26 exist)
+  const gappedWeekly = [
+    { date: '2026-12-23', english: 0, coding: 0, reading: 0, thinking: 0, fitness: 0, total_minutes: 0 },
+    { date: '2026-12-26', english: 0, coding: 0, reading: 0, thinking: 0, fitness: 0, total_minutes: 0 },
+  ];
+  const gappedRes = computeNeverMissTwiceStatus(gappedWeekly, '2026-12-26', emptyPillars);
+  assert.ok(
+    gappedRes.every((item) => item.state === 'steady'),
+    'Date gap must not falsely grab an older row and flag at_risk',
+  );
+
+  // Case B: Yesterday had 0 focus minutes, but non-timed completions (fitness sets, vocab log, completed pillar, thinking log)
+  const nonTimedWeekly = [
+    {
+      date: '2026-12-25',
+      english: 0,
+      coding: 0,
+      reading: 0,
+      thinking: 0,
+      fitness: 0,
+      total_minutes: 0,
+      logs_by_pillar: { english: 1, coding: 0, reading: 0, thinking: 1, fitness: 0 },
+      completed_pillars: ['coding'],
+      fitness_sets: 6,
+    },
+    { date: '2026-12-26', english: 0, coding: 0, reading: 0, thinking: 0, fitness: 0, total_minutes: 0 },
+  ];
+  const nonTimedRes = computeNeverMissTwiceStatus(nonTimedWeekly, '2026-12-26', emptyPillars);
+  assert.ok(
+    nonTimedRes.every((item) => item.state === 'steady'),
+    'Yesterday non-timed completions (fitness sets, vocab review, completed, thinking loot) must not be flagged at_risk',
+  );
+
+  // Case C: Yesterday truly missed vs today already active
+  const missedWeekly = [
+    {
+      date: '2026-12-25',
+      english: 0,
+      coding: 0,
+      reading: 30,
+      thinking: 0,
+      fitness: 0,
+      total_minutes: 30,
+      logs_by_pillar: { english: 0, coding: 0, reading: 1, thinking: 0, fitness: 0 },
+      completed_pillars: [],
+    },
+    { date: '2026-12-26', english: 0, coding: 15, reading: 10, thinking: 0, fitness: 0, total_minutes: 25 },
+  ];
+  const mixedTodayPillars = {
+    english: { pillar: 'english', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 0 },
+    coding: { pillar: 'coding', focused_minutes: 15, target_minutes: 60, completion_percent: 25, completed: false, logs_count: 0 },
+    reading: { pillar: 'reading', focused_minutes: 10, target_minutes: 60, completion_percent: 17, completed: false, logs_count: 0 },
+    fitness: { pillar: 'fitness', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, logs_count: 2 },
+  };
+  const mixedRes = Object.fromEntries(
+    computeNeverMissTwiceStatus(missedWeekly, '2026-12-26', mixedTodayPillars).map((r) => [r.pillar, r]),
+  );
+  assert.equal(mixedRes.english.state, 'at_risk');
+  assert.equal(mixedRes.coding.state, 'saved');
+  assert.equal(mixedRes.reading.state, 'active');
+  assert.equal(mixedRes.fitness.state, 'saved');
+
+  // Pending drafts capsule smart target routing
+  assert.equal(resolvePendingDraftsTargetTab(0, 3), 'coding');
+  assert.equal(resolvePendingDraftsTargetTab(2, 3), 'reading');
+  assert.equal(resolvePendingDraftsTargetTab(2, 0), 'reading');
+  assert.equal(resolvePendingDraftsTargetTab(0, 0), 'reading');
+});
+
+test('parseLabVocabJsonOrMarkdown handles 4-col tables with missing/- phonetics, header order, and 3-col tables', () => {
+  const fourColMissingPhonetic = parseLabVocabJsonOrMarkdown([
+    '| word | phonetic | meaning | example |',
+    '| --- | --- | --- | --- |',
+    '| resilient | - | 有韧性的 | Systems must stay resilient under load. |',
+    '| pragmatic |  | 务实的 | Take a pragmatic approach to migration. |',
+    '| ubiquitous | /juːˈbɪk.wɪ.təs/ | 无处不在的 | Smartphones are ubiquitous today. |',
+  ].join('\n'));
+
+  assert.ok(fourColMissingPhonetic);
+  assert.equal(fourColMissingPhonetic.length, 3);
+  assert.deepEqual(fourColMissingPhonetic[0], {
+    word: 'resilient',
+    phonetic: null,
+    meaning: '有韧性的',
+    example: 'Systems must stay resilient under load.',
+  });
+  assert.deepEqual(fourColMissingPhonetic[1], {
+    word: 'pragmatic',
+    phonetic: null,
+    meaning: '务实的',
+    example: 'Take a pragmatic approach to migration.',
+  });
+  assert.deepEqual(fourColMissingPhonetic[2], {
+    word: 'ubiquitous',
+    phonetic: '/juːˈbɪk.wɪ.təs/',
+    meaning: '无处不在的',
+    example: 'Smartphones are ubiquitous today.',
+  });
+
+  // Chinese header + swapped column order
+  const cnHeaderTable = parseLabVocabJsonOrMarkdown([
+    '| 单词 | 释义 | 音标 | 例句 |',
+    '| --- | --- | --- | --- |',
+    '| **idempotent** | 幂等的 | 无 | Retrying an idempotent request is safe. |',
+  ].join('\n'));
+  assert.ok(cnHeaderTable);
+  assert.deepEqual(cnHeaderTable[0], {
+    word: 'idempotent',
+    phonetic: null,
+    meaning: '幂等的',
+    example: 'Retrying an idempotent request is safe.',
+  });
+
+  // Headerless 4-column table with missing phonetic placeholder
+  const headerless4Col = parseLabVocabJsonOrMarkdown([
+    '| latency | - | 延迟 | Keep p99 latency under 100ms. |',
+    '| throughput | /ˈθruː.pʊt/ | 吞吐量 | Batching doubles throughput. |',
+  ].join('\n'));
+  assert.ok(headerless4Col);
+  assert.equal(headerless4Col.length, 2);
+  assert.equal(headerless4Col[0].phonetic, null);
+  assert.equal(headerless4Col[0].meaning, '延迟');
+  assert.equal(headerless4Col[0].example, 'Keep p99 latency under 100ms.');
+
+  // 3-column tables (with meaning+example and with phonetic+meaning)
+  const threeColNoPhonetic = parseLabVocabJsonOrMarkdown([
+    '| word | meaning | example |',
+    '| --- | --- | --- |',
+    '| leverage | 杠杆撬动 | Leverage compound habits daily. |',
+  ].join('\n'));
+  assert.ok(threeColNoPhonetic);
+  assert.deepEqual(threeColNoPhonetic[0], {
+    word: 'leverage',
+    phonetic: null,
+    meaning: '杠杆撬动',
+    example: 'Leverage compound habits daily.',
+  });
+
+  const threeColWithPhonetic = parseLabVocabJsonOrMarkdown([
+    '| word | phonetic | meaning |',
+    '| --- | --- | --- |',
+    '| resilience | /rɪˈzɪl.jəns/ | 韧性 |',
+  ].join('\n'));
+  assert.ok(threeColWithPhonetic);
+  assert.deepEqual(threeColWithPhonetic[0], {
+    word: 'resilience',
+    phonetic: '/rɪˈzɪl.jəns/',
+    meaning: '韧性',
+    example: null,
+  });
+});
+
+test('book-toc parses "第 2 章 第 45 页", normalizes keys, and ignores bare trailing years (1800..2100)', () => {
+  assert.equal(normalizeBookTocKey('  《Atomic   Habits》 '), 'atomic habits');
+  assert.equal(normalizeBookTocKey('《影响力》'), '影响力');
+
+  const qWithChapterAndCnPage = parseReadingProgressQuery('第 2 章 第 45 页');
+  assert.equal(qWithChapterAndCnPage.chapterNumber, 2);
+  assert.equal(qWithChapterAndCnPage.startPage, 45);
+  assert.equal(qWithChapterAndCnPage.endPage, 45);
+
+  const qWithChapterAndPPage = parseReadingProgressQuery('Chapter 3 p.88');
+  assert.equal(qWithChapterAndPPage.chapterNumber, 3);
+  assert.equal(qWithChapterAndPPage.startPage, 88);
+  assert.equal(qWithChapterAndPPage.endPage, 88);
+
+  const qChapterOnly = parseReadingProgressQuery('第 2 章');
+  assert.equal(qChapterOnly.chapterNumber, 2);
+  assert.equal(qChapterOnly.startPage, null);
+  assert.equal(qChapterOnly.endPage, null);
+
+  const historyToc = parseBookTocInput([
+    '第 1 章 黄金时代 1945-1973 | 宏观经济',
+    '第 2 章 金融危机 2008 | 杠杆',
+    '第 3 章 现代附录 p.1850-1920 | 索引',
+    '第 4 章 复利起点 第 45 页 | 复利',
+  ].join('\n'));
+  assert.equal(historyToc.length, 4);
+  assert.equal(historyToc[0].startPage, null);
+  assert.equal(historyToc[0].endPage, null);
+  assert.equal(historyToc[0].title, '黄金时代 1945-1973');
+
+  assert.equal(historyToc[1].startPage, null);
+  assert.equal(historyToc[1].title, '金融危机 2008');
+
+  assert.equal(historyToc[2].startPage, 1850);
+  assert.equal(historyToc[2].endPage, 1920);
+  assert.equal(historyToc[2].title, '现代附录');
+
+  assert.equal(historyToc[3].startPage, 45);
+  assert.equal(historyToc[3].title, '复利起点');
+});
+
+test('computeProgressiveOverloadTarget differentiates pump vs heavy/hypertrophy increments', () => {
+  const history = {
+    exercise_name: '器械夹胸',
+    normalized_key: '器械夹胸',
+    last: {
+      log_id: 'p1',
+      log_date: '2026-12-25',
+      weight_kg: 35,
+      reps: 15,
+      sets: 3,
+      estimated_1rm: 52.5,
+      created_at: '2026-12-25T10:00:00Z',
+    },
+    previous_session: null,
+    best_pr: {
+      log_id: 'p1',
+      log_date: '2026-12-25',
+      weight_kg: 35,
+      reps: 15,
+      sets: 3,
+      estimated_1rm: 52.5,
+      created_at: '2026-12-25T10:00:00Z',
+    },
+    max_weight: {
+      log_id: 'p1',
+      log_date: '2026-12-25',
+      weight_kg: 35,
+      reps: 15,
+      sets: 3,
+      estimated_1rm: 52.5,
+      created_at: '2026-12-25T10:00:00Z',
+    },
+    total_entries: 1,
+  };
+
+  const pumpSpec = lookupExerciseSpec('器械夹胸');
+  assert.equal(pumpSpec?.repStyle, 'pump');
+  const pumpTarget = computeProgressiveOverloadTarget(history, pumpSpec);
+  assert.ok(pumpTarget);
+  assert.equal(pumpTarget.weightStepKg, 1.25);
+  assert.equal(pumpTarget.repStep, 2);
+  assert.equal(pumpTarget.targetWeightKg, 36.25);
+  assert.equal(pumpTarget.targetReps, 17);
+
+  const heavySpec = lookupExerciseSpec('平板卧推');
+  assert.equal(heavySpec?.repStyle, 'heavy');
+  const heavyTarget = computeProgressiveOverloadTarget(history, heavySpec);
+  assert.ok(heavyTarget);
+  assert.equal(heavyTarget.weightStepKg, 2.5);
+  assert.equal(heavyTarget.repStep, 1);
+  assert.equal(heavyTarget.targetWeightKg, 37.5);
+  assert.equal(heavyTarget.targetReps, 16);
+});
+
+test('v8-sync timestamp + tombstone reconciliation prevents micro-note resurrection, book_toc overwrite, and patch loss', () => {
+  const noteA = {
+    id: 'note-a',
+    tag: 'error',
+    content: 'stale deleted note',
+    topic: 'Next.js',
+    mode: 'debug',
+    createdAt: '2026-12-26T09:00:00.000Z',
+  };
+  const noteB = {
+    id: 'note-b',
+    tag: 'insight',
+    content: 'local surviving note',
+    topic: 'Next.js',
+    mode: 'debug',
+    createdAt: '2026-12-26T09:10:00.000Z',
+  };
+  const noteC = {
+    id: 'note-c',
+    tag: 'api',
+    content: 'remote new note',
+    topic: 'Next.js',
+    mode: 'debug',
+    createdAt: '2026-12-26T09:12:00.000Z',
+  };
+
+  // 1) Deleted local micro-note must NOT be resurrected by remote hydration (even legacy remote without updatedAt)
+  const mergedComp = mergeCodingCompanionState(
+    {
+      activeMode: 'debug',
+      activeTopic: 'Updated Local Topic',
+      activeSourceUrl: '',
+      notes: [noteB],
+      milestoneSourceUrls: {},
+      updatedAt: '2026-12-26T10:00:00.000Z',
+      deletedNoteIds: { 'note-a': '2026-12-26T09:30:00.000Z' },
+      deletedMilestoneUrls: { 'ms-1': '2026-12-26T09:40:00.000Z' },
+    },
+    {
+      activeMode: 'project',
+      activeTopic: 'Old Remote Topic',
+      activeSourceUrl: 'https://example.com/old',
+      notes: [noteA, noteC],
+      milestoneSourceUrls: { 'ms-1': 'https://example.com/deleted', 'ms-2': 'https://example.com/keep' },
+    },
+  );
+  assert.deepEqual(
+    mergedComp.state.notes.map((n) => n.id),
+    ['note-b', 'note-c'],
+  );
+  assert.equal(mergedComp.state.activeTopic, 'Updated Local Topic');
+  assert.equal(mergedComp.state.milestoneSourceUrls['ms-1'], undefined);
+  assert.equal(mergedComp.state.milestoneSourceUrls['ms-2'], 'https://example.com/keep');
+  assert.equal(mergedComp.changedFromRemote, true);
+
+  // 2) Book TOC merge: newer local chapters win, local deleted book stays deleted, legacy remote without meta adopted when local is empty
+  const chOld = [{ chapter: '第 1 章', startPage: 1, endPage: 20, title: '旧版', keywords: [] }];
+  const chNew = [{ chapter: '第 1 章', startPage: 1, endPage: 25, title: '本地新版', keywords: ['新'] }];
+  const chRemote = [{ chapter: '第 1 章', startPage: 1, endPage: 30, title: '远端目录', keywords: [] }];
+
+  const mergedToc = mergeBookTocState(
+    {
+      toc: { '《原子习惯》': chNew },
+      meta: {
+        '《原子习惯》': { updatedAt: '2026-12-26T12:00:00.000Z' },
+        '已删书籍': { updatedAt: '2026-12-26T12:05:00.000Z', deleted: true },
+      },
+    },
+    {
+      toc: {
+        '原子习惯': chOld,
+        '已删书籍': chOld,
+        '远端新书': chRemote,
+      },
+      meta: {
+        '原子习惯': { updatedAt: '2026-12-26T11:00:00.000Z' },
+      },
+    },
+  );
+  assert.equal(mergedToc.toc['原子习惯']?.[0]?.title, '本地新版');
+  assert.equal(mergedToc.toc['已删书籍'], undefined);
+  assert.equal(mergedToc.meta['已删书籍']?.deleted, true);
+  assert.equal(mergedToc.toc['远端新书']?.[0]?.title, '远端目录');
+  assert.equal(mergedToc.changedFromRemote, true);
+
+  // 3) Legacy compatibility: neither side has updatedAt -> local chapters preserved, not blindly overwritten by remote
+  const legacyToc = mergeBookTocState(
+    { toc: { '影响力': chNew } },
+    { toc: { '影响力': chOld, '另一本书': chRemote } },
+  );
+  assert.equal(legacyToc.toc['影响力']?.[0]?.title, '本地新版');
+  assert.equal(legacyToc.toc['另一本书']?.[0]?.title, '远端目录');
+
+  // 4) Failed PATCH requeue preserves unsynced fields while keeping newer in-flight edits
+  const requeued = requeueFailedLearningLoopPatch(
+    {
+      book_toc: { '原子习惯': chOld },
+      book_toc_meta: { '原子习惯': { updatedAt: '2026-12-26T11:00:00.000Z' } },
+      coding_companion: mergedComp.state,
+    },
+    {
+      book_toc: { '原子习惯': chNew },
+      book_toc_meta: { '原子习惯': { updatedAt: '2026-12-26T12:00:00.000Z' } },
+    },
+  );
+  assert.equal(requeued.book_toc?.['原子习惯']?.[0]?.title, '本地新版');
+  assert.equal(requeued.coding_companion?.activeTopic, 'Updated Local Topic');
 });

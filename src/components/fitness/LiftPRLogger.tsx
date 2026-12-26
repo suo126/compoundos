@@ -348,7 +348,9 @@ export function LiftPRLogger({
   async function handleQuickRepeatLastSet() {
     if (!latestRepeatCandidate || repeatingLastSet || submitting) return;
     setFormError(null);
-    primeAudioContext();
+    if (autoRestAfterLog) {
+      primeAudioContext();
+    }
     setRepeatingLastSet(true);
     try {
       const res = await fetch('/api/fitness/log', {
@@ -378,13 +380,10 @@ export function LiftPRLogger({
       }
 
       onToast(
-        `+1 组完成：${data.log.exercise_name} ${formatLiftDisplay(data.log.weight_kg, data.log.reps)} · 已自动开组休`,
+        `+1 组完成：${data.log.exercise_name} ${formatLiftDisplay(data.log.weight_kg, data.log.reps)}${autoRestAfterLog ? ' · 已自动开组休' : ''}`,
         data.xp_earned,
       );
       await onLogSubmitted(data);
-      if (!autoRestAfterLog) {
-        onStartRestTimer?.();
-      }
     } catch {
       setFormError('网络异常，快速记组未完成，请重试');
     } finally {
@@ -888,7 +887,7 @@ export function LiftPRLogger({
                         }}
                         className="min-h-[40px] rounded-lg border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#8df5d8] transition hover:bg-[#2dd4a8]/25 sm:min-h-[28px]"
                       >
-                        目标 +1 次 ({formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)})
+                        目标 +{overloadTarget.repStep} 次 ({formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)})
                       </button>
                     </div>
                   </div>
@@ -1025,7 +1024,7 @@ export function LiftPRLogger({
                   id="fitness-weight-kg"
                   type="number"
                   inputMode="decimal"
-                  step="0.5"
+                  step="0.25"
                   min={0}
                   max={1000}
                   value={weightInput}
@@ -1167,7 +1166,7 @@ export function LiftPRLogger({
                 </span>
               </span>
               <span className="shrink-0 whitespace-nowrap rounded-md bg-black/15 px-2 py-0.5 font-mono text-[10.5px] font-bold">
-                自动开组休
+                {autoRestAfterLog ? '自动开组休' : '+1 组'}
               </span>
             </button>
           )}

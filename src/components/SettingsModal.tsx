@@ -56,6 +56,7 @@ import {
 } from '@/types/compound';
 import { AI_PROVIDER_META } from '@/lib/ai-launch';
 import { resolveEnglishLabUrl } from '@/lib/english-lab';
+import { clearEnglishLabLocalAuth } from '@/lib/v8-storage';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -1044,6 +1045,7 @@ export function SettingsModal({
     setLockingSession(true);
     try {
       await fetch('/api/auth', { method: 'DELETE' });
+      clearEnglishLabLocalAuth();
       onClose();
       onLocked?.();
       onNotify({ message: '工作台已安全锁定', tone: 'info' });

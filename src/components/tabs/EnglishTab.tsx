@@ -47,7 +47,10 @@ import {
   buildSentenceMiningWarmupPrompt,
   resolveEnglishLabUrl,
 } from '@/lib/english-lab';
-import { useEnglishLabLocalAuth } from '@/lib/v8-storage';
+import {
+  clearEnglishLabLocalAuth,
+  useEnglishLabLocalAuth,
+} from '@/lib/v8-storage';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
 import {
@@ -1369,7 +1372,7 @@ export const EnglishTab = memo(function EnglishTab({
             </p>
 
             {showLabAuthInput && (
-              <div className="tactile-well space-y-1.5 rounded-xl p-2.5">
+              <div className="tactile-well space-y-2 rounded-xl p-2.5">
                 <div className="flex items-center gap-1.5">
                   <input
                     type={revealLabAuth ? 'text' : 'password'}
@@ -1385,12 +1388,12 @@ export const EnglishTab = memo(function EnglishTab({
                     type="button"
                     onClick={() => setRevealLabAuth((v) => !v)}
                     aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
-                    className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
+                    className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
                   >
                     {revealLabAuth ? (
-                      <EyeOff className="h-3.5 w-3.5" />
+                      <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
                     ) : (
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye aria-hidden="true" className="h-3.5 w-3.5" />
                     )}
                   </button>
                   {labLocalAuthCode && (
@@ -1402,22 +1405,40 @@ export const EnglishTab = memo(function EnglishTab({
                           setCopiedLabAuth(true);
                           window.setTimeout(() => setCopiedLabAuth(false), 1800);
                           onToast('已复制本地认证码');
+                        } else {
+                          onToast('复制失败，请手动复制');
                         }
                       }}
-                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
+                      className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
                     >
                       {copiedLabAuth ? (
-                        <Check className="h-3 w-3 text-[#3de0b6]" />
+                        <Check aria-hidden="true" className="h-3 w-3 text-[#3de0b6]" />
                       ) : (
-                        <Copy className="h-3 w-3" />
+                        <Copy aria-hidden="true" className="h-3 w-3" />
                       )}
                       <span>{copiedLabAuth ? '已复制' : '复制'}</span>
                     </button>
                   )}
                 </div>
-                <p className="text-[10.5px] text-[#98a2be]">
-                  安全承诺：认证码仅存于当前浏览器 localStorage，绝不上传服务端、绝不写入代码库。
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10.5px] leading-snug text-[#98a2be]">
+                    安全承诺：认证码仅存于当前标签页会话（sessionStorage），PIN 锁定或关闭标签页自动清除，绝不上传服务端。
+                  </p>
+                  {labLocalAuthCode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearEnglishLabLocalAuth();
+                        setRevealLabAuth(false);
+                        onToast('已清除本机实验区认证码');
+                      }}
+                      className="btn-tertiary inline-flex min-h-[36px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px]"
+                    >
+                      <Trash2 aria-hidden="true" className="h-3 w-3" />
+                      <span>清除本机认证码</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1428,18 +1449,18 @@ export const EnglishTab = memo(function EnglishTab({
                 href={englishLabUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-sky inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
+                className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
               >
                 <span>进入实验精学区</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
               </a>
             ) : (
               <button
                 type="button"
                 onClick={() => onOpenSettings?.('focus', true)}
-                className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
+                className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
               >
-                <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />
+                <Settings2 aria-hidden="true" className="h-3.5 w-3.5 text-[#ffb627]" />
                 <span>配置实验区网址</span>
               </button>
             )}
@@ -1447,11 +1468,26 @@ export const EnglishTab = memo(function EnglishTab({
             <button
               type="button"
               onClick={() => openImportModal('cet4')}
-              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
+              className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
             >
-              <Upload className="h-3.5 w-3.5 text-[#2dd4a8]" />
+              <Upload aria-hidden="true" className="h-3.5 w-3.5 text-[#2dd4a8]" />
               <span>导入实验区 JSON / MD 词卡</span>
             </button>
+
+            {labLocalAuthCode && !showLabAuthInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearEnglishLabLocalAuth();
+                  setRevealLabAuth(false);
+                  onToast('已清除本机实验区认证码');
+                }}
+                className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[36px]"
+              >
+                <Trash2 aria-hidden="true" className="h-3 w-3" />
+                <span>清除本机认证码</span>
+              </button>
+            )}
           </div>
         </section>
 

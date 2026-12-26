@@ -6,6 +6,7 @@ import type {
   ReadingInboxItem,
   ReadingInboxSourceType,
 } from '@/types/compound';
+import { normalizeBookTocKey } from '@/lib/book-toc';
 
 // ============================================================================
 // Reading & Thinking V2.0 Shared Domain Types (Within Allowed Boundary)
@@ -382,11 +383,7 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
 const LOCAL_BOOK_CHAPTERS_KEY = 'compoundos_book_chapters_v1';
 
 export function normalizeBookKey(title: string): string {
-  return title
-    .replace(/[《》]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
+  return normalizeBookTocKey(title);
 }
 
 /**

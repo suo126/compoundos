@@ -2,14 +2,16 @@
 
 import { useState } from 'react';
 import {
+  AlertCircle,
   Check,
   ChevronDown,
   ClipboardPaste,
   Copy,
   ExternalLink,
+  X,
 } from 'lucide-react';
 import type { AiProviderId, Pillar } from '@/types/compound';
-import { resolveOrderedAiProviders } from '@/lib/ai-launch';
+import { resolveOrderedAiProviders, type AiProviderMeta } from '@/lib/ai-launch';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { copyTextToClipboard } from '@/components/ui-meta';
 
@@ -30,11 +32,17 @@ interface AiLaunchBarProps {
   checkoutLabel?: string;
 }
 
+interface LaunchFallbackNotice {
+  provider: AiProviderMeta;
+  reason: 'popup_blocked' | 'copy_failed';
+}
+
 /**
  * CompoundOS V8 — 可复用多 AI 一键直达器
  *
- * Safari / iOS 弹窗防拦截铁律：
- * 必须在点击事件同步栈内先执行 `window.open(...)`，再异步写入剪贴板。
+ * 剪贴板焦点铁律：
+ * 必须先在当前聚焦态完成提示词复制，再打开目标 AI 标签页；
+ * 若浏览器拦截新标签或复制失败，立刻展示直达 <a> 兜底按钮与明确提示。
  */
 export function AiLaunchBar({
   prompt,
@@ -52,32 +60,40 @@ export function AiLaunchBar({
   const [lastLaunched, setLastLaunched] = useState<AiProviderId | null>(null);
   const [copiedOnly, setCopiedOnly] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(defaultPreviewOpen);
+  const [fallbackNotice, setFallbackNotice] =
+    useState<LaunchFallbackNotice | null>(null);
 
   const hasPrompt = prompt.trim().length > 0;
 
-  async function handleLaunchProvider(provider: (typeof providers)[number]) {
+  async function handleLaunchProvider(provider: AiProviderMeta) {
     if (!hasPrompt) return;
-    // Open synchronously inside the click gesture so Safari/iOS won't block the popup
-    const opened = window.open(provider.url, '_blank', 'noopener,noreferrer');
+    setFallbackNotice(null);
+
+    // 1) Copy FIRST while current document still has focus so navigator.clipboard.writeText succeeds
     const copied = await copyTextToClipboard(prompt);
+    if (!copied) {
+      setPreviewOpen(true);
+      setFallbackNotice({ provider, reason: 'copy_failed' });
+      onToast?.(`复制失败，请手动复制后再打开 ${provider.name}`);
+      return;
+    }
+
+    // 2) Open target AI tab after clipboard write resolves
+    const opened = window.open(provider.url, '_blank', 'noopener,noreferrer');
     setLastLaunched(provider.id);
     window.setTimeout(() => {
       setLastLaunched((cur) => (cur === provider.id ? null : cur));
     }, 2800);
 
     if (!opened) {
+      setFallbackNotice({ provider, reason: 'popup_blocked' });
       onToast?.(
-        copied
-          ? `提示词已复制（浏览器拦截了新标签页，请手动打开 ${provider.name} 粘贴）`
-          : `弹窗被拦截，请展开「${label}」手动复制`,
+        `提示词已复制（浏览器拦截了新标签页，请点下方直达链接打开 ${provider.name}）`,
       );
       return;
     }
-    onToast?.(
-      copied
-        ? `已复制提示词并打开 ${provider.name}，直接粘贴开始对话`
-        : `已打开 ${provider.name}，请展开提示词手动复制`,
-    );
+
+    onToast?.(`已复制提示词并打开 ${provider.name}，直接粘贴开始对话`);
   }
 
   async function handleCopyOnly() {
@@ -85,10 +101,12 @@ export function AiLaunchBar({
     const ok = await copyTextToClipboard(prompt);
     if (ok) {
       setCopiedOnly(true);
+      setFallbackNotice(null);
       window.setTimeout(() => setCopiedOnly(false), 2000);
       onToast?.(`已复制「${label}」`);
     } else {
-      onToast?.('复制失败，请检查剪贴板权限');
+      setPreviewOpen(true);
+      onToast?.('复制失败，请手动复制');
     }
   }
 
@@ -109,14 +127,17 @@ export function AiLaunchBar({
               disabled={!hasPrompt}
               onClick={() => void handleLaunchProvider(provider)}
               title={`复制提示词并打开 ${provider.name}`}
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px] ${
+              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px] ${
                 isJustLaunched
                   ? 'border-[#2dd4a8]/60 bg-[#2dd4a8]/18 text-[#8df5d8]'
                   : provider.buttonClass
               }`}
             >
               {isJustLaunched ? (
-                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.6]" />
+                <Check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 stroke-[2.6]"
+                />
               ) : (
                 <span
                   aria-hidden="true"
@@ -126,7 +147,10 @@ export function AiLaunchBar({
               <span>
                 {isJustLaunched ? `已开 ${provider.shortName}` : provider.shortName}
               </span>
-              <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
+              <ExternalLink
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 opacity-75"
+              />
             </button>
           );
         })}
@@ -135,12 +159,12 @@ export function AiLaunchBar({
           type="button"
           disabled={!hasPrompt}
           onClick={() => void handleCopyOnly()}
-          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 sm:min-h-[36px]"
+          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 sm:min-h-[36px]"
         >
           {copiedOnly ? (
-            <Check className="h-3.5 w-3.5 text-[#3de0b6]" />
+            <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#3de0b6]" />
           ) : (
-            <Copy className="h-3.5 w-3.5 text-[#c4cbe0]" />
+            <Copy aria-hidden="true" className="h-3.5 w-3.5 text-[#c4cbe0]" />
           )}
           <span>{copiedOnly ? '已复制' : '仅复制'}</span>
         </button>
@@ -149,13 +173,55 @@ export function AiLaunchBar({
           <button
             type="button"
             onClick={() => onOpenCheckout(pillar, undefined, 'gemini_json')}
-            className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[36px]"
+            className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[36px]"
           >
-            <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
+            <ClipboardPaste aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span>{checkoutLabel}</span>
           </button>
         )}
       </div>
+
+      {/* Fallback Direct Link Banner (Popup Blocked or Copy Failed) */}
+      {fallbackNotice && (
+        <div
+          role={fallbackNotice.reason === 'copy_failed' ? 'alert' : 'status'}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+            fallbackNotice.reason === 'copy_failed'
+              ? 'border-[#ff5c5c]/40 bg-[#ff5c5c]/12 text-[#ffb3b3]'
+              : 'border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffe09e]'
+          }`}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span className="leading-snug">
+              {fallbackNotice.reason === 'copy_failed'
+                ? `复制失败，请从下方「${label}」手动复制后直达 ${fallbackNotice.provider.name}`
+                : `提示词已复制，新标签被浏览器拦截，请点右侧直达 ${fallbackNotice.provider.name}`}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <a
+              href={fallbackNotice.provider.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setFallbackNotice(null)}
+              className="btn-secondary inline-flex min-h-[38px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] font-bold text-[#f7f8fc] sm:min-h-[30px]"
+            >
+              <span>直达 {fallbackNotice.provider.name}</span>
+              <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" />
+            </a>
+            <button
+              type="button"
+              onClick={() => setFallbackNotice(null)}
+              aria-label="关闭提示"
+              className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-current opacity-75 hover:bg-white/[0.08] hover:opacity-100 sm:min-h-[30px] sm:min-w-[30px]"
+            >
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Collapsible Prompt Preview */}
       {hasPrompt && (
@@ -164,10 +230,11 @@ export function AiLaunchBar({
             type="button"
             aria-expanded={previewOpen}
             onClick={() => setPreviewOpen((v) => !v)}
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11.5px] font-semibold text-[#98a2be] transition hover:bg-white/[0.04] hover:text-[#f7f8fc]"
+            className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg px-2 text-[11.5px] font-semibold text-[#98a2be] transition hover:bg-white/[0.04] hover:text-[#f7f8fc]"
           >
             <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
             <ChevronDown
+              aria-hidden="true"
               className={`h-3.5 w-3.5 transition-transform ${
                 previewOpen ? 'rotate-180' : ''
               }`}

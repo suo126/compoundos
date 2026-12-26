@@ -70,6 +70,67 @@ function asCleanStr(val: unknown, maxLen: number): string | null {
   return cleaned || null;
 }
 
+const EMPTY_CELL_PLACEHOLDERS = new Set([
+  '-',
+  '--',
+  '—',
+  '–',
+  'n/a',
+  'na',
+  'none',
+  'null',
+  '无',
+  '暂无',
+]);
+
+function asTableCellStr(val: unknown, maxLen: number): string | null {
+  const cleaned = asCleanStr(val, maxLen);
+  if (!cleaned) return null;
+  if (EMPTY_CELL_PLACEHOLDERS.has(cleaned.toLowerCase())) return null;
+  return cleaned;
+}
+
+interface MarkdownTableColumnMap {
+  word: number;
+  phonetic: number;
+  meaning: number;
+  example: number;
+}
+
+function detectMarkdownTableColumns(cells: string[]): MarkdownTableColumnMap | null {
+  const norm = cells.map((c) =>
+    c
+      .replace(/^\*\*|\*\*$/g, '')
+      .trim()
+      .toLowerCase(),
+  );
+  const wordIdx = norm.findIndex((c) =>
+    /^(word|term|expression|vocab|vocabulary|phrase|单词|词汇|词条|表达)$/.test(c),
+  );
+  const phoneticIdx = norm.findIndex((c) =>
+    /^(phonetic|ipa|pronunciation|音标|发音)$/.test(c),
+  );
+  const meaningIdx = norm.findIndex((c) =>
+    /^(meaning|definition|translation|zh|gloss|释义|中文|含义|意思|解释)$/.test(c),
+  );
+  const exampleIdx = norm.findIndex((c) =>
+    /^(example|sentence|context|example_sentence|例句|原句|语境|造句)$/.test(c),
+  );
+
+  const matchedCount = [wordIdx, phoneticIdx, meaningIdx, exampleIdx].filter(
+    (idx) => idx !== -1,
+  ).length;
+  if (wordIdx !== -1 || matchedCount >= 2) {
+    return {
+      word: wordIdx !== -1 ? wordIdx : 0,
+      phonetic: phoneticIdx,
+      meaning: meaningIdx,
+      example: exampleIdx,
+    };
+  }
+  return null;
+}
+
 function stripFence(raw: string): string {
   const fenced = raw.match(/```(?:json|markdown|md)?\s*([\s\S]*?)```/i);
   return (fenced?.[1] ?? raw).trim();
@@ -146,7 +207,7 @@ export function parseLabVocabJsonOrMarkdown(
     }
   }
 
-  // 2) Markdown table: | word | phonetic | meaning | example |
+  // 2) Markdown table: | word | phonetic | meaning | example | (or 3-col | word | meaning | example |)
   const lines = stripped
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -155,6 +216,7 @@ export function parseLabVocabJsonOrMarkdown(
   if (tableLines.length >= 2) {
     const out: LabParsedVocabItem[] = [];
     const seen = new Set<string>();
+    let colMap: MarkdownTableColumnMap | null = null;
 
     for (const row of tableLines) {
       if (/^\|[\s:|-]+\|$/.test(row)) continue;
@@ -162,40 +224,68 @@ export function parseLabVocabJsonOrMarkdown(
         .slice(1, -1)
         .split('|')
         .map((c) => c.trim());
-      const first = (cells[0] ?? '').replace(/^\*\*|\*\*$/g, '').trim();
-      if (!first) continue;
-      const lowerFirst = first.toLowerCase();
+
+      if (!colMap && out.length === 0) {
+        const detected = detectMarkdownTableColumns(cells);
+        if (detected) {
+          colMap = detected;
+          continue;
+        }
+      }
+
+      const wordRaw = (cells[colMap?.word ?? 0] ?? '')
+        .replace(/^\*\*|\*\*$/g, '')
+        .trim();
+      if (!wordRaw) continue;
+      const lowerWord = wordRaw.toLowerCase();
       if (
-        lowerFirst === 'word' ||
-        lowerFirst === 'term' ||
-        lowerFirst === '单词' ||
-        lowerFirst === '词汇' ||
-        lowerFirst === '表达'
+        lowerWord === 'word' ||
+        lowerWord === 'term' ||
+        lowerWord === '单词' ||
+        lowerWord === '词汇' ||
+        lowerWord === '表达'
       ) {
         continue;
       }
-      if (seen.has(lowerFirst)) continue;
-      seen.add(lowerFirst);
+      if (seen.has(lowerWord)) continue;
+      seen.add(lowerWord);
 
       let phonetic: string | null = null;
       let meaning: string | null = null;
       let example: string | null = null;
 
-      if (
-        cells.length >= 3 &&
+      if (colMap) {
+        phonetic =
+          colMap.phonetic !== -1
+            ? asTableCellStr(cells[colMap.phonetic], 120)
+            : null;
+        meaning =
+          colMap.meaning !== -1
+            ? asTableCellStr(cells[colMap.meaning], 500)
+            : null;
+        example =
+          colMap.example !== -1
+            ? asTableCellStr(cells[colMap.example], 600)
+            : null;
+      } else if (cells.length >= 4) {
+        // Headerless 4-column table: | word | phonetic | meaning | example |
+        phonetic = asTableCellStr(cells[1], 120);
+        meaning = asTableCellStr(cells[2], 500);
+        example = asTableCellStr(cells[3], 600);
+      } else if (
+        cells.length === 3 &&
         ((cells[1]?.startsWith('/') && cells[1]?.endsWith('/')) ||
           (cells[1]?.startsWith('[') && cells[1]?.endsWith(']')))
       ) {
-        phonetic = asCleanStr(cells[1], 120);
-        meaning = asCleanStr(cells[2], 500);
-        example = asCleanStr(cells[3], 600);
+        phonetic = asTableCellStr(cells[1], 120);
+        meaning = asTableCellStr(cells[2], 500);
       } else {
-        meaning = asCleanStr(cells[1], 500);
-        example = asCleanStr(cells[2], 600);
+        meaning = asTableCellStr(cells[1], 500);
+        example = asTableCellStr(cells[2], 600);
       }
 
       out.push({
-        word: first.slice(0, 160),
+        word: wordRaw.slice(0, 160),
         phonetic,
         meaning,
         example,

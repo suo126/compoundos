@@ -6,6 +6,22 @@ import { CHECKOUT_PROTOCOL_BLOCK } from '@/lib/prompts';
 // Pure module: zero server/Node/Supabase imports.
 // ============================================================================
 
+/**
+ * 统一标准化书籍目录地图键名（读写两端共用，剥离书名号、折叠空白并转小写）
+ */
+export function normalizeBookTocKey(rawKey: string): string {
+  return rawKey
+    .replace(/[《》]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .slice(0, 120);
+}
+
+function isLikelyYear(num: number): boolean {
+  return Number.isInteger(num) && num >= 1800 && num <= 2100;
+}
+
 function normalizeKeywords(input: unknown): string[] {
   const rawList: string[] = Array.isArray(input)
     ? input.filter((x): x is string => typeof x === 'string')
@@ -153,22 +169,38 @@ export function parseBookTocInput(rawText: string): BookTocChapter[] {
     let endPage: number | null = null;
 
     const rangeMatch = mainPart.match(
-      /(?:[pP]\.?\s*|第\s*)?(\d{1,4})\s*(?:[-~–—]|到|至)\s*(?:[pP]\.?\s*)?(\d{1,4})\s*页?\s*$/,
+      /([pP]\.?\s*|第\s*)?(\d{1,4})\s*(?:[-~–—]|到|至)\s*([pP]\.?\s*)?(\d{1,4})(\s*页)?\s*$/,
     );
-    if (rangeMatch && rangeMatch[1] && rangeMatch[2]) {
-      startPage = toPositivePage(rangeMatch[1]);
-      endPage = toPositivePage(rangeMatch[2]);
+    const hasExplicitRangeMarker = Boolean(
+      rangeMatch && (rangeMatch[1] || rangeMatch[3] || rangeMatch[5]),
+    );
+    const rangeN1 = rangeMatch?.[2] ? Number(rangeMatch[2]) : NaN;
+    const rangeN2 = rangeMatch?.[4] ? Number(rangeMatch[4]) : NaN;
+    const rangeIsYearSpan =
+      Boolean(rangeMatch) &&
+      !hasExplicitRangeMarker &&
+      isLikelyYear(rangeN1) &&
+      isLikelyYear(rangeN2);
+
+    if (rangeMatch && rangeMatch[2] && rangeMatch[4] && !rangeIsYearSpan) {
+      startPage = toPositivePage(rangeMatch[2]);
+      endPage = toPositivePage(rangeMatch[4]);
       mainPart = mainPart.slice(0, rangeMatch.index).trim();
-    } else {
+    } else if (!rangeIsYearSpan) {
       const singlePageMatch = mainPart.match(
-        /(?:[pP]\.?\s*(\d{1,4})|(\d{1,4})\s*页|\s+(\d{1,4}))\s*$/,
+        /(?:[pP]\.?\s*(\d{1,4})|(?:第\s*)?(\d{1,4})\s*页|\s+(\d{1,4}))\s*$/,
       );
       if (singlePageMatch) {
+        const hasExplicitSingleMarker = Boolean(
+          singlePageMatch[1] || singlePageMatch[2],
+        );
         const pageDigits =
           singlePageMatch[1] ?? singlePageMatch[2] ?? singlePageMatch[3];
-        // Avoid treating bare "第 2 章" as page 2
+        const bareNum = pageDigits ? Number(pageDigits) : NaN;
+        const isBareYear = !hasExplicitSingleMarker && isLikelyYear(bareNum);
+        // Avoid treating bare "第 2 章" or trailing 4-digit years (1800..2100) as page numbers
         const before = mainPart.slice(0, singlePageMatch.index).trim();
-        if (before.length > 0 && pageDigits) {
+        if (before.length > 0 && pageDigits && !isBareYear) {
           startPage = toPositivePage(pageDigits);
           mainPart = before;
         }
@@ -242,20 +274,45 @@ export function parseReadingProgressQuery(input: string): ParsedProgressQuery {
   }
 
   const rangeMatch = rawText.match(
-    /(\d{1,4})\s*(?:[-~–—]|到|至)\s*(\d{1,4})\s*页?/,
+    /([pP]\.?\s*|第\s*)?(\d{1,4})\s*(?:[-~–—]|到|至)\s*([pP]\.?\s*)?(\d{1,4})(\s*页)?/,
   );
-  if (rangeMatch && rangeMatch[1] && rangeMatch[2]) {
-    const a = toPositivePage(rangeMatch[1]);
-    const b = toPositivePage(rangeMatch[2]);
+  const hasExplicitRangeMarker = Boolean(
+    rangeMatch && (rangeMatch[1] || rangeMatch[3] || rangeMatch[5]),
+  );
+  const rangeA = rangeMatch?.[2] ? Number(rangeMatch[2]) : NaN;
+  const rangeB = rangeMatch?.[4] ? Number(rangeMatch[4]) : NaN;
+  const rangeIsYearSpan =
+    Boolean(rangeMatch) &&
+    !hasExplicitRangeMarker &&
+    isLikelyYear(rangeA) &&
+    isLikelyYear(rangeB);
+
+  if (rangeMatch && rangeMatch[2] && rangeMatch[4] && !rangeIsYearSpan) {
+    const a = toPositivePage(rangeMatch[2]);
+    const b = toPositivePage(rangeMatch[4]);
     if (a !== null && b !== null) {
       startPage = Math.min(a, b);
       endPage = Math.max(a, b);
     }
-  } else if (chapterNumber === null) {
-    const singlePageMatch = rawText.match(/(\d{1,4})\s*页?/);
-    if (singlePageMatch?.[1]) {
-      startPage = toPositivePage(singlePageMatch[1]);
+  } else {
+    // Explicit page markers (p.45 / 第 45 页 / 45页) are parsed even when chapterNumber is also present
+    const explicitSinglePage = rawText.match(
+      /(?:[pP]\.?\s*(\d{1,4})|(?:第\s*)?(\d{1,4})\s*页)/,
+    );
+    const explicitDigits = explicitSinglePage?.[1] ?? explicitSinglePage?.[2];
+    if (explicitDigits) {
+      startPage = toPositivePage(explicitDigits);
       endPage = startPage;
+    } else if (chapterNumber === null && !rangeIsYearSpan) {
+      const bareSingleMatch = rawText.match(/(\d{1,4})/);
+      if (bareSingleMatch?.[1]) {
+        const bareNum = Number(bareSingleMatch[1]);
+        const isPureNumberInput = /^\d{1,4}$/.test(rawText);
+        if (isPureNumberInput || !isLikelyYear(bareNum)) {
+          startPage = toPositivePage(bareSingleMatch[1]);
+          endPage = startPage;
+        }
+      }
     }
   }
 

@@ -25,8 +25,10 @@ import {
   computeNeverMissTwiceStatus,
   computeWeeklyLogsCountFromHeatmap,
   formatNeverMissTwiceBanner,
+  resolvePendingDraftsTargetTab,
 } from '@/lib/atomic-habits';
 import {
+  getClientWorkbenchPreferences,
   saveLocalWorkbenchPreferences,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
@@ -169,42 +171,59 @@ export function AtomicHabitsCockpit({
     }
   }
 
-  function handleSaveCue(pillar: DailyCorePillar, value: string, silent = false) {
-    const cleaned = value.trim().slice(0, 160);
-    if (cleaned === (prefs.atomic_cues[pillar] ?? '').trim()) return;
+  function commitAtomicCues(
+    candidateCues: Record<DailyCorePillar, string>,
+    toastMessage: string,
+    silent = false,
+  ): boolean {
+    const latestCues = getClientWorkbenchPreferences().atomic_cues;
     const nextCues: Record<DailyCorePillar, string> = {
-      ...prefs.atomic_cues,
-      [pillar]: cleaned,
+      english: (candidateCues.english ?? '').trim().slice(0, 160),
+      coding: (candidateCues.coding ?? '').trim().slice(0, 160),
+      reading: (candidateCues.reading ?? '').trim().slice(0, 160),
+      fitness: (candidateCues.fitness ?? '').trim().slice(0, 160),
     };
+    const changed = DAILY_CORE_PILLARS.some(
+      (p) => nextCues[p] !== (latestCues[p] ?? '').trim(),
+    );
+    if (!changed) return false;
     saveLocalWorkbenchPreferences({ atomic_cues: nextCues });
     void persistAtomicCuesRemote(nextCues);
     if (!silent) {
-      onToast(`已保存${PILLAR_META[pillar].shortLabel} If-Then 线索（首页与专栏同步生效）`);
+      onToast(toastMessage);
     }
+    return true;
+  }
+
+  function handleSaveCue(pillar: DailyCorePillar, value: string, silent = false) {
+    const latestCues = getClientWorkbenchPreferences().atomic_cues;
+    commitAtomicCues(
+      {
+        ...latestCues,
+        [pillar]: value,
+      },
+      `已保存${PILLAR_META[pillar].shortLabel} If-Then 线索（首页与专栏同步生效）`,
+      silent,
+    );
   }
 
   function handleToggleCueEditor() {
     if (!editingCues) {
-      setCueDrafts({ ...prefs.atomic_cues });
+      setCueDrafts({ ...getClientWorkbenchPreferences().atomic_cues });
       setEditingCues(true);
       return;
     }
-    const nextCues: Record<DailyCorePillar, string> = {
-      english: (cueDrafts.english ?? '').trim().slice(0, 160),
-      coding: (cueDrafts.coding ?? '').trim().slice(0, 160),
-      reading: (cueDrafts.reading ?? '').trim().slice(0, 160),
-      fitness: (cueDrafts.fitness ?? '').trim().slice(0, 160),
-    };
-    const changed = DAILY_CORE_PILLARS.some(
-      (p) => nextCues[p] !== (prefs.atomic_cues[p] ?? '').trim(),
+    commitAtomicCues(
+      cueDrafts,
+      '已保存 If-Then 实施意图（首页与四大支柱实时生效）',
     );
-    if (changed) {
-      saveLocalWorkbenchPreferences({ atomic_cues: nextCues });
-      void persistAtomicCuesRemote(nextCues);
-      onToast('已保存 If-Then 实施意图（首页与四大支柱实时生效）');
-    }
     setEditingCues(false);
   }
+
+  const pendingDraftsTab = resolvePendingDraftsTargetTab(
+    context.pendingInboxCount,
+    codingMicroNotesCount,
+  );
 
   return (
     <section
@@ -238,8 +257,9 @@ export function AtomicHabitsCockpit({
           </span>
           <button
             type="button"
-            onClick={() => onSelectTab('reading')}
-            className="inline-flex min-h-[36px] items-center rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-2.5 font-mono font-bold tabular-nums text-[#ffd275] sm:min-h-0 sm:px-2 sm:py-0.5"
+            onClick={() => onSelectTab(pendingDraftsTab)}
+            title={`阅读闪记 ${context.pendingInboxCount} 条 · 编程微笔记 ${codingMicroNotesCount} 条（点按进入${pendingDraftsTab === 'coding' ? '编程' : '阅读'}整理）`}
+            className="inline-flex min-h-[36px] touch-manipulation items-center rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-2.5 font-mono font-bold tabular-nums text-[#ffd275] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             待拷问 {loopStats.pendingDraftsCount}
           </button>
