@@ -23,6 +23,7 @@ import {
   Smartphone,
   Target,
   Timer,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -286,6 +287,14 @@ export function SettingsModal({
   const [saving, setSaving] = useState(false);
   const [exportingJson, setExportingJson] = useState(false);
   const [exportingAnki, setExportingAnki] = useState(false);
+  const [restoringJson, setRestoringJson] = useState(false);
+  const [restorePreview, setRestorePreview] = useState<{
+    fileName: string;
+    totalRows: number;
+    counts: Record<string, number>;
+    rawData: Record<string, unknown>;
+  } | null>(null);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [lockingSession, setLockingSession] = useState(false);
   const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -840,6 +849,84 @@ export function SettingsModal({
       onNotify({ message: '导出备份失败，请检查网络连接', tone: 'error' });
     } finally {
       setExportingJson(false);
+    }
+  }
+
+  async function handleSelectBackupFile(file: File | null) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { data?: Record<string, unknown> };
+      const dataObj = parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object'
+        ? parsed.data
+        : null;
+      if (!dataObj) {
+        onNotify({ message: '备份文件缺少 data 字段，请上传 CompoundOS 导出的 JSON', tone: 'error' });
+        return;
+      }
+
+      const res = await fetch('/api/settings/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dry_run: true, data: dataObj }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const preview = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        total_rows?: number;
+        counts?: Record<string, number>;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !preview?.ok) {
+        onNotify({ message: preview?.error ?? '备份校验失败', tone: 'error' });
+        return;
+      }
+
+      setRestorePreview({
+        fileName: file.name,
+        totalRows: preview.total_rows ?? 0,
+        counts: preview.counts ?? {},
+        rawData: dataObj,
+      });
+    } catch {
+      onNotify({ message: '读取备份 JSON 失败，请确认文件未损坏', tone: 'error' });
+    } finally {
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
+    }
+  }
+
+  async function handleConfirmRestoreBackup() {
+    if (!restorePreview || restoringJson) return;
+    setRestoringJson(true);
+    try {
+      const res = await fetch('/api/settings/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dry_run: false, data: restorePreview.rawData }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const result = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !result?.ok) {
+        onNotify({ message: result?.error ?? '备份恢复失败', tone: 'error' });
+        return;
+      }
+      invalidateApiCache();
+      setRestorePreview(null);
+      onNotify({ message: '云端数据已按备份快照幂等恢复，刷新即可同步最新视图', tone: 'success' });
+    } catch {
+      onNotify({ message: '网络异常，备份恢复中断', tone: 'error' });
+    } finally {
+      setRestoringJson(false);
     }
   }
 
@@ -2124,6 +2211,51 @@ export function SettingsModal({
                         )}
                         <span>下载 JSON 完整备份</span>
                       </button>
+
+                      <div className="border-t border-white/[0.06] pt-2.5">
+                        <input
+                          ref={restoreInputRef}
+                          type="file"
+                          accept="application/json,.json"
+                          className="hidden"
+                          onChange={(e) => void handleSelectBackupFile(e.target.files?.[0] ?? null)}
+                        />
+                        {!restorePreview ? (
+                          <button
+                            type="button"
+                            onClick={() => restoreInputRef.current?.click()}
+                            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] px-3 text-[11.5px] font-medium text-[#b9c1d6] transition-colors hover:border-[#2dd4a8]/45 hover:text-[#f7f8fc]"
+                          >
+                            <Upload className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                            <span>导入 JSON 快照并预览恢复</span>
+                          </button>
+                        ) : (
+                          <div className="space-y-2 rounded-lg border border-[#2dd4a8]/35 bg-[#2dd4a8]/[0.07] p-2.5">
+                            <p className="text-[11px] font-semibold text-[#d9f9ef]">
+                              已校验「{restorePreview.fileName}」· 共 {restorePreview.totalRows} 条记录
+                            </p>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={restoringJson}
+                                onClick={() => void handleConfirmRestoreBackup()}
+                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2dd4a8] px-2.5 text-[11.5px] font-bold text-[#0e1718] hover:brightness-105 disabled:opacity-60"
+                              >
+                                {restoringJson ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                                <span>确认幂等恢复</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={restoringJson}
+                                onClick={() => setRestorePreview(null)}
+                                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-white/15 px-2.5 text-[11.5px] text-[#b9c1d6] hover:text-white"
+                              >
+                                取消
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">

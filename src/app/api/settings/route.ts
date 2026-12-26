@@ -104,7 +104,7 @@ function buildSystemDiagnostics(): SystemDiagnostics {
     n8n_configured: Boolean(process.env.N8N_WEBHOOK_URL?.trim()),
     pin_enabled: Boolean(getConfiguredPin()),
     server_timezone: getAppTimeZone(),
-    display_timezone: 'Asia/Singapore',
+    display_timezone: getAppTimeZone(),
   };
 }
 

@@ -330,15 +330,71 @@ export function evaluateDailyPillars(
 // 6. 用户激励状态读写、每周护盾刷新、全满贯与连胜结算
 // ============================================================================
 
-const DEFAULT_USER_STATS: UserStatsRecord = {
-  id: 1,
-  total_xp: 0,
-  current_streak: 0,
-  best_streak: 0,
-  shield_remaining: 1,
-  last_perfect_date: null,
-  updated_at: new Date().toISOString(),
-};
+function createDefaultUserStats(): UserStatsRecord {
+  return {
+    id: 1,
+    total_xp: 0,
+    current_streak: 0,
+    best_streak: 0,
+    shield_remaining: 1,
+    last_perfect_date: null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * 突破 PostgREST 默认 1000 行上限的通用游标分批读取器。
+ */
+export async function fetchAllRowsPaginated<T>(
+  queryPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
+  options?: { pageSize?: number; maxRows?: number },
+): Promise<{ rows: T[]; truncated: boolean; error: { message: string; code?: string } | null }> {
+  const pageSize = Math.max(100, Math.min(1000, options?.pageSize ?? 1000));
+  const maxRows = Math.max(pageSize, options?.maxRows ?? 5000);
+  const rows: T[] = [];
+  let offset = 0;
+
+  while (offset < maxRows) {
+    const end = Math.min(offset + pageSize - 1, maxRows - 1);
+    const res = await queryPage(offset, end);
+    if (res.error) {
+      return { rows, truncated: false, error: res.error };
+    }
+    const batch = Array.isArray(res.data) ? res.data : [];
+    rows.push(...batch);
+    if (batch.length < pageSize) {
+      return { rows, truncated: false, error: null };
+    }
+    offset += batch.length;
+  }
+
+  return { rows, truncated: true, error: null };
+}
+
+/**
+ * 最佳努力将失败的外部同步通道写入 sync_outbox 死信表（未执行 migration_v5 时静默忽略）。
+ */
+export async function recordSyncOutboxFailure(
+  supabase: SupabaseClient,
+  entry: {
+    channel: 'notion' | 'sheets' | 'docs';
+    dailyLogId: string;
+    payload: unknown;
+    error: string;
+  },
+): Promise<void> {
+  try {
+    await supabase.from('sync_outbox').insert({
+      channel: entry.channel,
+      daily_log_id: entry.dailyLogId,
+      payload: entry.payload,
+      last_error: entry.error.slice(0, 1000),
+      status: 'pending',
+    });
+  } catch {
+    // 兼容尚未执行 migration_v5 的环境，不影响主流程
+  }
+}
 
 /**
  * 读取全局唯一 user_stats 行，并执行「每周自动补充 1 次免断签护盾」检查。
@@ -466,15 +522,24 @@ export function buildDashboardUserStats(
 }
 
 /**
- * 简单累加 XP（用于旧知复习等不会改变当日支柱达标状态的场景）。
+ * 原子累加或回退 XP（优先调用 PG add_xp_atomic RPC，未迁移时优雅降级）。
  */
 export async function addXpToUserStats(
   supabase: SupabaseClient,
   deltaXp: number,
   today: string,
 ): Promise<UserStatsRecord> {
+  const roundedDelta = Math.round(deltaXp);
+  const rpcRes = await supabase.rpc('add_xp_atomic', { p_delta: roundedDelta });
+  if (!rpcRes.error && rpcRes.data) {
+    const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
+    if (row && typeof row === 'object' && 'total_xp' in row) {
+      return row as UserStatsRecord;
+    }
+  }
+
   const current = await getOrInitUserStats(supabase, today);
-  const nextXp = current.total_xp + Math.max(0, Math.round(deltaXp));
+  const nextXp = Math.max(0, current.total_xp + roundedDelta);
 
   const { data: updated, error } = await supabase
     .from('user_stats')
@@ -491,7 +556,7 @@ export async function addXpToUserStats(
 
 /**
  * 结算基础 XP 并检查是否触发「四大支柱全满贯 +50 XP」与连胜/护盾推进。
- * 幂等保证：同一 targetDate 最多触发一次全满贯。
+ * 优先走 PostgreSQL FOR UPDATE 原子 RPC，未执行 migration_v5 时优雅降级。
  */
 export async function applyXpAndCheckGrandSlam(
   supabase: SupabaseClient,
@@ -504,8 +569,12 @@ export async function applyXpAndCheckGrandSlam(
   totalXpAwarded: number;
   pillarMinutes: Record<DailyCorePillar, number>;
 }> {
-  const settings = await getAppSettings(supabase);
-  const stats = await getOrInitUserStats(supabase, targetDate);
+  const settingsMeta = await getAppSettingsWithMeta(supabase);
+  const settings = settingsMeta.settings;
+  // 先确保每周护盾按 ISO 周完成补给（复用已预取 settingsMeta，零冗余查询）
+  const stats = await getOrInitUserStats(supabase, targetDate, {
+    prefetchedLastRefillWeek: settingsMeta.shieldLastRefillWeek,
+  });
 
   // 拉取 targetDate 前后各 1 天 UTC 窗口内的 focus_sessions，再按本地日期精确过滤
   const windowStartIso = `${addDaysToDateString(targetDate, -1)}T00:00:00.000Z`;
@@ -571,7 +640,46 @@ export async function applyXpAndCheckGrandSlam(
     sessionsCountByPillar,
   });
 
-  let totalXpAwarded = Math.max(0, Math.round(baseXpDelta));
+  const cleanBaseXp = Math.max(0, Math.round(baseXpDelta));
+
+  // 优先调用单事务行锁原子 RPC，杜绝并发覆盖与双发全满贯
+  const atomicRpc = await supabase.rpc('apply_xp_and_grand_slam_atomic', {
+    p_target_date: targetDate,
+    p_base_xp: cleanBaseXp,
+    p_all_completed: evaluation.allCompleted,
+    p_grand_slam_bonus: XP_REWARDS.GRAND_SLAM,
+  });
+
+  if (!atomicRpc.error && atomicRpc.data) {
+    const rpcRow = (Array.isArray(atomicRpc.data) ? atomicRpc.data[0] : atomicRpc.data) as
+      | (UserStatsRecord & {
+          grand_slam_triggered?: boolean;
+          shield_consumed?: boolean;
+          total_xp_awarded?: number;
+        })
+      | undefined;
+
+    if (rpcRow && typeof rpcRow.total_xp === 'number') {
+      return {
+        stats: {
+          id: 1,
+          total_xp: rpcRow.total_xp,
+          current_streak: rpcRow.current_streak,
+          best_streak: rpcRow.best_streak,
+          shield_remaining: rpcRow.shield_remaining,
+          last_perfect_date: rpcRow.last_perfect_date,
+          updated_at: rpcRow.updated_at,
+        },
+        grandSlamTriggered: Boolean(rpcRow.grand_slam_triggered),
+        shieldConsumed: Boolean(rpcRow.shield_consumed),
+        totalXpAwarded: Number(rpcRow.total_xp_awarded ?? cleanBaseXp),
+        pillarMinutes: minutesByPillar,
+      };
+    }
+  }
+
+  // 降级路径（未执行 migration_v5 时保留原逻辑）
+  let totalXpAwarded = cleanBaseXp;
   let grandSlamTriggered = false;
   let shieldConsumed = false;
 
@@ -594,7 +702,6 @@ export async function applyXpAndCheckGrandSlam(
       if (gap === 1) {
         nextStreak = stats.current_streak + 1;
       } else if (gap === 2 && stats.shield_remaining >= 1) {
-        // 触发每周 1 次免断签护盾
         shieldConsumed = true;
         nextShield = stats.shield_remaining - 1;
         nextStreak = stats.current_streak + 1;
@@ -636,5 +743,5 @@ export async function applyXpAndCheckGrandSlam(
 }
 
 export function getEmptyUserStats(today: string): DashboardUserStats {
-  return buildDashboardUserStats(DEFAULT_USER_STATS, today);
+  return buildDashboardUserStats(createDefaultUserStats(), today);
 }

@@ -536,7 +536,11 @@ export function parseVocabCardsRawText(rawText: string): ParsedVocabCardInput[] 
 // ============================================================================
 
 function escapeCsvField(value: string): string {
-  const normalized = value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  let normalized = value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  // Prevent CSV/Excel formula injection (OWASP CSV Injection)
+  if (/^[=+\-@\t]/.test(normalized)) {
+    normalized = `'${normalized}`;
+  }
   if (/[",\n]/.test(normalized)) {
     return `"${normalized.replace(/"/g, '""')}"`;
   }

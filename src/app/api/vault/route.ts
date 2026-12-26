@@ -20,6 +20,8 @@ import {
 } from '@/lib/local-srs';
 import {
   addDaysToDateString,
+  addXpToUserStats,
+  fetchAllRowsPaginated,
   getSupabaseClient,
   getTodayDateString,
   isValidDateString,
@@ -132,27 +134,36 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    let logsQuery = supabase
-      .from('daily_logs')
-      .select(
-        'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
-      )
-      .order('log_date', { ascending: false })
-      .order('created_at', { ascending: false })
-      .range(0, 999);
+    const startDateBound = dateFilter
+      ? null
+      : rangeParam === '7d'
+        ? addDaysToDateString(today, -6)
+        : rangeParam === '30d'
+          ? addDaysToDateString(today, -29)
+          : rangeParam === 'all'
+            ? null
+            : addDaysToDateString(today, -89);
 
-    if (dateFilter) {
-      logsQuery = logsQuery.eq('log_date', dateFilter);
-    } else if (rangeParam === '7d') {
-      logsQuery = logsQuery.gte('log_date', addDaysToDateString(today, -6));
-    } else if (rangeParam === '30d') {
-      logsQuery = logsQuery.gte('log_date', addDaysToDateString(today, -29));
-    } else if (rangeParam === 'all') {
-      // No date lower bound
-    } else {
-      // Default: 90d
-      logsQuery = logsQuery.gte('log_date', addDaysToDateString(today, -89));
-    }
+    const logsPromise = fetchAllRowsPaginated<DailyLogRecord>(
+      (from, to) => {
+        let q = supabase
+          .from('daily_logs')
+          .select(
+            'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
+          )
+          .order('log_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+        if (dateFilter) {
+          q = q.eq('log_date', dateFilter);
+        } else if (startDateBound) {
+          q = q.gte('log_date', startDateBound);
+        }
+        return q;
+      },
+      { pageSize: 1000, maxRows: 3000 },
+    );
 
     const sessionsPromise = dateFilter
       ? supabase
@@ -163,14 +174,14 @@ export async function GET(request: NextRequest) {
           .order('created_at', { ascending: false })
       : Promise.resolve(null);
 
-    const [logsRes, sessionsRes] = await Promise.all([logsQuery, sessionsPromise]);
+    const [logsRes, sessionsRes] = await Promise.all([logsPromise, sessionsPromise]);
 
     if (logsRes.error) {
       throw new Error(`查询复利档案失败: ${logsRes.error.message}`);
     }
 
-    const rawRows = (logsRes.data ?? []) as DailyLogRecord[];
-    const hitRowCap = rawRows.length >= 1000;
+    const rawRows = logsRes.rows;
+    const hitRowCap = logsRes.truncated;
     const allNormalized = rawRows.map((row) => extractVaultItem(row, today));
     const visiblePool = includeMicro
       ? allNormalized
@@ -219,7 +230,7 @@ export async function GET(request: NextRequest) {
       day_sessions: daySessions,
       configured: true,
       warning: hitRowCap
-        ? '当前范围记录已超过 1000 条，仅展示最新 1000 条；建议缩小时间范围或使用关键词检索。'
+        ? '当前范围记录已超过 3000 条，仅展示最新 3000 条；建议缩小时间范围或使用关键词检索。'
         : null,
     });
   } catch (err) {
@@ -442,27 +453,20 @@ export async function DELETE(request: NextRequest) {
 
     const xpToRevert = Math.max(0, Number(existing.xp_earned) || 0);
     let totalXp = 0;
-    const { data: statsRow, error: statsReadError } = await supabase
-      .from('user_stats')
-      .select('total_xp')
-      .eq('id', 1)
-      .maybeSingle<{ total_xp: number }>();
-
-    if (statsReadError) {
-      throw new Error(`读取 user_stats 失败: ${statsReadError.message}`);
-    }
-
-    if (statsRow) {
-      totalXp = Math.max(0, (Number(statsRow.total_xp) || 0) - xpToRevert);
-      if (xpToRevert > 0) {
-        const { error: statsUpdateError } = await supabase
-          .from('user_stats')
-          .update({ total_xp: totalXp })
-          .eq('id', 1);
-        if (statsUpdateError) {
-          throw new Error(`回退 XP 失败: ${statsUpdateError.message}`);
-        }
-      }
+    if (xpToRevert > 0) {
+      const updatedStats = await addXpToUserStats(
+        supabase,
+        -xpToRevert,
+        getTodayDateString(),
+      );
+      totalXp = updatedStats.total_xp;
+    } else {
+      const { data: statsRow } = await supabase
+        .from('user_stats')
+        .select('total_xp')
+        .eq('id', 1)
+        .maybeSingle<{ total_xp: number }>();
+      totalXp = Number(statsRow?.total_xp) || 0;
     }
 
     return NextResponse.json<DeleteVaultResponse>({

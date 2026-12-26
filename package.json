@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/parser.test.mjs scripts/pomodoro.test.mjs scripts/vault-srs.test.mjs scripts/auth.test.mjs workers/push-scheduler/test/webpush.test.mjs",
+    "test": "node --test scripts/parser.test.mjs scripts/pomodoro.test.mjs scripts/vault-srs.test.mjs scripts/auth.test.mjs scripts/google-rest.test.mjs workers/push-scheduler/test/webpush.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "build:cf": "opennextjs-cloudflare build",
     "preview:cf": "opennextjs-cloudflare preview",
@@ -21,7 +21,6 @@
   "dependencies": {
     "@notionhq/client": "^5.35.2",
     "@supabase/supabase-js": "^2.120.1",
-    "googleapis": "^191.0.0",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
@@ -40,6 +39,5 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "wrangler": "^4.172.1"
-  },
-  "packageManager": "pnpm@9.15.4+sha512.b2dc20e2fc72b3e18848459b37359a32064663e5627a51e4c74b2c29dd8e8e0491483c3abb40789cfd578bf362fb6ba8261b05f0387d76792ed6e23ea3b1b6a0"
+  }
 }

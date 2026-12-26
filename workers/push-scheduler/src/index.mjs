@@ -75,11 +75,41 @@ function validateNotification(raw) {
   return { value: { title, body, ...(tag ? { tag } : {}), url } };
 }
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  '.push.apple.com',
+  '.notify.windows.com',
+  '.push.services.mozilla.com',
+  '.cloudmessaging.edge.microsoft.com',
+  '.push.samsungosp.com',
+  '.push.opera.com',
+];
+
+const ALLOWED_PUSH_EXACT_HOSTS = new Set([
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+  'wns.windows.com',
+]);
+
+export function isAllowedPushEndpoint(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_PUSH_EXACT_HOSTS.has(host)) return true;
+    return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
 function validateSubscription(raw) {
   if (!raw || typeof raw !== 'object') return { error: 'subscription is required' };
   const endpoint = typeof raw.endpoint === 'string' ? raw.endpoint : '';
-  if (!endpoint.startsWith('https://') || endpoint.length > 2048) {
-    return { error: 'subscription.endpoint must be an https URL' };
+  if (!endpoint.startsWith('https://') || endpoint.length > 2048 || !isAllowedPushEndpoint(endpoint)) {
+    return { error: 'subscription.endpoint must be a recognized Web Push service https URL' };
   }
   const p256dh = raw.keys?.p256dh;
   const auth = raw.keys?.auth;

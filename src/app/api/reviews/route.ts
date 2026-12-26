@@ -25,6 +25,7 @@ import {
   XP_REWARDS,
   addXpToUserStats,
   addDaysToDateString,
+  fetchAllRowsPaginated,
   getSupabaseClient,
   getTodayDateString,
   supabaseNotConfiguredResponse,
@@ -79,13 +80,17 @@ export async function GET(request: NextRequest) {
       ? getDueNotionReviewCards(today, Math.min(10, limit))
       : Promise.resolve({ configured: false, cards: [] as ReviewCard[], warning: null }),
     supabase
-      ? supabase
-          .from('daily_logs')
-          .select(
-            'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
-          )
-          .order('created_at', { ascending: false })
-          .range(0, 999)
+      ? fetchAllRowsPaginated<DailyLogRecord>(
+          (from, to) =>
+            supabase
+              .from('daily_logs')
+              .select(
+                'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
+              )
+              .order('created_at', { ascending: false })
+              .range(from, to),
+          { pageSize: 1000, maxRows: 3000 },
+        )
       : Promise.resolve(null),
   ]);
 
@@ -98,7 +103,7 @@ export async function GET(request: NextRequest) {
     if (localQuery.error) {
       localWarning = `读取本地记忆库失败：${localQuery.error.message}`;
     } else {
-      const rows = (localQuery.data ?? []) as DailyLogRecord[];
+      const rows = localQuery.rows;
       for (const row of rows) {
         const item = extractVaultItem(row, today);
         if (!item.srs.eligible) continue;

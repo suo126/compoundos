@@ -236,7 +236,7 @@ export class PushScheduler {
     const now = Date.now();
     const rows = [
       ...this.sql.exec(
-        `SELECT tag, fire_at, payload, subscription, ttl, urgency, attempts
+        `SELECT tag, fire_at, payload, subscription, ttl, urgency, attempts, created_at
          FROM schedules WHERE fire_at <= ? ORDER BY fire_at ASC LIMIT ?`,
         now,
         MAX_DUE_PER_ALARM,
@@ -262,13 +262,19 @@ export class PushScheduler {
       }
 
       const attempts = Number(row.attempts) || 0;
+      // Guard with created_at so a concurrent reschedule for the same tag is never deleted
       if (result.ok || result.expired || attempts + 1 >= MAX_ATTEMPTS) {
-        this.sql.exec('DELETE FROM schedules WHERE tag = ?', row.tag);
+        this.sql.exec(
+          'DELETE FROM schedules WHERE tag = ? AND created_at = ?',
+          row.tag,
+          row.created_at,
+        );
       } else {
         this.sql.exec(
-          'UPDATE schedules SET attempts = attempts + 1, fire_at = ? WHERE tag = ?',
+          'UPDATE schedules SET attempts = attempts + 1, fire_at = ? WHERE tag = ? AND created_at = ?',
           now + RETRY_DELAY_MS,
           row.tag,
+          row.created_at,
         );
       }
     }

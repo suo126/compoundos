@@ -24,8 +24,33 @@ import {
   getSupabaseClient,
   getTodayDateString,
   isValidDateString,
+  recordSyncOutboxFailure,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
+
+const recentIdempotencyCache = new Map<string, { expiresAt: number; response: CheckoutResponse }>();
+
+function getRecentIdempotentCheckout(key: string): CheckoutResponse | null {
+  const now = Date.now();
+  if (recentIdempotencyCache.size > 200) {
+    for (const [k, v] of recentIdempotencyCache) {
+      if (v.expiresAt <= now) recentIdempotencyCache.delete(k);
+    }
+  }
+  const hit = recentIdempotencyCache.get(key);
+  if (!hit || hit.expiresAt <= now) {
+    recentIdempotencyCache.delete(key);
+    return null;
+  }
+  return hit.response;
+}
+
+function saveRecentIdempotentCheckout(key: string, response: CheckoutResponse): void {
+  recentIdempotencyCache.set(key, {
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    response,
+  });
+}
 
 const dateStringSchema = z
   .string()
@@ -166,6 +191,16 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsedReq.data;
+  const idempotencyKey =
+    request.headers.get('idempotency-key')?.trim().slice(0, 128) || null;
+  if (idempotencyKey) {
+    const cached = getRecentIdempotentCheckout(idempotencyKey);
+    if (cached) {
+      return NextResponse.json<CheckoutResponse>(cached, {
+        headers: { 'X-Idempotent-Replay': 'true' },
+      });
+    }
+  }
   const today = getTodayDateString();
   const logDate = input.log_date ?? today;
   if (logDate > today) {
@@ -238,6 +273,61 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // 1.5) 跨实例幂等校验：若携带 Idempotency-Key 且数据库近期已落库同键记录，直接返回
+    if (idempotencyKey) {
+      const { data: existingIdempotent } = await supabase
+        .from('daily_logs')
+        .select(
+          'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at',
+        )
+        .contains('raw_payload', { _idempotency_key: idempotencyKey })
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle<DailyLogRecord>();
+
+      if (existingIdempotent) {
+        const { data: statsRow } = await supabase
+          .from('user_stats')
+          .select('*')
+          .eq('id', 1)
+          .maybeSingle<{
+            total_xp: number;
+            current_streak: number;
+            best_streak: number;
+            shield_remaining: number;
+            last_perfect_date: string | null;
+            updated_at: string;
+            id: number;
+          }>();
+        const totalXp = Number(statsRow?.total_xp) || existingIdempotent.xp_earned;
+        const levelInfo = calculateLevelInfo(totalXp);
+        const currentStreak = statsRow ? getEffectiveCurrentStreak(statsRow, logDate) : 0;
+        const replayResp: CheckoutResponse = {
+          ok: true,
+          log: existingIdempotent,
+          payload,
+          xp_earned: 0,
+          total_xp: totalXp,
+          level: levelInfo.level,
+          current_streak: currentStreak,
+          sync_status: {
+            notion: { status: existingIdempotent.notion_url ? 'ok' : 'skipped', error: null, ref: existingIdempotent.notion_url },
+            sheets: { status: 'skipped', error: '幂等重放跳过外部双写', ref: null },
+            docs: { status: existingIdempotent.doc_ref ? 'ok' : 'skipped', error: null, ref: existingIdempotent.doc_ref },
+            n8n: { status: 'skipped', error: '幂等重放跳过旁路推送', ref: null },
+          },
+        };
+        saveRecentIdempotentCheckout(idempotencyKey, replayResp);
+        return NextResponse.json<CheckoutResponse>(replayResp, {
+          headers: { 'X-Idempotent-Replay': 'true' },
+        });
+      }
+    }
+
+    const rawPayloadToStore = idempotencyKey
+      ? { ...payload, _idempotency_key: idempotencyKey }
+      : payload;
+
     // 2) 主通道优先写入 Supabase（确保主流程必成功）
     const { data: insertedLog, error: logInsertError } = await supabase
       .from('daily_logs')
@@ -249,7 +339,7 @@ export async function POST(request: NextRequest) {
         xp_earned: baseXp,
         notion_url: null,
         doc_ref: null,
-        raw_payload: payload,
+        raw_payload: rawPayloadToStore,
         created_at: createdAt,
       })
       .select(
@@ -264,13 +354,16 @@ export async function POST(request: NextRequest) {
     // 若附带专注/运动时长，同步记录一条 focus_sessions（xp_earned=0，避免与结账 XP 重复计算）
     if (effectiveDurationMinutes && effectiveDurationMinutes > 0) {
       const sessionCreatedAt =
-        logDate === getTodayDateString() ? createdAt : `${logDate}T12:00:00.000Z`;
-      await supabase.from('focus_sessions').insert({
+        logDate === today ? createdAt : `${logDate}T12:00:00.000Z`;
+      const { error: sessionInsertErr } = await supabase.from('focus_sessions').insert({
         pillar: payload.pillar,
         duration_minutes: effectiveDurationMinutes,
         xp_earned: 0,
         created_at: sessionCreatedAt,
       });
+      if (sessionInsertErr) {
+        console.error('[checkout] focus_sessions insert warning:', sessionInsertErr.message);
+      }
     }
 
     // 若本次英语结账携带已练生词 ID，批量标记 practiced = true
@@ -279,10 +372,13 @@ export async function POST(request: NextRequest) {
       input.practiced_vocab_ids &&
       input.practiced_vocab_ids.length > 0
     ) {
-      await supabase
+      const { error: vocabErr } = await supabase
         .from('vocab_queue')
         .update({ practiced: true })
         .in('id', input.practiced_vocab_ids);
+      if (vocabErr) {
+        console.error('[checkout] vocab_queue update warning:', vocabErr.message);
+      }
     }
 
     // 3) 结算 XP 与四大支柱全满贯（+50 XP + Streak/护盾）
@@ -376,10 +472,46 @@ export async function POST(request: NextRequest) {
       n8n: n8nStatus,
     };
 
+    // 将失败的外部同步通道最佳努力记入 sync_outbox 死信队列以便后续补发
+    const outboxWrites: Promise<void>[] = [];
+    if (notionStatus.status === 'error') {
+      outboxWrites.push(
+        recordSyncOutboxFailure(supabase, {
+          channel: 'notion',
+          dailyLogId: insertedLog.id,
+          payload: { logDate, payload },
+          error: notionStatus.error ?? 'Notion 同步失败',
+        }),
+      );
+    }
+    if (sheetsStatus.status === 'error') {
+      outboxWrites.push(
+        recordSyncOutboxFailure(supabase, {
+          channel: 'sheets',
+          dailyLogId: insertedLog.id,
+          payload: { logDate, createdAt, xpEarned: totalXpAwarded, durationMinutes: effectiveDurationMinutes, payload },
+          error: sheetsStatus.error ?? 'Google Sheets 同步失败',
+        }),
+      );
+    }
+    if (docsStatus.status === 'error') {
+      outboxWrites.push(
+        recordSyncOutboxFailure(supabase, {
+          channel: 'docs',
+          dailyLogId: insertedLog.id,
+          payload: { logDate, createdAt, payload },
+          error: docsStatus.error ?? 'Google Docs 归档失败',
+        }),
+      );
+    }
+    if (outboxWrites.length > 0) {
+      await Promise.allSettled(outboxWrites);
+    }
+
     const levelInfo = calculateLevelInfo(stats.total_xp);
     const currentStreak = getEffectiveCurrentStreak(stats, logDate);
 
-    return NextResponse.json<CheckoutResponse>({
+    const responsePayload: CheckoutResponse = {
       ok: true,
       log: finalLog,
       payload,
@@ -388,7 +520,11 @@ export async function POST(request: NextRequest) {
       level: levelInfo.level,
       current_streak: currentStreak,
       sync_status: syncStatus,
-    });
+    };
+    if (idempotencyKey) {
+      saveRecentIdempotentCheckout(idempotencyKey, responsePayload);
+    }
+    return NextResponse.json<CheckoutResponse>(responsePayload);
   } catch (err) {
     const message = err instanceof Error ? err.message : '结账处理失败';
     return NextResponse.json<ApiErrorResponse>(

@@ -337,6 +337,7 @@ export async function sendWebPush(env, subscription, notification, options = {})
       Urgency: urgency,
     },
     body,
+    signal: AbortSignal.timeout(8000),
   });
 
   const text = await res.text().catch(() => '');
