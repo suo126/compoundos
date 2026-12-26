@@ -297,7 +297,7 @@ export function CodingCompanionCard({
               <button
                 type="button"
                 onClick={() => onClearNotes()}
-                className="btn-tertiary min-h-[34px] rounded-lg px-2 text-[11px] text-[#98a2be]"
+                className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[34px] sm:px-2"
               >
                 清空草稿
               </button>
@@ -324,7 +324,7 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
+                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
                     active
                       ? t.activeClass
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -391,7 +391,7 @@ export function CodingCompanionCard({
                     type="button"
                     onClick={() => onDeleteNote(n.id)}
                     aria-label="删除微笔记"
-                    className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/14 hover:text-[#ff9494]"
+                    className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/14 hover:text-[#ff9494] sm:min-h-[32px] sm:min-w-[32px]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

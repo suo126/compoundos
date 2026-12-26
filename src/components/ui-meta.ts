@@ -919,7 +919,12 @@ export function isValidHttpUrl(raw: string): boolean {
   if (!trimmed) return false;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password &&
+      Boolean(parsed.hostname)
+    );
   } catch {
     return false;
   }

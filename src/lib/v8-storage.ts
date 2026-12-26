@@ -38,7 +38,13 @@ export type BookTocMap = Record<string, BookTocChapter[]>;
 
 // Shared singleton sync guard so multiple mounted tabs don't double-fetch
 let remoteHydrated = false;
+let remoteConfigured: boolean | null = null;
 let remoteFetchPromise: Promise<void> | null = null;
+let pendingRemotePatch: {
+  book_toc?: BookTocMap;
+  coding_companion?: CodingCompanionState;
+} = {};
+let remotePatchTimer: ReturnType<typeof setTimeout> | null = null;
 
 // --- Book TOC Store ---
 const tocListeners = new Set<() => void>();
@@ -207,10 +213,16 @@ async function hydrateFromRemoteOnce(): Promise<void> {
   remoteFetchPromise = (async () => {
     try {
       const res = await fetch('/api/learning-loop', { cache: 'no-store' });
+      if (res.status === 503) {
+        remoteHydrated = true;
+        remoteConfigured = false;
+        return;
+      }
       if (!res.ok) return;
       const data = (await res.json().catch(() => null)) as LearningLoopPayload | null;
       if (!data || !data.ok) return;
       remoteHydrated = true;
+      remoteConfigured = data.configured !== false;
 
       if (data.configured !== false) {
         const localToc = readLocalToc();
@@ -248,19 +260,49 @@ async function hydrateFromRemoteOnce(): Promise<void> {
   return remoteFetchPromise;
 }
 
-async function syncLearningLoopPatch(body: {
-  book_toc?: BookTocMap;
-  coding_companion?: CodingCompanionState;
-}): Promise<void> {
+async function flushLearningLoopPatch(): Promise<void> {
+  if (remoteConfigured === false) {
+    pendingRemotePatch = {};
+    return;
+  }
+  const body = pendingRemotePatch;
+  pendingRemotePatch = {};
+  if (body.book_toc === undefined && body.coding_companion === undefined) {
+    return;
+  }
   try {
-    await fetch('/api/learning-loop', {
+    const res = await fetch('/api/learning-loop', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (res.status === 503) {
+      remoteConfigured = false;
+    }
   } catch {
     // Keep optimistic localStorage state if offline or unconfigured
   }
+}
+
+function scheduleLearningLoopPatch(
+  body: {
+    book_toc?: BookTocMap;
+    coding_companion?: CodingCompanionState;
+  },
+  delayMs = 200,
+): void {
+  if (typeof window === 'undefined' || remoteConfigured === false) return;
+  pendingRemotePatch = {
+    ...pendingRemotePatch,
+    ...body,
+  };
+  if (remotePatchTimer !== null) {
+    clearTimeout(remotePatchTimer);
+  }
+  remotePatchTimer = setTimeout(() => {
+    remotePatchTimer = null;
+    void flushLearningLoopPatch();
+  }, delayMs);
 }
 
 export function useBookTocStore() {
@@ -285,7 +327,7 @@ export function useBookTocStore() {
       next[cleanKey] = chapters.slice(0, 200);
     }
     writeLocalToc(next);
-    void syncLearningLoopPatch({ book_toc: next });
+    scheduleLearningLoopPatch({ book_toc: next }, 200);
   }, []);
 
   return { bookTocMap, saveBookToc };
@@ -310,7 +352,7 @@ export function useCodingCompanionStore() {
         ...patch,
       };
       writeLocalCompanion(next);
-      void syncLearningLoopPatch({ coding_companion: next });
+      scheduleLearningLoopPatch({ coding_companion: next }, 650);
     },
     [],
   );
@@ -336,7 +378,7 @@ export function useCodingCompanionStore() {
         notes: [...current.notes, note].slice(-200),
       };
       writeLocalCompanion(next);
-      void syncLearningLoopPatch({ coding_companion: next });
+      scheduleLearningLoopPatch({ coding_companion: next }, 250);
       return note;
     },
     [],
@@ -349,7 +391,7 @@ export function useCodingCompanionStore() {
       notes: current.notes.filter((n) => n.id !== noteId),
     };
     writeLocalCompanion(next);
-    void syncLearningLoopPatch({ coding_companion: next });
+    scheduleLearningLoopPatch({ coding_companion: next }, 250);
   }, []);
 
   const clearNotesForTopic = useCallback((topic?: string) => {
@@ -362,7 +404,7 @@ export function useCodingCompanionStore() {
         : [],
     };
     writeLocalCompanion(next);
-    void syncLearningLoopPatch({ coding_companion: next });
+    scheduleLearningLoopPatch({ coding_companion: next }, 250);
   }, []);
 
   const setMilestoneSourceUrl = useCallback((milestoneId: string, url: string) => {
@@ -379,7 +421,7 @@ export function useCodingCompanionStore() {
       milestoneSourceUrls: nextUrls,
     };
     writeLocalCompanion(next);
-    void syncLearningLoopPatch({ coding_companion: next });
+    scheduleLearningLoopPatch({ coding_companion: next }, 250);
   }, []);
 
   return {

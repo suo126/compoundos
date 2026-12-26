@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   FileText,
   Loader2,
@@ -14,6 +14,7 @@ import type {
   CreateVocabCardsResponse,
   VocabDeckKey,
 } from '@/types/compound';
+import { ModalShell } from '@/components/ModalShell';
 import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import {
   VOCAB_DECK_META,
@@ -54,18 +55,6 @@ export function VocabImportModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   const parsedPreview = useMemo(
     () => parseVocabCardsRawText(rawText),
@@ -159,45 +148,43 @@ export function VocabImportModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="批量粘贴导入词汇"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/82 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting}
+      ariaLabel="批量粘贴导入词汇"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border-b-[3px] border-b-black/55 sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border-b-[3px] border-b-black/55 sm:rounded-2xl">
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-5 py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <VocabDeckEmblemSvg deckKey={deck} className="h-9 w-9" />
-            <div className="min-w-0">
-              <h2 className="truncate text-sm font-extrabold text-[#f7f8fc] sm:text-[15px]">
-                导入词库卡片
-              </h2>
-              <p className="truncate text-[11px] text-[#aeb6cc]">
-                支持实验区 JSON / Markdown 表格 / word - 释义 | 例句 / CSV，自动去重
-              </p>
-            </div>
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <VocabDeckEmblemSvg deckKey={deck} className="h-9 w-9" />
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-extrabold text-[#f7f8fc] sm:text-[15px]">
+              导入词库卡片
+            </h2>
+            <p className="truncate text-[11px] text-[#aeb6cc]">
+              支持实验区 JSON / Markdown 表格 / word - 释义 | 例句 / CSV，自动去重
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭导入抽屉"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
-        {/* Body */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-1 flex-col overflow-y-auto px-5 py-4 pb-safe"
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="关闭导入抽屉"
+          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
         >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Form wrapping scrollable body + pinned footer */}
+      <form
+        onSubmit={handleSubmit}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="space-y-4">
             {/* Target Deck Picker */}
             <div>
@@ -442,44 +429,44 @@ export function VocabImportModal({
                 {error}
               </div>
             )}
-
-            {/* Submit Bar */}
-            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn-secondary flex min-h-[40px] items-center justify-center rounded-xl px-4 text-xs sm:h-10 sm:min-w-[88px]"
-              >
-                取消
-              </button>
-              <button
-                type="submit"
-                disabled={
-                  submitting ||
-                  (mode === 'bulk' ? parsedPreview.length === 0 : !singleWord.trim())
-                }
-                className="btn-primary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-5 text-xs disabled:cursor-not-allowed sm:h-10 sm:flex-none sm:min-w-[180px]"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>入库中…</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>
-                      {mode === 'bulk'
-                        ? `入库 ${parsedPreview.length} 词至${deckMeta.name}`
-                        : `添加到${deckMeta.name}`}
-                    </span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        {/* Pinned Submit Bar (always visible above bottom fold on mobile) */}
+        <div className="flex shrink-0 flex-row items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3 pb-safe">
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-secondary flex min-h-[42px] shrink-0 items-center justify-center rounded-xl px-4 text-xs sm:h-10 sm:min-w-[88px]"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              (mode === 'bulk' ? parsedPreview.length === 0 : !singleWord.trim())
+            }
+            className="btn-primary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-5 text-xs disabled:cursor-not-allowed sm:h-10 sm:flex-none sm:min-w-[180px]"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>入库中…</span>
+              </>
+            ) : (
+              <>
+                <Upload className="h-3.5 w-3.5" />
+                <span>
+                  {mode === 'bulk'
+                    ? `入库 ${parsedPreview.length} 词至${deckMeta.name}`
+                    : `添加到${deckMeta.name}`}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
   );
 }

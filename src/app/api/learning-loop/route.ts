@@ -23,13 +23,32 @@ const DEFAULT_CODING_COMPANION: CodingCompanionState = {
   milestoneSourceUrls: {},
 };
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_BOOK_TOC_ENTRIES = 100;
+const MAX_MILESTONE_SOURCE_URLS = 200;
+
+function isSafeRecordKey(key: string): boolean {
+  return Boolean(key) && !FORBIDDEN_RECORD_KEYS.has(key);
+}
+
 function sanitizeHttpUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return '';
+  }
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password &&
+      Boolean(parsed.hostname)
+    ) {
       return parsed.toString();
     }
     return '';
@@ -60,13 +79,20 @@ const codingCompanionSchema = z.object({
   activeTopic: z.string().trim().max(160),
   activeSourceUrl: z.string().trim().max(500),
   notes: z.array(microNoteSchema).max(200),
-  milestoneSourceUrls: z.record(z.string().max(100), z.string().max(500)),
+  milestoneSourceUrls: z
+    .record(z.string().trim().min(1).max(100), z.string().max(500))
+    .refine((r) => Object.keys(r).length <= MAX_MILESTONE_SOURCE_URLS, {
+      message: `里程碑来源链接数量不能超过 ${MAX_MILESTONE_SOURCE_URLS} 条`,
+    }),
 });
 
 const patchSchema = z
   .object({
     book_toc: z
-      .record(z.string().min(1).max(120), z.array(chapterSchema).max(200))
+      .record(z.string().trim().min(1).max(120), z.array(chapterSchema).max(200))
+      .refine((r) => Object.keys(r).length <= MAX_BOOK_TOC_ENTRIES, {
+        message: `书籍目录地图数量不能超过 ${MAX_BOOK_TOC_ENTRIES} 本`,
+      })
       .optional(),
     coding_companion: codingCompanionSchema.optional(),
   })
@@ -81,14 +107,18 @@ function safeParseBookToc(raw?: string | null): Record<string, BookTocChapter[]>
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, BookTocChapter[]> = {};
+    let count = 0;
     for (const [bookKey, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!bookKey.trim() || !Array.isArray(list)) continue;
+      if (count >= MAX_BOOK_TOC_ENTRIES) break;
+      const trimmedKey = bookKey.trim().slice(0, 120);
+      if (!isSafeRecordKey(trimmedKey) || !Array.isArray(list)) continue;
       const validList = list
         .map((item) => chapterSchema.safeParse(item))
         .filter((r) => r.success)
         .map((r) => r.data);
       if (validList.length > 0) {
-        out[bookKey.trim().slice(0, 120)] = validList.slice(0, 200);
+        out[trimmedKey] = validList.slice(0, 200);
+        count += 1;
       }
     }
     return out;
@@ -105,9 +135,16 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
       return { ...DEFAULT_CODING_COMPANION, notes: [], milestoneSourceUrls: {} };
     }
     const cleanMilestoneUrls: Record<string, string> = {};
+    let urlCount = 0;
     for (const [id, url] of Object.entries(parsed.data.milestoneSourceUrls)) {
+      if (urlCount >= MAX_MILESTONE_SOURCE_URLS) break;
+      const trimmedId = id.trim().slice(0, 100);
+      if (!isSafeRecordKey(trimmedId)) continue;
       const cleaned = sanitizeHttpUrl(url);
-      if (cleaned) cleanMilestoneUrls[id] = cleaned;
+      if (cleaned) {
+        cleanMilestoneUrls[trimmedId] = cleaned;
+        urlCount += 1;
+      }
     }
     return {
       activeMode: parsed.data.activeMode,
@@ -233,10 +270,13 @@ export async function PATCH(request: NextRequest) {
 
     if (parsed.data.book_toc !== undefined) {
       const cleanMap: Record<string, BookTocChapter[]> = {};
+      let count = 0;
       for (const [bookKey, chapters] of Object.entries(parsed.data.book_toc)) {
+        if (count >= MAX_BOOK_TOC_ENTRIES) break;
         const trimmedKey = bookKey.trim().slice(0, 120);
-        if (!trimmedKey) continue;
+        if (!isSafeRecordKey(trimmedKey)) continue;
         cleanMap[trimmedKey] = chapters.slice(0, 200);
+        count += 1;
       }
       nextBookToc = cleanMap;
       upserts.push({
@@ -248,7 +288,11 @@ export async function PATCH(request: NextRequest) {
     if (parsed.data.coding_companion !== undefined) {
       const incoming = parsed.data.coding_companion;
       const cleanUrls: Record<string, string> = {};
+      let urlCount = 0;
       for (const [id, rawUrl] of Object.entries(incoming.milestoneSourceUrls)) {
+        if (urlCount >= MAX_MILESTONE_SOURCE_URLS) break;
+        const trimmedId = id.trim().slice(0, 100);
+        if (!isSafeRecordKey(trimmedId)) continue;
         if (!rawUrl.trim()) continue;
         const safeUrl = sanitizeHttpUrl(rawUrl);
         if (!safeUrl) {
@@ -261,7 +305,8 @@ export async function PATCH(request: NextRequest) {
             { status: 400 },
           );
         }
-        cleanUrls[id] = safeUrl;
+        cleanUrls[trimmedId] = safeUrl;
+        urlCount += 1;
       }
 
       const rawActiveUrl = incoming.activeSourceUrl.trim();

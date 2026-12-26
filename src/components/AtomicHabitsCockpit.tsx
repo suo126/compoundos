@@ -168,7 +168,7 @@ export function AtomicHabitsCockpit({
           <button
             type="button"
             onClick={() => setEditingCues((v) => !v)}
-            className="btn-tertiary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc]"
+            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px] sm:px-2"
           >
             <Edit3 className="h-3 w-3" />
             <span>{editingCues ? '完成 If-Then' : '设置 If-Then 线索'}</span>
@@ -178,7 +178,7 @@ export function AtomicHabitsCockpit({
         {/* 我 ↔ AI ↔ 知识库 Distance Capsule */}
         <div
           aria-label="我与 AI 与知识库的距离状态"
-          className="tactile-well flex flex-wrap items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px]"
+          className="tactile-well flex flex-wrap items-center gap-1.5 rounded-2xl px-2.5 py-1.5 text-[11px] sm:rounded-full"
         >
           <span className="inline-flex items-center gap-1 font-semibold text-[#c4cbe0]">
             <Layers className="h-3 w-3 text-[#ffb627]" />
@@ -187,21 +187,21 @@ export function AtomicHabitsCockpit({
           <button
             type="button"
             onClick={() => onSelectTab('reading')}
-            className="rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-2 py-0.5 font-mono font-bold tabular-nums text-[#ffd275]"
+            className="inline-flex min-h-[36px] items-center rounded-full border border-[#ffb627]/30 bg-[#ffb627]/12 px-2.5 font-mono font-bold tabular-nums text-[#ffd275] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             待拷问 {loopStats.pendingDraftsCount}
           </button>
           <button
             type="button"
             onClick={onOpenVault}
-            className="rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2 py-0.5 font-mono font-bold tabular-nums text-[#74edd0]"
+            className="inline-flex min-h-[36px] items-center rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2.5 font-mono font-bold tabular-nums text-[#74edd0] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             本周入库 {loopStats.weeklyCardsCount}
           </button>
           <button
             type="button"
             onClick={onOpenBlindBox}
-            className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 font-mono font-bold tabular-nums text-[#8ac6ff]"
+            className="inline-flex min-h-[36px] items-center rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 font-mono font-bold tabular-nums text-[#8ac6ff] sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             待复习 {loopStats.dueReviewsCount}
           </button>
@@ -227,7 +227,7 @@ export function AtomicHabitsCockpit({
                 key={item.pillar}
                 type="button"
                 onClick={() => onStartFocus(item.pillar, 2)}
-                className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
               >
                 <Play className="h-2.5 w-2.5 fill-current" />
                 <span>2m 续{PILLAR_META[item.pillar].shortLabel}</span>
@@ -259,7 +259,7 @@ export function AtomicHabitsCockpit({
                   <button
                     type="button"
                     onClick={() => onSelectTab(anchor.pillar)}
-                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#98a2be] hover:text-[#f7f8fc]"
+                    className="-mr-1.5 inline-flex min-h-[38px] items-center gap-0.5 rounded-lg px-2 text-[11px] font-semibold text-[#98a2be] hover:text-[#f7f8fc] sm:mr-0 sm:min-h-0 sm:px-0"
                   >
                     <span>进入</span>
                     <ArrowRight className="h-3 w-3" />
@@ -283,7 +283,7 @@ export function AtomicHabitsCockpit({
                     }}
                     placeholder="吃完晚饭坐回桌前 → 先开 2 分钟…"
                     aria-label={`${meta.shortLabel} If-Then 实施意图`}
-                    className="input-obsidian mt-1 h-9 w-full rounded-lg px-2.5 text-[11px]"
+                    className="input-obsidian mt-1 min-h-[40px] w-full rounded-lg px-2.5 text-[11px] sm:h-9 sm:min-h-0"
                   />
                 ) : (
                   anchor.cue && (
@@ -301,7 +301,7 @@ export function AtomicHabitsCockpit({
                 className="btn-secondary flex min-h-[40px] w-full items-center justify-center gap-1.5 px-2.5 text-xs font-bold text-[#f7f8fc] sm:min-h-[34px]"
               >
                 <Play className={`h-3 w-3 shrink-0 fill-current ${meta.accentText}`} />
-                <span className="truncate">2 分钟破冰 · {icebreaker.label}</span>
+                <span className="truncate">2m · {icebreaker.label}</span>
               </button>
             </div>
           );

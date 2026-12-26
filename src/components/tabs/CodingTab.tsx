@@ -1518,8 +1518,11 @@ export const CodingTab = memo(function CodingTab({
               activeSourceUrl: sourceUrl ?? '',
             });
             onStartFocus('coding', 2);
+            const prefersReducedMotion =
+              typeof window !== 'undefined' &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             companionSectionRef.current?.scrollIntoView({
-              behavior: 'smooth',
+              behavior: prefersReducedMotion ? 'auto' : 'smooth',
               block: 'start',
             });
             onToast(`已将「${milestone.title}」填入伴学启动器并开启 2m 破冰`);

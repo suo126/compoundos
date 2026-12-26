@@ -229,6 +229,12 @@ const INTEGRATION_CHANNELS: readonly IntegrationChannelMeta[] = [
 function normalizeOptionalUrlForCheck(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return trimmed;
+  }
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
@@ -1117,7 +1123,7 @@ export function SettingsModal({
       onClose={onClose}
       closeDisabled={saving}
       ariaLabel="CompoundOS 系统设置与控制中心"
-      panelClassName="surface-elevated flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
       <form
         onSubmit={handleSave}
@@ -1640,7 +1646,7 @@ export function SettingsModal({
                   <p className="mt-0.5 text-xs text-[#98a2be]">
                     为每项支柱绑定明确触发情境，例如「吃完晚饭坐回桌前 → 先开编程伴学 2 分钟」
                   </p>
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-2">
                     {CORE_PILLAR_ORDER.map((pillar) => {
                       const meta = PILLAR_META[pillar];
                       return (
@@ -2073,7 +2079,7 @@ export function SettingsModal({
                                 };
                               });
                             }}
-                            className="flex min-h-[36px] min-w-0 flex-1 items-center gap-2.5 text-left"
+                            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left sm:min-h-[34px]"
                           >
                             <span
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
@@ -2111,7 +2117,7 @@ export function SettingsModal({
                                   return { ...p, ai_providers_order: next };
                                 });
                               }}
-                              className="btn-secondary flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -2129,7 +2135,7 @@ export function SettingsModal({
                                   return { ...p, ai_providers_order: next };
                                 });
                               }}
-                              className="btn-secondary flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
+                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>

@@ -13,6 +13,33 @@ export interface LabParsedVocabItem {
   example: string | null;
 }
 
+function parseSafeHttpUrl(raw: string): URL | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return null;
+  }
+  try {
+    const parsed = new URL(
+      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password &&
+      Boolean(parsed.hostname)
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 派生四级站实验精学区（CET-4 Lab）URL：优先使用用户显式配置的 english_lab_url，
  * 否则基于 english_site_url 安全拼接 `/lab`。
@@ -21,33 +48,20 @@ export function resolveEnglishLabUrl(
   englishSiteUrl?: string | null,
   englishLabUrl?: string | null,
 ): string {
-  const custom = (englishLabUrl ?? '').trim();
-  if (custom) {
-    try {
-      const parsed = new URL(/^https?:\/\//i.test(custom) ? custom : `https://${custom}`);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.toString();
-      }
-    } catch {
-      // fall through
-    }
+  const customParsed = parseSafeHttpUrl(englishLabUrl ?? '');
+  if (customParsed) {
+    return customParsed.toString();
   }
 
-  const base = (englishSiteUrl ?? '').trim();
-  if (!base) return '';
-  try {
-    const parsed = new URL(/^https?:\/\//i.test(base) ? base : `https://${base}`);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-    const trimmedPath = parsed.pathname.replace(/\/+$/, '');
-    parsed.pathname = trimmedPath.endsWith('/lab')
-      ? trimmedPath
-      : `${trimmedPath}/lab`;
-    parsed.search = '';
-    parsed.hash = '';
-    return parsed.toString();
-  } catch {
-    return '';
-  }
+  const baseParsed = parseSafeHttpUrl(englishSiteUrl ?? '');
+  if (!baseParsed) return '';
+  const trimmedPath = baseParsed.pathname.replace(/\/+$/, '');
+  baseParsed.pathname = trimmedPath.endsWith('/lab')
+    ? trimmedPath
+    : `${trimmedPath}/lab`;
+  baseParsed.search = '';
+  baseParsed.hash = '';
+  return baseParsed.toString();
 }
 
 function asCleanStr(val: unknown, maxLen: number): string | null {

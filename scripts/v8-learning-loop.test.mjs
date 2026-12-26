@@ -306,7 +306,7 @@ test('computeWorkoutSessionSummary computes total volume kg, sets, PR count and 
 // 4. English CET-4 Lab URL, JSON/Markdown Parser & Sentence Mining
 // ============================================================================
 
-test('resolveEnglishLabUrl derives /lab safely and rejects non-http protocols', () => {
+test('resolveEnglishLabUrl derives /lab safely and rejects non-http protocols and embedded credentials', () => {
   assert.equal(
     resolveEnglishLabUrl('https://cet4.example.com/', ''),
     'https://cet4.example.com/lab',
@@ -320,6 +320,10 @@ test('resolveEnglishLabUrl derives /lab safely and rejects non-http protocols', 
     'https://lab.example.org/practice',
   );
   assert.equal(resolveEnglishLabUrl('javascript:alert(1)', ''), '');
+  assert.equal(resolveEnglishLabUrl('javascript://alert(1)', ''), '');
+  assert.equal(resolveEnglishLabUrl('file:///etc/passwd', ''), '');
+  assert.equal(resolveEnglishLabUrl('data:text/html,<script>alert(1)</script>', ''), '');
+  assert.equal(resolveEnglishLabUrl('https://user:secret@example.com/lab', ''), '');
 });
 
 test('parseLabVocabJsonOrMarkdown parses JSON cards and Markdown tables preserving example sentences', () => {

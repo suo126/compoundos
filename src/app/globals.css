@@ -80,14 +80,6 @@
     }
   }
 
-  @media (pointer: coarse) {
-    input,
-    textarea,
-    select {
-      font-size: 16px;
-    }
-  }
-
   button,
   a,
   [role="button"] {
@@ -149,6 +141,15 @@
   :focus-visible {
     outline: 2px solid var(--mango);
     outline-offset: 2px;
+  }
+}
+
+/* Unlayered so Tailwind v4 @layer utilities (text-xs/text-sm) cannot drop touch inputs below 16px (prevents iOS Safari focus auto-zoom) */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not([class*="text-[2"]):not([class*="text-[3"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

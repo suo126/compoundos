@@ -15,7 +15,6 @@ import {
   Layers,
   RefreshCw,
   Settings2,
-  Sparkles,
   Timer,
 } from 'lucide-react';
 import {
@@ -72,8 +71,6 @@ const BookFormModal = dynamic(
 );
 
 type ReadingSectionView = 'all' | 'shelf' | 'models';
-
-const GEMINI_APP_URL = 'https://gemini.google.com/app';
 
 function extractHostname(rawUrl: string): string | null {
   try {
@@ -132,7 +129,6 @@ export const ReadingTab = memo(function ReadingTab({
     () => initialCached?.warning ?? null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const [bookModalState, setBookModalState] = useState<{
     open: boolean;
@@ -144,6 +140,7 @@ export const ReadingTab = memo(function ReadingTab({
   const [quickThoughts, setQuickThoughts] = useState('');
   const [quickConfusion, setQuickConfusion] = useState('');
 
+  const outputLaunchRef = useRef<HTMLDivElement | null>(null);
   const inboxSectionRef = useRef<HTMLDivElement | null>(null);
   const modelsSectionRef = useRef<HTMLDivElement | null>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -504,13 +501,11 @@ export const ReadingTab = memo(function ReadingTab({
     });
     const ok = await copyTextToClipboard(prompt);
     if (ok) {
-      setCopiedPrompt(true);
       onToast(
         book
-          ? `已复制《${book.title}》${chapter ? `· ${chapter} ` : ''}拷问提示词，点「去 Gemini」可直接粘贴`
-          : '已复制阅读章节拷问提示词，点「去 Gemini」可直接粘贴',
+          ? `已复制《${book.title}》${chapter ? `· ${chapter} ` : ''}拷问提示词，可直接粘贴到任意 AI`
+          : '已复制阅读章节拷问提示词，可直接粘贴到任意 AI',
       );
-      window.setTimeout(() => setCopiedPrompt(false), 6000);
     }
   }
 
@@ -660,15 +655,17 @@ export const ReadingTab = memo(function ReadingTab({
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => onStartFocus('reading', 2)}
-              title="2 分钟破冰版：翻开书读 1 页即可起势"
-              className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1 px-3 text-xs font-extrabold sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <Timer className="h-3.5 w-3.5 shrink-0" />
-              <span>2m 破冰</span>
-            </button>
+            {!primaryBook && (
+              <button
+                type="button"
+                onClick={() => onStartFocus('reading', 2)}
+                title="2 分钟破冰版：翻开书读 1 页即可起势"
+                className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1 px-3 text-xs font-extrabold sm:min-h-0 sm:min-w-0 sm:h-9"
+              >
+                <Timer className="h-3.5 w-3.5 shrink-0" />
+                <span>2m 破冰</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -680,41 +677,10 @@ export const ReadingTab = memo(function ReadingTab({
               <span>专注 {readingFocusDefault}m</span>
             </button>
 
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleCopyReadingInterrogationPrompt()}
-                title="可选辅助：复制本章 Gemini 拷问提示词，粘贴到 Gemini 对话"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedPrompt ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-                )}
-                <span>{copiedPrompt ? '已复制拷问' : 'Gemini 拷问'}</span>
-              </button>
-              <a
-                href={GEMINI_APP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="在新标签页打开 Gemini"
-                aria-label="打开 Gemini"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedPrompt && <span>去 Gemini</span>}
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              </a>
-            </div>
-
             <button
               type="button"
               onClick={() => onOpenCheckout('reading', undefined, 'gemini_json')}
-              title="粘贴 Gemini 结账 JSON 一键入库并同步 Notion · Sheets · Docs"
+              title="粘贴 AI 结账 JSON 一键入库并同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
@@ -880,15 +846,17 @@ export const ReadingTab = memo(function ReadingTab({
       )}
 
       {/* Post-Progress 2-Minute Output Launch Card */}
-      {outputLaunchCtx && (
-        <ReadingOutputLaunchCard
-          key={`${outputLaunchCtx.bookTitle}-${outputLaunchCtx.chapterLabel}-${outputLaunchCtx.pageRangeLabel ?? ''}`}
-          context={outputLaunchCtx}
-          onDismiss={() => setOutputLaunchCtx(null)}
-          onOpenCheckout={onOpenCheckout}
-          onToast={onToast}
-        />
-      )}
+      <div ref={outputLaunchRef}>
+        {outputLaunchCtx && (
+          <ReadingOutputLaunchCard
+            key={`${outputLaunchCtx.bookTitle}-${outputLaunchCtx.chapterLabel}-${outputLaunchCtx.pageRangeLabel ?? ''}`}
+            context={outputLaunchCtx}
+            onDismiss={() => setOutputLaunchCtx(null)}
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+          />
+        )}
+      </div>
 
       {/* ================================================================== */}
       {/* 2. Knowledge Internalization 3-Stage Pipeline Visualization        */}
@@ -1140,7 +1108,18 @@ export const ReadingTab = memo(function ReadingTab({
               setBookModalState({ open: true, editingBook: book })
             }
             onOpenTocModal={(book) => setTocModalBook(book)}
-            onTriggerOutputLaunch={(ctx) => setOutputLaunchCtx(ctx)}
+            onTriggerOutputLaunch={(ctx) => {
+              setOutputLaunchCtx(ctx);
+              window.requestAnimationFrame(() => {
+                const prefersReducedMotion =
+                  typeof window !== 'undefined' &&
+                  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                outputLaunchRef.current?.scrollIntoView({
+                  behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                  block: 'nearest',
+                });
+              });
+            }}
             onBookUpdated={handleBookUpdated}
             onChapterLogged={handleChapterLogged}
             onCopyChapterPrompt={(book, chapter) =>

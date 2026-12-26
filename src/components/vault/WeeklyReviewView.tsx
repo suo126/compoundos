@@ -7,15 +7,11 @@ import {
   ArrowUpRight,
   BookA,
   BookMarked,
-  ChevronDown,
   Code2,
-  Copy,
   Dumbbell,
-  ExternalLink,
   Flame,
   Minus,
   Play,
-  ReceiptText,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
@@ -28,7 +24,8 @@ import type {
   Pillar,
   WeeklyInsightsResponse,
 } from '@/types/compound';
-import { PILLAR_META, copyTextToClipboard } from '@/components/ui-meta';
+import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { PILLAR_META } from '@/components/ui-meta';
 import { WeeklyCommitmentsBar } from '@/components/WeeklyCommitmentsBar';
 
 interface WeeklyReviewViewProps {
@@ -42,8 +39,6 @@ interface WeeklyReviewViewProps {
   onUnauthorized?: () => void;
   onToast: (msg: string, xp?: number) => void;
 }
-
-const GEMINI_APP_URL = 'https://gemini.google.com/app';
 
 function DeltaBadge({
   pct,
@@ -103,7 +98,6 @@ export function WeeklyReviewView({
   const [data, setData] = useState<WeeklyInsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [promptExpanded, setPromptExpanded] = useState(false);
 
   const loadWeekly = useCallback(
     async (force = false) => {
@@ -164,32 +158,6 @@ export function WeeklyReviewView({
       cancelled = true;
     };
   }, [onUnauthorized, refreshSignal]);
-
-  async function handleCopyAndOpenGemini() {
-    if (!data) return;
-    // Open synchronously inside the click gesture so Safari/iOS won't block the popup
-    const opened = window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer');
-    const copied = await copyTextToClipboard(data.weekly_review_prompt);
-    if (!opened) {
-      onToast(
-        copied
-          ? '周复盘提示词已复制（浏览器拦截了新标签页，请手动打开 Gemini 粘贴）'
-          : '弹窗被浏览器拦截，请展开下方提示词手动复制',
-      );
-      return;
-    }
-    onToast(
-      copied
-        ? '已复制本周复盘提示词并打开 Gemini，直接粘贴开审'
-        : '已打开 Gemini，请展开下方提示词手动复制',
-    );
-  }
-
-  async function handleCopyPromptOnly() {
-    if (!data) return;
-    const copied = await copyTextToClipboard(data.weekly_review_prompt);
-    onToast(copied ? '周复盘提示词已复制' : '复制失败，请检查剪贴板权限');
-  }
 
   if (loading && !data) {
     return (
@@ -384,7 +352,7 @@ export function WeeklyReviewView({
                       />
                     </div>
                     <span className="w-auto min-w-[84px] shrink-0 whitespace-nowrap text-right font-mono text-[10.5px] tabular-nums text-[#98a2be]">
-                      {row.target_completion_pct}% / {row.weekly_target_minutes}m
+                      {`${row.target_completion_pct}% / ${row.weekly_target_minutes}m`}
                     </span>
                   </div>
                 )}
@@ -465,16 +433,16 @@ export function WeeklyReviewView({
         </div>
       </div>
 
-      {/* 4. Gemini Weekly Audit Studio */}
+      {/* 4. Multi-AI Weekly Audit Studio */}
       <section className="tactile-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
               <Sparkles className="h-4 w-4 text-[#ffb627]" />
-              <span>Gemini 本周深度复盘工坊</span>
+              <span>AI 本周深度复盘工坊</span>
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#c4cbe0]">
-              自动注入本周 {highlights.length} 条精选战果与四支柱环比，让 Gemini 戳穿虚假勤奋并收敛下周 3 条 If-Then 规则。
+              自动注入本周 {highlights.length} 条精选战果与四支柱环比，让 AI 戳穿虚假勤奋并收敛下周 3 条 If-Then 规则。
             </p>
           </div>
         </div>
@@ -492,58 +460,15 @@ export function WeeklyReviewView({
           </div>
         )}
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <button
-            type="button"
-            onClick={() => void handleCopyAndOpenGemini()}
-            className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 text-xs font-extrabold text-white sm:min-h-0 sm:h-10"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>复制周复盘提示词并打开 Gemini</span>
-          </button>
-
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <button
-              type="button"
-              onClick={() => void handleCopyPromptOnly()}
-              className="btn-secondary inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 text-xs font-semibold sm:min-h-0 sm:h-10"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              <span>仅复制提示词</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('thinking', undefined, 'gemini_json')}
-              className="btn-secondary inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 text-xs font-semibold sm:min-h-0 sm:h-10"
-            >
-              <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
-              <span>导入复盘结账</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Collapsible Prompt Preview */}
-        <div className="mt-3.5 border-t border-white/[0.07] pt-3">
-          <button
-            type="button"
-            aria-expanded={promptExpanded}
-            onClick={() => setPromptExpanded((v) => !v)}
-            className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-2 text-xs font-semibold text-[#c4cbe0] transition hover:bg-white/[0.04] hover:text-[#f7f8fc] sm:min-h-0 sm:h-8"
-          >
-            <span>预览已生成的周复盘提示词</span>
-            <ChevronDown
-              className={`h-4 w-4 text-[#98a2be] transition-transform ${
-                promptExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {promptExpanded && (
-            <pre className="tactile-well mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
-              {data.weekly_review_prompt}
-            </pre>
-          )}
+        <div className="mt-4">
+          <AiLaunchBar
+            prompt={data.weekly_review_prompt}
+            pillar="thinking"
+            label="周复盘提示词"
+            onOpenCheckout={onOpenCheckout}
+            onToast={onToast}
+            checkoutLabel="导入复盘结账"
+          />
         </div>
       </section>
 

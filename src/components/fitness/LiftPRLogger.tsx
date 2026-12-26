@@ -769,7 +769,7 @@ export function LiftPRLogger({
                       aria-expanded={showAlternatives}
                       onClick={() => setShowAlternatives((v) => !v)}
                       title="器械排队时一键切换同肌群替代动作"
-                      className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold text-[#c4cbe0] sm:min-h-[30px]"
+                      className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold text-[#c4cbe0] sm:min-h-[30px]"
                     >
                       <ArrowLeftRight className="h-3 w-3 text-[#ffb627]" />
                       <span>换个同肌群动作</span>
@@ -869,7 +869,7 @@ export function LiftPRLogger({
                               `已套用渐进目标：${formatKg(overloadTarget.targetWeightKg)}kg × ${overloadTarget.targetWeightReps}`,
                             );
                           }}
-                          className="min-h-[34px] rounded-lg border border-[#ffb627]/45 bg-[#ffb627]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275] transition hover:bg-[#ffb627]/25 sm:min-h-[28px]"
+                          className="min-h-[40px] rounded-lg border border-[#ffb627]/45 bg-[#ffb627]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275] transition hover:bg-[#ffb627]/25 sm:min-h-[28px]"
                         >
                           目标 +{overloadTarget.weightStepKg}kg ({formatKg(overloadTarget.targetWeightKg)}×{overloadTarget.targetWeightReps})
                         </button>
@@ -886,7 +886,7 @@ export function LiftPRLogger({
                             `已套用渐进目标：${formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)}`,
                           );
                         }}
-                        className="min-h-[34px] rounded-lg border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#8df5d8] transition hover:bg-[#2dd4a8]/25 sm:min-h-[28px]"
+                        className="min-h-[40px] rounded-lg border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#8df5d8] transition hover:bg-[#2dd4a8]/25 sm:min-h-[28px]"
                       >
                         目标 +1 次 ({formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)})
                       </button>
@@ -907,7 +907,10 @@ export function LiftPRLogger({
                   <>
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums">
                       <span>
-                        上次{' '}
+                        {overloadTarget?.referenceLabel === '上次训练' &&
+                        activeHistory.previous_session
+                          ? '今日最近'
+                          : '上次'}{' '}
                         <strong className="font-bold text-[#f7f8fc]">
                           {formatLiftDisplay(
                             activeHistory.last.weight_kg,
@@ -1144,23 +1147,26 @@ export function LiftPRLogger({
               type="button"
               disabled={repeatingLastSet || submitting}
               onClick={() => void handleQuickRepeatLastSet()}
-              className="btn-mint flex min-h-[48px] w-full items-center justify-between gap-2 px-4 text-xs font-extrabold disabled:opacity-50"
+              className="btn-mint flex min-h-[52px] w-full items-center justify-between gap-2 px-3.5 py-2 text-xs font-extrabold disabled:opacity-50 sm:min-h-[48px] sm:px-4"
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
                 {repeatingLastSet ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 ) : (
                   <CopyPlus className="h-4 w-4 shrink-0" />
                 )}
-                <span className="truncate">
-                  复制上一组 / +1 组完成 · {latestRepeatCandidate.exercise_name}{' '}
-                  {formatLiftDisplay(
-                    latestRepeatCandidate.weight_kg,
-                    latestRepeatCandidate.reps,
-                  )}
+                <span className="flex min-w-0 flex-col items-start text-left sm:flex-row sm:items-center sm:gap-1.5">
+                  <span className="leading-tight">复制上一组 / +1 组完成</span>
+                  <span className="font-mono text-[11px] font-bold leading-tight opacity-90">
+                    {latestRepeatCandidate.exercise_name}{' '}
+                    {formatLiftDisplay(
+                      latestRepeatCandidate.weight_kg,
+                      latestRepeatCandidate.reps,
+                    )}
+                  </span>
                 </span>
               </span>
-              <span className="shrink-0 rounded-md bg-black/15 px-2 py-0.5 font-mono text-[10.5px] font-bold">
+              <span className="shrink-0 whitespace-nowrap rounded-md bg-black/15 px-2 py-0.5 font-mono text-[10.5px] font-bold">
                 自动开组休
               </span>
             </button>

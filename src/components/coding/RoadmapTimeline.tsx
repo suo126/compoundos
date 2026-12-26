@@ -1607,10 +1607,14 @@ export function RoadmapTimeline({
                                     </div>
 
                                     <div>
-                                      <label className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]">
+                                      <label
+                                        htmlFor={`milestone-edit-source-${milestone.id}`}
+                                        className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]"
+                                      >
                                         学习来源链接（选填，文档/视频/仓库）
                                       </label>
                                       <input
+                                        id={`milestone-edit-source-${milestone.id}`}
                                         type="url"
                                         value={editDraft.source_url}
                                         onChange={(e) =>
@@ -1626,10 +1630,14 @@ export function RoadmapTimeline({
                                     </div>
 
                                     <div>
-                                      <label className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]">
+                                      <label
+                                        htmlFor={`milestone-edit-notion-${milestone.id}`}
+                                        className="mb-1 block text-[11px] font-semibold text-[#aeb6cc]"
+                                      >
                                         关联 Notion 卡片链接（选填）
                                       </label>
                                       <input
+                                        id={`milestone-edit-notion-${milestone.id}`}
                                         type="url"
                                         value={editDraft.notion_url}
                                         onChange={(e) =>

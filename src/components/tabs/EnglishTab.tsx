@@ -60,7 +60,6 @@ import {
   useLocalCoreSettingsOverride,
   useWorkbenchPreferences,
 } from '@/lib/preferences';
-import { buildInterrogationPrompt } from '@/lib/prompts';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -222,8 +221,6 @@ const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
   daily: 'border-[#2dd4a8]/55',
 };
 
-const GEMINI_APP_URL = 'https://gemini.google.com/app';
-
 interface StarterVocabPackMeta {
   deck: VocabDeckKey;
   label: string;
@@ -345,8 +342,6 @@ export const EnglishTab = memo(function EnglishTab({
 
   const [submittingBbdc, setSubmittingBbdc] = useState<boolean>(false);
   const [bbdcSyncStatus, setBbdcSyncStatus] = useState<SyncStatus | null>(null);
-  const [copiedInterrogationPrompt, setCopiedInterrogationPrompt] =
-    useState<boolean>(false);
 
   // One-Tap Starter Pack Loader state
   const [loadingStarterKey, setLoadingStarterKey] = useState<
@@ -937,30 +932,6 @@ export const EnglishTab = memo(function EnglishTab({
     }
   }
 
-  async function handleCopyEnglishInterrogationPrompt() {
-    const dueWords = allCards
-      .filter((c) => !c.next_review_date || c.next_review_date <= today)
-      .slice(0, 8)
-      .map((c) => c.word);
-    const fallbackWords =
-      dueWords.length > 0 ? dueWords : allCards.slice(0, 8).map((c) => c.word);
-
-    const prompt = buildInterrogationPrompt('english', {
-      sourceName: '不背单词',
-      vocabWords: fallbackWords,
-    });
-    const ok = await copyTextToClipboard(prompt);
-    if (ok) {
-      setCopiedInterrogationPrompt(true);
-      onToast(
-        fallbackWords.length > 0
-          ? `已复制拷问提示词（含 ${fallbackWords.length} 词），点击「去 Gemini」可直接打开粘贴`
-          : '已复制英语拷问提示词，点击「去 Gemini」可直接打开粘贴',
-      );
-      window.setTimeout(() => setCopiedInterrogationPrompt(false), 6000);
-    }
-  }
-
   function speakSprintWord(word: string) {
     try {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -1285,43 +1256,10 @@ export const EnglishTab = memo(function EnglishTab({
               <span>导入词条</span>
             </button>
 
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleCopyEnglishInterrogationPrompt()}
-                title="可选辅助：复制用法/搭配拷问提示词，粘贴到 Gemini 对话"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedInterrogationPrompt ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-                )}
-                <span>
-                  {copiedInterrogationPrompt ? '已复制拷问词' : 'Gemini 拷问'}
-                </span>
-              </button>
-              <a
-                href={GEMINI_APP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="在新标签页打开 Gemini"
-                aria-label="打开 Gemini"
-                className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                  copiedInterrogationPrompt ? 'btn-mint' : 'btn-secondary'
-                }`}
-              >
-                {copiedInterrogationPrompt && <span>去 Gemini</span>}
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              </a>
-            </div>
-
             <button
               type="button"
               onClick={() => onOpenCheckout('english', undefined, 'gemini_json')}
-              title="粘贴 Gemini 结账 JSON，一键同步 Notion · Sheets · Docs"
+              title="粘贴 AI 结账 JSON，一键同步 Notion · Sheets · Docs"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
             >
               <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
@@ -1410,7 +1348,7 @@ export const EnglishTab = memo(function EnglishTab({
               <button
                 type="button"
                 onClick={() => setShowLabAuthInput((v) => !v)}
-                className="btn-tertiary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be]"
+                className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[34px] sm:px-2"
               >
                 <KeyRound className="h-3 w-3 text-[#ffb627]" />
                 <span>{labLocalAuthCode ? '本地认证码已存' : '本机认证码'}</span>
@@ -1433,13 +1371,13 @@ export const EnglishTab = memo(function EnglishTab({
                     onChange={(e) => setLabLocalAuthCode(e.target.value)}
                     placeholder="仅填你自己的实验区认证码（留空亦可）"
                     aria-label="实验精学区本地认证码"
-                    className="input-obsidian min-h-[38px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
+                    className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => setRevealLabAuth((v) => !v)}
                     aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
-                    className="btn-secondary flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[#c4cbe0]"
+                    className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
                   >
                     {revealLabAuth ? (
                       <EyeOff className="h-3.5 w-3.5" />
@@ -1458,7 +1396,7 @@ export const EnglishTab = memo(function EnglishTab({
                           onToast('已复制本地认证码');
                         }
                       }}
-                      className="btn-secondary inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-[11px]"
+                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
                     >
                       {copiedLabAuth ? (
                         <Check className="h-3 w-3 text-[#3de0b6]" />
@@ -1525,7 +1463,7 @@ export const EnglishTab = memo(function EnglishTab({
               <button
                 type="button"
                 onClick={() => onStartFocus('english', 2)}
-                className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
               >
                 <Play className="h-3 w-3 fill-current" />
                 <span>2m 破冰</span>
@@ -1966,13 +1904,8 @@ export const EnglishTab = memo(function EnglishTab({
                       ) : (
                         <Check className="h-3.5 w-3.5 stroke-[2.8]" />
                       )}
-                      <span>
-                        记住了 (+5 XP · +
-                        {
-                          computeNextSrsStep('know', currentSprintCard.stage)
-                            .intervalDays
-                        }
-                        天)
+                      <span className="whitespace-nowrap text-[11.5px] sm:text-xs">
+                        {`记住了 (+5 XP · +${computeNextSrsStep('know', currentSprintCard.stage).intervalDays}天)`}
                       </span>
                     </button>
                   </div>
@@ -2059,7 +1992,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcWords}
                         onChange={(e) => setBbdcWordsDraft(e.target.value)}
                         aria-label="不背单词今日背词数"
-                        className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0"
+                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-10"
                       />
                       <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
                         词
@@ -2118,7 +2051,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcMinutes}
                         onChange={(e) => setBbdcMinutesDraft(e.target.value)}
                         aria-label="不背单词学习分钟数"
-                        className="min-h-[40px] w-10 min-w-[40px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
+                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
                       />
                       <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
                         分

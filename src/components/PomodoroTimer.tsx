@@ -50,6 +50,7 @@ import {
   type Pillar,
   type QuickLootCheckoutRequest,
 } from '@/types/compound';
+import { ModalShell } from './ModalShell';
 import { PillarEmblemSvg } from './TactileIcons';
 import { PILLAR_META, formatClockMs, testTimerChime } from './ui-meta';
 
@@ -586,19 +587,6 @@ export function PomodoroTimer({
     onReset,
   ]);
 
-  // Escape key cleanly closes & dismisses completed state
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleDismissAndClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleDismissAndClose]);
-
   if (!open) return null;
 
   const customMinutes = customMinutesDraft ?? String(state.durationMinutes);
@@ -757,16 +745,12 @@ export function PomodoroTimer({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="专注番茄钟"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleDismissAndClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={handleDismissAndClose}
+      ariaLabel="专注番茄钟"
+      panelClassName="surface-elevated relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-safe sm:rounded-2xl sm:p-6"
     >
-      <div className="surface-elevated relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 pb-safe sm:rounded-2xl sm:p-6">
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -1354,7 +1338,6 @@ export function PomodoroTimer({
               ? '提示音已在设置中关闭 · 震动提醒已开启'
               : 'iPhone 开启侧边静音拨片时网页音会被静音'}
         </p>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
