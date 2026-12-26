@@ -98,8 +98,8 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
-    const cleanIf = triggerIf.trim();
-    const cleanThen = actionThen.trim();
+    const cleanIf = triggerIf.trim().replace(/^(?:如果|若)\s*[：:，,]?\s*/, '');
+    const cleanThen = actionThen.trim().replace(/^(?:那么|就|则)\s*[：:，,]?\s*/, '');
     if (!cleanIf || !cleanThen || submitting) return;
     setSubmitting(true);
 
@@ -238,7 +238,13 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
             </span>
           )}
           {commitments.length > 0 && (
-            <span className="rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#3de0b6]">
+            <span
+              className={`rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
+                doneCount > 0
+                  ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#3de0b6]'
+                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+              }`}
+            >
               已履约 {doneCount}/{commitments.length}
             </span>
           )}
@@ -248,7 +254,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
           <button
             type="button"
             onClick={() => setAdding((v) => !v)}
-            className="btn-tertiary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc]"
+            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{adding ? '收起' : '新增规则'}</span>
@@ -286,12 +292,12 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                   <span className="min-w-0 flex-1 text-xs leading-relaxed">
                     <span className="font-semibold text-[#ffd275]">如果</span>{' '}
                     <span className={item.completed ? 'line-through text-[#98a2be]' : 'text-[#e4e7f0]'}>
-                      {item.trigger_if}
+                      {item.trigger_if.replace(/^(?:如果|若)\s*[：:，,]?\s*/, '')}
                     </span>
                     <span className="mx-1.5 font-mono text-[#98a2be]">→</span>
                     <span className="font-semibold text-[#3de0b6]">那么</span>{' '}
                     <span className={item.completed ? 'line-through text-[#98a2be]' : 'font-semibold text-[#f7f8fc]'}>
-                      {item.action_then}
+                      {item.action_then.replace(/^(?:那么|就|则)\s*[：:，,]?\s*/, '')}
                     </span>
                     {pMeta && (
                       <span
@@ -359,7 +365,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                     key={p}
                     type="button"
                     onClick={() => setPillar(p)}
-                    className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+                    className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[34px] ${
                       active
                         ? `${pm.accentBorder} ${pm.accentBgSoft} text-[#f7f8fc]`
                         : 'border-white/[0.08] bg-[#191d2b] text-[#98a2be] hover:text-white'

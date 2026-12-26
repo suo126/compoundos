@@ -807,7 +807,8 @@ export function CheckoutModal({
                 结账 / 3 秒快记
               </h2>
               <p className="truncate text-[11px] text-[#98a2be]">
-                直记即入库，自动同步 Notion · Sheets · Docs · n8n
+                <span className="sm:hidden">直记即入库，自动多端同步</span>
+                <span className="hidden sm:inline">直记即入库，自动同步 Notion · Sheets · Docs · n8n</span>
               </p>
             </div>
           </div>
@@ -1043,7 +1044,7 @@ export function CheckoutModal({
                       <textarea
                         ref={quickSummaryRef}
                         id="quick-loot-summary"
-                        rows={2}
+                        rows={3}
                         required
                         maxLength={500}
                         value={quickSummary}

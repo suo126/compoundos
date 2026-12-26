@@ -41,6 +41,7 @@ export interface QuickCheckinResult {
   ok: boolean;
   xpEarned?: number;
   title?: string;
+  queuedOffline?: boolean;
   error?: string;
 }
 
@@ -152,6 +153,7 @@ export const TodayActionDock = memo(function TodayActionDock({
   const [lastSavedBanner, setLastSavedBanner] = useState<{
     title: string;
     xpEarned: number;
+    queuedOffline?: boolean;
   } | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
 
@@ -352,6 +354,7 @@ export const TodayActionDock = memo(function TodayActionDock({
         setLastSavedBanner({
           title: res.title ?? summary.slice(0, 32),
           xpEarned: res.xpEarned ?? 30,
+          queuedOffline: res.queuedOffline,
         });
         if (bannerTimerRef.current !== null) {
           window.clearTimeout(bannerTimerRef.current);
@@ -508,15 +511,25 @@ export const TodayActionDock = memo(function TodayActionDock({
         {lastSavedBanner && !inlineError && (
           <div
             role="status"
-            className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#3de0b6]"
+            className={`mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold ${
+              lastSavedBanner.queuedOffline ? 'text-[#ffd275]' : 'text-[#3de0b6]'
+            }`}
           >
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+            <CheckCircle2
+              className={`h-3.5 w-3.5 shrink-0 ${
+                lastSavedBanner.queuedOffline ? 'text-[#ffb627]' : 'text-[#2dd4a8]'
+              }`}
+            />
             <span className="truncate">
-              已直接入账「{lastSavedBanner.title}」
+              {lastSavedBanner.queuedOffline
+                ? `已暂存离线队列「${lastSavedBanner.title}」，联网后自动入账`
+                : `已直接入账「${lastSavedBanner.title}」`}
             </span>
-            <span className="rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
-              +{lastSavedBanner.xpEarned} XP
-            </span>
+            {!lastSavedBanner.queuedOffline && (
+              <span className="rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
+                +{lastSavedBanner.xpEarned} XP
+              </span>
+            )}
           </div>
         )}
       </form>

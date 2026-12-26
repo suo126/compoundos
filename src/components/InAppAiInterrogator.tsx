@@ -236,7 +236,7 @@ export function InAppAiInterrogator({
           <button
             type="button"
             onClick={() => setShowKeyConfig((v) => !v)}
-            className="btn-secondary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+            className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[34px]"
           >
             <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />
             <span>{showKeyConfig ? '收起 Key 配置' : 'BYOK 配置'}</span>
@@ -258,7 +258,7 @@ export function InAppAiInterrogator({
               onClick={() =>
                 updateConfig({ provider: 'gemini', model: 'gemini-2.5-flash' })
               }
-              className={`min-h-[38px] rounded-lg border text-xs font-bold transition ${
+              className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
                 config.provider === 'gemini'
                   ? 'border-[#4da6ff]/45 bg-[#4da6ff]/15 text-[#f7f8fc]'
                   : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
@@ -274,7 +274,7 @@ export function InAppAiInterrogator({
                   model: config.model === 'gemini-2.5-flash' ? 'gpt-4o-mini' : config.model,
                 })
               }
-              className={`min-h-[38px] rounded-lg border text-xs font-bold transition ${
+              className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
                 config.provider === 'openai_compat'
                   ? 'border-[#a78bfa]/45 bg-[#a78bfa]/15 text-[#f7f8fc]'
                   : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
@@ -301,7 +301,11 @@ export function InAppAiInterrogator({
               type="text"
               value={config.model}
               onChange={(e) => updateConfig({ model: e.target.value })}
-              placeholder="模型名称（如 gemini-2.5-flash）"
+              placeholder={
+                config.provider === 'gemini'
+                  ? '模型名称（如 gemini-2.5-flash）'
+                  : '模型名称（如 gpt-4o-mini）'
+              }
               aria-label="模型名称"
               className="input-obsidian min-h-[40px] rounded-xl px-3 font-mono text-xs"
             />

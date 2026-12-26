@@ -830,7 +830,7 @@ export function AppShell() {
           message: `已离线暂存「${title}」，联网后自动幂等入账`,
           tone: 'info',
         });
-        return { ok: true, xpEarned: 0, title };
+        return { ok: true, xpEarned: 0, title, queuedOffline: true };
       }
 
       setCheckoutSyncing(true);
@@ -895,7 +895,7 @@ export function AppShell() {
           message: `弱网已自动暂存「${title}」到离线队列，联网即刻同步`,
           tone: 'info',
         });
-        return { ok: true, xpEarned: 0, title };
+        return { ok: true, xpEarned: 0, title, queuedOffline: true };
       } finally {
         setCheckoutSyncing(false);
       }
