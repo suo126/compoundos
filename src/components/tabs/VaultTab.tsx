@@ -43,6 +43,7 @@ interface VaultTabProps extends TabCommonProps {
   initialDate?: string | null;
   searchFocusSeq?: number;
   onClearInitialDate?: () => void;
+  onViewChange?: (view: 'archive' | 'weekly') => void;
   onReviewsMutated?: () => void;
   onOpenFitnessTab?: () => void;
   onUnauthorized?: () => void;
@@ -66,6 +67,7 @@ export function VaultTab({
   initialDate = null,
   searchFocusSeq = 0,
   onClearInitialDate,
+  onViewChange,
   onReviewsMutated,
   onOpenFitnessTab,
   onUnauthorized,
@@ -366,7 +368,10 @@ export function VaultTab({
           type="button"
           role="tab"
           aria-selected={viewMode === 'archive'}
-          onClick={() => setViewMode('archive')}
+          onClick={() => {
+            setViewMode('archive');
+            onViewChange?.('archive');
+          }}
           className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
             viewMode === 'archive'
               ? 'border border-white/[0.1] bg-[#252a3d] text-[#f7f8fc] shadow-sm'
@@ -381,7 +386,10 @@ export function VaultTab({
           type="button"
           role="tab"
           aria-selected={viewMode === 'weekly'}
-          onClick={() => setViewMode('weekly')}
+          onClick={() => {
+            setViewMode('weekly');
+            onViewChange?.('weekly');
+          }}
           className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
             viewMode === 'weekly'
               ? 'border border-white/[0.1] bg-[#252a3d] text-[#f7f8fc] shadow-sm'

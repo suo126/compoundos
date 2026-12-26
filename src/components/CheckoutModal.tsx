@@ -919,7 +919,8 @@ export function CheckoutModal({
                   }`}
                 >
                   <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-[#4da6ff] sm:inline" />
-                  <span className="truncate">智能粘贴 / Gemini</span>
+                  <span className="truncate sm:hidden">智能粘贴</span>
+                  <span className="hidden truncate sm:inline">智能粘贴 / Gemini</span>
                 </button>
 
                 <button
@@ -938,7 +939,8 @@ export function CheckoutModal({
                   }`}
                 >
                   <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:inline" />
-                  <span className="truncate">去 Gemini 深度拷问</span>
+                  <span className="truncate sm:hidden">Gemini 拷问</span>
+                  <span className="hidden truncate sm:inline">去 Gemini 深度拷问</span>
                 </button>
               </div>
 

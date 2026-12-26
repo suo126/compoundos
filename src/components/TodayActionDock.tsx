@@ -391,7 +391,7 @@ export const TodayActionDock = memo(function TodayActionDock({
           type="button"
           aria-expanded={showDetailedCards}
           onClick={() => setShowDetailedCards((v) => !v)}
-          className="btn-tertiary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc]"
+          className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px]"
         >
           <span>{showDetailedCards ? '收起微行动详情' : '展开微行动详情'}</span>
           {showDetailedCards ? (
@@ -523,27 +523,27 @@ export const TodayActionDock = memo(function TodayActionDock({
 
       {/* Compact 4-Pillar 1-Tap Micro-Win Strip (Default) or Expanded Detail Cards */}
       {!showDetailedCards ? (
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {actions.map((item) => {
             const pillarMeta = PILLAR_META[item.id];
             return (
               <div
                 key={item.id}
-                className="tactile-well flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-2"
+                className="tactile-well flex min-h-[52px] min-w-0 items-center justify-between gap-2.5 rounded-xl px-3 py-2"
               >
                 <button
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className="flex min-w-0 flex-1 flex-col items-start text-left"
+                  className="flex min-h-[40px] min-w-0 flex-1 flex-col justify-center items-start text-left"
                 >
                   <span className="inline-flex max-w-full items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
                     <span
                       aria-hidden="true"
                       className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
                     />
-                    <span className="truncate">{pillarMeta.shortLabel}</span>
+                    <span className="shrink-0">{pillarMeta.shortLabel}</span>
                     <span
-                      className={`rounded border px-1 py-0 font-mono text-[10px] font-bold tabular-nums ${item.badgeClass}`}
+                      className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0 font-mono text-[10px] font-bold tabular-nums ${item.badgeClass}`}
                     >
                       {item.badgeText}
                     </span>
@@ -557,7 +557,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                   onClick={() => onStartFocus(item.id, 10)}
                   title={`开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
                   aria-label={`开启${pillarMeta.shortLabel} 10分钟破冰`}
-                  className="btn-secondary inline-flex h-9 w-9 min-h-[36px] shrink-0 items-center justify-center rounded-lg text-[#f7f8fc]"
+                  className="btn-secondary inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#f7f8fc]"
                 >
                   <Play
                     className={`h-3.5 w-3.5 fill-current ${pillarMeta.accentText}`}

@@ -1124,7 +1124,16 @@ export function AppShell() {
 
   const handleVaultClearDate = useCallback(() => {
     setVaultNavState((prev) => ({ ...prev, date: null }));
-  }, []);
+    pushRouteToUrl('vault', { view: vaultNavState.view, date: null }, true);
+  }, [vaultNavState.view]);
+
+  const handleVaultViewChange = useCallback(
+    (view: 'archive' | 'weekly') => {
+      setVaultNavState((prev) => ({ ...prev, view }));
+      pushRouteToUrl('vault', { view, date: view === 'weekly' ? null : vaultNavState.date }, true);
+    },
+    [vaultNavState.date],
+  );
 
   const handleVaultReviewsMutated = useCallback(() => {
     setReviewsRefreshSignal((n) => n + 1);
@@ -1612,7 +1621,7 @@ export function AppShell() {
                               type="button"
                               onClick={() => handleOpenVault({ view: 'weekly', date: null })}
                               title="打开 14 天环比周复盘透视与 Gemini 复盘提示词"
-                              className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white"
+                              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 py-1 text-[11.5px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white sm:min-h-[28px] sm:px-2 sm:py-0.5 sm:text-[11px]"
                             >
                               <BarChart3 className="h-3 w-3 shrink-0" />
                               <span>周复盘</span>
@@ -1821,7 +1830,7 @@ export function AppShell() {
                               <button
                                 type="button"
                                 onClick={() => handleSelectTab(pillarKey)}
-                                className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-[#98a2be] transition hover:text-[#f7f8fc]"
+                                className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[32px]"
                               >
                                 <span>进入专栏</span>
                                 <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -1942,6 +1951,7 @@ export function AppShell() {
                     initialDate={vaultNavState.date}
                     searchFocusSeq={vaultNavState.searchFocusSeq}
                     onClearInitialDate={handleVaultClearDate}
+                    onViewChange={handleVaultViewChange}
                     onReviewsMutated={handleVaultReviewsMutated}
                     onOpenFitnessTab={handleOpenFitnessTab}
                     onUnauthorized={handleUnauthorized}

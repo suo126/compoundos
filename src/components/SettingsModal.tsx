@@ -1184,7 +1184,11 @@ export function SettingsModal({
               <div className="tactile-well mt-4 hidden rounded-xl p-3 md:block">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[#c4cbe0]">已接入通道</span>
-                  <span className="font-mono font-bold tabular-nums text-[#3de0b6]">
+                  <span
+                    className={`font-mono font-bold tabular-nums ${
+                      configuredChannelsCount > 0 ? 'text-[#3de0b6]' : 'text-[#98a2be]'
+                    }`}
+                  >
                     {configuredChannelsCount}/5
                   </span>
                 </div>

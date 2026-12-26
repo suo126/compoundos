@@ -54,8 +54,10 @@ export function ModalShell({
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
     const rafId = window.requestAnimationFrame(() => {
       const panel = panelRef.current;
@@ -110,7 +112,8 @@ export function ModalShell({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       const prev = previousFocusRef.current;
       if (prev && prev.isConnected) {
         prev.focus({ preventScroll: true });
@@ -122,7 +125,7 @@ export function ModalShell({
 
   return (
     <div
-      className={backdropClassName}
+      className={`${backdropClassName} overscroll-contain`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !closeDisabled) {
           onClose();

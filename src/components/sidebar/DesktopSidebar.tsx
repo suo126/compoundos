@@ -309,22 +309,6 @@ function getSyncDotClass(tone: SyncIndicatorTone): string {
   }
 }
 
-function getSyncTextClass(tone: SyncIndicatorTone): string {
-  switch (tone) {
-    case 'online':
-    case 'connected':
-      return 'text-[#c4cbe0]';
-    case 'syncing':
-    case 'checking':
-    case 'warning':
-      return 'text-[#ffc44d]';
-    case 'error':
-      return 'text-[#ff8080]';
-    default:
-      return 'text-[#98a2be]';
-  }
-}
-
 export const DesktopSidebar = memo(function DesktopSidebar({
   navItems,
   activeTab,
@@ -825,33 +809,34 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               )}
             </div>
 
-            <div className="space-y-0.5">
-              {syncRows.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => onOpenSettings('integrations')}
-                  title={row.tooltip}
-                  className="group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
-                >
-                  <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
-                    {row.name}
-                  </span>
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] ${getSyncTextClass(
-                      row.tone,
-                    )}`}
+            <div className="grid grid-cols-3 gap-1 px-1">
+              {syncRows.map((row) => {
+                const shortName =
+                  row.id === 'notion'
+                    ? 'Notion'
+                    : row.id === 'sheets'
+                      ? 'Sheets'
+                      : 'Docs';
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => onOpenSettings('integrations')}
+                    title={`${row.name}：${row.label}${row.tooltip ? ` · ${row.tooltip}` : ''}`}
+                    className="group flex min-w-0 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-[#131621]/70 px-1.5 py-1 text-center transition-colors hover:border-white/[0.14] hover:bg-[#1d202e]"
                   >
                     <span
                       aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full ${getSyncDotClass(
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${getSyncDotClass(
                         row.tone,
                       )}`}
                     />
-                    <span>{row.label}</span>
-                  </span>
-                </button>
-              ))}
+                    <span className="truncate text-[10.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                      {shortName}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
