@@ -60,6 +60,7 @@ import { useRememberedSubTab } from '@/lib/use-subtab';
 import { computeCodingCompanionBadge } from '@/lib/v10-discoverability';
 import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -584,6 +585,7 @@ export const CodingTab = memo(function CodingTab({
 
       setQuickLogText('');
       setQuickLogSyncStatus(data.sync_status);
+      triggerParticleBurst(null, { count: 14, tone: 'mint' });
       invalidateApiCache([
         API_CACHE_KEYS.codingRoadmap,
         API_CACHE_KEYS.dashboard,
@@ -721,6 +723,7 @@ export const CodingTab = memo(function CodingTab({
 
       if (nextStatus === 'done') {
         if (data.xp_earned && data.xp_earned > 0) {
+          triggerParticleBurst(null, { count: 16, tone: 'celebration' });
           invalidateApiCache([API_CACHE_KEYS.dashboard]);
           const prefix = data.is_backfill ? '历史补勾通关' : '恭喜通关';
           onToast(
@@ -1097,7 +1100,7 @@ export const CodingTab = memo(function CodingTab({
             <button
               type="button"
               onClick={() => onStartFocus('coding', codingFocusMinutes)}
-              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
             >
               <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
               <span>{codingFocusMinutes}m 专注</span>
@@ -1107,10 +1110,10 @@ export const CodingTab = memo(function CodingTab({
               type="button"
               onClick={() => void handleCopyStrictMentorPrompt()}
               title="复制编程强制输出拷问提示词粘贴到 Gemini"
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] ${
+              className={`v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold sm:h-9 sm:min-h-[36px] ${
                 copiedMentorPrompt
-                  ? 'border-[#74D8B3]/50 bg-[#4B8B73]/38 text-[#E2FBF1]'
-                  : 'border-white/24 bg-white/14 text-white [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22'
+                  ? 'bg-[#4B8B73]/42 text-[#E2FBF1] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                  : 'bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24'
               }`}
             >
               {copiedMentorPrompt ? (
@@ -1384,7 +1387,8 @@ export const CodingTab = memo(function CodingTab({
                 <form
                   onSubmit={(e) => void handleQuickLogSubmit(e)}
                   aria-label="免 AI 复盘直接速记入踩坑图鉴"
-                  className="mt-2.5 space-y-3 border-t border-hairline pt-3 pb-1.5"
+                  data-v13-fold="open"
+                  className="v13-spatial-fold mt-2.5 space-y-3 border-t border-hairline pt-3 pb-1.5"
                 >
                   <p className="text-[11px] leading-relaxed text-ink-muted">
                     若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。

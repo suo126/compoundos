@@ -7,6 +7,21 @@ import {
   type VaultSubTab,
 } from '@/lib/subtab-memory';
 import type { BadgeTone } from '@/lib/v10-discoverability';
+import {
+  V13_ALL_ASSET_PATHS,
+  V13_ASSETS,
+  type MetricIconKey,
+  type V13AssetKey,
+  type V13AssetPath,
+} from '@/lib/v13-craft';
+
+export {
+  V13_ALL_ASSET_PATHS,
+  V13_ASSETS,
+  type MetricIconKey,
+  type V13AssetKey,
+  type V13AssetPath,
+};
 
 // ============================================================================
 // CompoundOS V12 — All-Pages Editorial Hero, Metric Rings & Pastel Bento Registry
@@ -279,6 +294,8 @@ export interface PillarRingMetricSpec {
   id: string;
   label: string;
   shortLabel: string;
+  /** Semantic inline SVG icon key rendered beneath/beside the ring */
+  icon: MetricIconKey;
   /** Short center readout inside the 44px SVG ring (e.g., "35m", "12", "53%", "✓") */
   centerText: string;
   /** Compact sub-readout shown beside label on >= sm */
@@ -380,6 +397,7 @@ export function computeEnglishRings(input: {
       id: 'english-ring-focus',
       label: '今日专注',
       shortLabel: '专注',
+      icon: 'flame',
       centerText: `${focused}m`,
       subText: `${focused}/${target}m`,
       percent: focusPct,
@@ -394,6 +412,7 @@ export function computeEnglishRings(input: {
       id: 'english-ring-review',
       label: '词库复习',
       shortLabel: '复习',
+      icon: 'cards',
       centerText: due > 0 ? `${due}` : total > 0 ? '清' : '0',
       subText: due > 0 ? `${due} 词待刷` : total > 0 ? '今日已清' : '0 词库',
       percent: reviewPct,
@@ -411,6 +430,7 @@ export function computeEnglishRings(input: {
       id: 'english-ring-mining',
       label: '语境挖句',
       shortLabel: '挖句',
+      icon: 'dice',
       centerText: `${total}`,
       subText: total > 0 ? `掌握 ${masteryPct}%` : '载入词包',
       percent: total > 0 ? Math.max(12, masteryPct) : 0,
@@ -424,6 +444,7 @@ export function computeEnglishRings(input: {
       id: 'english-ring-lab',
       label: 'CET-4 Lab',
       shortLabel: 'Lab',
+      icon: 'flask',
       centerText: labCenter,
       subText: input.hasLocalAuth ? '自动解锁' : input.hasLabUrl ? '外链直达' : '去配置',
       percent: labPct,
@@ -469,6 +490,7 @@ export function computeCodingRings(input: {
       id: 'coding-ring-focus',
       label: '今日专注',
       shortLabel: '专注',
+      icon: 'code',
       centerText: `${focused}m`,
       subText: `${focused}/${target}m`,
       percent: focusPct,
@@ -483,6 +505,7 @@ export function computeCodingRings(input: {
       id: 'coding-ring-notes',
       label: '微笔记',
       shortLabel: '笔记',
+      icon: 'note',
       centerText: `${notes}`,
       subText: notes > 0 ? `${notes} 条待打包` : '随手记卡点',
       percent: notesPct,
@@ -496,6 +519,7 @@ export function computeCodingRings(input: {
       id: 'coding-ring-roadmap',
       label: '路线图节点',
       shortLabel: '路线图',
+      icon: 'compass',
       centerText: total > 0 ? `${done}/${total}` : '0',
       subText: total > 0 ? `通关 ${roadmapPct}%` : '去规划路线',
       percent: roadmapPct,
@@ -510,6 +534,7 @@ export function computeCodingRings(input: {
       id: 'coding-ring-museum',
       label: '踩坑图鉴',
       shortLabel: '图鉴',
+      icon: 'bug',
       centerText: `${pitfalls}`,
       subText: pitfalls > 0 ? `${pitfalls} 张排雷卡` : '待沉淀',
       percent: pitfallsPct,
@@ -550,6 +575,7 @@ export function computeReadingRings(input: {
       id: 'reading-ring-focus',
       label: '今日专注',
       shortLabel: '专注',
+      icon: 'book',
       centerText: `${focused}m`,
       subText: `${focused}/${target}m`,
       percent: focusPct,
@@ -564,6 +590,7 @@ export function computeReadingRings(input: {
       id: 'reading-ring-book',
       label: '在读书籍',
       shortLabel: '在读',
+      icon: 'shelf',
       centerText: readingCount > 0 ? `${bookPct}%` : '0',
       subText: readingCount > 0 ? `${readingCount} 本在读` : '添第 1 本书',
       percent: readingCount > 0 ? Math.max(10, bookPct) : 0,
@@ -578,6 +605,7 @@ export function computeReadingRings(input: {
       id: 'reading-ring-inbox',
       label: '闪记金句',
       shortLabel: '闪记',
+      icon: 'spark',
       centerText: `${inbox}`,
       subText: inbox > 0 ? `${inbox} 条待深挖` : '灵感清空',
       percent: inbox > 0 ? computeRatioRingPercent(inbox, 8) : 0,
@@ -591,6 +619,7 @@ export function computeReadingRings(input: {
       id: 'reading-ring-models',
       label: '思维模型',
       shortLabel: '模型',
+      icon: 'prism',
       centerText: `${models}`,
       subText: models > 0 ? `已沉淀 ${models} 枚` : '待提纯',
       percent: models > 0 ? computeRatioRingPercent(models, 12) : 0,
@@ -629,6 +658,7 @@ export function computeFitnessRings(input: {
       id: 'fitness-ring-sets',
       label: '今日组数',
       shortLabel: '今日组',
+      icon: 'dumbbell',
       centerText: `${sets}`,
       subText: sets > 0 ? `${sets}/${targetSets} 组` : '记1组达标',
       percent: setsPct,
@@ -643,6 +673,7 @@ export function computeFitnessRings(input: {
       id: 'fitness-ring-library',
       label: '动作百科',
       shortLabel: '百科',
+      icon: 'muscle',
       centerText: `${libCount}`,
       subText: '6 肌群解剖',
       percent: 100,
@@ -656,6 +687,7 @@ export function computeFitnessRings(input: {
       id: 'fitness-ring-pr',
       label: 'PR 纪录',
       shortLabel: 'PR',
+      icon: 'trophy',
       centerText: `${prCount}`,
       subText: prCount > 0 ? `${prCount} 项 1RM` : '待破纪录',
       percent: prCount > 0 ? computeRatioRingPercent(prCount, 8) : 0,
@@ -669,6 +701,7 @@ export function computeFitnessRings(input: {
       id: 'fitness-ring-supps',
       label: '补剂打卡',
       shortLabel: '补剂',
+      icon: 'bottle',
       centerText: `${supps}/2`,
       subText: supps >= 2 ? '双补剂达成' : '蛋白/肌酸',
       percent: suppsPct,
@@ -713,6 +746,7 @@ export function computeVaultRings(input: {
       id: 'vault-ring-due',
       label: '今日待复习',
       shortLabel: '待复习',
+      icon: 'due',
       centerText: `${due}`,
       subText: due > 0 ? `${due} 张到期` : '今日已清',
       percent: duePct,
@@ -731,6 +765,7 @@ export function computeVaultRings(input: {
       id: 'vault-ring-archive',
       label: '档案总数',
       shortLabel: '总档案',
+      icon: 'archive',
       centerText: `${total}`,
       subText: total > 0 ? '全站可检索' : '暂未入库',
       percent: total > 0 ? computeRatioRingPercent(total, 50) : 0,
@@ -744,6 +779,7 @@ export function computeVaultRings(input: {
       id: 'vault-ring-weekly-added',
       label: '本周新增',
       shortLabel: '本周新',
+      icon: 'quill',
       centerText: `${added}`,
       subText: added > 0 ? `近7天 +${added}` : '记一条沉淀',
       percent: added > 0 ? computeRatioRingPercent(added, 7) : 0,
@@ -757,6 +793,7 @@ export function computeVaultRings(input: {
       id: 'vault-ring-weekly',
       label: '周复盘透视',
       shortLabel: '周复盘',
+      icon: 'chart',
       centerText: weeklyHoursText,
       subText: '14日环比',
       percent: weeklyMins > 0 ? computeRatioRingPercent(weeklyMins, 600) : 15,
@@ -814,7 +851,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '跨词库抽词造句',
       defaultSubtitle: '4 池混抽高价值表达，生成 AI 语境拷问',
       tone: 'cream',
-      iconSrc: '/images/v11/pillar-english.webp',
+      iconSrc: V13_ASSETS.iconEngDice,
       targetSubTab: 'mining',
     },
     {
@@ -822,7 +859,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '词表管理 & Anki',
       defaultSubtitle: '按词池与记忆阶梯检索，导出 Anki CSV',
       tone: 'sage',
-      iconSrc: V12_ASSETS.iconLabFlask,
+      iconSrc: V13_ASSETS.iconEngCards,
       targetSubTab: 'mining',
     },
   ],
@@ -832,7 +869,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '闯关路线图',
       defaultSubtitle: '阶段课题地图、里程碑通关与 2m 开工',
       tone: 'sage',
-      iconSrc: '/images/v11/pillar-coding.webp',
+      iconSrc: V12_ASSETS.iconPitfallShield,
       targetSubTab: 'roadmap',
     },
     {
@@ -840,7 +877,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '代码踩坑图鉴',
       defaultSubtitle: '按技术栈与高频标签秒查历史排雷卡',
       tone: 'sage',
-      iconSrc: V12_ASSETS.iconPitfallShield,
+      iconSrc: V13_ASSETS.iconCodeBug,
       targetSubTab: 'museum',
     },
     {
@@ -856,7 +893,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '历史记录补录',
       defaultSubtitle: '批量导入过往 AI 编程复盘，点亮路线图',
       tone: 'sky',
-      iconSrc: V12_ASSETS.iconPitfallShield,
+      iconSrc: V13_ASSETS.iconCodeArchive,
       targetSubTab: 'companion',
     },
   ],
@@ -874,7 +911,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '在读书架',
       defaultSubtitle: '实体书脊进度条、章节速记与完读归档',
       tone: 'peach',
-      iconSrc: '/images/v11/pillar-reading.webp',
+      iconSrc: V13_ASSETS.iconReadShelf,
       targetSubTab: 'shelf',
     },
     {
@@ -890,7 +927,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '思维模型墙',
       defaultSubtitle: '沉淀核心因果机制、反例边界与迁移场景',
       tone: 'sage',
-      iconSrc: V12_ASSETS.iconReadingSpark,
+      iconSrc: V13_ASSETS.iconReadPrism,
       targetSubTab: 'shelf',
     },
   ],
@@ -916,7 +953,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: 'PR 殿堂 & 体测补剂',
       defaultSubtitle: 'Epley 1RM 排行榜、30 日体重趋势与补剂',
       tone: 'sage',
-      iconSrc: V12_ASSETS.iconTrophyPr,
+      iconSrc: V13_ASSETS.iconFitBottle,
       targetSubTab: 'library',
     },
   ],
@@ -926,7 +963,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '全部档案检索',
       defaultSubtitle: '按支柱、标签与日期回放全部复利卡片 (⌘J)',
       tone: 'indigo',
-      iconSrc: V12_ASSETS.iconVaultBox,
+      iconSrc: V13_ASSETS.iconVaultSearch,
       targetSubTab: 'archive',
     },
     {
@@ -934,7 +971,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '14 日周复盘透视',
       defaultSubtitle: '四支柱环比诊断、里程碑与 AI 深度复盘',
       tone: 'sage',
-      iconSrc: V12_ASSETS.iconVaultBox,
+      iconSrc: V13_ASSETS.iconVaultChart,
       targetSubTab: 'weekly',
     },
     {
@@ -942,13 +979,15 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
       title: '记一条知识卡片',
       defaultSubtitle: '3 秒直记灵感或粘贴 AI 结账 JSON 入库',
       tone: 'cream',
-      iconSrc: V12_ASSETS.iconVaultBox,
+      iconSrc: V13_ASSETS.iconVaultQuill,
       targetSubTab: 'due',
     },
   ],
 } as const;
 
-export function validateBentoBlueprints(): { valid: boolean; errors: string[] } {
+export function validateBentoBlueprints(
+  blueprints: Record<InnerPageKey, readonly V12BentoBlueprint[]> = V12_PAGE_BENTO_BLUEPRINTS,
+): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
   const pages: InnerPageKey[] = [
     'english',
@@ -958,17 +997,24 @@ export function validateBentoBlueprints(): { valid: boolean; errors: string[] } 
     'vault',
   ];
   for (const page of pages) {
-    const items = V12_PAGE_BENTO_BLUEPRINTS[page];
+    const items = blueprints[page] ?? [];
     if (items.length < 3) {
       errors.push(`${page}: expected >= 3 bento cards, got ${items.length}`);
     }
-    const seen = new Set<string>();
+    const seenIds = new Set<string>();
+    const seenIcons = new Set<string>();
     const allowed = VALID_SUBTABS[page] as readonly string[];
     for (const item of items) {
-      if (seen.has(item.id)) {
+      if (seenIds.has(item.id)) {
         errors.push(`${page}: duplicate bento id ${item.id}`);
       }
-      seen.add(item.id);
+      seenIds.add(item.id);
+      if (!item.iconSrc || seenIcons.has(item.iconSrc)) {
+        errors.push(
+          `${page}: duplicate bento iconSrc "${item.iconSrc}" on ${item.id}`,
+        );
+      }
+      seenIcons.add(item.iconSrc);
       if (!allowed.includes(item.targetSubTab)) {
         errors.push(
           `${page}: invalid targetSubTab "${item.targetSubTab}" on ${item.id}`,

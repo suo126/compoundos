@@ -21,7 +21,7 @@ import {
   type MentalModelCard,
 } from './types';
 import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V12_ASSETS } from '@/lib/v12-pages';
+import { V13_ASSETS } from '@/lib/v12-pages';
 
 type ModelPillarFilter = 'all' | 'reading' | 'thinking';
 
@@ -592,8 +592,8 @@ export function MentalModelsWall({
           <div className="h-24 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
         ) : distilledModels.length === 0 ? (
           <V12EmptyStateCard
-            iconSrc={V12_ASSETS.iconReadingSpark}
-            tone="cream"
+            iconSrc={V13_ASSETS.iconReadPrism}
+            tone="sage"
             title="思维模型陈列墙正等待第一枚硬核洞见"
             description="在上方闪记箱打包金句发给 Gemini 深度拷问后，点击右侧粘贴 JSON 永久入库。"
             actions={

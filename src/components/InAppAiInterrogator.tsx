@@ -246,7 +246,10 @@ export function InAppAiInterrogator({
 
       {/* Collapsible BYOK Key Form */}
       {(showKeyConfig || !hasKey) && (
-        <div className="tactile-well space-y-2.5 rounded-xl border border-amber-accent/25 p-3">
+        <div
+          data-v13-fold="open"
+          className="tactile-well v13-spatial-fold space-y-2.5 rounded-xl p-3"
+        >
           <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-ink">
             <KeyRound className="h-3.5 w-3.5 shrink-0" />
             <span>API Key 仅保存在本机 localStorage，绝不写入数据库</span>
@@ -258,10 +261,10 @@ export function InAppAiInterrogator({
               onClick={() =>
                 updateConfig({ provider: 'gemini', model: 'gemini-2.5-flash' })
               }
-              className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
+              className={`v13-jelly min-h-[40px] rounded-lg text-xs font-bold sm:min-h-[36px] ${
                 config.provider === 'gemini'
-                  ? 'border-sky-accent/45 bg-sky-accent/15 text-ink'
-                  : 'border-hairline bg-well text-ink-muted'
+                  ? 'v13-ai-chip v13-ai-gemini'
+                  : 'v13-tonal-chip'
               }`}
             >
               Google Gemini
@@ -274,10 +277,10 @@ export function InAppAiInterrogator({
                   model: config.model === 'gemini-2.5-flash' ? 'gpt-4o-mini' : config.model,
                 })
               }
-              className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
+              className={`v13-jelly min-h-[40px] rounded-lg text-xs font-bold sm:min-h-[36px] ${
                 config.provider === 'openai_compat'
-                  ? 'border-violet-accent/45 bg-violet-accent/15 text-ink'
-                  : 'border-hairline bg-well text-ink-muted'
+                  ? 'v13-ai-chip v13-ai-deepseek'
+                  : 'v13-tonal-chip'
               }`}
             >
               OpenAI 兼容接口
@@ -391,7 +394,7 @@ export function InAppAiInterrogator({
         type="button"
         disabled={messages.length === 0 || sending || checkingOut}
         onClick={() => void handleOneClickCheckout()}
-        className="btn-mint flex min-h-[44px] w-full items-center justify-center gap-2 text-xs font-extrabold disabled:opacity-45"
+        className="btn-mint v13-shimmer-border v13-jelly flex min-h-[44px] w-full items-center justify-center gap-2 text-xs font-extrabold disabled:opacity-45"
       >
         {checkingOut ? (
           <>

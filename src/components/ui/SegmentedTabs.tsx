@@ -61,6 +61,17 @@ export function SegmentedTabs<T extends string>({
     width: number;
     ready: boolean;
   }>({ x: 0, width: 0, ready: false });
+  const [liquidTrail, setLiquidTrail] = useState<{
+    x: number;
+    width: number;
+    active: boolean;
+  }>({ x: 0, width: 0, active: false });
+  const prevIndicatorRef = useRef<{ x: number; width: number; ready: boolean }>({
+    x: 0,
+    width: 0,
+    ready: false,
+  });
+  const trailTimerRef = useRef<number | null>(null);
   const [scrollEdges, setScrollEdges] = useState<{
     left: boolean;
     right: boolean;
@@ -92,13 +103,33 @@ export function SegmentedTabs<T extends string>({
     if (!activeBtn || !trackEl) return;
     const nextX = activeBtn.offsetLeft;
     const nextWidth = activeBtn.offsetWidth;
-    setIndicator((prev) =>
-      prev.ready && prev.x === nextX && prev.width === nextWidth
-        ? prev
+    const prev = prevIndicatorRef.current;
+    if (prev.ready && (prev.x !== nextX || prev.width !== nextWidth)) {
+      setLiquidTrail({ x: prev.x, width: prev.width, active: true });
+      if (trailTimerRef.current !== null) {
+        window.clearTimeout(trailTimerRef.current);
+      }
+      trailTimerRef.current = window.setTimeout(() => {
+        setLiquidTrail({ x: nextX, width: nextWidth, active: false });
+        trailTimerRef.current = null;
+      }, 240);
+    }
+    prevIndicatorRef.current = { x: nextX, width: nextWidth, ready: true };
+    setIndicator((cur) =>
+      cur.ready && cur.x === nextX && cur.width === nextWidth
+        ? cur
         : { x: nextX, width: nextWidth, ready: true },
     );
     syncScrollEdges();
   }, [activeIndex, syncScrollEdges]);
+
+  useEffect(() => {
+    return () => {
+      if (trailTimerRef.current !== null) {
+        window.clearTimeout(trailTimerRef.current);
+      }
+    };
+  }, []);
 
   useIsomorphicLayoutEffect(() => {
     syncIndicator();
@@ -207,16 +238,30 @@ export function SegmentedTabs<T extends string>({
           fullWidthOnMobile ? 'min-w-full sm:min-w-0' : 'min-w-max'
         }`}
       >
-        {/* Sliding GPU-composited active indicator pill */}
+        {/* Sliding GPU-composited Liquid Merge indicator layer (strictly beneath text so copy stays razor-sharp) */}
         {indicator.ready && indicator.width > 0 && (
           <span
             aria-hidden="true"
-            className="segmented-indicator segmented-pill-active pointer-events-none absolute inset-y-1 left-0 rounded-[9px]"
-            style={{
-              width: `${indicator.width}px`,
-              transform: `translate3d(${indicator.x}px, 0, 0)`,
-            }}
-          />
+            data-v13-motion="liquid"
+            className="v13-gooey-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
+            {liquidTrail.active && liquidTrail.width > 0 && (
+              <span
+                className="v13-liquid-trail segmented-pill-active absolute inset-y-1 left-0 rounded-[9px] opacity-85"
+                style={{
+                  width: `${liquidTrail.width}px`,
+                  transform: `translate3d(${liquidTrail.x}px, 0, 0) scaleX(0.92)`,
+                }}
+              />
+            )}
+            <span
+              className="segmented-indicator v13-liquid-indicator segmented-pill-active absolute inset-y-1 left-0 rounded-[9px]"
+              style={{
+                width: `${indicator.width}px`,
+                transform: `translate3d(${indicator.x}px, 0, 0)`,
+              }}
+            />
+          </span>
         )}
 
         {items.map((item, idx) => {
@@ -247,7 +292,7 @@ export function SegmentedTabs<T extends string>({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectItem(item.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-[9px] font-bold tabular-nums transition-colors duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+              className={`v13-jelly relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-[9px] font-bold tabular-nums ${
                 isDenseMobile
                   ? 'gap-1 px-1.5 text-[11px] sm:gap-1.5 sm:px-3.5 sm:text-xs'
                   : 'gap-1.5 px-3 text-xs sm:px-3.5'

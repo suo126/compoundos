@@ -1003,10 +1003,10 @@ export function CheckoutModal({
                             key={chip.id}
                             type="button"
                             onClick={() => handleSelectSceneChip(chip)}
-                            className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-semibold transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                            className={`v13-jelly inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5 ${
                               selected
-                                ? `${activeQuickPillarMeta.accentBorder} ${activeQuickPillarMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
+                                ? `${activeQuickPillarMeta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'v13-tonal-chip'
                             }`}
                           >
                             {selected ? (
@@ -1091,10 +1091,10 @@ export function CheckoutModal({
                             onClick={() =>
                               setQuickDuration(active ? '' : String(mins))
                             }
-                            className={`min-h-[40px] rounded-xl border px-3 text-xs font-semibold tabular-nums transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                            className={`v13-jelly min-h-[40px] rounded-xl px-3 text-xs font-semibold tabular-nums sm:min-h-0 sm:h-8 sm:px-2.5 ${
                               active
-                                ? 'border-amber-accent/50 bg-amber-accent/18 text-amber-ink'
-                                : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
+                                ? 'bg-amber-accent/20 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                                : 'v13-tonal-chip'
                             }`}
                           >
                             +{mins}m
@@ -1138,7 +1138,10 @@ export function CheckoutModal({
                     </button>
 
                     {showMoreQuickFields && (
-                      <div className="mt-2 space-y-2.5 border-t border-hairline pb-2 pt-2.5">
+                      <div
+                        data-v13-fold="open"
+                        className="v13-spatial-fold mt-2 space-y-2.5 border-t border-hairline pb-2 pt-2.5"
+                      >
                         <div>
                           <label
                             htmlFor="quick-loot-tags"
@@ -1206,7 +1209,7 @@ export function CheckoutModal({
                   <button
                     type="submit"
                     disabled={submitting || !quickSummary.trim()}
-                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
+                    className="btn-primary v13-shimmer-border v13-jelly flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
                   >
                     {submitting ? (
                       <>
@@ -1557,7 +1560,7 @@ export function CheckoutModal({
                   <button
                     type="submit"
                     disabled={submitting || !draftPayload}
-                    className="btn-primary flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
+                    className="btn-primary v13-shimmer-border v13-jelly flex h-11 w-full items-center justify-center gap-2 text-xs font-bold"
                   >
                     {submitting ? (
                       <>

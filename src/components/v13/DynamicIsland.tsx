@@ -1,0 +1,442 @@
+'use client';
+
+import {
+  memo,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Loader2,
+  Pause,
+  Play,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  MAX_STOPWATCH_MS,
+  formatElapsedClockMs,
+  getElapsedWholeMinutes,
+  usePomodoroElapsedMs,
+  type LastSettledSession,
+  type PomodoroState,
+} from '@/lib/pomodoro-store';
+import { resolveDynamicIslandState } from '@/lib/motion';
+import { PILLAR_META, formatClockMs } from '@/components/ui-meta';
+
+const MOBILE_VIEWPORT_QUERY = '(max-width: 1023px)';
+
+function subscribeMobileViewport(callback: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mql = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', callback);
+    return () => mql.removeEventListener('change', callback);
+  }
+  mql.addListener(callback);
+  return () => mql.removeListener(callback);
+}
+
+function getMobileViewportSnapshot(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+}
+
+function getMobileViewportServerSnapshot(): boolean {
+  return false;
+}
+
+function useIsMobileViewport(): boolean {
+  return useSyncExternalStore(
+    subscribeMobileViewport,
+    getMobileViewportSnapshot,
+    getMobileViewportServerSnapshot,
+  );
+}
+
+export interface DynamicIslandProps {
+  state: PomodoroState;
+  settling?: boolean;
+  syncError?: string | null;
+  lastSettled?: LastSettledSession | null;
+  onRetrySettlement?: () => void;
+  onExpand: () => void;
+  onStart: () => void;
+  onPause: () => void;
+  onDismiss?: () => void;
+  onFinishEarly?: () => void;
+  modalOpen?: boolean;
+}
+
+/**
+ * CompoundOS V13 — Dynamic Island Morphing Capsule (3 States: idle -> active -> completed)
+ * Lives strictly in a `fixed` layer so it adds ZERO document flow height.
+ * Smoothly transitions width, height, border-radius, and background-color (480ms cubic-bezier(0.22,1,0.36,1)).
+ */
+export const DynamicIsland = memo(function DynamicIsland({
+  state,
+  settling,
+  syncError,
+  lastSettled,
+  onRetrySettlement,
+  onExpand,
+  onStart,
+  onPause,
+  onDismiss,
+  onFinishEarly,
+  modalOpen,
+}: DynamicIslandProps) {
+  const isMobileViewport = useIsMobileViewport();
+  const isIdle = state.status === 'idle';
+  const isRunning = state.status === 'running';
+  const isPaused = state.status === 'paused';
+  const isCompleted = state.status === 'completed';
+  const isStopwatch = state.mode === 'stopwatch';
+
+  const liveElapsedMs = usePomodoroElapsedMs(state, !isIdle);
+  const [localDismissedKey, setLocalDismissedKey] = useState<string | null>(
+    null,
+  );
+
+  const effectiveSyncError =
+    syncError !== undefined ? syncError : (state.syncError ?? null);
+  const hasPendingSettlement = Boolean(state.pendingSettlement);
+  const isUnsyncedCompleted =
+    isCompleted &&
+    (Boolean(settling) || Boolean(effectiveSyncError) || hasPendingSettlement);
+  const isStopwatchCapped =
+    isStopwatch &&
+    isPaused &&
+    (Boolean(state.stopwatchCapped) || liveElapsedMs >= MAX_STOPWATCH_MS);
+  const meta = PILLAR_META[state.pillar];
+
+  const completedKey = isCompleted
+    ? `${state.startedAtIso ?? 'done'}-${state.elapsedMs}-${state.pillar}`
+    : null;
+
+  const isDismissedCompleted =
+    isCompleted &&
+    !isUnsyncedCompleted &&
+    completedKey !== null &&
+    localDismissedKey === completedKey;
+
+  // Auto-return from completed state back to idle after brief celebration display
+  useEffect(() => {
+    if (
+      !isCompleted ||
+      modalOpen ||
+      settling ||
+      effectiveSyncError ||
+      hasPendingSettlement ||
+      isDismissedCompleted
+    ) {
+      return;
+    }
+
+    const timeoutMs = isMobileViewport ? 8_000 : 5_500;
+    const timerId = window.setTimeout(() => {
+      if (onDismiss) {
+        onDismiss();
+      } else if (completedKey) {
+        setLocalDismissedKey(completedKey);
+      }
+    }, timeoutMs);
+
+    return () => window.clearTimeout(timerId);
+  }, [
+    isCompleted,
+    modalOpen,
+    settling,
+    effectiveSyncError,
+    hasPendingSettlement,
+    isDismissedCompleted,
+    isMobileViewport,
+    onDismiss,
+    completedKey,
+  ]);
+
+  const morphState = isDismissedCompleted
+    ? 'idle'
+    : resolveDynamicIslandState(state.status);
+
+  const totalMs = Math.max(1, state.durationMinutes * 60 * 1000);
+  const liveRemainingMs =
+    isStopwatch || isCompleted ? 0 : Math.max(0, totalMs - liveElapsedMs);
+  const isTwoMinuteIcebreaker = !isStopwatch && state.durationMinutes <= 2;
+  const elapsedMinutes = getElapsedWholeMinutes(liveElapsedMs);
+  const completedMinutes = Math.max(1, elapsedMinutes);
+  const canFinishEarly =
+    (isRunning || isPaused) &&
+    (isTwoMinuteIcebreaker || liveElapsedMs >= 60_000) &&
+    Boolean(onFinishEarly);
+
+  const progressPercent = isIdle
+    ? 0
+    : isStopwatch
+      ? Math.max(0, Math.min(100, (liveElapsedMs / (60 * 60 * 1000)) * 100))
+      : Math.max(0, Math.min(100, (liveElapsedMs / totalMs) * 100));
+
+  const xpEarned = lastSettled?.xpEarned ?? 0;
+
+  function handleDismissCapsule() {
+    if (isUnsyncedCompleted) {
+      onExpand();
+      return;
+    }
+    if (onDismiss) {
+      onDismiss();
+    } else if (completedKey) {
+      setLocalDismissedKey(completedKey);
+    }
+  }
+
+  // On desktop, when idle we keep a slim non-intrusive island anchored at fixed bottom-center (only 28px tall)
+  // On mobile, when idle we stay hidden visually (opacity-0 pointer-events-none h-0) so it never collides with RestTimer or content,
+  // while immediately morphing into active/completed right above the levitating dock.
+  const islandSizeClass =
+    morphState === 'idle'
+      ? 'h-[30px] w-[132px] rounded-full opacity-0 pointer-events-none lg:opacity-0'
+      : morphState === 'completed'
+        ? 'h-[58px] w-[332px] sm:w-[356px] rounded-[22px] opacity-100 pointer-events-auto'
+        : 'h-[54px] w-[312px] sm:w-[344px] rounded-[20px] opacity-100 pointer-events-auto';
+
+  const islandSurfaceClass =
+    morphState === 'completed'
+      ? effectiveSyncError
+        ? 'bg-[#3B1E1B] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_38px_-12px_rgba(59,30,27,0.72)]'
+        : 'bg-[#19382F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_18px_38px_-12px_rgba(25,56,47,0.72)]'
+      : 'bg-[rgba(24,38,40,0.95)] dark:bg-[rgba(19,23,36,0.96)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_38px_-12px_rgba(12,20,24,0.68)]';
+
+  return (
+    <div
+      className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 lg:bottom-4 lg:left-[244px] lg:right-0"
+      aria-live="polite"
+    >
+      <div
+        data-v13-morph-state={morphState}
+        data-testid="v13-dynamic-island"
+        className={`v13-dynamic-island relative flex max-w-[calc(100vw-24px)] items-center overflow-hidden backdrop-blur-2xl ${islandSizeClass} ${islandSurfaceClass}`}
+      >
+        {morphState === 'idle' ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={onExpand}
+            className="flex h-full w-full items-center justify-center gap-1.5 px-3 text-[11px] font-bold text-white/90"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#E6A94D]" />
+            <span>专注就绪</span>
+          </button>
+        ) : morphState === 'completed' ? (
+          <div className="flex w-full items-center justify-between gap-2 px-3">
+            <button
+              type="button"
+              onClick={onExpand}
+              className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 text-left"
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                  effectiveSyncError
+                    ? 'bg-[#E07A5F]/25 text-[#FFB5A0]'
+                    : 'bg-[#4B8B73]/35 text-[#86F2C9]'
+                }`}
+              >
+                {settling ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : effectiveSyncError ? (
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+              </span>
+
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold leading-tight text-white">
+                  {effectiveSyncError
+                    ? `${meta.shortLabel} · 同步失败`
+                    : settling
+                      ? `正在同步 ${completedMinutes}m…`
+                      : `已入账${xpEarned > 0 ? ` +${xpEarned} XP` : ''}`}
+                </p>
+                <p className="mt-0.5 truncate font-mono text-[10.5px] leading-tight tabular-nums text-white/80">
+                  {effectiveSyncError
+                    ? effectiveSyncError
+                    : `${meta.shortLabel}专注 ${completedMinutes}m`}
+                </p>
+              </div>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {effectiveSyncError || hasPendingSettlement ? (
+                <button
+                  type="button"
+                  disabled={Boolean(settling)}
+                  onClick={() =>
+                    onRetrySettlement ? onRetrySettlement() : onExpand()
+                  }
+                  className="v13-jelly inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[#E6A94D] px-2.5 text-xs font-extrabold text-[#1C2A2B] disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>重试</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onExpand}
+                    className="v13-jelly inline-flex min-h-[36px] items-center justify-center whitespace-nowrap rounded-xl bg-[#4B8B73] px-2.5 text-xs font-bold text-white"
+                  >
+                    记一笔
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissCapsule}
+                    title="收下并关闭"
+                    aria-label="收下并关闭"
+                    className="v13-jelly flex h-9 w-9 items-center justify-center rounded-xl bg-white/12 text-white/90 hover:bg-white/20"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex w-full items-center justify-between gap-2 px-3">
+            <button
+              type="button"
+              onClick={onExpand}
+              className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 text-left"
+            >
+              <span
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                  isRunning
+                    ? 'live-pulse-dot bg-[#E6A94D] text-[#E6A94D]'
+                    : isStopwatchCapped
+                      ? 'bg-[#E6A94D]'
+                      : 'bg-white/55'
+                }`}
+              />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold leading-tight text-white">
+                  {meta.shortLabel}
+                  {isStopwatchCapped
+                    ? ' · 已达 4h 上限'
+                    : isPaused
+                      ? ' · 已暂停'
+                      : isStopwatch
+                        ? ' · 正计时'
+                        : ' · 专注中'}
+                </p>
+                <p className="mt-0.5 truncate font-mono text-[10.5px] leading-tight tabular-nums text-white/75">
+                  {isStopwatch
+                    ? `已专注 ${formatElapsedClockMs(liveElapsedMs)}`
+                    : `目标 ${state.durationMinutes}m`}
+                </p>
+              </div>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onExpand}
+                title="展开番茄钟面板"
+                aria-label="展开番茄钟面板"
+                className="min-h-[38px] min-w-[46px] px-1 font-mono text-sm font-extrabold tabular-nums text-[#F8D48B]"
+              >
+                {isStopwatch
+                  ? formatElapsedClockMs(liveElapsedMs)
+                  : formatClockMs(liveRemainingMs)}
+              </button>
+
+              {canFinishEarly && onFinishEarly && (
+                <button
+                  type="button"
+                  onClick={onFinishEarly}
+                  title={
+                    isTwoMinuteIcebreaker
+                      ? '提前完成 2 分钟破冰'
+                      : `提前结算 ${elapsedMinutes} 分钟`
+                  }
+                  aria-label={
+                    isTwoMinuteIcebreaker
+                      ? '提前完成 2 分钟破冰'
+                      : `提前结算 ${elapsedMinutes} 分钟`
+                  }
+                  className="v13-jelly flex h-9 w-9 items-center justify-center rounded-xl bg-[#4B8B73] text-white"
+                >
+                  <Check className="h-4 w-4 stroke-[2.6]" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  isRunning
+                    ? onPause()
+                    : isStopwatchCapped
+                      ? onExpand()
+                      : onStart()
+                }
+                title={
+                  isRunning
+                    ? '暂停番茄钟'
+                    : isStopwatchCapped
+                      ? '已达 4 小时上限，展开处理'
+                      : '继续番茄钟'
+                }
+                aria-label={
+                  isRunning
+                    ? '暂停番茄钟'
+                    : isStopwatchCapped
+                      ? '展开确认结算或重置'
+                      : '继续番茄钟'
+                }
+                className={`v13-jelly flex h-9 w-9 items-center justify-center rounded-xl ${
+                  isRunning
+                    ? 'bg-white/14 text-[#F8D48B]'
+                    : 'bg-[#E6A94D] text-[#1C2A2B]'
+                }`}
+              >
+                {isRunning ? (
+                  <Pause className="h-4 w-4" />
+                ) : isStopwatchCapped ? (
+                  <AlertTriangle className="h-4 w-4" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Elapsed Hairline */}
+        {morphState !== 'idle' && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 block h-[2.5px] bg-white/12"
+          >
+            <span
+              className={`block h-full transition-[width] duration-300 ease-linear motion-reduce:transition-none ${
+                morphState === 'completed'
+                  ? effectiveSyncError
+                    ? 'bg-[#E07A5F]'
+                    : 'bg-[#74D8B3]'
+                  : isRunning
+                    ? 'bg-gradient-to-r from-[#E6A94D] to-[#F7D48C]'
+                    : 'bg-white/55'
+              }`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});

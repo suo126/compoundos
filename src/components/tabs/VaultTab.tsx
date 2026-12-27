@@ -50,6 +50,8 @@ import {
 } from '@/lib/v12-pages';
 import { VaultCardModal } from '@/components/vault/VaultCardModal';
 import { WeeklyReviewView } from '@/components/vault/WeeklyReviewView';
+import { StackedCardDeck } from '@/components/v13/StackedCardDeck';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import type { VaultSubTab } from '@/lib/subtab-memory';
 import { computeVaultWeeklyBadge } from '@/lib/v10-discoverability';
@@ -128,6 +130,11 @@ export function VaultTab({
 
   const [activeItem, setActiveItem] = useState<VaultItem | null>(null);
   const [weeklyRefreshSignal, setWeeklyRefreshSignal] = useState(0);
+  const [dueDeckOffset, setDueDeckOffset] = useState(0);
+  const [dueDeckFlipped, setDueDeckFlipped] = useState(false);
+  const [dueDeckSliding, setDueDeckSliding] = useState<'left' | 'right' | null>(
+    null,
+  );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
@@ -324,6 +331,7 @@ export function VaultTab({
 
   const handleItemUpdated = (updated: VaultItem) => {
     setActiveItem(updated);
+    triggerParticleBurst(null, { count: 12, tone: 'mint' });
     invalidateApiCache([
       '/api/vault',
       API_CACHE_KEYS.reviews,
@@ -375,7 +383,23 @@ export function VaultTab({
     () => items.filter((item) => item.srs.is_due),
     [items],
   );
+  const orderedDueDeck = useMemo(() => {
+    if (dueItems.length <= 1) return dueItems;
+    const shift = dueDeckOffset % dueItems.length;
+    if (shift === 0) return dueItems;
+    return [...dueItems.slice(shift), ...dueItems.slice(0, shift)];
+  }, [dueDeckOffset, dueItems]);
   const displayDueCount = Math.max(dueCount, dueItems.length);
+
+  function handleAdvanceDueDeck(direction: 'left' | 'right' = 'right') {
+    if (dueItems.length <= 1 || dueDeckSliding) return;
+    setDueDeckSliding(direction);
+    window.setTimeout(() => {
+      setDueDeckOffset((n) => (n + 1) % dueItems.length);
+      setDueDeckFlipped(false);
+      setDueDeckSliding(null);
+    }, 190);
+  }
 
   const allPillarCount = ALL_PILLARS.reduce(
     (sum, p) => sum + (pillarCounts?.[p] ?? 0),
@@ -573,7 +597,7 @@ export function VaultTab({
             <button
               type="button"
               onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               <span>记一条卡片</span>
@@ -584,7 +608,7 @@ export function VaultTab({
               onClick={handleManualRefresh}
               aria-label="刷新复利档案库"
               title="刷新数据"
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -730,29 +754,87 @@ export function VaultTab({
             />
           ) : (
             <>
-              <div className="tactile-hero-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 sm:px-4">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-coral-accent/32 bg-coral-accent/14 text-coral-ink">
-                    <Brain className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-ink">
-                      今日 {displayDueCount} 张旧知到期 · 点卡片立刻自测翻面
-                    </p>
-                    <p className="truncate text-[11px] text-ink-muted">
-                      按遗忘曲线逾期优先排序，巩固后自动推进 D+1 → D+3 → D+7 → D+14 → D+30
-                    </p>
+              {/* V13 Stacked Card Deck for Due Review Queue (2–3 depth layers when >=2 cards) */}
+              <StackedCardDeck
+                items={orderedDueDeck}
+                getKey={(it) => it.id}
+                slidingOut={dueDeckSliding}
+                ariaLabel="今日待复习叠卡队列"
+                renderBackPreview={(backItem) => (
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                    <span className="truncate font-semibold">{backItem.title}</span>
+                    <span className="shrink-0 font-mono text-[10px]">
+                      {getReviewStageLabel(backItem.srs.stage)}
+                    </span>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveItem(dueItems[0] ?? null)}
-                  className="btn-mango inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold sm:h-8 sm:min-h-0"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>开刷第 1 张</span>
-                </button>
-              </div>
+                )}
+                renderFront={(topItem) => {
+                  const topMeta = PILLAR_META[topItem.pillar] ?? PILLAR_META.thinking;
+                  const activePos =
+                    dueItems.length > 0
+                      ? (dueDeckOffset % dueItems.length) + 1
+                      : 1;
+                  return (
+                    <div className="tactile-hero-card space-y-2.5 rounded-2xl p-3.5 sm:p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-coral-accent/14 text-coral-ink">
+                            <Brain className="h-3.5 w-3.5" />
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${topMeta.accentBgSoft} ${topMeta.accentText}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${topMeta.dotColor}`} />
+                            {topMeta.shortLabel}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+                            {activePos} / {displayDueCount}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDueDeckFlipped((v) => !v)}
+                            className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0"
+                          >
+                            <span>{dueDeckFlipped ? '看自测题' : '翻面预览'}</span>
+                          </button>
+                          {dueItems.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleAdvanceDueDeck('right')}
+                              className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0"
+                            >
+                              <span>下一张</span>
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActiveItem(topItem)}
+                            className="btn-mango v13-jelly inline-flex min-h-[38px] shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>自测详情</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-extrabold text-ink">
+                          {topItem.title}
+                        </h3>
+                        <p className="line-clamp-2 text-xs leading-relaxed text-ink-2">
+                          {dueDeckFlipped
+                            ? topItem.takeaways[0] || topItem.loot_summary
+                            : topItem.review_question || topItem.loot_summary}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }}
+              />
 
               <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 {dueItems.map((item) => renderSummaryCard(item))}
@@ -1008,7 +1090,10 @@ export function VaultTab({
 
             {/* Collapsible Top Tags Strip */}
             {tagsExpanded && topTags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline pt-2">
+              <div
+                data-v13-fold="open"
+                className="v13-spatial-fold flex flex-wrap items-center gap-1.5 border-t border-hairline pt-2"
+              >
                 {topTags.map((t) => {
                   const active =
                     selectedTag.toLowerCase() === t.tag.toLowerCase();

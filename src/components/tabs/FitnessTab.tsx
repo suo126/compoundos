@@ -23,6 +23,7 @@ import {
 import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
@@ -590,6 +591,7 @@ export const FitnessTab = memo(function FitnessTab({
       void onRefresh();
 
       if (data.supplement_bonus_awarded && data.xp_earned) {
+        triggerParticleBurst(null, { count: 14, tone: 'mint' });
         onToast('蛋白粉 + 肌酸双补剂达成', data.xp_earned);
       } else {
         onToast(`${label}${nextVal ? '打卡成功' : '已取消'}`);
@@ -645,6 +647,10 @@ export const FitnessTab = memo(function FitnessTab({
 
   const handleLogSubmitted = useCallback(
     async (res: CreateWorkoutLogExtendedResponse) => {
+      triggerParticleBurst(null, {
+        count: res.grand_slam_triggered || res.log?.is_pr ? 18 : 12,
+        tone: res.log?.is_pr ? 'celebration' : 'mint',
+      });
       if (autoRestAfterLog) {
         triggerRestTimer(false);
       }
@@ -1113,7 +1119,7 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               onClick={() => onStartFocus('fitness', 2)}
               title="2 分钟破冰热身倒计时"
-              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px]"
             >
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               <span>2m 热身</span>
@@ -1133,7 +1139,7 @@ export const FitnessTab = memo(function FitnessTab({
                   ? '回到今日开练记录训练组'
                   : '10 秒健身快记（直接记入战利品流水）'
               }
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              className="v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <ReceiptText className="h-3.5 w-3.5 text-[#FFD7CC]" aria-hidden="true" />
               <span>开始记录</span>

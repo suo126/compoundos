@@ -36,7 +36,7 @@ import type {
 import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V12_ASSETS } from '@/lib/v12-pages';
+import { V13_ASSETS } from '@/lib/v12-pages';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
@@ -1648,8 +1648,8 @@ export function BookshelfSection({
         <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
       ) : visibleBooks.length === 0 ? (
         <V12EmptyStateCard
-          iconSrc={V12_ASSETS.iconReadingSpark}
-          tone="cream"
+          iconSrc={V13_ASSETS.iconReadShelf}
+          tone="peach"
           title={
             books.length === 0
               ? '书架正等着第一本在读书'

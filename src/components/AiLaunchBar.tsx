@@ -14,6 +14,7 @@ import type { AiProviderId, Pillar } from '@/types/compound';
 import { resolveOrderedAiProviders, type AiProviderMeta } from '@/lib/ai-launch';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { copyTextToClipboard } from '@/components/ui-meta';
+import { AiBrandGlyph } from '@/components/v13/MetricIcons';
 
 interface AiLaunchBarProps {
   prompt: string;
@@ -112,7 +113,7 @@ export function AiLaunchBar({
 
   return (
     <div className={compact ? 'space-y-1.5 wide:space-y-2' : 'space-y-2.5'}>
-      {/* Multi-AI Provider Launch Buttons */}
+      {/* Multi-AI Provider Launch Buttons — V13 Tonal Surface Brand Chips */}
       <div
         role="group"
         aria-label="选择 AI 平台一键复制并打开"
@@ -127,13 +128,13 @@ export function AiLaunchBar({
               disabled={!hasPrompt}
               onClick={() => void handleLaunchProvider(provider)}
               title={`复制提示词并打开 ${provider.name}`}
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 dark:border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 ${
                 compact
                   ? 'sm:min-h-[32px] wide:min-h-[36px]'
                   : 'sm:min-h-[36px]'
               } ${
                 isJustLaunched
-                  ? 'border-mint-accent/60 bg-mint-accent/18 text-mint-ink'
+                  ? 'v13-ai-chip v13-ai-launched'
                   : provider.buttonClass
               }`}
             >
@@ -143,9 +144,9 @@ export function AiLaunchBar({
                   className="h-3.5 w-3.5 shrink-0 stroke-[2.6]"
                 />
               ) : (
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${provider.accentDot}`}
+                <AiBrandGlyph
+                  provider={provider.id}
+                  className="h-3.5 w-3.5 shrink-0"
                 />
               )}
               <span>
@@ -153,7 +154,7 @@ export function AiLaunchBar({
               </span>
               <ExternalLink
                 aria-hidden="true"
-                className="h-3 w-3 shrink-0 opacity-75"
+                className="h-3 w-3 shrink-0 opacity-70"
               />
             </button>
           );
@@ -163,7 +164,8 @@ export function AiLaunchBar({
           type="button"
           disabled={!hasPrompt}
           onClick={() => void handleCopyOnly()}
-          className={`btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 ${
+          title={`复制「${label}」`}
+          className={`v13-ai-chip v13-ai-copy v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 ${
             compact
               ? 'sm:min-h-[32px] wide:min-h-[36px]'
               : 'sm:min-h-[36px]'
@@ -172,7 +174,7 @@ export function AiLaunchBar({
           {copiedOnly ? (
             <Check aria-hidden="true" className="h-3.5 w-3.5 text-mint-ink" />
           ) : (
-            <Copy aria-hidden="true" className="h-3.5 w-3.5 text-ink-2" />
+            <Copy aria-hidden="true" className="h-3.5 w-3.5 opacity-80" />
           )}
           <span>{copiedOnly ? '已复制' : '仅复制'}</span>
         </button>
@@ -181,7 +183,7 @@ export function AiLaunchBar({
           <button
             type="button"
             onClick={() => onOpenCheckout(pillar, undefined, 'gemini_json')}
-            className={`btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold ${
+            className={`btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold ${
               compact
                 ? 'sm:min-h-[32px] wide:min-h-[36px]'
                 : 'sm:min-h-[36px]'
@@ -258,7 +260,10 @@ export function AiLaunchBar({
           </button>
 
           {previewOpen && (
-            <pre className="tactile-well mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-ink-2">
+            <pre
+              data-v13-fold="open"
+              className="tactile-well v13-spatial-fold mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-ink-2"
+            >
               {prompt}
             </pre>
           )}

@@ -55,6 +55,7 @@ import type {
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
@@ -611,6 +612,7 @@ export const ReadingTab = memo(function ReadingTab({
       });
 
       setProgressInput('');
+      triggerParticleBurst(null, { count: 12, tone: 'amber' });
       onToast(
         updatedBookPage
           ? `已保存《${title}》至 ${chapterText}，可直接开 AI 拷问`
@@ -680,6 +682,7 @@ export const ReadingTab = memo(function ReadingTab({
     }
 
     if (xpEarned && xpEarned > 0) {
+      triggerParticleBurst(null, { count: 14, tone: 'celebration' });
       invalidateApiCache([API_CACHE_KEYS.dashboard]);
       void onRefresh();
     }
@@ -971,7 +974,7 @@ export const ReadingTab = memo(function ReadingTab({
               onClick={() =>
                 setBookModalState({ open: true, editingBook: null })
               }
-              className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
             >
               <BookPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>添书</span>
@@ -981,7 +984,7 @@ export const ReadingTab = memo(function ReadingTab({
               type="button"
               onClick={() => onStartFocus('reading', 2)}
               title="开启 2 分钟接续阅读倒计时"
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold tabular-nums text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold tabular-nums text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <Timer className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
               <span>2 分钟接续</span>

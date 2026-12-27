@@ -24,8 +24,7 @@ export const AI_PROVIDER_META: Record<AiProviderId, AiProviderMeta> = {
     shortName: 'Gemini',
     url: 'https://gemini.google.com/app',
     accentDot: 'bg-sky-accent',
-    buttonClass:
-      'border-sky-accent/38 bg-sky-accent/12 text-sky-ink hover:border-sky-accent/60 hover:bg-sky-accent/20',
+    buttonClass: 'v13-ai-chip v13-ai-gemini',
   },
   chatgpt: {
     id: 'chatgpt',
@@ -33,8 +32,7 @@ export const AI_PROVIDER_META: Record<AiProviderId, AiProviderMeta> = {
     shortName: 'ChatGPT',
     url: 'https://chatgpt.com',
     accentDot: 'bg-mint-accent',
-    buttonClass:
-      'border-mint-accent/38 bg-mint-accent/12 text-mint-ink hover:border-mint-accent/60 hover:bg-mint-accent/20',
+    buttonClass: 'v13-ai-chip v13-ai-chatgpt',
   },
   claude: {
     id: 'claude',
@@ -42,8 +40,7 @@ export const AI_PROVIDER_META: Record<AiProviderId, AiProviderMeta> = {
     shortName: 'Claude',
     url: 'https://claude.ai/new',
     accentDot: 'bg-amber-accent',
-    buttonClass:
-      'border-amber-accent/38 bg-amber-accent/12 text-amber-ink hover:border-amber-accent/60 hover:bg-amber-accent/20',
+    buttonClass: 'v13-ai-chip v13-ai-claude',
   },
   deepseek: {
     id: 'deepseek',
@@ -51,8 +48,7 @@ export const AI_PROVIDER_META: Record<AiProviderId, AiProviderMeta> = {
     shortName: 'DeepSeek',
     url: 'https://chat.deepseek.com',
     accentDot: 'bg-violet-accent',
-    buttonClass:
-      'border-violet-accent/38 bg-violet-accent/12 text-violet-ink hover:border-violet-accent/60 hover:bg-violet-accent/20',
+    buttonClass: 'v13-ai-chip v13-ai-deepseek',
   },
 };
 

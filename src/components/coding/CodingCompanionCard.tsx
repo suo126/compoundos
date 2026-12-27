@@ -27,6 +27,7 @@ import {
 } from '@/lib/coding-companion';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { formatTimeHHMM, isValidHttpUrl } from '@/components/ui-meta';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 
 interface CodingCompanionCardProps {
   /** 'start' = 伴学开工紧凑首屏（4模式 + 课题 + AI 直达 + 1行微笔记 + 1-2条预览）；'notes' = 完整微笔记流 + 复盘打包 */
@@ -144,6 +145,7 @@ export function CodingCompanionCard({
       mode: activeMode,
     });
     setNoteDraft('');
+    triggerParticleBurst(e.currentTarget, { count: 10, tone: 'amber' });
     onToast(`已记入伴学流「${getCodingNoteTagLabel(noteTag)}」`);
   }
 
@@ -357,7 +359,10 @@ export function CodingCompanionCard({
 
         {/* Deliberate Practice Closing Loop Debrief Box */}
         {debriefOpen && (
-          <div className="tactile-well space-y-2 rounded-2xl border border-mint-accent/35 p-3">
+          <div
+            data-v13-fold="open"
+            className="tactile-well v13-spatial-fold space-y-2 rounded-2xl border border-mint-accent/35 p-3"
+          >
             <p className="text-xs font-bold text-mint-ink">
               刻意练习复盘打包（{notes.length} 条微笔记 · 今日 {focusedMinutesToday}m）
             </p>

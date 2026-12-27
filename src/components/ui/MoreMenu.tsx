@@ -162,8 +162,8 @@ export function MoreMenu({
         onKeyDown={handleTriggerKeyDown}
         className={
           variant === 'hero'
-            ? 'inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-2.5 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22'
-            : 'btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px]'
+            ? 'v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-white/15 px-2.5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.35)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24'
+            : 'v13-tonal-btn v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px]'
         }
       >
         <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -186,11 +186,12 @@ export function MoreMenu({
           ref={menuRef}
           role="menu"
           aria-label={ariaLabel}
+          data-v13-fold="open"
           onKeyDown={handleMenuKeyDown}
-          className={`surface-elevated animate-toast-enter overscroll-contain absolute top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5 text-ink ${
+          className={`surface-elevated v13-spatial-fold overscroll-contain absolute top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5 text-ink ${
             menuAlign === 'left'
-              ? 'left-0 origin-top-left'
-              : 'right-0 origin-top-right'
+              ? 'v13-spatial-fold-left left-0'
+              : 'v13-spatial-fold-right right-0'
           }`}
         >
           {items.map((item) => {

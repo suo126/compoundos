@@ -416,7 +416,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             onClick={onOpenCheckout}
             aria-label="结账 / 快记 (⌘K)"
             title="结账 / 快记 (⌘K)"
-            className="btn-primary mt-0.5 flex h-9 w-9 items-center justify-center rounded-[11px] text-white"
+            className="btn-primary v13-shimmer-border v13-jelly mt-0.5 flex h-9 w-9 items-center justify-center rounded-[11px] text-white"
           >
             <Plus className="h-4 w-4 stroke-[2.5] text-white" />
           </button>
@@ -455,7 +455,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               type="button"
               onClick={onOpenCheckout}
               title="打开结账与快记弹窗 (⌘K)"
-              className="btn-primary flex h-9 w-full items-center justify-between gap-2 rounded-[11px] px-2.5 text-white"
+              className="btn-primary v13-shimmer-border v13-jelly flex h-9 w-full items-center justify-between gap-2 rounded-[11px] px-2.5 text-white"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <Plus className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-white" />

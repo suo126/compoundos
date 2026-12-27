@@ -70,6 +70,7 @@ import {
 } from '@/lib/v8-storage';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -952,6 +953,7 @@ export const EnglishTab = memo(function EnglishTab({
       }
 
       setBbdcSyncStatus(data.sync_status);
+      triggerParticleBurst(null, { count: 14, tone: 'amber' });
       await Promise.resolve(onRefresh());
       onToast(`已记录「不背单词」${words} 词 · ${minutes}m`, data.xp_earned);
     } catch {
@@ -1096,6 +1098,7 @@ export const EnglishTab = memo(function EnglishTab({
       setSprintUnsettled({ reviewed: 0, know: 0, forgot: 0 });
       setSprintSettleError(null);
       setSprintSessionXp((xp) => xp + data.xp_earned);
+      triggerParticleBurst(null, { count: 14, tone: 'mint' });
       invalidateApiCache([API_CACHE_KEYS.dashboard]);
       void onRefresh();
 
@@ -1365,7 +1368,7 @@ export const EnglishTab = memo(function EnglishTab({
             <button
               type="button"
               onClick={() => onStartFocus('english', englishFocusDefault)}
-              className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
             >
               <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
               <span>{englishFocusDefault}m 专注</span>
@@ -1375,7 +1378,7 @@ export const EnglishTab = memo(function EnglishTab({
               <button
                 type="button"
                 onClick={() => handleStartFlashcards('all')}
-                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold tabular-nums text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+                className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold tabular-nums text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
                 <span>联刷 {totalDueCount} 词</span>
@@ -1384,7 +1387,7 @@ export const EnglishTab = memo(function EnglishTab({
               <button
                 type="button"
                 onClick={() => setSubView('lab')}
-                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+                className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
               >
                 <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#DCEEFF]" aria-hidden="true" />
                 <span>CET-4 Lab</span>
