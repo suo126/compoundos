@@ -106,23 +106,23 @@ export function MilestoneFormModal({
       role="dialog"
       aria-modal="true"
       aria-label="新增编程里程碑弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/82 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="surface-elevated flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-b-[3px] border-b-black/55 sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#ffb627]/32 border-b-[2.5px] border-b-[#573806] bg-gradient-to-b from-[#3b2c15] to-[#261d0f] text-[#ffb627]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-accent/32 border-b-[2.5px] dark:border-b-[#573806] bg-tint-amber text-amber-ink">
               <Flag className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-[#f7f8fc] sm:text-base">
+              <h2 className="text-sm font-extrabold text-ink sm:text-base">
                 新增编程里程碑
               </h2>
-              <p className="text-[11px] text-[#aeb6cc]">
+              <p className="text-[11px] text-ink-2">
                 添加自定义课程、技术专题或个人实战项目节点
               </p>
             </div>
@@ -132,7 +132,7 @@ export function MilestoneFormModal({
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -147,9 +147,9 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-phase"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
-              所属阶段 <span className="text-[#ffb627]">*</span>
+              所属阶段 <span className="text-amber-ink">*</span>
             </label>
             <input
               id="milestone-phase"
@@ -167,8 +167,8 @@ export function MilestoneFormModal({
                   onClick={() => setPhase(suggestion)}
                   className={`min-h-[40px] rounded-full border px-2.5 py-1 text-[11px] font-bold transition sm:min-h-0 ${
                     phase === suggestion
-                      ? 'border-[#ffb627]/50 bg-[#ffb627]/18 text-[#ffe09e]'
-                      : 'border-white/[0.09] bg-[#252a3d] text-[#aeb6cc] hover:text-[#f7f8fc]'
+                      ? 'border-amber-accent/50 bg-amber-accent/18 text-amber-ink'
+                      : 'border-hairline bg-surface-raised text-ink-2 hover:text-ink'
                   }`}
                 >
                   {suggestion}
@@ -181,9 +181,9 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-title"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
-              课程 / 实战主题标题 <span className="text-[#ffb627]">*</span>
+              课程 / 实战主题标题 <span className="text-amber-ink">*</span>
             </label>
             <input
               id="milestone-title"
@@ -200,7 +200,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-desc"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
               验收目标 / 简述（选填）
             </label>
@@ -216,7 +216,7 @@ export function MilestoneFormModal({
 
           {/* Initial Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-[#e6ebf8]">
+            <label className="mb-1.5 block text-xs font-bold text-ink">
               初始状态
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -234,11 +234,11 @@ export function MilestoneFormModal({
                   className={`min-h-[40px] rounded-xl border border-b-[2.5px] text-xs font-bold transition sm:h-9 ${
                     status === opt.key
                       ? opt.key === 'done'
-                        ? 'border-[#2dd4a8]/45 border-b-[#12785d] bg-[#2dd4a8]/18 text-[#74edd0]'
+                        ? 'border-mint-accent/45 dark:border-b-[#12785d] bg-mint-accent/18 text-mint-ink'
                         : opt.key === 'in_progress'
-                          ? 'border-[#ff5c5c]/45 border-b-[#841b24] bg-[#ff5c5c]/18 text-[#ff9494]'
-                          : 'border-[#ffb627]/45 border-b-[#8c5a06] bg-[#ffb627]/18 text-[#ffe09e]'
-                      : 'border-white/[0.09] border-b-black/45 bg-[#252a3d] text-[#aeb6cc] hover:text-[#f7f8fc]'
+                          ? 'border-coral-accent/45 dark:border-b-[#841b24] bg-coral-accent/18 text-coral-ink'
+                          : 'border-amber-accent/45 dark:border-b-[#8c5a06] bg-amber-accent/18 text-amber-ink'
+                      : 'border-hairline dark:border-b-black/45 bg-surface-raised text-ink-2 hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -247,7 +247,7 @@ export function MilestoneFormModal({
             </div>
 
             {status === 'done' && (
-              <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-xl border border-[#ffb627]/32 bg-[#ffb627]/[0.1] px-3 py-2.5 text-[11px] text-[#ffe09e]">
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-xl border border-amber-accent/32 bg-amber-accent/[0.1] px-3 py-2.5 text-[11px] text-amber-ink">
                 <input
                   type="checkbox"
                   checked={isBackfill}
@@ -263,7 +263,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-takeaway"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
               核心收获 / 避坑结论（选填）
             </label>
@@ -281,7 +281,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-source-url"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
               学习来源链接（选填，视频/文档/仓库）
             </label>
@@ -299,7 +299,7 @@ export function MilestoneFormModal({
           <div>
             <label
               htmlFor="milestone-notion"
-              className="mb-1.5 block text-xs font-bold text-[#e6ebf8]"
+              className="mb-1.5 block text-xs font-bold text-ink"
             >
               关联 Notion 链接（选填）
             </label>
@@ -314,7 +314,7 @@ export function MilestoneFormModal({
           </div>
 
           {error && (
-            <div className="rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/[0.09] px-3 py-2 text-xs text-[#ff9494]">
+            <div className="rounded-xl border border-coral-accent/32 bg-coral-accent/[0.09] px-3 py-2 text-xs text-coral-ink">
               {error}
             </div>
           )}

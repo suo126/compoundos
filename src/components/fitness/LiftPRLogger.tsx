@@ -59,15 +59,15 @@ const TACTILE_REP_STYLE: Record<
 > = {
   heavy: {
     label: '大重量低次',
-    badgeClass: 'border-[#ff5c5c]/45 bg-[#ff5c5c]/16 text-[#ff9494]',
+    badgeClass: 'border-coral-accent/45 bg-coral-accent/16 text-coral-ink',
   },
   hypertrophy: {
     label: '增肌',
-    badgeClass: 'border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffc857]',
+    badgeClass: 'border-amber-accent/45 bg-amber-accent/16 text-amber-ink',
   },
   pump: {
     label: '泵感',
-    badgeClass: 'border-[#4da6ff]/45 bg-[#4da6ff]/16 text-[#7cc0ff]',
+    badgeClass: 'border-sky-accent/45 bg-sky-accent/16 text-sky-ink',
   },
 };
 
@@ -557,20 +557,20 @@ export function LiftPRLogger({
         {/* Clean Tactile Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <h2 className="text-xs font-bold tracking-tight text-[#f7f8fc] sm:text-sm">
+            <h2 className="text-xs font-bold tracking-tight text-ink sm:text-sm">
               王牌动作 &amp; PR 记录
             </h2>
-            <span className="rounded-lg border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#c4cbe0] sm:px-2 sm:text-[11px]">
+            <span className="rounded-lg border border-hairline bg-well px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-2 sm:px-2 sm:text-[11px]">
               {splitMeta.label}日
             </span>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11.5px] tabular-nums text-[#c4cbe0] sm:text-xs">
+          <div className="flex items-center gap-2 font-mono text-[11.5px] tabular-nums text-ink-2 sm:text-xs">
             <span>
-              今日 <strong className="font-bold text-[#f7f8fc]">{todayTotalSets}</strong> 组
+              今日 <strong className="font-bold text-ink">{todayTotalSets}</strong> 组
             </span>
             {todayPrCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/45 bg-[#ffb627]/16 px-2 py-0.5 text-[11px] font-bold text-[#ffc44d]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-accent/45 bg-amber-accent/16 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
                 <FlameStreakSvg className="h-3 w-3" />
                 {todayPrCount} PR
               </span>
@@ -582,26 +582,26 @@ export function LiftPRLogger({
         {prCelebration && (
           <div
             role="status"
-            className="animate-toast-enter mt-2.5 flex items-start justify-between gap-2.5 rounded-2xl border border-[#ffb627]/50 border-b-[3px] border-b-[#8c5a06] bg-gradient-to-r from-[#382914] to-[#2d1d1a] p-3"
+            className="animate-toast-enter mt-2.5 flex items-start justify-between gap-2.5 rounded-2xl border border-amber-accent/50 dark:border-b-[3px] dark:border-b-[#8c5a06] bg-tint-amber p-3"
           >
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#ffb627]/20 text-[#ffc44d]">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-accent/20 text-amber-ink">
                 <Trophy className="h-4 w-4" />
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#f7f8fc]">
+                  <span className="text-xs font-bold text-ink">
                     新 PR 突破
                   </span>
-                  <span className="rounded-md bg-[#ffb627]/20 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffc857]">
+                  <span className="rounded-md bg-amber-accent/20 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
                     +{prCelebration.xpEarned} XP
                   </span>
                 </div>
-                <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-[#f7f8fc]">
+                <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-ink">
                   {prCelebration.exerciseName}{' '}
                   {formatLiftDisplay(prCelebration.weightKg, prCelebration.reps)}
                   {prCelebration.estimated1RM > 0 && (
-                    <span className="ml-1.5 font-normal text-[#c4cbe0]">
+                    <span className="ml-1.5 font-normal text-ink-2">
                       1RM {prCelebration.estimated1RM}kg
                       {prCelebration.previousBest1RM
                         ? `（原 ${prCelebration.previousBest1RM}kg）`
@@ -617,7 +617,7 @@ export function LiftPRLogger({
               onClick={() => setPrCelebration(null)}
               aria-label="关闭破纪录提示"
               title="关闭提示"
-              className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-[#c4cbe0] transition hover:bg-white/[0.1] hover:text-white sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+              className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -663,8 +663,8 @@ export function LiftPRLogger({
                         : 'min-h-[40px] min-w-[40px] sm:h-8 sm:min-h-0 sm:min-w-0'
                     } ${
                       active
-                        ? 'border border-[#ffb627]/55 border-b-[2px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc857]'
-                        : 'border border-white/[0.09] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                        ? 'border border-amber-accent/55 border-b-[2px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
+                        : 'border border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                     }`}
                   >
                     {tab.label}
@@ -682,8 +682,8 @@ export function LiftPRLogger({
                 onClick={() => setShowMobileSearch((v) => !v)}
                 className={`flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border transition sm:hidden ${
                   showMobileSearch || exerciseSearch
-                    ? 'border-[#ffb627]/55 bg-[#ffb627]/16 text-[#ffc857]'
-                    : 'border-white/[0.09] bg-[#131621] text-[#c4cbe0]'
+                    ? 'border-amber-accent/55 bg-amber-accent/16 text-amber-ink'
+                    : 'border-hairline bg-well text-ink-2'
                 }`}
               >
                 <Search className="h-4 w-4" />
@@ -696,7 +696,7 @@ export function LiftPRLogger({
               compact && !showMobileSearch && !exerciseSearch ? 'hidden' : 'block'
             }`}
           >
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
             <input
               type="search"
               value={exerciseSearch}
@@ -720,7 +720,7 @@ export function LiftPRLogger({
           }
         >
           {quickExercises.length === 0 ? (
-            <p className="py-1 text-xs text-[#98a2be]">
+            <p className="py-1 text-xs text-ink-muted">
               未匹配到内置动作，可直接在下方输入自定义动作名记录。
             </p>
           ) : (
@@ -746,16 +746,16 @@ export function LiftPRLogger({
                     } ${
                       hasLoggedToday
                         ? isSelected
-                          ? 'border border-[#2dd4a8]/70 border-b-[2.5px] border-b-[#12785d] bg-[#1a4339] text-[#f7f8fc]'
-                          : 'border border-[#2dd4a8]/40 border-b-2 border-b-[#12785d]/80 bg-[#16342e] text-[#3de0b6] hover:bg-[#1a3e36]'
+                          ? 'border border-mint-accent/70 border-b-[2.5px] dark:border-b-[#12785d] bg-tint-mint text-ink'
+                          : 'border border-mint-accent/40 border-b-2 dark:border-b-[#12785d]/80 bg-tint-mint text-mint-ink hover:bg-tint-mint'
                         : isSelected
-                          ? 'border border-[#ff5c5c]/65 border-b-[2.5px] border-b-[#841b24] bg-gradient-to-b from-[#36202a] to-[#291822] text-[#f7f8fc]'
-                          : 'btn-secondary text-[#c4cbe0]'
+                          ? 'border border-coral-accent/65 border-b-[2.5px] dark:border-b-[#841b24] bg-tint-coral text-ink'
+                          : 'btn-secondary text-ink-2'
                     }`}
                   >
                     <span>{name}</span>
                     {hasLoggedToday && (
-                      <span className="font-mono text-[10px] font-bold tabular-nums text-[#3de0b6]">
+                      <span className="font-mono text-[10px] font-bold tabular-nums text-mint-ink">
                         {todaySets}组
                       </span>
                     )}
@@ -769,7 +769,7 @@ export function LiftPRLogger({
                   <button
                     type="button"
                     onClick={() => setShowAllChips((v) => !v)}
-                    className="btn-secondary inline-flex min-h-[40px] items-center px-3 text-xs font-semibold text-[#c4cbe0] sm:h-8 sm:min-h-0"
+                    className="btn-secondary inline-flex min-h-[40px] items-center px-3 text-xs font-semibold text-ink-2 sm:h-8 sm:min-h-0"
                   >
                     {showAllChips
                       ? '收起'
@@ -812,7 +812,7 @@ export function LiftPRLogger({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[13.5px] font-bold tracking-tight text-[#f7f8fc] sm:text-sm">
+                    <span className="truncate text-[13.5px] font-bold tracking-tight text-ink sm:text-sm">
                       {exerciseName.trim() || '自定义动作'}
                     </span>
 
@@ -824,12 +824,12 @@ export function LiftPRLogger({
                           {TACTILE_REP_STYLE[activeExerciseSpec.repStyle].label}{' '}
                           {activeExerciseSpec.repRange}
                         </span>
-                        <span className="hidden shrink-0 items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#c4cbe0] sm:inline-flex">
+                        <span className="hidden shrink-0 items-center rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2 sm:inline-flex">
                           休 {activeExerciseSpec.restSeconds}s
                         </span>
                       </>
                     ) : (
-                      <span className="inline-flex shrink-0 items-center rounded-md border border-white/[0.12] bg-[#1d202e] px-1.5 py-0.5 text-[10px] font-semibold text-[#c4cbe0]">
+                      <span className="inline-flex shrink-0 items-center rounded-md border border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">
                         {EXERCISE_MUSCLE_GROUP_META[activeMuscleGroupFallback].label}
                       </span>
                     )}
@@ -844,11 +844,11 @@ export function LiftPRLogger({
                         title={anatomyOpenMobile ? '收起肌群解剖图' : '展开肌群解剖图'}
                         className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-[11px] font-bold transition lg:hidden ${
                           anatomyOpenMobile
-                            ? 'border-[#ff5c5c]/50 bg-[#ff5c5c]/14 text-[#ffb3b3]'
-                            : 'btn-secondary text-[#c4cbe0]'
+                            ? 'border-coral-accent/50 bg-coral-accent/14 text-coral-ink'
+                            : 'btn-secondary text-ink-2'
                         }`}
                       >
-                        <User className="h-3.5 w-3.5 text-[#ff8080]" />
+                        <User className="h-3.5 w-3.5 text-coral-ink" />
                         <span>解剖</span>
                         {anatomyOpenMobile ? (
                           <ChevronUp className="h-3 w-3" />
@@ -867,8 +867,8 @@ export function LiftPRLogger({
                         onClick={() => setCustomExerciseEditing((v) => !v)}
                         className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border px-1.5 text-[10.5px] font-bold transition sm:min-h-[26px] sm:min-w-[26px] ${
                           customExerciseEditing
-                            ? 'border-[#ffb627]/55 bg-[#ffb627]/16 text-[#ffc857]'
-                            : 'btn-secondary text-[#c4cbe0]'
+                            ? 'border-amber-accent/55 bg-amber-accent/16 text-amber-ink'
+                            : 'btn-secondary text-ink-2'
                         }`}
                       >
                         <Pencil className="h-3 w-3" />
@@ -881,9 +881,9 @@ export function LiftPRLogger({
                         aria-expanded={showAlternatives}
                         onClick={() => setShowAlternatives((v) => !v)}
                         title="器械排队时一键切换同肌群替代动作"
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[10.5px] font-bold text-[#c4cbe0] sm:min-h-[26px]"
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[10.5px] font-bold text-ink-2 sm:min-h-[26px]"
                       >
-                        <ArrowLeftRight className="h-3 w-3 text-[#ffb627]" />
+                        <ArrowLeftRight className="h-3 w-3 text-amber-ink" />
                         <span className="sm:hidden">换动作</span>
                         <span className="hidden sm:inline">换同肌群</span>
                       </button>
@@ -893,8 +893,8 @@ export function LiftPRLogger({
 
                 {/* Machine-Occupied Same-Muscle Alternatives Drawer */}
                 {showAlternatives && sameMuscleAlternatives.length > 0 && (
-                  <div className="rounded-xl border border-[#ffb627]/30 bg-[#1d202e] p-2">
-                    <p className="mb-1 text-[11px] font-semibold text-[#ffd275]">
+                  <div className="rounded-xl border border-amber-accent/30 bg-surface p-2">
+                    <p className="mb-1 text-[11px] font-semibold text-amber-ink">
                       器械占用？点一下无缝替换同肌群动作：
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -906,10 +906,10 @@ export function LiftPRLogger({
                             handleSelectQuickExercise(alt.name);
                             onToast(`已切换为替代动作「${alt.name}」`);
                           }}
-                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[#f7f8fc] sm:min-h-[30px]"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-ink sm:min-h-[30px]"
                         >
                           <span>{alt.name}</span>
-                          <span className="font-mono text-[10px] font-medium text-[#98a2be]">
+                          <span className="font-mono text-[10px] font-medium text-ink-muted">
                             {alt.repRange}
                           </span>
                         </button>
@@ -926,23 +926,23 @@ export function LiftPRLogger({
                     >
                       {activeExerciseSpec.repRange}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-2 py-0.5 text-[10.5px] font-semibold text-[#ffb3b3] sm:text-[11px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-coral-accent/40 bg-coral-accent/14 px-2 py-0.5 text-[10.5px] font-semibold text-coral-ink sm:text-[11px]">
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5c5c]"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-coral-accent"
                       />
                       <span>主练·{activeExerciseSpec.primaryMuscle}</span>
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#ffb627]/38 bg-[#ffb627]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[#ffd885] sm:text-[11px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-amber-accent/38 bg-amber-accent/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-ink sm:text-[11px]">
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ffb627]"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-accent"
                       />
                       <span>协同·{activeExerciseSpec.secondaryMuscles}</span>
                     </span>
                   </div>
                 ) : (
-                  <p className="text-xs text-[#98a2be]">
+                  <p className="text-xs text-ink-muted">
                     点击解剖图肌块，可一键切换对应肌群动作库。
                   </p>
                 )}
@@ -951,12 +951,12 @@ export function LiftPRLogger({
                 {activeExerciseSpec && (
                   <p
                     title={activeExerciseSpec.cue}
-                    className={`text-[11px] leading-snug text-[#aeb6cc] ${
+                    className={`text-[11px] leading-snug text-ink-2 ${
                       compact
                         ? anatomyOpenMobile
                           ? 'block'
                           : 'hidden sm:block sm:line-clamp-1'
-                        : 'leading-relaxed text-[#c4cbe0]'
+                        : 'leading-relaxed text-ink-2'
                     }`}
                   >
                     {activeExerciseSpec.cue}
@@ -966,13 +966,13 @@ export function LiftPRLogger({
 
               {/* V8 Progressive Overload Reference & 1-Tap Breakthrough Targets */}
               {overloadTarget && (
-                <div className="rounded-xl border border-[#2dd4a8]/30 bg-[#152a26] px-3 py-2 text-xs">
+                <div className="rounded-xl border border-mint-accent/30 bg-tint-mint px-3 py-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tabular-nums text-[#c4f7e8]">
-                      <TrendingUp className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tabular-nums text-mint-ink">
+                      <TrendingUp className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
                       <span>
                         {overloadTarget.referenceLabel}：
-                        <strong className="font-bold text-white">
+                        <strong className="font-bold text-ink">
                           {formatLiftDisplay(
                             overloadTarget.lastWeightKg,
                             overloadTarget.lastReps,
@@ -997,7 +997,7 @@ export function LiftPRLogger({
                               `已套用渐进目标：${formatKg(overloadTarget.targetWeightKg)}kg × ${overloadTarget.targetWeightReps}`,
                             );
                           }}
-                          className="min-h-[40px] rounded-lg border border-[#ffb627]/45 bg-[#ffb627]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275] transition hover:bg-[#ffb627]/25 sm:min-h-[28px]"
+                          className="min-h-[40px] rounded-lg border border-amber-accent/45 bg-amber-accent/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink transition hover:bg-amber-accent/25 sm:min-h-[28px]"
                         >
                           目标 +{overloadTarget.weightStepKg}kg ({formatKg(overloadTarget.targetWeightKg)}×{overloadTarget.targetWeightReps})
                         </button>
@@ -1014,7 +1014,7 @@ export function LiftPRLogger({
                             `已套用渐进目标：${formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)}`,
                           );
                         }}
-                        className="min-h-[40px] rounded-lg border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-[#8df5d8] transition hover:bg-[#2dd4a8]/25 sm:min-h-[28px]"
+                        className="min-h-[40px] rounded-lg border border-mint-accent/45 bg-mint-accent/16 px-2.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink transition hover:bg-mint-accent/25 sm:min-h-[28px]"
                       >
                         目标 +{overloadTarget.repStep} 次 ({formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)})
                       </button>
@@ -1029,8 +1029,8 @@ export function LiftPRLogger({
                   compact && !activeHistory ? 'hidden sm:flex' : 'flex'
                 } flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs ${
                   willBreakPR
-                    ? 'border-[#ffb627]/50 bg-[#ffb627]/14 text-[#ffe3a3]'
-                    : 'border-white/[0.08] bg-[#1d202e] text-[#c4cbe0]'
+                    ? 'border-amber-accent/50 bg-amber-accent/14 text-amber-ink'
+                    : 'border-hairline bg-surface text-ink-2'
                 }`}
               >
                 {activeHistory ? (
@@ -1041,17 +1041,17 @@ export function LiftPRLogger({
                         activeHistory.previous_session
                           ? '今日最近'
                           : '上次'}{' '}
-                        <strong className="font-bold text-[#f7f8fc]">
+                        <strong className="font-bold text-ink">
                           {formatLiftDisplay(
                             activeHistory.last.weight_kg,
                             activeHistory.last.reps,
                           )}
                         </strong>
                       </span>
-                      <span className="text-white/20">·</span>
+                      <span className="text-[var(--divider-dot)]">·</span>
                       <span>
                         PR{' '}
-                        <strong className="font-bold text-[#ffc44d]">
+                        <strong className="font-bold text-amber-ink">
                           {formatLiftDisplay(
                             activeHistory.best_pr.weight_kg,
                             activeHistory.best_pr.reps,
@@ -1059,30 +1059,30 @@ export function LiftPRLogger({
                         </strong>
                       </span>
                       {activeHistory.best_pr.estimated_1rm > 0 && (
-                        <span className="text-[11px] text-[#98a2be]">
+                        <span className="text-[11px] text-ink-muted">
                           1RM {activeHistory.best_pr.estimated_1rm}kg
                         </span>
                       )}
                     </div>
 
                     {willBreakPR ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ffb627]/20 px-2 py-0.5 text-[11px] font-bold text-[#ffc857]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-accent/20 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
                         <FlameStreakSvg className="h-3.5 w-3.5" />
                         <span>预计破 PR</span>
                       </span>
                     ) : liveEst1RM > 0 ? (
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[#3de0b6]">
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-mint-ink">
                         本组 1RM {liveEst1RM}kg
                       </span>
                     ) : null}
                   </>
                 ) : (
                   <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-[#c4cbe0]">
+                    <span className="font-medium text-ink-2">
                       首次记录「{exerciseName.trim() || '自定义动作'}」
                     </span>
                     {liveEst1RM > 0 && (
-                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#3de0b6]">
+                      <span className="font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                         估算 1RM {liveEst1RM}kg
                       </span>
                     )}
@@ -1130,7 +1130,7 @@ export function LiftPRLogger({
                   }
                   aria-label="清空动作名称"
                   title="清空动作名称"
-                  className="absolute right-0 top-1/2 flex min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.08] hover:text-[#f7f8fc] sm:right-1 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                  className="absolute right-0 top-1/2 flex min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:right-1 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1153,11 +1153,11 @@ export function LiftPRLogger({
               <div className="mb-1 flex items-center justify-between px-0.5 sm:mb-1.5">
                 <label
                   htmlFor="fitness-weight-kg"
-                  className="text-[11px] font-semibold text-[#c4cbe0]"
+                  className="text-[11px] font-semibold text-ink-2"
                 >
                   重量 (kg)
                 </label>
-                <span className="text-[10px] text-[#98a2be]">0=自重</span>
+                <span className="text-[10px] text-ink-muted">0=自重</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -1165,7 +1165,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepWeight(-2.5)}
                   aria-label="减少 2.5 公斤"
                   title="减少 2.5 kg"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc] sm:min-w-[46px]"
+                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px]"
                 >
                   -2.5
                 </button>
@@ -1178,14 +1178,14 @@ export function LiftPRLogger({
                   max={1000}
                   value={weightInput}
                   onChange={(e) => setWeightInput(e.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#1d202e] px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-[#f7f8fc] focus:border-[#ffb627]/65 focus:outline-none focus:ring-2 focus:ring-[#ffb627]/20 sm:text-xl"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl"
                 />
                 <button
                   type="button"
                   onClick={() => handleStepWeight(2.5)}
                   aria-label="增加 2.5 公斤"
                   title="增加 2.5 kg"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc] sm:min-w-[46px]"
+                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px]"
                 >
                   +2.5
                 </button>
@@ -1199,11 +1199,11 @@ export function LiftPRLogger({
               <div className="mb-1 flex items-center justify-between px-0.5 sm:mb-1.5">
                 <label
                   htmlFor="fitness-reps"
-                  className="text-[11px] font-semibold text-[#c4cbe0]"
+                  className="text-[11px] font-semibold text-ink-2"
                 >
                   次数
                 </label>
-                <span className="truncate font-mono text-[10px] font-semibold tabular-nums text-[#ffc44d]">
+                <span className="truncate font-mono text-[10px] font-semibold tabular-nums text-amber-ink">
                   {liveEst1RM > 0 ? `1RM ${liveEst1RM}kg` : '自重'}
                 </span>
               </div>
@@ -1213,7 +1213,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepReps(-1)}
                   aria-label="减少 1 次"
                   title="减少 1 次"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-[#f7f8fc] sm:min-w-[42px]"
+                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px]"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -1226,14 +1226,14 @@ export function LiftPRLogger({
                   max={500}
                   value={repsInput}
                   onChange={(e) => setRepsInput(e.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#1d202e] px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-[#f7f8fc] focus:border-[#ffb627]/65 focus:outline-none focus:ring-2 focus:ring-[#ffb627]/20 sm:text-xl"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl"
                 />
                 <button
                   type="button"
                   onClick={() => handleStepReps(1)}
                   aria-label="增加 1 次"
                   title="增加 1 次"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-[#f7f8fc] sm:min-w-[42px]"
+                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -1244,7 +1244,7 @@ export function LiftPRLogger({
           {/* Sets Selector (1 / 2 / 3 / 4 / 5 组) + Optional Note Toggle (1 crisp line on mobile) */}
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1">
-              <span className="hidden text-xs font-semibold text-[#c4cbe0] sm:inline">
+              <span className="hidden text-xs font-semibold text-ink-2 sm:inline">
                 组数
               </span>
               {SETS_QUICK_OPTIONS.map((count) => (
@@ -1255,8 +1255,8 @@ export function LiftPRLogger({
                   aria-pressed={sets === count}
                   className={`min-h-[40px] min-w-[40px] rounded-[10px] px-1.5 font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:min-w-[42px] sm:px-2.5 ${
                     sets === count
-                      ? 'border border-[#ffb627]/60 border-b-[2.5px] border-b-[#8c5a06] bg-[#ffb627]/16 text-[#ffc857]'
-                      : 'btn-secondary text-[#c4cbe0]'
+                      ? 'border border-amber-accent/60 border-b-[2.5px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
+                      : 'btn-secondary text-ink-2'
                   }`}
                 >
                   {count}组
@@ -1267,7 +1267,7 @@ export function LiftPRLogger({
             <button
               type="button"
               onClick={() => setShowNotesField((v) => !v)}
-              className="btn-secondary min-h-[40px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] font-semibold text-[#c4cbe0] sm:h-8 sm:min-h-0"
+              className="btn-secondary min-h-[40px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] font-semibold text-ink-2 sm:h-8 sm:min-h-0"
             >
               {showNotesField ? '收起' : '+ 备注'}
             </button>
@@ -1287,7 +1287,7 @@ export function LiftPRLogger({
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3.5 py-2.5 text-xs font-medium text-[#ffb3b3]"
+              className="rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3.5 py-2.5 text-xs font-medium text-coral-ink"
             >
               {formError}
             </p>
@@ -1359,9 +1359,9 @@ export function LiftPRLogger({
                   onStartRestTimer();
                 }}
                 title="立即开启组间休息倒计时"
-                className="btn-secondary inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-[#f7f8fc] sm:px-4"
+                className="btn-secondary inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-ink sm:px-4"
               >
-                <Timer className="h-4 w-4 text-[#ffb627]" />
+                <Timer className="h-4 w-4 text-amber-ink" />
                 <span>开组休</span>
               </button>
             )}
@@ -1375,15 +1375,15 @@ export function LiftPRLogger({
           <button
             type="button"
             onClick={onOpenReport}
-            className="tactile-card group flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-left text-xs transition hover:border-[#2dd4a8]/40"
+            className="tactile-card group flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-left text-xs transition hover:border-mint-accent/40"
           >
-            <span className="truncate font-semibold text-[#c4cbe0]">
+            <span className="truncate font-semibold text-ink-2">
               今日已记{' '}
-              <strong className="font-mono font-bold text-[#f7f8fc]">
+              <strong className="font-mono font-bold text-ink">
                 {todayLogs.length}
               </strong>{' '}
               条 · 共{' '}
-              <strong className="font-mono font-bold text-[#3de0b6]">
+              <strong className="font-mono font-bold text-mint-ink">
                 {todayTotalSets} 组
               </strong>
               （最近：{todayLogs[0]?.exercise_name}{' '}
@@ -1392,7 +1392,7 @@ export function LiftPRLogger({
                 : ''}
               ）
             </span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-bold text-[#ffc44d]">
+            <span className="inline-flex shrink-0 items-center gap-1 font-bold text-amber-ink">
               <span>看战报</span>
               <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
             </span>
@@ -1404,10 +1404,10 @@ export function LiftPRLogger({
           className="tactile-card rounded-2xl p-4 sm:p-5"
         >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+          <h3 className="text-[15px] font-bold tracking-tight text-ink">
             今日训练记录
           </h3>
-          <span className="font-mono text-xs font-semibold tabular-nums text-[#c4cbe0]">
+          <span className="font-mono text-xs font-semibold tabular-nums text-ink-2">
             {todayLogs.length > 0
               ? `${todayLogs.length} 条 · 共 ${todayTotalSets} 组`
               : '等待第 1 组'}
@@ -1415,7 +1415,7 @@ export function LiftPRLogger({
         </div>
 
         {todayLogs.length === 0 ? (
-          <div className="tactile-well rounded-xl px-4 py-4 text-xs leading-relaxed text-[#98a2be]">
+          <div className="tactile-well rounded-xl px-4 py-4 text-xs leading-relaxed text-ink-muted">
             今日尚未记录训练组 — 完成后点击「记下这一组」，自动点亮健身支柱并实时比对历史 PR。
           </div>
         ) : (
@@ -1429,43 +1429,43 @@ export function LiftPRLogger({
                 <li
                   key={log.id}
                   className={`tactile-well flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 transition ${
-                    log.is_pr ? 'border-[#ffb627]/35' : ''
+                    log.is_pr ? 'border-amber-accent/35' : ''
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate text-[13.5px] font-bold text-[#f7f8fc]">
+                      <span className="truncate text-[13.5px] font-bold text-ink">
                         {log.exercise_name}
                       </span>
                       {log.is_pr && (
-                        <span className="inline-flex items-center gap-0.5 rounded-md border border-[#ffb627]/50 bg-gradient-to-r from-[#ff5c5c]/24 to-[#ffb627]/24 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffc857]">
+                        <span className="inline-flex items-center gap-0.5 rounded-md border border-amber-accent/50 bg-tint-amber px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-ink">
                           PR
                         </span>
                       )}
-                      <span className="font-mono text-[13px] font-bold tabular-nums text-[#f7f8fc]">
+                      <span className="font-mono text-[13px] font-bold tabular-nums text-ink">
                         {formatLiftDisplay(log.weight_kg, log.reps)}
                       </span>
                       {log.sets > 1 && (
-                        <span className="rounded bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#3de0b6]">
+                        <span className="rounded bg-mint-accent/14 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                           × {log.sets}组
                         </span>
                       )}
                       {est1RM > 0 && (
-                        <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                           1RM {est1RM}kg
                         </span>
                       )}
                     </div>
 
                     {log.notes && (
-                      <p className="mt-1 truncate text-xs text-[#98a2be]">
+                      <p className="mt-1 truncate text-xs text-ink-muted">
                         {log.notes}
                       </p>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                       {formatTimeHHMM(log.created_at)}
                     </span>
 
@@ -1498,7 +1498,7 @@ export function LiftPRLogger({
                         onClick={() => setConfirmDeleteId(log.id)}
                         aria-label={`删除 ${log.exercise_name} 记录`}
                         title="删除误记"
-                        className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/16 hover:text-[#ff8080] sm:min-h-0 sm:h-8 sm:w-8"
+                        className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted transition hover:bg-coral-accent/16 hover:text-coral-ink sm:min-h-0 sm:h-8 sm:w-8"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

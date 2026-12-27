@@ -444,11 +444,11 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
         className={`tactile-card scroll-mt-6 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-shadow ${
-          highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
+          highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
-        <div className="flex items-center gap-2.5 text-xs text-[#c4cbe0]">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
+        <div className="flex items-center gap-2.5 text-xs text-ink-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-ink" />
           <span>正在检查到期旧知卡片…</span>
         </div>
       </section>
@@ -461,19 +461,19 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
         className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 transition-shadow sm:gap-3 sm:px-4 ${
-          highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
+          highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/25 bg-[#ffb627]/12 text-[#ffb627]">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/25 bg-amber-accent/12 text-amber-ink">
             <Brain className="h-3.5 w-3.5" />
           </span>
-          <span className="shrink-0 text-xs font-semibold text-[#f7f8fc]">
+          <span className="shrink-0 text-xs font-semibold text-ink">
             旧知盲盒
           </span>
-          <span className="truncate text-xs text-[#98a2be]">
+          <span className="truncate text-xs text-ink-muted">
             {reviewedCount > 0 ? (
-              <span className="font-medium tabular-nums text-[#3de0b6]">
+              <span className="font-medium tabular-nums text-mint-ink">
                 今日已完成 {reviewedCount} 张旧知复习
               </span>
             ) : isUnconfiguredBoth ? (
@@ -501,7 +501,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               onClick={onOpenVault}
               className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
-              <Library className="h-3.5 w-3.5 text-[#ffb627]" />
+              <Library className="h-3.5 w-3.5 text-amber-ink" />
               <span>复利库</span>
             </button>
           )}
@@ -539,17 +539,17 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
         className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 transition-shadow ${
-          highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
+          highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 text-[#ffb627]">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/30 bg-amber-accent/14 text-amber-ink">
             <Brain className="h-3.5 w-3.5" />
           </span>
-          <span className="shrink-0 text-xs font-bold text-[#f7f8fc]">
+          <span className="shrink-0 text-xs font-bold text-ink">
             旧知盲盒
           </span>
-          <span className="truncate font-mono text-xs font-semibold tabular-nums text-[#ffc44d]">
+          <span className="truncate font-mono text-xs font-semibold tabular-nums text-amber-ink">
             <span className="sm:hidden">{totalDueCount} 待复习</span>
             <span className="hidden sm:inline">今日 {totalDueCount} 张待复习</span>
           </span>
@@ -571,7 +571,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               onClick={onOpenVault}
               className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
-              <Library className="h-3.5 w-3.5 text-[#ffb627]" />
+              <Library className="h-3.5 w-3.5 text-amber-ink" />
               <span>复利库</span>
             </button>
           )}
@@ -590,19 +590,19 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       id={sectionId}
       aria-label="3 分钟旧知盲盒"
       className={`tactile-card scroll-mt-6 rounded-2xl p-3.5 transition-shadow sm:p-4 ${
-        highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
+        highlighted ? 'ring-2 ring-amber-accent/55' : ''
       }`}
     >
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 text-[#ffb627]">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/30 bg-amber-accent/14 text-amber-ink">
             <Brain className="h-4 w-4" />
           </span>
-          <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+          <h2 className="text-sm font-bold tracking-tight text-ink">
             3 分钟旧知盲盒
           </h2>
-          <span className="rounded-lg border border-[#ffb627]/28 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#ffc44d]">
+          <span className="rounded-lg border border-amber-accent/28 bg-amber-accent/14 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink">
             {currentStep} / {slotTotal}
           </span>
         </div>
@@ -646,7 +646,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       >
         <div className="tactile-well rounded-xl p-4">
           {/* Card Title First (No Eyebrow Kicker Above Heading) */}
-          <h3 className="text-[15px] font-bold leading-snug text-[#f7f8fc]">
+          <h3 className="text-[15px] font-bold leading-snug text-ink">
             {currentCard.title}
           </h3>
 
@@ -659,14 +659,14 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                 <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                 {pMeta.shortLabel}
               </span>
-              <span className="text-[#98a2be]">
+              <span className="text-ink-muted">
                 {getReviewStageLabel(currentCard.review_stage)}
               </span>
               <span
                 className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
                   currentCard.source === 'notion'
-                    ? 'border-white/[0.12] bg-white/[0.05] text-[#c4cbe0]'
-                    : 'border-[#2dd4a8]/30 bg-[#2dd4a8]/12 text-[#3de0b6]'
+                    ? 'border-hairline bg-[var(--surface-tint-soft)] text-ink-2'
+                    : 'border-mint-accent/30 bg-mint-accent/12 text-mint-ink'
                 }`}
               >
                 {currentCard.source === 'notion' ? 'Notion' : '本地记忆'}
@@ -680,7 +680,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                   href={currentCard.notion_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-[#62b3ff] transition hover:text-[#9fd0ff] sm:min-h-0 sm:text-[11px]"
+                  className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-sky-ink transition hover:text-sky-ink sm:min-h-0 sm:text-[11px]"
                 >
                   <span>Notion 原卡</span>
                   <ExternalLink className="h-3 w-3" />
@@ -693,17 +693,17 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={() => setFlipped(true)}
-              className="group mt-3.5 block min-h-[44px] w-full rounded-xl border border-white/[0.1] border-b-2 border-b-black/45 bg-[#1d202e] p-3.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-[#ffb627]/45 hover:bg-[#23273a]"
+              className="group mt-3.5 block min-h-[44px] w-full rounded-xl border border-hairline border-b-2 dark:border-b-black/45 bg-surface p-3.5 text-left dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-amber-accent/45 hover:bg-surface-raised"
             >
-              <p className="text-[11px] font-semibold text-[#ffc44d]">
+              <p className="text-[11px] font-semibold text-amber-ink">
                 主动回忆自测题
               </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[#f7f8fc]">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-ink">
                 {currentCard.review_question ||
                   '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
               </p>
-              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-[#c4cbe0] transition group-hover:text-[#ffc44d]">
-                <kbd className="hidden rounded border border-white/15 bg-black/25 px-1.5 py-0.5 font-mono text-[10px] text-[#98a2be] sm:inline">
+              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-ink-2 transition group-hover:text-amber-ink">
+                <kbd className="hidden rounded border border-hairline-strong bg-black/25 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
                   Space
                 </kbd>
                 <span>点击翻面核对答案</span>
@@ -713,15 +713,15 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           ) : (
             <div className="mt-3.5 space-y-3">
               {/* Takeaways */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#1d202e] p-3.5">
+              <div className="rounded-xl border border-hairline bg-surface p-3.5">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold tabular-nums text-[#ffc44d]">
+                  <span className="text-[11px] font-semibold tabular-nums text-amber-ink">
                     核心结论（{currentCard.takeaways.length} 条）
                   </span>
                   <button
                     type="button"
                     onClick={() => setFlipped(false)}
-                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-xs font-medium text-[#c4cbe0] transition hover:text-[#f7f8fc] sm:min-h-0 sm:px-1.5 sm:text-[11px]"
+                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-xs font-medium text-ink-2 transition hover:text-ink sm:min-h-0 sm:px-1.5 sm:text-[11px]"
                   >
                     翻回题目
                   </button>
@@ -731,9 +731,9 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                     {currentCard.takeaways.slice(0, 5).map((point, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2 text-[13px] leading-relaxed text-[#f7f8fc]"
+                        className="flex items-start gap-2 text-[13px] leading-relaxed text-ink"
                       >
-                        <span className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-[#98a2be]">
+                        <span className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-ink-muted">
                           {idx + 1}.
                         </span>
                         <span>{point}</span>
@@ -741,7 +741,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#c4cbe0]">
+                  <p className="text-xs text-ink-2">
                     {currentCard.loot_summary}
                   </p>
                 )}
@@ -749,11 +749,11 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
 
               {/* Action Scenario */}
               {currentCard.action_scenario && (
-                <div className="rounded-xl border border-white/[0.08] bg-[#1d202e] p-3">
-                  <p className="text-[11px] font-semibold text-[#98a2be]">
+                <div className="rounded-xl border border-hairline bg-surface p-3">
+                  <p className="text-[11px] font-semibold text-ink-muted">
                     迁移场景
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#f7f8fc]">
+                  <p className="mt-1 text-xs leading-relaxed text-ink">
                     {currentCard.action_scenario}
                   </p>
                 </div>
@@ -770,10 +770,10 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                   {submittingAction === 'forgot' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <RotateCcw className="h-3.5 w-3.5 text-[#c4cbe0]" />
+                    <RotateCcw className="h-3.5 w-3.5 text-ink-2" />
                   )}
                   <span>模糊，明天再见</span>
-                  <kbd className="hidden rounded border border-white/15 bg-black/25 px-1 py-0.5 font-mono text-[10px] text-[#98a2be] sm:inline">
+                  <kbd className="hidden rounded border border-hairline-strong bg-black/25 px-1 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
                     1
                   </kbd>
                 </button>

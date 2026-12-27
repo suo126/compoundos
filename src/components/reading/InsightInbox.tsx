@@ -181,9 +181,9 @@ const SOURCE_OPTIONS: Array<{
   icon: typeof BookOpen;
   dotColor: string;
 }> = [
-  { id: 'book', label: '书籍', icon: BookOpen, dotColor: 'bg-[#ffb627]' },
-  { id: 'tweet', label: '推文', icon: MessageSquareQuote, dotColor: 'bg-[#4da6ff]' },
-  { id: 'idea', label: '灵感', icon: Lightbulb, dotColor: 'bg-[#ff5c5c]' },
+  { id: 'book', label: '书籍', icon: BookOpen, dotColor: 'bg-amber-accent' },
+  { id: 'tweet', label: '推文', icon: MessageSquareQuote, dotColor: 'bg-sky-accent' },
+  { id: 'idea', label: '灵感', icon: Lightbulb, dotColor: 'bg-coral-accent' },
 ];
 
 export function InsightInbox({
@@ -532,17 +532,17 @@ export function InsightInbox({
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
-            <h2 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
+            <h2 className="text-[15px] font-bold tracking-tight text-ink">
               金句与推文闪记箱
             </h2>
             {(items.length > 0 || processedCount > 0) && (
-              <span className="font-mono text-xs tabular-nums text-[#98a2be]">
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
                 待深挖 {items.length} · 已归档 {processedCount}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-[#98a2be]">
+          <p className="mt-0.5 text-xs text-ink-muted">
             随手存入即奖 +{INBOX_CAPTURE_XP} XP · 可 1 键直接升格为思维模型 (+30 XP)，也支持勾选发给 Gemini 深挖
           </p>
         </div>
@@ -554,9 +554,9 @@ export function InsightInbox({
             className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8 sm:px-2.5"
           >
             {allSelected ? (
-              <CheckSquare className="h-3.5 w-3.5 text-[#ffb627]" />
+              <CheckSquare className="h-3.5 w-3.5 text-amber-ink" />
             ) : (
-              <Square className="h-3.5 w-3.5 text-[#98a2be]" />
+              <Square className="h-3.5 w-3.5 text-ink-muted" />
             )}
             <span>{allSelected ? '取消全选' : '全选待深挖'}</span>
           </button>
@@ -566,7 +566,7 @@ export function InsightInbox({
       {/* Tactile Quick-Capture Composer */}
       <form
         onSubmit={handleFormSubmit}
-        className="tactile-card rounded-2xl p-4 transition focus-within:border-[#ffb627]/45 sm:p-5"
+        className="tactile-card rounded-2xl p-4 transition focus-within:border-amber-accent/45 sm:p-5"
       >
         {/* Top Row: Colorful Source Pills + Optional Source Title */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -582,7 +582,7 @@ export function InsightInbox({
                   className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
                     active
                       ? INBOX_SOURCE_META[opt.id].pillActiveClass
-                      : 'border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                      : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
                   <span
@@ -611,7 +611,7 @@ export function InsightInbox({
                 onClick={() => setSourceTitle('')}
                 title="清空出处标题"
                 aria-label="清空出处标题"
-                className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-[#98a2be] transition hover:text-[#f7f8fc] sm:right-1 sm:h-7 sm:w-7"
+                className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-muted transition hover:text-ink sm:right-1 sm:h-7 sm:w-7"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -622,7 +622,7 @@ export function InsightInbox({
         {/* One-Tap Active Book Title Shortcuts (When Source = Book) */}
         {sourceType === 'book' && readingBooks.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-[#98a2be]">
+            <span className="text-[11px] font-medium text-ink-muted">
               在读快选：
             </span>
             {readingBooks.slice(0, 4).map((b) => {
@@ -634,8 +634,8 @@ export function InsightInbox({
                   onClick={() => setSourceTitle(active ? '' : b.title)}
                   className={`inline-flex min-h-[40px] max-w-[180px] items-center truncate rounded-lg border px-2.5 text-xs font-medium transition sm:min-h-0 sm:h-7 sm:text-[11px] ${
                     active
-                      ? 'border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275]'
-                      : 'border-white/[0.09] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                      ? 'border-amber-accent/45 bg-amber-accent/18 text-amber-ink'
+                      : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                   }`}
                 >
                   <span className="truncate">《{b.title}》</span>
@@ -671,10 +671,10 @@ export function InsightInbox({
               onClick={() => void handleQuickPaste()}
               className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
             >
-              <ClipboardPaste className="h-3.5 w-3.5 text-[#4da6ff]" />
+              <ClipboardPaste className="h-3.5 w-3.5 text-sky-ink" />
               <span>一键粘贴</span>
             </button>
-            <span className="hidden rounded-md border border-[#ffb627]/25 bg-[#ffb627]/12 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#ffd275] sm:inline-flex">
+            <span className="hidden rounded-md border border-amber-accent/25 bg-amber-accent/12 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink sm:inline-flex">
               +{INBOX_CAPTURE_XP} XP
             </span>
           </div>
@@ -699,7 +699,7 @@ export function InsightInbox({
               className={`hidden rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none sm:inline ${
                 hasDraftContent
                   ? 'border border-[#181207]/25 bg-[#181207]/12 text-[#181207]'
-                  : 'border border-white/15 bg-white/[0.06] text-[#c4cbe0]'
+                  : 'border border-hairline-strong bg-[var(--surface-tint-soft)] text-ink-2'
               }`}
             >
               ⌘↵
@@ -710,9 +710,9 @@ export function InsightInbox({
 
       {/* Unprocessed Inbox List */}
       {loading ? (
-        <div className="h-16 animate-pulse rounded-2xl bg-white/[0.04]" />
+        <div className="h-16 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
       ) : items.length === 0 ? (
-        <p className="px-1 text-xs text-[#98a2be]">
+        <p className="px-1 text-xs text-ink-muted">
           待深挖闪记已清空
           {processedCount > 0
             ? `（累计已归档 ${processedCount} 条）`
@@ -741,8 +741,8 @@ export function InsightInbox({
                 }}
                 className={`tactile-card group relative cursor-pointer rounded-2xl p-4 text-left transition ${
                   selected
-                    ? '!border-[#ffb627]/60 !bg-[#252432] ring-1 ring-[#ffb627]/25'
-                    : 'hover:border-white/[0.16]'
+                    ? '!border-amber-accent/60 !bg-surface-raised ring-1 ring-amber-accent/25'
+                    : 'hover:border-hairline-strong'
                 }`}
               >
                 {/* Top Meta Row */}
@@ -751,8 +751,8 @@ export function InsightInbox({
                     <span
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition ${
                         selected
-                          ? 'bg-[#ffb627] text-[#181207] shadow-[0_1px_4px_rgba(255,182,39,0.45)]'
-                          : 'border border-white/20 bg-[#131621] text-transparent group-hover:border-white/40'
+                          ? 'bg-amber-accent text-[#181207] shadow-[0_1px_4px_rgba(255,182,39,0.45)]'
+                          : 'border border-hairline-strong bg-well text-transparent group-hover:border-hairline-strong'
                       }`}
                     >
                       <Check className="h-3 w-3 stroke-[3]" />
@@ -765,7 +765,7 @@ export function InsightInbox({
                     </span>
 
                     {item.source_title && (
-                      <span className="max-w-[180px] truncate text-xs font-semibold text-[#f7f8fc]">
+                      <span className="max-w-[180px] truncate text-xs font-semibold text-ink">
                         {item.source_type === 'book'
                           ? `《${item.source_title}》`
                           : item.source_title}
@@ -774,7 +774,7 @@ export function InsightInbox({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                       {formatCompactTimestamp(item.created_at)}
                     </span>
                     <button
@@ -786,7 +786,7 @@ export function InsightInbox({
                       }}
                       title="删除该条闪记"
                       aria-label="删除该条闪记"
-                      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/16 hover:text-[#ff9b9b] disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted transition hover:bg-coral-accent/16 hover:text-coral-ink disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
                     >
                       {isDeleting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -798,13 +798,13 @@ export function InsightInbox({
                 </div>
 
                 {/* Quote / Idea Content */}
-                <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#f7f8fc] sm:text-sm">
+                <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink sm:text-sm">
                   {item.content}
                 </p>
 
                 {/* Instant 1-Tap Promote to Mental Model Footer */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-                  <span className="text-[11px] text-[#98a2be]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5">
+                  <span className="text-[11px] text-ink-muted">
                     {selected ? '已勾选 · 可在底部批量操作' : '点击卡片勾选'}
                   </span>
                   <button
@@ -835,8 +835,8 @@ export function InsightInbox({
         <div className="sticky bottom-[calc(var(--mobile-tabbar-height)+env(safe-area-inset-bottom,0px)+var(--floating-capsule-offset,0px)+12px)] z-30 lg:bottom-[calc(1rem+var(--desktop-capsule-offset,0px))]">
           <div className="surface-elevated flex flex-col gap-2.5 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center justify-between gap-2 sm:justify-start">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#f7f8fc]">
-                <span className="flex h-6 min-w-[24px] items-center justify-center rounded-lg border border-[#ffb627]/40 bg-[#ffb627]/18 px-1.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                <span className="flex h-6 min-w-[24px] items-center justify-center rounded-lg border border-amber-accent/40 bg-amber-accent/18 px-1.5 font-mono text-xs font-bold tabular-nums text-amber-ink">
                   {activeSelectedIds.length}
                 </span>
                 <span>条闪记已勾选</span>
@@ -906,7 +906,7 @@ export function InsightInbox({
                 {archiving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Archive className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                  <Archive className="h-3.5 w-3.5 text-mint-ink" />
                 )}
                 <span>已结账归档</span>
               </button>

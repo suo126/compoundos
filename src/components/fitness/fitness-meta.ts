@@ -139,17 +139,17 @@ export const REP_STYLE_META: Record<
   heavy: {
     id: 'heavy',
     label: '大重量低次',
-    badgeClass: 'border-[#d99b43]/40 bg-[#d99b43]/14 text-[#f7dca8]',
+    badgeClass: 'border-amber-accent/40 bg-amber-accent/14 text-amber-ink',
   },
   hypertrophy: {
     id: 'hypertrophy',
     label: '中等增肌',
-    badgeClass: 'border-white/[0.12] bg-white/[0.06] text-[#d4d8e1]',
+    badgeClass: 'border-hairline bg-[var(--surface-tint-soft)] text-ink',
   },
   pump: {
     id: 'pump',
     label: '小重量多次',
-    badgeClass: 'border-[#34d399]/30 bg-[#34d399]/10 text-[#a7f3d0]',
+    badgeClass: 'border-mint-accent/30 bg-mint-accent/10 text-mint-ink',
   },
 };
 

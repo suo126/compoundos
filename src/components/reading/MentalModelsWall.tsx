@@ -34,9 +34,9 @@ interface MentalModelsWallProps {
 // ============================================================================
 
 const MODEL_TAG_STYLES = [
-  'border-[#ffb627]/30 bg-[#ffb627]/12 text-[#ffd275]',
-  'border-[#a78bfa]/30 bg-[#a78bfa]/14 text-[#cbb8ff]',
-  'border-[#4da6ff]/30 bg-[#4da6ff]/12 text-[#8ec8ff]',
+  'border-amber-accent/30 bg-amber-accent/12 text-amber-ink',
+  'border-violet-accent/30 bg-violet-accent/14 text-violet-ink',
+  'border-sky-accent/30 bg-sky-accent/12 text-sky-ink',
 ] as const;
 
 function hashString(input: string): number {
@@ -60,7 +60,7 @@ function MentalModelGlyphSvg({
     // Violet / Mango Faceted Prism (First Principles)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#a78bfa]/32 border-b-[2px] border-b-[#2c1f59] bg-gradient-to-b from-[#2b244b] to-[#1d1936] shadow-[inset_0_1px_0_rgba(220,206,255,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-violet-accent/32 border-b-[2px] dark:border-b-[#2c1f59] bg-tint-violet dark:shadow-[inset_0_1px_0_rgba(220,206,255,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -87,7 +87,7 @@ function MentalModelGlyphSvg({
     // Mango / Sky Interlocking Lens (Cross-Disciplinary Synthesis)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#ffb627]/32 border-b-[2px] border-b-[#543705] bg-gradient-to-b from-[#3d2d14] to-[#281e0e] shadow-[inset_0_1px_0_rgba(255,228,165,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-amber-accent/32 border-b-[2px] dark:border-b-[#543705] bg-tint-amber dark:shadow-[inset_0_1px_0_rgba(255,228,165,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -118,7 +118,7 @@ function MentalModelGlyphSvg({
     // Sky / Mint Feedback Orbit (Compounding Loops)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#4da6ff]/32 border-b-[2px] border-b-[#143157] bg-gradient-to-b from-[#1d304d] to-[#142238] shadow-[inset_0_1px_0_rgba(182,222,255,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-sky-accent/32 border-b-[2px] dark:border-b-[#143157] bg-tint-sky dark:shadow-[inset_0_1px_0_rgba(182,222,255,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -140,7 +140,7 @@ function MentalModelGlyphSvg({
   // Coral / Mango Fulcrum Balance (Asymmetric Leverage)
   return (
     <span
-      className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#ff5c5c]/32 border-b-[2px] border-b-[#59151d] bg-gradient-to-b from-[#3f1c23] to-[#291319] shadow-[inset_0_1px_0_rgba(255,192,196,0.2)]"
+      className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-coral-accent/32 border-b-[2px] dark:border-b-[#59151d] bg-tint-coral dark:shadow-[inset_0_1px_0_rgba(255,192,196,0.2)]"
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -187,8 +187,8 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
     <article
       className={`tactile-card group flex flex-col rounded-2xl transition ${
         expanded
-          ? 'border-[#ffb627]/45 ring-1 ring-[#ffb627]/18'
-          : 'hover:border-white/[0.16]'
+          ? 'border-amber-accent/45 ring-1 ring-amber-accent/18'
+          : 'hover:border-hairline-strong'
       }`}
     >
       {/* Clickable Summary Face */}
@@ -206,13 +206,13 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                   isThinking
-                    ? 'border-[#a78bfa]/35 bg-[#a78bfa]/14 text-[#cbb8ff]'
-                    : 'border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffd275]'
+                    ? 'border-violet-accent/35 bg-violet-accent/14 text-violet-ink'
+                    : 'border-amber-accent/35 bg-amber-accent/14 text-amber-ink'
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isThinking ? 'bg-[#a78bfa]' : 'bg-[#ffb627]'
+                    isThinking ? 'bg-violet-accent' : 'bg-amber-accent'
                   }`}
                   aria-hidden="true"
                 />
@@ -221,20 +221,20 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
             </div>
           </div>
 
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#98a2be]">
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
             {card.log_date}
           </span>
         </div>
 
         {/* Title */}
-        <h3 className="text-[15px] font-bold leading-snug tracking-tight text-[#f7f8fc] sm:text-base">
+        <h3 className="text-[15px] font-bold leading-snug tracking-tight text-ink sm:text-base">
           {card.title}
         </h3>
 
         {/* Non-Redundant Core Mechanism / Quote Body */}
         {cleanEssence && (
           <p
-            className={`mt-2 text-xs leading-relaxed text-[#c4cbe0] sm:text-[13px] ${
+            className={`mt-2 text-xs leading-relaxed text-ink-2 sm:text-[13px] ${
               expanded ? '' : 'line-clamp-3'
             }`}
           >
@@ -259,27 +259,27 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
         )}
 
         {/* Expand Hint Footer */}
-        <div className="mt-3.5 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-xs">
-          <span className="font-medium text-[#98a2be] transition group-hover:text-[#f7f8fc]">
+        <div className="mt-3.5 flex items-center justify-between border-t border-hairline pt-2.5 text-xs">
+          <span className="font-medium text-ink-muted transition group-hover:text-ink">
             {expanded
               ? '收起详情'
               : `展开 ${Math.max(1, card.takeaways.length)} 条核心结论与反例边界`}
           </span>
           {expanded ? (
-            <ChevronUp className="h-4 w-4 text-[#ffb627]" />
+            <ChevronUp className="h-4 w-4 text-amber-ink" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-[#98a2be] transition group-hover:text-[#f7f8fc]" />
+            <ChevronDown className="h-4 w-4 text-ink-muted transition group-hover:text-ink" />
           )}
         </div>
       </button>
 
       {/* Expanded Rich Knowledge Body */}
       {expanded && (
-        <div className="space-y-3 border-t border-white/[0.08] px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5">
+        <div className="space-y-3 border-t border-hairline px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5">
           {card.takeaways.length > 0 && (
             <div className="tactile-well rounded-xl p-3.5">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#f7f8fc]">
+                <span className="text-xs font-bold text-ink">
                   核心结论（{card.takeaways.length} 条）
                 </span>
               </div>
@@ -287,9 +287,9 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
                 {card.takeaways.map((point, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2 text-xs leading-relaxed text-[#f7f8fc] sm:text-[13px]"
+                    className="flex items-start gap-2 text-xs leading-relaxed text-ink sm:text-[13px]"
                   >
-                    <span className="mt-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627]">
+                    <span className="mt-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
                       {idx + 1}.
                     </span>
                     <span className="break-words">{point}</span>
@@ -300,36 +300,36 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
           )}
 
           {card.counterexample && (
-            <div className="tactile-well rounded-xl border-[#ff5c5c]/25 p-3">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#ff9b9b]">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
+            <div className="tactile-well rounded-xl border-coral-accent/25 p-3">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-coral-ink">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-coral-ink" />
                 <span>反例与失效边界</span>
               </div>
-              <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#c4cbe0]">
+              <p className="whitespace-pre-wrap text-xs leading-relaxed text-ink-2">
                 {card.counterexample}
               </p>
             </div>
           )}
 
           {card.action_scenario && (
-            <div className="tactile-well rounded-xl border-[#4da6ff]/25 p-3">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#8ec8ff]">
-                <Target className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+            <div className="tactile-well rounded-xl border-sky-accent/25 p-3">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-sky-ink">
+                <Target className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
                 <span>反例检验 / 迁移应用场景</span>
               </div>
-              <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#c4cbe0]">
+              <p className="whitespace-pre-wrap text-xs leading-relaxed text-ink-2">
                 {card.action_scenario}
               </p>
             </div>
           )}
 
           {card.review_question && (
-            <div className="tactile-well rounded-xl border-[#a78bfa]/25 p-3">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#cbb8ff]">
-                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#a78bfa]" />
+            <div className="tactile-well rounded-xl border-violet-accent/25 p-3">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-ink">
+                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-violet-ink" />
                 <span>主动回忆自测题</span>
               </div>
-              <p className="text-xs leading-relaxed text-[#f7f8fc]">
+              <p className="text-xs leading-relaxed text-ink">
                 {card.review_question}
               </p>
             </div>
@@ -344,7 +344,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
                     onClick={() => setShowFullNotes((v) => !v)}
                     className="btn-tertiary inline-flex min-h-[40px] items-center gap-1.5 px-2 text-xs sm:min-h-0 sm:h-7"
                   >
-                    <FileText className="h-3.5 w-3.5 text-[#98a2be]" />
+                    <FileText className="h-3.5 w-3.5 text-ink-muted" />
                     <span>
                       {showFullNotes ? '收起完整复盘笔记' : '查看完整复盘笔记'}
                     </span>
@@ -358,7 +358,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
                     href={card.notion_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#ffd275] transition hover:bg-[#ffb627]/12 hover:text-[#ffe19e] sm:min-h-0 sm:h-7"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-amber-ink transition hover:bg-amber-accent/12 hover:text-amber-ink sm:min-h-0 sm:h-7"
                   >
                     <span>Notion 原卡</span>
                     <ExternalLink className="h-3 w-3" />
@@ -367,7 +367,7 @@ function MentalModelTile({ card, expanded, onToggle }: MentalModelTileProps) {
               </div>
 
               {showFullNotes && card.full_notes && (
-                <div className="tactile-well max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+                <div className="tactile-well max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-ink-2">
                   {card.full_notes}
                 </div>
               )}
@@ -478,18 +478,18 @@ export function MentalModelsWall({
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Layers className="h-4 w-4 shrink-0 text-[#a78bfa]" />
-              <h2 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+              <Layers className="h-4 w-4 shrink-0 text-violet-ink" />
+              <h2 className="text-[15px] font-bold tracking-tight text-ink">
                 思维模型陈列墙
               </h2>
               {distilledModels.length > 0 && (
-                <span className="rounded-md border border-[#ffb627]/30 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#ffd275]">
+                <span className="rounded-md border border-amber-accent/30 bg-amber-accent/14 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink">
                   已沉淀 {distilledModels.length} 枚
                 </span>
               )}
             </div>
             {distilledModels.length > 0 && (
-              <p className="mt-0.5 text-xs text-[#98a2be]">
+              <p className="mt-0.5 text-xs text-ink-muted">
                 从书籍与推文中提纯的核心洞见 · 点击卡片展开完整结论与反例边界
               </p>
             )}
@@ -513,8 +513,8 @@ export function MentalModelsWall({
                     onClick={() => setPillarFilter(tab.id)}
                     className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2.5 ${
                       active
-                        ? 'bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                        : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                        ? 'bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <span>{tab.label}</span>
@@ -543,7 +543,7 @@ export function MentalModelsWall({
                       className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 ${
                         active
                           ? MODEL_TAG_STYLES[idx % MODEL_TAG_STYLES.length]
-                          : 'border-white/[0.09] bg-[#1d202e] text-[#98a2be] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                          : 'border-hairline bg-surface text-ink-muted hover:border-hairline-strong hover:text-ink'
                       }`}
                     >
                       <span>#{tag}</span>
@@ -560,7 +560,7 @@ export function MentalModelsWall({
 
             {showSearch && (
               <div className="relative w-full sm:w-60">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -575,7 +575,7 @@ export function MentalModelsWall({
                     onClick={() => setSearchQuery('')}
                     title="清空搜索"
                     aria-label="清空搜索"
-                    className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-[#98a2be] hover:text-[#f7f8fc] sm:right-1 sm:h-7 sm:w-7"
+                    className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-muted hover:text-ink sm:right-1 sm:h-7 sm:w-7"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -587,16 +587,16 @@ export function MentalModelsWall({
 
         {/* Loading Skeleton */}
         {loading ? (
-          <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
+          <div className="h-24 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
         ) : distilledModels.length === 0 ? (
           <div className="tactile-card flex flex-col gap-3.5 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex min-w-0 items-center gap-3">
               <MentalModelGlyphSvg seed="empty-prism" pillar="thinking" />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#f7f8fc] sm:text-sm">
+                <p className="text-xs font-bold text-ink sm:text-sm">
                   思维模型陈列墙正等待第一枚硬核洞见
                 </p>
-                <p className="mt-0.5 text-xs text-[#98a2be]">
+                <p className="mt-0.5 text-xs text-ink-muted">
                   在上方闪记箱打包金句发给 Gemini 深度拷问后，点击右侧粘贴 JSON 永久入库。
                 </p>
               </div>
@@ -607,13 +607,13 @@ export function MentalModelsWall({
               onClick={() => onOpenCheckout('thinking')}
               className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
             >
-              <Layers className="h-3.5 w-3.5 text-[#a78bfa]" />
+              <Layers className="h-3.5 w-3.5 text-violet-ink" />
               <span>沉淀思维模型</span>
             </button>
           </div>
         ) : filteredModels.length === 0 ? (
           <div className="tactile-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
-            <p className="text-xs text-[#c4cbe0]">没有符合当前筛选条件的思维模型</p>
+            <p className="text-xs text-ink-2">没有符合当前筛选条件的思维模型</p>
             <button
               type="button"
               onClick={() => {
@@ -621,7 +621,7 @@ export function MentalModelsWall({
                 setSelectedTag(null);
                 setSearchQuery('');
               }}
-              className="btn-secondary min-h-[40px] px-3 text-xs text-[#ffd275] sm:min-h-0 sm:h-8"
+              className="btn-secondary min-h-[40px] px-3 text-xs text-amber-ink sm:min-h-0 sm:h-8"
             >
               重置筛选
             </button>
@@ -646,10 +646,10 @@ export function MentalModelsWall({
         <section aria-label="近期阅读快记" className="space-y-2.5 pt-2">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+              <h3 className="text-sm font-bold tracking-tight text-ink">
                 近期阅读快记
               </h3>
-              <span className="font-mono text-xs tabular-nums text-[#98a2be]">
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
                 {quickReadingLogs.length} 条
               </span>
             </div>
@@ -665,7 +665,7 @@ export function MentalModelsWall({
             )}
           </div>
 
-          <ul className="tactile-card divide-y divide-white/[0.07] rounded-2xl px-4">
+          <ul className="tactile-card divide-y divide-hairline rounded-2xl px-4">
             {visibleQuickLogs.map((entry) => {
               const extraNote = getNonRedundantEssence(entry.title, entry.essence);
               return (
@@ -674,17 +674,17 @@ export function MentalModelsWall({
                   className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="font-semibold text-[#f7f8fc]">
+                    <span className="font-semibold text-ink">
                       {entry.title}
                     </span>
                     {extraNote && (
-                      <span className="ml-2 text-[#98a2be]">{extraNote}</span>
+                      <span className="ml-2 text-ink-muted">{extraNote}</span>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
-                    <span className="text-[#98a2be]">{entry.log_date}</span>
+                    <span className="text-ink-muted">{entry.log_date}</span>
                     {entry.xp_earned > 0 && (
-                      <span className="rounded-md bg-[#ffb627]/14 px-1.5 py-0.5 font-semibold text-[#ffd275]">
+                      <span className="rounded-md bg-amber-accent/14 px-1.5 py-0.5 font-semibold text-amber-ink">
                         +{entry.xp_earned} XP
                       </span>
                     )}

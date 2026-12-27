@@ -34,11 +34,11 @@ const BADGE_TONE_CLASSES: Record<
   NonNullable<SegmentedTabItem['badgeTone']>,
   string
 > = {
-  default: 'bg-white/[0.09] text-[#d3d9eb]',
-  alert: 'bg-[#ff5c5c]/22 text-[#ffa3a3]',
-  amber: 'bg-[#ffb627]/20 text-[#ffd682]',
-  mint: 'bg-[#2dd4a8]/20 text-[#7df2d6]',
-  muted: 'bg-white/[0.05] text-[#98a2be]',
+  default: 'bg-[var(--surface-tint-badge)] text-ink-2',
+  alert: 'bg-coral-accent/18 text-coral-ink',
+  amber: 'bg-amber-accent/18 text-amber-ink',
+  mint: 'bg-mint-accent/18 text-mint-ink',
+  muted: 'bg-[var(--surface-tint-soft)] text-ink-muted',
 };
 
 const useIsomorphicLayoutEffect =
@@ -185,13 +185,13 @@ export function SegmentedTabs<T extends string>({
       {scrollEdges.left && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 rounded-l-xl bg-gradient-to-r from-[#14161f] to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 rounded-l-xl bg-gradient-to-r from-[var(--bg-canvas)] to-transparent"
         />
       )}
       {scrollEdges.right && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 rounded-r-xl bg-gradient-to-l from-[#14161f] via-[#14161f]/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 rounded-r-xl bg-gradient-to-l from-[var(--bg-canvas)] via-[var(--bg-canvas)]/80 to-transparent"
         />
       )}
       <div
@@ -211,7 +211,7 @@ export function SegmentedTabs<T extends string>({
         {indicator.ready && indicator.width > 0 && (
           <span
             aria-hidden="true"
-            className="segmented-indicator pointer-events-none absolute inset-y-1 left-0 rounded-[9px] border border-[#ffb627]/36 border-b-2 border-b-black/60 bg-gradient-to-b from-[#2f3652] to-[#23293f] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_-4px_rgba(4,6,14,0.55)]"
+            className="segmented-indicator segmented-pill-active pointer-events-none absolute inset-y-1 left-0 rounded-[9px]"
             style={{
               width: `${indicator.width}px`,
               transform: `translate3d(${indicator.x}px, 0, 0)`,
@@ -256,9 +256,9 @@ export function SegmentedTabs<T extends string>({
               } ${
                 isActive
                   ? !indicator.ready
-                    ? 'border border-[#ffb627]/32 bg-[#262c42] text-[#f7f8fc]'
-                    : 'text-[#f7f8fc]'
-                  : 'text-[#98a2be] hover:text-[#e4e8f5]'
+                    ? 'segmented-pill-active text-ink'
+                    : 'text-ink'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {item.icon && (
@@ -267,7 +267,7 @@ export function SegmentedTabs<T extends string>({
                   className={`shrink-0 transition-colors ${
                     isDenseMobile ? 'hidden sm:inline-flex' : ''
                   } ${
-                    isActive ? 'text-[#ffb627]' : 'text-[#98a2be]'
+                    isActive ? 'text-brand-teal dark:text-[#ffb627]' : 'text-ink-muted'
                   }`}
                 >
                   {item.icon}

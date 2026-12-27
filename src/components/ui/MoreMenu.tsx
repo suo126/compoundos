@@ -34,10 +34,10 @@ const MENU_BADGE_CLASSES: Record<
   NonNullable<MoreMenuItem['badgeTone']>,
   string
 > = {
-  default: 'bg-white/[0.08] text-[#c4cbe0]',
-  amber: 'bg-[#ffb627]/18 text-[#ffd275]',
-  mint: 'bg-[#2dd4a8]/18 text-[#74edd0]',
-  alert: 'bg-[#ff5c5c]/20 text-[#ff9999]',
+  default: 'bg-[var(--surface-tint-badge)] text-ink-2',
+  amber: 'bg-amber-accent/18 text-amber-ink',
+  mint: 'bg-mint-accent/18 text-mint-ink',
+  alert: 'bg-coral-accent/18 text-coral-ink',
 };
 
 export function MoreMenu({
@@ -154,12 +154,12 @@ export function MoreMenu({
           setOpen((v) => !v);
         }}
         onKeyDown={handleTriggerKeyDown}
-        className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-[#c4cbe0] hover:text-[#f7f8fc] sm:h-9 sm:min-h-[36px]"
+        className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px]"
       >
         <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">{label}</span>
         {triggerCount !== null && triggerCount > 0 && (
-          <span className="rounded-full bg-white/[0.09] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-[#c4cbe0]">
+          <span className="rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-ink-2">
             {triggerCount}
           </span>
         )}
@@ -171,15 +171,15 @@ export function MoreMenu({
           role="menu"
           aria-label={ariaLabel}
           onKeyDown={handleMenuKeyDown}
-          className="surface-elevated origin-top-right animate-toast-enter overscroll-contain absolute right-0 top-[calc(100%+6px)] z-50 min-w-[216px] rounded-xl p-1.5"
+          className="surface-elevated origin-top-right animate-toast-enter overscroll-contain absolute right-0 top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5"
         >
           {items.map((item) => {
             const toneClass =
               item.tone === 'amber'
-                ? 'text-[#ffd275] hover:bg-[#ffb627]/14'
+                ? 'text-amber-ink hover:bg-amber-accent/14'
                 : item.tone === 'danger'
-                  ? 'text-[#ff9494] hover:bg-[#ff5c5c]/14'
-                  : 'text-[#e4e8f5] hover:bg-white/[0.07]';
+                  ? 'text-coral-ink hover:bg-coral-accent/14'
+                  : 'text-ink hover:bg-[var(--surface-tint-hover)]';
             const hasItemBadge =
               item.badge !== undefined &&
               item.badge !== null &&

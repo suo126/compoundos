@@ -25,13 +25,13 @@ interface MultiDeckPromptBuilderProps {
 const TARGET_COUNT_OPTIONS = [4, 6, 8] as const;
 
 const TOKEN_SELECTED_STYLES: Record<VocabDeckKey, string> = {
-  cet4: 'border-[#ffb627]/44 border-b-black/55 bg-gradient-to-b from-[#3d311c] to-[#2c2314] text-[#ffe09e]',
+  cet4: 'border-amber-accent/44 dark:border-b-black/55 bg-tint-amber text-amber-ink',
   coding:
-    'border-[#4da6ff]/44 border-b-black/55 bg-gradient-to-b from-[#1f3352] to-[#17253d] text-[#a8d6ff]',
+    'border-sky-accent/44 dark:border-b-black/55 bg-tint-sky text-sky-ink',
   tweet:
-    'border-[#ff5c5c]/44 border-b-black/55 bg-gradient-to-b from-[#42222c] to-[#2e171f] text-[#ffaaaa]',
+    'border-coral-accent/44 dark:border-b-black/55 bg-tint-coral text-coral-ink',
   daily:
-    'border-[#2dd4a8]/44 border-b-black/55 bg-gradient-to-b from-[#1b3d38] to-[#132b28] text-[#93f5da]',
+    'border-mint-accent/44 dark:border-b-black/55 bg-tint-mint text-mint-ink',
 };
 
 function seededOffset<T>(list: readonly T[], seed: number): T[] {
@@ -204,14 +204,14 @@ export function MultiDeckPromptBuilder({
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-extrabold text-[#f7f8fc]">
+            <h2 className="text-[15px] font-extrabold text-ink">
               跨词库抽词造句机
             </h2>
-            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#8ac6ff]">
+            <span className="rounded-full border border-sky-accent/30 bg-sky-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-sky-ink">
               预设 {targetCount} 词 · 4/6/8词
             </span>
           </div>
-          <p className="mt-1 text-xs text-[#aeb6cc]">
+          <p className="mt-1 text-xs text-ink-2">
             导入词条后自动解锁跨卡包混抽词块与 Gemini 造句纠偏提示词拼装。
           </p>
         </div>
@@ -230,7 +230,7 @@ export function MultiDeckPromptBuilder({
             onClick={() => onOpenCheckout('english')}
             className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
           >
-            <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+            <ReceiptText className="h-3.5 w-3.5 text-amber-ink" />
             <span>练完结账</span>
           </button>
         </div>
@@ -247,14 +247,14 @@ export function MultiDeckPromptBuilder({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+            <h2 className="text-[15px] font-extrabold tracking-tight text-ink">
               跨词库抽词造句机
             </h2>
-            <span className="rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/14 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#8ac6ff]">
+            <span className="rounded-full border border-sky-accent/30 bg-sky-accent/14 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-sky-ink">
               已选 {activeWords.length}/{drawnWords.length} 词
             </span>
           </div>
-          <p className="mt-1 text-xs text-[#aeb6cc]">
+          <p className="mt-1 text-xs text-ink-2">
             优先抽取今日待复习词条，点击下方词块可按需增减后一键复制发给 Gemini
           </p>
         </div>
@@ -281,8 +281,8 @@ export function MultiDeckPromptBuilder({
                   }}
                   className={`min-h-[40px] min-w-[44px] whitespace-nowrap rounded-full px-2.5 font-mono text-xs font-bold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-7 sm:min-w-[42px] ${
                     active
-                      ? 'bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
-                      : 'text-[#aeb6cc] hover:text-[#f7f8fc]'
+                      ? 'bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+                      : 'text-ink-2 hover:text-ink'
                   }`}
                 >
                   {num}词
@@ -298,7 +298,7 @@ export function MultiDeckPromptBuilder({
               setDeselectedIds(new Set());
             }}
             className={`min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
-              dueOnly ? 'btn-mango' : 'btn-secondary text-[#c4cbe0]'
+              dueOnly ? 'btn-mango' : 'btn-secondary text-ink-2'
             }`}
           >
             {dueOnly ? '仅今日待复习' : '优先待复习'}
@@ -321,8 +321,8 @@ export function MultiDeckPromptBuilder({
               onClick={() => toggleDeck(key)}
               className={`flex min-h-[40px] min-w-[40px] items-center justify-between gap-2 rounded-xl border border-b-[2.5px] px-3 text-left transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-9 ${
                 checked
-                  ? `${meta.accentBorder} ${meta.accentBg} border-b-black/45 text-[#f7f8fc]`
-                  : 'border-white/[0.08] border-b-black/35 bg-[#191c29] text-[#98a2be] hover:bg-[#222638] hover:text-[#c4cbe0]'
+                  ? `${meta.accentBorder} ${meta.accentBg} dark:border-b-black/45 text-ink`
+                  : 'border-hairline border-b-black/35 bg-well text-ink-muted hover:bg-surface-hover hover:text-ink-2'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -330,7 +330,7 @@ export function MultiDeckPromptBuilder({
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md transition ${
                     checked
                       ? `${meta.dotColor} text-[#0b1019]`
-                      : 'border border-white/[0.18] bg-[#131621]'
+                      : 'border border-hairline-strong bg-well'
                   }`}
                 >
                   {checked && <Check className="h-2.5 w-2.5 stroke-[3.2]" />}
@@ -339,7 +339,7 @@ export function MultiDeckPromptBuilder({
               </span>
               <span
                 className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
-                  stat.due > 0 ? 'text-[#ff9494]' : 'text-[#98a2be]'
+                  stat.due > 0 ? 'text-coral-ink' : 'text-ink-muted'
                 }`}
               >
                 {stat.due > 0 ? `${stat.due}待` : stat.total}
@@ -352,17 +352,17 @@ export function MultiDeckPromptBuilder({
       {/* Recessed Tactile Word Token Tray (Selectable Deck-Coded Tokens) */}
       <div className="tactile-well mt-3.5 rounded-xl p-3">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11.5px] font-semibold tabular-nums text-[#aeb6cc]">
+          <span className="text-[11.5px] font-semibold tabular-nums text-ink-2">
             点击词块切换选中（共 {drawnWords.length} 词
             {dueDrawnCount > 0 ? ` · ${dueDrawnCount} 待复习` : ''}）
           </span>
-          <span className="text-[11px] font-bold text-[#8ac6ff]">
+          <span className="text-[11px] font-bold text-sky-ink">
             {selectedDecks.length} 池混抽
           </span>
         </div>
 
         {drawnWords.length === 0 ? (
-          <p className="py-2 text-xs text-[#98a2be]">
+          <p className="py-2 text-xs text-ink-muted">
             所选词库当前无待抽取词条，可切换词库或关闭「仅今日待复习」。
           </p>
         ) : (
@@ -380,7 +380,7 @@ export function MultiDeckPromptBuilder({
                   className={`inline-flex min-h-[40px] min-w-[40px] max-w-full items-center justify-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
                     isSelected
                       ? `${TOKEN_SELECTED_STYLES[card.deck]} border-b-[2.5px]`
-                      : 'border-white/[0.08] border-b border-b-black/40 bg-[#1a1d2a] text-[#aeb6cc] opacity-75 hover:opacity-100'
+                      : 'border-hairline border-b dark:border-b-black/40 bg-well text-ink-2 opacity-75 hover:opacity-100'
                   }`}
                 >
                   <span
@@ -401,17 +401,17 @@ export function MultiDeckPromptBuilder({
       </div>
 
       {/* Live Compact Prompt Preview Strip */}
-      <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#171a27] px-3.5 py-2.5">
+      <div className="mt-3 rounded-xl border border-hairline bg-well px-3.5 py-2.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="line-clamp-2 min-w-0 flex-1 text-xs leading-relaxed text-[#aeb6cc]">
+          <p className="line-clamp-2 min-w-0 flex-1 text-xs leading-relaxed text-ink-2">
             {activeWords.length > 0 ? (
               <>
-                <strong className="font-bold text-[#f7f8fc]">Gemini 预览：</strong>
+                <strong className="font-bold text-ink">Gemini 预览：</strong>
                 用 {activeWords.map((c) => c.word).join('、')} 进行跨词库串联造句、母语地道替换与纠偏追问。
               </>
             ) : (
               <>
-                <strong className="font-bold text-[#f7f8fc]">提示：</strong>
+                <strong className="font-bold text-ink">提示：</strong>
                 至少点选 1 个词块即可解锁 Gemini 造句指令复制。
               </>
             )}
@@ -432,7 +432,7 @@ export function MultiDeckPromptBuilder({
         </div>
 
         {previewOpen && (
-          <pre className="tactile-well mt-2.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+          <pre className="tactile-well mt-2.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-ink-2">
             {builtPrompt}
           </pre>
         )}
@@ -450,10 +450,10 @@ export function MultiDeckPromptBuilder({
             }}
             className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
           >
-            <Shuffle className="h-3.5 w-3.5 text-[#ffb627]" />
+            <Shuffle className="h-3.5 w-3.5 text-amber-ink" />
             <span>换一批</span>
           </button>
-          <span className="text-[11px] text-[#98a2be]">
+          <span className="text-[11px] text-ink-muted">
             已自动注入原句例句与释义 · 一键发给任意常用 AI 造句纠偏
           </span>
         </div>

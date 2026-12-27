@@ -55,7 +55,7 @@ import type {
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { PillarEmblemSvg } from '@/components/TactileIcons';
+import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
@@ -796,7 +796,7 @@ export const ReadingTab = memo(function ReadingTab({
       label: '粘贴 AI 结账 JSON',
       badge: 'AI',
       badgeTone: 'amber',
-      icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#4da6ff]" />,
+      icon: <ClipboardPaste className="h-3.5 w-3.5 text-sky-ink" />,
       onClick: () => onOpenCheckout('reading', undefined, 'gemini_json'),
     },
     ...(hasReadingSiteUrl
@@ -807,7 +807,7 @@ export const ReadingTab = memo(function ReadingTab({
               ? `打开阅读站 (${readingSiteHost})`
               : '打开阅读站',
             badge: '外链',
-            icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#ffb627]" />,
+            icon: <ArrowUpRight className="h-3.5 w-3.5 text-amber-ink" />,
             href: readingSiteUrl,
           },
         ]
@@ -826,7 +826,7 @@ export const ReadingTab = memo(function ReadingTab({
           {
             id: 'settings',
             label: '阅读站与专注偏好',
-            icon: <Settings2 className="h-3.5 w-3.5 text-[#c4cbe0]" />,
+            icon: <Settings2 className="h-3.5 w-3.5 text-ink-2" />,
             onClick: () => onOpenSettings('focus'),
           },
         ]
@@ -840,55 +840,55 @@ export const ReadingTab = memo(function ReadingTab({
       {/* ================================================================== */}
       <header
         aria-label="阅读与思维极速操作区"
-        className="space-y-2 border-b border-white/[0.08] pb-3"
+        className="space-y-2 border-b border-hairline pb-3"
       >
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           {/* Left Identity + Inline Key Counters */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span className="hidden shrink-0 lg:inline-flex">
-              <PillarEmblemSvg pillar="reading" className="h-8 w-8" />
+              <PillarIllustrationBadge pillar="reading" size="md" />
             </span>
-            <h1 className="sr-only text-lg font-extrabold tracking-tight text-[#f7f8fc] lg:not-sr-only">
+            <h1 className="sr-only text-lg font-extrabold tracking-tight text-ink lg:not-sr-only">
               阅读与思维
             </h1>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap font-mono text-xs tabular-nums text-[#aeb6cc]">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap font-mono text-xs tabular-nums text-ink-2">
               <span>
                 今日{' '}
-                <strong className="font-bold text-[#f7f8fc]">
+                <strong className="font-bold text-ink">
                   {focusedMinutes}
                 </strong>
                 /{targetMinutes}m
               </span>
-              <span className="text-white/25" aria-hidden="true">
+              <span className="text-[var(--divider-dot)]" aria-hidden="true">
                 ·
               </span>
               <span>
                 在读{' '}
-                <strong className="font-bold text-[#f7f8fc]">
+                <strong className="font-bold text-ink">
                   {readingBooks.length}
                 </strong>
               </span>
-              <span className="text-white/25" aria-hidden="true">
+              <span className="text-[var(--divider-dot)]" aria-hidden="true">
                 ·
               </span>
               <span>
                 闪记{' '}
-                <strong className="font-bold text-[#6eb8ff]">
+                <strong className="font-bold text-sky-ink">
                   {inbox.length}
                 </strong>
               </span>
-              <span className="text-white/25" aria-hidden="true">
+              <span className="text-[var(--divider-dot)]" aria-hidden="true">
                 ·
               </span>
               <span>
                 模型{' '}
-                <strong className="font-bold text-[#ffd275]">
+                <strong className="font-bold text-amber-ink">
                   {distilledModelsCount}
                 </strong>
               </span>
             </div>
             {focusCompleted && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#74edd0]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[10.5px] font-bold text-mint-ink">
                 <Check className="h-3 w-3 stroke-[2.8]" />
                 <span>达标</span>
               </span>
@@ -914,7 +914,7 @@ export const ReadingTab = memo(function ReadingTab({
               title={`开启 ${readingFocusDefault} 分钟深度阅读番茄钟`}
               className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
             >
-              <Timer className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              <Timer className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
               <span>专注 {readingFocusDefault}m</span>
             </button>
 
@@ -953,13 +953,13 @@ export const ReadingTab = memo(function ReadingTab({
         <div
           className={`tactile-card flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
             error
-              ? 'border-[#ff5c5c]/40 bg-[#2c171d] text-[#ffc2c2]'
-              : 'border-[#ffb627]/30 text-[#c4cbe0]'
+              ? 'border-coral-accent/40 bg-tint-coral text-coral-ink'
+              : 'border-amber-accent/30 text-ink-2'
           }`}
         >
           <AlertTriangle
             className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-              error ? 'text-[#ff5c5c]' : 'text-[#ffb627]'
+              error ? 'text-coral-ink' : 'text-amber-ink'
             }`}
           />
           <div className="min-w-0 flex-1">
@@ -1027,20 +1027,20 @@ export const ReadingTab = memo(function ReadingTab({
           {/* 今日 2 分钟接续卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
             aria-label="今日 2 分钟接续与进度推进"
-            className="tactile-hero-card space-y-3 rounded-2xl border-[#ffb627]/32 p-3.5 sm:p-4"
+            className="tactile-hero-card space-y-3 rounded-2xl border-amber-accent/32 p-3.5 sm:p-4"
           >
             {/* Top Row: Active Book + Chapter/Page + 2m Icebreaker */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-bold text-[#ffd275]">
+                <span className="rounded-full border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
                   今日 2 分钟接续
                 </span>
                 {activeBook ? (
                   <>
-                    <h2 className="truncate text-sm font-extrabold text-[#f7f8fc]">
+                    <h2 className="truncate text-sm font-extrabold text-ink">
                       《{activeBook.title}》
                     </h2>
-                    <span className="rounded-md border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
+                    <span className="rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
                       {activeBookChapter
                         ? activeBookChapter
                         : activeBook.current_page > 0
@@ -1049,7 +1049,7 @@ export const ReadingTab = memo(function ReadingTab({
                     </span>
                   </>
                 ) : (
-                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  <h2 className="text-sm font-extrabold text-ink">
                     输入书名与进度，立刻开本章 AI 伴读
                   </h2>
                 )}
@@ -1130,12 +1130,12 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="submit"
                   disabled={savingQuickProgress}
-                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc] sm:h-9 sm:px-3"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink sm:h-9 sm:px-3"
                 >
                   {savingQuickProgress ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                    <Check className="h-3.5 w-3.5 text-mint-ink" />
                   )}
                   <span>保存</span>
                 </button>
@@ -1145,23 +1145,23 @@ export const ReadingTab = memo(function ReadingTab({
             {/* Matched TOC Result Strip */}
             <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                <BookOpenCheck className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                <BookOpenCheck className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
                 {matchedChapters.length > 0 ? (
                   <>
-                    <span className="font-bold text-[#ffd275]">
+                    <span className="font-bold text-amber-ink">
                       目录命中：{resolvedChapterLabel}
                     </span>
                     {activeKeywords.slice(0, 3).map((kw) => (
                       <span
                         key={kw}
-                        className="rounded-md border border-[#ffb627]/25 bg-[#ffb627]/10 px-1.5 py-0 text-[10.5px] text-[#ffd884]"
+                        className="rounded-md border border-amber-accent/25 bg-amber-accent/10 px-1.5 py-0 text-[10.5px] text-amber-ink"
                       >
                         {kw}
                       </span>
                     ))}
                   </>
                 ) : (
-                  <span className="truncate text-[#98a2be]">
+                  <span className="truncate text-ink-muted">
                     {activeBookToc.length > 0
                       ? `已载入 ${activeBookToc.length} 章目录 — 输入页码或章节号自动命中核心概念`
                       : '暂未导入本书目录 — 可点「目录与提示词」让 AI 10 秒梳理全书目录'}
@@ -1169,7 +1169,7 @@ export const ReadingTab = memo(function ReadingTab({
                 )}
               </div>
               {resolvedPageRangeLabel && (
-                <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
+                <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
                   {resolvedPageRangeLabel}
                 </span>
               )}
@@ -1177,7 +1177,7 @@ export const ReadingTab = memo(function ReadingTab({
 
             {/* Prominent Chapter AI Companion Launch Bar */}
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-[#c4cbe0]">
+              <p className="text-[11px] font-semibold text-ink-2">
                 本章 AI 苏格拉底伴读（自动带入书名、命中章节与关键词）：
               </p>
               <AiLaunchBar
@@ -1218,7 +1218,7 @@ export const ReadingTab = memo(function ReadingTab({
                     ? `${activeBookToc.length}章`
                     : '去导入',
                 badgeTone: activeBookToc.length > 0 ? 'amber' : 'muted',
-                icon: <BookOpenCheck className="h-3.5 w-3.5 text-[#ffb627]" />,
+                icon: <BookOpenCheck className="h-3.5 w-3.5 text-amber-ink" />,
                 onClick: () => setSectionView('toc'),
               },
               {
@@ -1227,7 +1227,7 @@ export const ReadingTab = memo(function ReadingTab({
                 detail: `完读 ${finishedBooksCount} · 想读 ${wishlistCount}`,
                 badge: `${readingBooks.length}在读`,
                 badgeTone: readingBooks.length > 0 ? 'default' : 'muted',
-                icon: <BookMarked className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                icon: <BookMarked className="h-3.5 w-3.5 text-sky-ink" />,
                 onClick: () => {
                   setShelfPanel('books');
                   setSectionView('shelf');
@@ -1239,7 +1239,7 @@ export const ReadingTab = memo(function ReadingTab({
                 detail: '随手记金句与推文提纯',
                 badge: inbox.length > 0 ? `${inbox.length}待挖` : '0条',
                 badgeTone: inbox.length > 0 ? 'amber' : 'muted',
-                icon: <Inbox className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                icon: <Inbox className="h-3.5 w-3.5 text-sky-ink" />,
                 onClick: () => {
                   setShelfPanel('inbox');
                   setSectionView('shelf');
@@ -1251,7 +1251,7 @@ export const ReadingTab = memo(function ReadingTab({
                 detail: '已沉淀核心结论与反例边界',
                 badge: `${distilledModelsCount}枚`,
                 badgeTone: distilledModelsCount > 0 ? 'mint' : 'muted',
-                icon: <BrainCircuit className="h-3.5 w-3.5 text-[#a78bfa]" />,
+                icon: <BrainCircuit className="h-3.5 w-3.5 text-violet-ink" />,
                 onClick: () => {
                   setShelfPanel('models');
                   setSectionView('shelf');
@@ -1286,11 +1286,11 @@ export const ReadingTab = memo(function ReadingTab({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <BookOpenCheck className="h-4 w-4 text-[#ffb627]" />
-                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                <BookOpenCheck className="h-4 w-4 text-amber-ink" />
+                <h2 className="text-sm font-extrabold text-ink">
                   章节目录地图
                 </h2>
-                <span className="rounded-md border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#ffc44d]">
+                <span className="rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-amber-ink">
                   {parsedInlineToc.length} 章
                 </span>
               </div>
@@ -1324,7 +1324,7 @@ export const ReadingTab = memo(function ReadingTab({
 
             {/* 1-Click AI Directory Warmup */}
             <div className="tactile-well space-y-2 rounded-xl p-3">
-              <p className="text-xs font-bold text-[#f7f8fc]">
+              <p className="text-xs font-bold text-ink">
                 1. 让 AI 帮我梳理《{activeBookTitle || '这本书'}》目录
               </p>
               <AiLaunchBar
@@ -1341,7 +1341,7 @@ export const ReadingTab = memo(function ReadingTab({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="inline-book-toc-input"
-                  className="text-xs font-bold text-[#f7f8fc]"
+                  className="text-xs font-bold text-ink"
                 >
                   2. 粘贴目录 JSON 或章节文本
                 </label>
@@ -1354,7 +1354,7 @@ export const ReadingTab = memo(function ReadingTab({
                         [activeBookKey]: '',
                       }))
                     }
-                    className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] sm:min-h-[28px]"
+                    className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-ink-muted sm:min-h-[28px]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>清空</span>
@@ -1381,7 +1381,7 @@ export const ReadingTab = memo(function ReadingTab({
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] text-[#98a2be]">
+                <span className="text-[11px] text-ink-muted">
                   支持 JSON 数组或「章节名 p.起-止 | 关键词」
                 </span>
                 <button
@@ -1404,17 +1404,17 @@ export const ReadingTab = memo(function ReadingTab({
                   ).map((ch, idx) => (
                     <li
                       key={`${ch.chapter}-${idx}`}
-                      className="rounded-lg border border-white/[0.06] bg-[#1d202e] px-2.5 py-1.5 text-xs"
+                      className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-bold text-[#f7f8fc]">
-                          <span className="mr-1.5 text-[#ffb627]">
+                        <span className="truncate font-bold text-ink">
+                          <span className="mr-1.5 text-amber-ink">
                             {ch.chapter}
                           </span>
                           {ch.title}
                         </span>
                         {ch.startPage !== null && (
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#98a2be]">
+                          <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">
                             p.{ch.startPage}
                             {ch.endPage !== null && ch.endPage !== ch.startPage
                               ? `–${ch.endPage}`
@@ -1429,7 +1429,7 @@ export const ReadingTab = memo(function ReadingTab({
                   <button
                     type="button"
                     onClick={() => setTocPreviewExpanded((v) => !v)}
-                    className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-lg text-[11px] font-semibold text-[#c4cbe0] sm:min-h-[28px]"
+                    className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-lg text-[11px] font-semibold text-ink-2 sm:min-h-[28px]"
                   >
                     {tocPreviewExpanded
                       ? '收起章节目录'
@@ -1446,10 +1446,10 @@ export const ReadingTab = memo(function ReadingTab({
             className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+              <h2 className="text-sm font-extrabold text-ink">
                 本章关键词 &amp; 提示词完整预览
               </h2>
-              <span className="rounded-md border border-white/[0.08] bg-[#131621] px-2 py-0.5 text-[11px] font-semibold text-[#c4cbe0]">
+              <span className="rounded-md border border-hairline bg-well px-2 py-0.5 text-[11px] font-semibold text-ink-2">
                 {resolvedChapterLabel}
               </span>
             </div>
@@ -1459,7 +1459,7 @@ export const ReadingTab = memo(function ReadingTab({
                 {activeKeywords.map((kw) => (
                   <span
                     key={kw}
-                    className="rounded-md border border-[#ffb627]/30 bg-[#ffb627]/12 px-2 py-0.5 text-[11px] font-semibold text-[#ffd884]"
+                    className="rounded-md border border-amber-accent/30 bg-amber-accent/12 px-2 py-0.5 text-[11px] font-semibold text-amber-ink"
                   >
                     {kw}
                   </span>
@@ -1509,27 +1509,27 @@ export const ReadingTab = memo(function ReadingTab({
                 onClick={() => setShelfPanel('books')}
                 className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
                   shelfPanel === 'books'
-                    ? 'border-[#ffb627]/55 bg-[#252434] ring-1 ring-[#ffb627]/35'
-                    : 'hover:border-[#ffb627]/35'
+                    ? 'border-amber-accent/55 bg-surface-raised ring-1 ring-amber-accent/35'
+                    : 'hover:border-amber-accent/35'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#ffd275]">
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-amber-ink">
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
                     <span className="truncate">在读书架</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink">
                     {readingBooks.length}
                     <span className="hidden sm:inline"> 本 · 完读 {finishedBooksCount}</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275]"
                     style={{ width: `${readingProgressStats.avgPercent}%` }}
                   />
                 </div>
-                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                <span className="truncate text-[10px] text-ink-muted sm:text-[10.5px]">
                   <span className="sm:hidden">共 {books.length} 本 · {readingProgressStats.avgPercent}%</span>
                   <span className="hidden sm:inline">
                     想读 {wishlistCount} 本 · 进度均值 {readingProgressStats.avgPercent}%
@@ -1541,7 +1541,7 @@ export const ReadingTab = memo(function ReadingTab({
                 aria-hidden="true"
                 className="hidden items-center justify-center sm:flex"
               >
-                <ChevronRight className="h-4 w-4 text-[#98a2be]/60" />
+                <ChevronRight className="h-4 w-4 text-ink-muted/60" />
               </div>
 
               <button
@@ -1550,27 +1550,27 @@ export const ReadingTab = memo(function ReadingTab({
                 onClick={() => setShelfPanel('inbox')}
                 className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
                   shelfPanel === 'inbox'
-                    ? 'border-[#4da6ff]/55 bg-[#1b273b] ring-1 ring-[#4da6ff]/35'
-                    : 'hover:border-[#4da6ff]/35'
+                    ? 'border-sky-accent/55 bg-tint-sky ring-1 ring-sky-accent/35'
+                    : 'hover:border-sky-accent/35'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#8ec8ff]">
-                    <Inbox className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-sky-ink">
+                    <Inbox className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
                     <span className="truncate">闪记箱</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink">
                     {inbox.length}
                     <span className="hidden sm:inline"> 条待挖</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff]"
                     style={{ width: `${inboxArchivePercent}%` }}
                   />
                 </div>
-                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                <span className="truncate text-[10px] text-ink-muted sm:text-[10.5px]">
                   <span className="sm:hidden">归档 {inboxArchivePercent}%</span>
                   <span className="hidden sm:inline">
                     累计归档 {processedInboxCount}/{totalCapturedInbox} ({inboxArchivePercent}%)
@@ -1582,7 +1582,7 @@ export const ReadingTab = memo(function ReadingTab({
                 aria-hidden="true"
                 className="hidden items-center justify-center sm:flex"
               >
-                <ChevronRight className="h-4 w-4 text-[#98a2be]/60" />
+                <ChevronRight className="h-4 w-4 text-ink-muted/60" />
               </div>
 
               <button
@@ -1591,35 +1591,35 @@ export const ReadingTab = memo(function ReadingTab({
                 onClick={() => setShelfPanel('models')}
                 className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
                   shelfPanel === 'models'
-                    ? 'border-[#a78bfa]/55 bg-[#241f3a] ring-1 ring-[#a78bfa]/35'
-                    : 'hover:border-[#a78bfa]/35'
+                    ? 'border-violet-accent/55 bg-tint-violet ring-1 ring-violet-accent/35'
+                    : 'hover:border-violet-accent/35'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#cbb8ff]">
-                    <BrainCircuit className="h-3.5 w-3.5 shrink-0 text-[#a78bfa]" />
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-violet-ink">
+                    <BrainCircuit className="h-3.5 w-3.5 shrink-0 text-violet-ink" />
                     <span className="truncate">思维模型</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink">
                     {distilledModelsCount}
                     <span className="hidden sm:inline"> 枚</span>
                   </span>
                 </div>
-                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                   {readingModelRatioPercent > 0 && (
                     <div
-                      className="h-full bg-[#ffb627]"
+                      className="h-full bg-amber-accent"
                       style={{ width: `${readingModelRatioPercent}%` }}
                     />
                   )}
                   {thinkingModelRatioPercent > 0 && (
                     <div
-                      className="h-full bg-[#a78bfa]"
+                      className="h-full bg-violet-accent"
                       style={{ width: `${thinkingModelRatioPercent}%` }}
                     />
                   )}
                 </div>
-                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                <span className="truncate text-[10px] text-ink-muted sm:text-[10.5px]">
                   <span className="sm:hidden">书 {readingModelsCount} · 思 {thinkingModelsCount}</span>
                   <span className="hidden sm:inline">
                     书籍深读 {readingModelsCount} · 推文/思维 {thinkingModelsCount}

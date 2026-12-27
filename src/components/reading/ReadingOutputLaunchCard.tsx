@@ -75,25 +75,25 @@ export function ReadingOutputLaunchCard({
   return (
     <section
       aria-label="2 分钟输出启动卡"
-      className="animate-toast-enter tactile-card space-y-3.5 rounded-2xl border-[#ffb627]/45 bg-gradient-to-br from-[#272219] via-[#1d202e] to-[#1d202e] p-4 sm:p-5"
+      className="animate-toast-enter tactile-card space-y-3.5 rounded-2xl border-amber-accent/45 bg-tint-amber p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/16 px-2.5 py-0.5 text-[11px] font-bold text-[#ffd275]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-accent/40 bg-amber-accent/16 px-2.5 py-0.5 text-[11px] font-bold text-amber-ink">
               <Sparkles className="h-3 w-3" />
               <span>2 分钟输出启动卡</span>
             </span>
-            <h3 className="truncate text-sm font-extrabold text-[#f7f8fc]">
+            <h3 className="truncate text-sm font-extrabold text-ink">
               《{context.bookTitle}》· {context.chapterLabel}
             </h3>
             {context.pageRangeLabel && (
-              <span className="rounded-md border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[#c4cbe0]">
+              <span className="rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-ink-2">
                 {context.pageRangeLabel}
               </span>
             )}
           </div>
-          <p className="text-xs text-[#c4cbe0]">
+          <p className="text-xs text-ink-2">
             进度已记下。趁热补 1 句原始想法或反直觉困惑，直接发给 AI 开启本章专属苏格拉底拷问。
           </p>
         </div>
@@ -102,7 +102,7 @@ export function ReadingOutputLaunchCard({
           type="button"
           onClick={onDismiss}
           aria-label="收起输出启动卡"
-          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
@@ -113,7 +113,7 @@ export function ReadingOutputLaunchCard({
         <div className="space-y-1">
           <label
             htmlFor="output-card-keywords"
-            className="block text-[11px] font-semibold text-[#c4cbe0]"
+            className="block text-[11px] font-semibold text-ink-2"
           >
             本章核心关键词（1–3 个）
           </label>
@@ -130,7 +130,7 @@ export function ReadingOutputLaunchCard({
         <div className="space-y-1">
           <label
             htmlFor="output-card-thoughts"
-            className="block text-[11px] font-semibold text-[#c4cbe0]"
+            className="block text-[11px] font-semibold text-ink-2"
           >
             这章讲了什么 / 摘录（选填）
           </label>
@@ -147,7 +147,7 @@ export function ReadingOutputLaunchCard({
         <div className="space-y-1">
           <label
             htmlFor="output-card-confusion"
-            className="block text-[11px] font-semibold text-[#c4cbe0]"
+            className="block text-[11px] font-semibold text-ink-2"
           >
             哪个地方反直觉 / 困惑
           </label>

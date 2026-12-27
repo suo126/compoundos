@@ -793,19 +793,19 @@ export function CheckoutModal({
       panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/32 border-b-[3px] border-b-[#543705] bg-gradient-to-b from-[#3d2d14] to-[#291e0e] text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,228,165,0.22)]"
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-accent/32 dark:border-b-[3px] dark:border-b-[#543705] bg-tint-amber text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,228,165,0.22)]"
               aria-hidden="true"
             >
               <ReceiptText className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-bold text-[#f7f8fc] sm:text-base">
+              <h2 className="truncate text-sm font-bold text-ink sm:text-base">
                 结账 / 3 秒快记
               </h2>
-              <p className="truncate text-[11px] text-[#98a2be]">
+              <p className="truncate text-[11px] text-ink-muted">
                 <span className="sm:hidden">直记即入库，自动多端同步</span>
                 <span className="hidden sm:inline">直记即入库，自动同步 Notion · Sheets · Docs · n8n</span>
               </p>
@@ -817,7 +817,7 @@ export function CheckoutModal({
             onClick={onClose}
             title="关闭结账弹窗"
             aria-label="关闭结账弹窗"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -827,11 +827,11 @@ export function CheckoutModal({
         <div className="flex-1 overflow-y-auto px-5 py-4 pb-safe">
           {result ? (
             <div className="space-y-4">
-              <div className="tactile-card rounded-2xl border-[#2dd4a8]/35 p-4">
+              <div className="tactile-card rounded-2xl border-mint-accent/35 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#2dd4a8]" />
-                    <span className="text-sm font-bold text-[#f7f8fc]">
+                    <CheckCircle2 className="h-4 w-4 text-mint-ink" />
+                    <span className="text-sm font-bold text-ink">
                       已入库并完成结算
                     </span>
                   </div>
@@ -841,15 +841,15 @@ export function CheckoutModal({
                       elapsedMs={lastElapsedMs}
                       settled
                     />
-                    <span className="rounded-lg border border-[#ffb627]/40 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                    <span className="rounded-lg border border-amber-accent/40 bg-amber-accent/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-amber-ink">
                       +{result.xp_earned} XP
                     </span>
                   </div>
                 </div>
-                <p className="mt-3 text-sm font-bold text-[#f7f8fc]">
+                <p className="mt-3 text-sm font-bold text-ink">
                   {result.payload.title}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#c4cbe0]">
+                <p className="mt-1 text-xs leading-relaxed text-ink-2">
                   {result.payload.loot_summary}
                 </p>
               </div>
@@ -897,11 +897,11 @@ export function CheckoutModal({
                   }}
                   className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'quick_loot'
-                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Zap className="hidden h-3.5 w-3.5 shrink-0 text-[#2dd4a8] sm:inline" />
+                  <Zap className="hidden h-3.5 w-3.5 shrink-0 text-mint-ink sm:inline" />
                   <span className="truncate">3 秒直记</span>
                 </button>
 
@@ -916,11 +916,11 @@ export function CheckoutModal({
                   }}
                   className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'gemini_json'
-                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-[#4da6ff] sm:inline" />
+                  <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-sky-ink sm:inline" />
                   <span className="truncate sm:hidden">智能粘贴</span>
                   <span className="hidden truncate sm:inline">智能粘贴 / Gemini</span>
                 </button>
@@ -936,18 +936,18 @@ export function CheckoutModal({
                   }}
                   className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'gemini_prompt'
-                      ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:inline" />
+                  <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-amber-ink sm:inline" />
                   <span className="truncate sm:hidden">Gemini 拷问</span>
                   <span className="hidden truncate sm:inline">去 Gemini 深度拷问</span>
                 </button>
               </div>
 
               {fromPomodoro && (
-                <div className="mb-3.5 rounded-xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-3.5 py-2 text-xs text-[#7bf0cf]">
+                <div className="mb-3.5 rounded-xl border border-mint-accent/35 bg-mint-accent/12 px-3.5 py-2 text-xs text-mint-ink">
                   番茄钟时长与 XP 已自动入账；此处只需记录知识卡片，附加时长可留空。
                 </div>
               )}
@@ -957,7 +957,7 @@ export function CheckoutModal({
                 <form onSubmit={handleSubmitQuickLoot} className="space-y-4">
                   {/* Pillar Selector */}
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]">
+                    <label className="mb-1.5 block text-xs font-semibold text-ink">
                       选择支柱
                     </label>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -974,8 +974,8 @@ export function CheckoutModal({
                             }}
                             className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
                               active
-                                ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                                ? `${meta.accentBorder} ${meta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                             }`}
                           >
                             <span
@@ -991,7 +991,7 @@ export function CheckoutModal({
                   {/* 1-Tap Scene Quick-Fill Chips */}
                   <div>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#f7f8fc]">
+                      <span className="text-xs font-semibold text-ink">
                         场景快填胶囊（点一下直接填好，微调或秒交）
                       </span>
                     </div>
@@ -1005,8 +1005,8 @@ export function CheckoutModal({
                             onClick={() => handleSelectSceneChip(chip)}
                             className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-semibold transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
                               selected
-                                ? `${activeQuickPillarMeta.accentBorder} ${activeQuickPillarMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.2] hover:text-[#f7f8fc]'
+                                ? `${activeQuickPillarMeta.accentBorder} ${activeQuickPillarMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                             }`}
                           >
                             {selected ? (
@@ -1030,13 +1030,13 @@ export function CheckoutModal({
                     <div>
                       <label
                         htmlFor="quick-loot-summary"
-                        className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[#f7f8fc]"
+                        className="mb-1.5 flex items-center justify-between text-xs font-semibold text-ink"
                       >
                         <span>
                           一句话战利品摘要{' '}
-                          <span className="text-[#ffb627]">*</span>
+                          <span className="text-amber-ink">*</span>
                         </span>
-                        <span className="hidden text-[11px] font-normal text-[#98a2be] sm:inline">
+                        <span className="hidden text-[11px] font-normal text-ink-muted sm:inline">
                           Ctrl / Cmd + Enter 极速提交
                         </span>
                       </label>
@@ -1060,7 +1060,7 @@ export function CheckoutModal({
                     <div>
                       <label
                         htmlFor="quick-loot-title"
-                        className="mb-1 block text-[11px] font-medium text-[#98a2be]"
+                        className="mb-1 block text-[11px] font-medium text-ink-muted"
                       >
                         卡片标题（留空自动截取摘要）
                       </label>
@@ -1078,7 +1078,7 @@ export function CheckoutModal({
 
                   {/* Duration Presets */}
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]">
+                    <label className="mb-1.5 block text-xs font-semibold text-ink">
                       投入分钟（选填）
                     </label>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1093,8 +1093,8 @@ export function CheckoutModal({
                             }
                             className={`min-h-[40px] rounded-xl border px-3 text-xs font-semibold tabular-nums transition sm:min-h-0 sm:h-8 sm:px-2.5 ${
                               active
-                                ? 'border-[#ffb627]/50 bg-[#ffb627]/18 text-[#ffd275]'
-                                : 'border-white/[0.09] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                                ? 'border-amber-accent/50 bg-amber-accent/18 text-amber-ink'
+                                : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                             }`}
                           >
                             +{mins}m
@@ -1120,29 +1120,29 @@ export function CheckoutModal({
                       type="button"
                       onClick={() => setShowMoreQuickFields((prev) => !prev)}
                       aria-expanded={showMoreQuickFields}
-                      className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#c4cbe0] transition hover:text-[#f7f8fc] sm:min-h-0 sm:h-8"
+                      className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-ink-2 transition hover:text-ink sm:min-h-0 sm:h-8"
                     >
                       <span className="flex items-center gap-2">
                         <span>标签与补充笔记（选填）</span>
                         {quickTagsCount > 0 && (
-                          <span className="rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#5ce8c3]">
+                          <span className="rounded-md border border-mint-accent/35 bg-mint-accent/12 px-1.5 py-0.5 text-[10px] font-semibold text-mint-ink">
                             已带 {quickTagsCount} 个标签
                           </span>
                         )}
                       </span>
                       {showMoreQuickFields ? (
-                        <ChevronUp className="h-4 w-4 shrink-0 text-[#98a2be]" />
+                        <ChevronUp className="h-4 w-4 shrink-0 text-ink-muted" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[#98a2be]" />
+                        <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted" />
                       )}
                     </button>
 
                     {showMoreQuickFields && (
-                      <div className="mt-2 space-y-2.5 border-t border-white/[0.07] pb-2 pt-2.5">
+                      <div className="mt-2 space-y-2.5 border-t border-hairline pb-2 pt-2.5">
                         <div>
                           <label
                             htmlFor="quick-loot-tags"
-                            className="mb-1 block text-[11px] font-medium text-[#98a2be]"
+                            className="mb-1 block text-[11px] font-medium text-ink-muted"
                           >
                             标签（空格或逗号分隔）
                           </label>
@@ -1159,7 +1159,7 @@ export function CheckoutModal({
                         <div>
                           <label
                             htmlFor="quick-loot-notes"
-                            className="mb-1 block text-[11px] font-medium text-[#98a2be]"
+                            className="mb-1 block text-[11px] font-medium text-ink-muted"
                           >
                             补充笔记（选填）
                           </label>
@@ -1197,7 +1197,7 @@ export function CheckoutModal({
                   {submitError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]"
+                      className="rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3.5 py-2.5 text-xs text-coral-ink"
                     >
                       {submitError}
                     </div>
@@ -1237,8 +1237,8 @@ export function CheckoutModal({
                             onClick={() => setPromptPillar(item.id)}
                             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
                               active
-                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
-                                : 'border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink`
+                                : 'border-transparent text-ink-muted hover:text-ink'
                             }`}
                           >
                             <span
@@ -1274,7 +1274,7 @@ export function CheckoutModal({
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                       <label
                         htmlFor="gemini-json-input"
-                        className="text-xs font-semibold text-[#c4cbe0]"
+                        className="text-xs font-semibold text-ink-2"
                       >
                         粘贴任意 Gemini 回复、Markdown 笔记或结账 JSON
                       </label>
@@ -1283,21 +1283,21 @@ export function CheckoutModal({
                           type="button"
                           onClick={() => void handleCopyCheckoutCommand()}
                           title="复制独立结账指令，粘贴到任意已有 Gemini 对话末尾"
-                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs text-[#c4cbe0] sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px]"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs text-ink-2 sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px]"
                         >
                           {copiedCheckoutPrompt ? (
-                            <Check className="h-3 w-3 text-[#2dd4a8]" />
+                            <Check className="h-3 w-3 text-mint-ink" />
                           ) : (
-                            <Copy className="h-3 w-3 text-[#ffb627]" />
+                            <Copy className="h-3 w-3 text-amber-ink" />
                           )}
                           <span>独立结账指令</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handlePasteFromClipboard()}
-                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-3 text-xs text-[#f7f8fc] sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-3 text-xs text-ink sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
                         >
-                          <ClipboardPaste className="h-3 w-3 text-[#4da6ff]" />
+                          <ClipboardPaste className="h-3 w-3 text-sky-ink" />
                           <span>粘贴</span>
                         </button>
                       </div>
@@ -1313,8 +1313,8 @@ export function CheckoutModal({
                     />
 
                     {parseHint && (
-                      <div className="mt-2 flex items-start gap-2 rounded-xl border border-[#4da6ff]/30 bg-[#4da6ff]/10 px-3 py-2 text-xs text-[#9ad0ff]">
-                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                      <div className="mt-2 flex items-start gap-2 rounded-xl border border-sky-accent/30 bg-sky-accent/10 px-3 py-2 text-xs text-sky-ink">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-ink" />
                         <span>{parseHint}</span>
                       </div>
                     )}
@@ -1324,19 +1324,19 @@ export function CheckoutModal({
                     <div
                       className={`tactile-well space-y-3 rounded-2xl p-4 ${
                         parseMode === 'json'
-                          ? 'border-[#2dd4a8]/30'
-                          : 'border-[#4da6ff]/30'
+                          ? 'border-mint-accent/30'
+                          : 'border-sky-accent/30'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {parseMode === 'json' ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#2dd4a8]/40 bg-[#2dd4a8]/14 px-2.5 py-1 text-xs font-bold text-[#5ce8c3]">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-mint-accent/40 bg-mint-accent/14 px-2.5 py-1 text-xs font-bold text-mint-ink">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
                             <span>JSON 精确解析</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#4da6ff]/40 bg-[#4da6ff]/14 px-2.5 py-1 text-xs font-bold text-[#8ac5ff]">
-                            <Wand2 className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-accent/40 bg-sky-accent/14 px-2.5 py-1 text-xs font-bold text-sky-ink">
+                            <Wand2 className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
                             <span>自由文本智能拆解</span>
                           </span>
                         )}
@@ -1358,13 +1358,13 @@ export function CheckoutModal({
                       </div>
 
                       {parseMode === 'smart_text' && (
-                        <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                        <p className="text-[11px] leading-relaxed text-ink-muted">
                           已自动提炼标题、核心结论与标签，完整原文会保留在笔记中；可直接微调后一键入库。
                         </p>
                       )}
 
                       <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                        <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                           标题
                         </label>
                         <input
@@ -1378,7 +1378,7 @@ export function CheckoutModal({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                        <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                           一句话摘要
                         </label>
                         <input
@@ -1393,13 +1393,13 @@ export function CheckoutModal({
 
                       <div>
                         <div className="mb-1 flex items-center justify-between">
-                          <label className="text-[11px] font-medium text-[#98a2be]">
+                          <label className="text-[11px] font-medium text-ink-muted">
                             核心结论（{draftPayload.takeaways.length} 条）
                           </label>
                           <button
                             type="button"
                             onClick={addTakeaway}
-                            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 px-2 text-xs font-semibold text-[#ffd275] sm:min-h-0 sm:h-7 sm:text-[11px]"
+                            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 px-2 text-xs font-semibold text-amber-ink sm:min-h-0 sm:h-7 sm:text-[11px]"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             <span>添加</span>
@@ -1408,7 +1408,7 @@ export function CheckoutModal({
                         <div className="space-y-1.5">
                           {draftPayload.takeaways.map((item, idx) => (
                             <div key={idx} className="flex items-center gap-1.5">
-                              <span className="w-4 shrink-0 text-center font-mono text-[11px] font-bold tabular-nums text-[#ffb627]">
+                              <span className="w-4 shrink-0 text-center font-mono text-[11px] font-bold tabular-nums text-amber-ink">
                                 {idx + 1}.
                               </span>
                               <input
@@ -1424,7 +1424,7 @@ export function CheckoutModal({
                                   type="button"
                                   onClick={() => removeTakeaway(idx)}
                                   aria-label="删除结论"
-                                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/14 hover:text-[#ff9b9b] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+                                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted transition hover:bg-coral-accent/14 hover:text-coral-ink sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1435,7 +1435,7 @@ export function CheckoutModal({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                        <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                           标签（空格或逗号分隔）
                         </label>
                         <input
@@ -1448,7 +1448,7 @@ export function CheckoutModal({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                        <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                           主动回忆自测题
                         </label>
                         <textarea
@@ -1463,7 +1463,7 @@ export function CheckoutModal({
 
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         <div className="sm:col-span-2">
-                          <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                          <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                             迁移场景
                           </label>
                           <input
@@ -1479,7 +1479,7 @@ export function CheckoutModal({
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-medium text-[#98a2be]">
+                          <label className="mb-1 block text-[11px] font-medium text-ink-muted">
                             附加分钟（选填）
                           </label>
                           <input
@@ -1496,8 +1496,8 @@ export function CheckoutModal({
 
                       {draftPayload.pillar === 'english' &&
                         pendingVocab.length > 0 && (
-                          <div className="border-t border-white/[0.08] pt-3">
-                            <p className="mb-2 text-[11px] font-medium text-[#c4cbe0]">
+                          <div className="border-t border-hairline pt-3">
+                            <p className="mb-2 text-[11px] font-medium text-ink-2">
                               勾选本次已练完的生词：
                             </p>
                             <div className="flex flex-wrap gap-1.5">
@@ -1510,12 +1510,12 @@ export function CheckoutModal({
                                     onClick={() => toggleVocabId(v.id)}
                                     className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
                                       checked
-                                        ? 'border-[#4da6ff]/50 bg-[#4da6ff]/18 text-[#9ad0ff]'
-                                        : 'border-white/[0.09] bg-[#1d202e] text-[#c4cbe0] hover:text-[#f7f8fc]'
+                                        ? 'border-sky-accent/50 bg-sky-accent/18 text-sky-ink'
+                                        : 'border-hairline bg-surface text-ink-2 hover:text-ink'
                                     }`}
                                   >
                                     {checked && (
-                                      <Check className="h-3 w-3 text-[#4da6ff]" />
+                                      <Check className="h-3 w-3 text-sky-ink" />
                                     )}
                                     <span>{v.word}</span>
                                   </button>
@@ -1548,7 +1548,7 @@ export function CheckoutModal({
                   {submitError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]"
+                      className="rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3.5 py-2.5 text-xs text-coral-ink"
                     >
                       {submitError}
                     </div>
@@ -1573,7 +1573,7 @@ export function CheckoutModal({
                 /* Tab 3: 去 Gemini 深度拷问 */
                 <div className="space-y-4">
                   <div>
-                    <p className="mb-2 text-xs font-semibold text-[#f7f8fc]">
+                    <p className="mb-2 text-xs font-semibold text-ink">
                       选择拷问支柱模板
                     </p>
                     <div className="grid grid-cols-4 gap-2">
@@ -1587,8 +1587,8 @@ export function CheckoutModal({
                             onClick={() => setPromptPillar(item.id)}
                             className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
                               active
-                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                             }`}
                           >
                             <span
@@ -1599,7 +1599,7 @@ export function CheckoutModal({
                         );
                       })}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#98a2be]">
+                    <p className="mt-2 text-xs leading-relaxed text-ink-muted">
                       {PILLAR_META[promptPillar].description}
                     </p>
                   </div>
@@ -1611,8 +1611,8 @@ export function CheckoutModal({
                       onClick={() => setPromptSubMode('external')}
                       className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
                         promptSubMode === 'external'
-                          ? 'border border-white/[0.11] bg-[#252a3d] text-[#f7f8fc]'
-                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                          ? 'border border-hairline bg-surface-raised text-ink'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
                       免费外跳 Gemini
@@ -1622,8 +1622,8 @@ export function CheckoutModal({
                       onClick={() => setPromptSubMode('byok')}
                       className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
                         promptSubMode === 'byok'
-                          ? 'border border-[#4da6ff]/40 bg-[#4da6ff]/15 text-[#f7f8fc]'
-                          : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                          ? 'border border-sky-accent/40 bg-sky-accent/15 text-ink'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
                       站内 BYOK 零剪贴板
@@ -1647,7 +1647,7 @@ export function CheckoutModal({
                   ) : (
                     <>
                       {/* Prompt Preview Well */}
-                      <div className="tactile-well max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl p-3.5 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+                      <div className="tactile-well max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl p-3.5 font-mono text-[11px] leading-relaxed text-ink-2">
                         {generatedInterrogationPrompt}
                       </div>
 
@@ -1697,7 +1697,7 @@ export function CheckoutModal({
                           {copiedInterrogationPrompt ? (
                             <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                           ) : (
-                            <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
+                            <Copy className="h-3.5 w-3.5 text-amber-ink" />
                           )}
                           <span>
                             {copiedInterrogationPrompt
@@ -1712,9 +1712,9 @@ export function CheckoutModal({
                           className="btn-secondary inline-flex h-11 flex-1 items-center justify-center gap-1.5 px-4 text-xs"
                         >
                           {copiedCheckoutPrompt ? (
-                            <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                            <Check className="h-3.5 w-3.5 text-mint-ink" />
                           ) : (
-                            <Copy className="h-3.5 w-3.5 text-[#4da6ff]" />
+                            <Copy className="h-3.5 w-3.5 text-sky-ink" />
                           )}
                           <span>复制独立结账指令</span>
                         </button>

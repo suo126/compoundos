@@ -173,18 +173,18 @@ export function CodingCompanionCard({
     return (
       <section
         aria-label="编程微笔记流与复盘打包"
-        className="tactile-card space-y-3.5 rounded-2xl border-[#a78bfa]/25 p-3.5 sm:p-4"
+        className="tactile-card space-y-3.5 rounded-2xl border-violet-accent/25 p-3.5 sm:p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+            <h2 className="text-sm font-extrabold text-ink">
               专注微笔记流
             </h2>
-            <span className="rounded-md border border-white/[0.08] bg-[#131621] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+            <span className="rounded-md border border-hairline bg-well px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ink-2">
               {notes.length} 条
             </span>
             {effectiveTopic && (
-              <span className="max-w-[220px] truncate text-xs text-[#98a2be]">
+              <span className="max-w-[220px] truncate text-xs text-ink-muted">
                 当前：{effectiveTopic}
               </span>
             )}
@@ -195,7 +195,7 @@ export function CodingCompanionCard({
               <button
                 type="button"
                 onClick={() => onClearNotes()}
-                className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[32px]"
+                className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] text-ink-muted sm:min-h-[32px]"
               >
                 清空草稿
               </button>
@@ -227,7 +227,7 @@ export function CodingCompanionCard({
                   className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
                     active
                       ? t.activeClass
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
+                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
                   }`}
                 >
                   {t.label}
@@ -259,14 +259,14 @@ export function CodingCompanionCard({
 
         {/* Tag Filter */}
         {notes.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.07] pt-3">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline pt-3">
             <button
               type="button"
               onClick={() => setNoteFilterTag('all')}
               className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
                 noteFilterTag === 'all'
-                  ? 'border-[#ffb627]/45 bg-[#ffb627]/15 text-[#ffd275]'
-                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
+                  ? 'border-amber-accent/45 bg-amber-accent/15 text-amber-ink'
+                  : 'border-hairline bg-well text-ink-muted hover:text-ink'
               }`}
             >
               全部 ({notes.length})
@@ -282,7 +282,7 @@ export function CodingCompanionCard({
                   className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
                     active
                       ? t.activeClass
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
+                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
                   }`}
                 >
                   {t.label} ({count})
@@ -294,7 +294,7 @@ export function CodingCompanionCard({
 
         {/* Full Micro-Note List */}
         {filteredNotes.length === 0 ? (
-          <div className="tactile-well rounded-xl px-3.5 py-4 text-xs text-[#98a2be]">
+          <div className="tactile-well rounded-xl px-3.5 py-4 text-xs text-ink-muted">
             {notes.length === 0
               ? '暂无伴学微笔记 — 敲代码时把卡点、报错、新 API 随手记在这里，收尾时一键打包给 AI 拷问入库。'
               : '当前标签下暂无记录，切换到「全部」查看。'}
@@ -318,22 +318,22 @@ export function CodingCompanionCard({
                         >
                           {tagMeta.label}
                         </span>
-                        <span className="font-mono text-[10px] tabular-nums text-[#98a2be]">
+                        <span className="font-mono text-[10px] tabular-nums text-ink-muted">
                           {formatTimeHHMM(n.createdAt)}
                         </span>
                         {n.topic && (
-                          <span className="max-w-[180px] truncate text-[10.5px] text-[#98a2be]">
+                          <span className="max-w-[180px] truncate text-[10.5px] text-ink-muted">
                             {n.topic}
                           </span>
                         )}
                       </div>
-                      <p className="break-words text-[#e6ebf8]">{n.content}</p>
+                      <p className="break-words text-ink">{n.content}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onDeleteNote(n.id)}
                       aria-label="删除微笔记"
-                      className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/14 hover:text-[#ff9494] sm:min-h-[30px] sm:min-w-[30px]"
+                      className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-coral-accent/14 hover:text-coral-ink sm:min-h-[30px] sm:min-w-[30px]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -357,8 +357,8 @@ export function CodingCompanionCard({
 
         {/* Deliberate Practice Closing Loop Debrief Box */}
         {debriefOpen && (
-          <div className="tactile-well space-y-2 rounded-2xl border border-[#2dd4a8]/35 p-3">
-            <p className="text-xs font-bold text-[#3de0b6]">
+          <div className="tactile-well space-y-2 rounded-2xl border border-mint-accent/35 p-3">
+            <p className="text-xs font-bold text-mint-ink">
               刻意练习复盘打包（{notes.length} 条微笔记 · 今日 {focusedMinutesToday}m）
             </p>
             <AiLaunchBar
@@ -383,18 +383,18 @@ export function CodingCompanionCard({
     <div className="space-y-3.5">
       <section
         aria-label="编程伴学开工卡"
-        className="tactile-hero-card space-y-3 rounded-2xl border-[#a78bfa]/34 p-3.5 sm:p-4"
+        className="tactile-hero-card space-y-3 rounded-2xl border-violet-accent/34 p-3.5 sm:p-4"
       >
         {/* Top Row: Title + 4-Mode Segmented + 2m Icebreaker */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-[#f7f8fc]">
-              <Compass className="h-4 w-4 text-[#a78bfa]" />
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-ink">
+              <Compass className="h-4 w-4 text-violet-ink" />
               <span>伴学开工</span>
             </h2>
             <span
               title={modeMeta.hint}
-              className="rounded-full border border-[#a78bfa]/30 bg-[#a78bfa]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#d4c4ff]"
+              className="rounded-full border border-violet-accent/30 bg-violet-accent/12 px-2 py-0.5 text-[10.5px] font-bold text-violet-ink"
             >
               禁喂完整代码 · L1→L3
             </span>
@@ -439,8 +439,8 @@ export function CodingCompanionCard({
                   onClick={() => onUpdateCompanion({ activeMode: m.id })}
                   className={`min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold transition sm:min-h-[30px] sm:px-2.5 ${
                     active
-                      ? 'border border-[#a78bfa]/55 bg-[#2a2248] text-[#f7f8fc]'
-                      : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'border border-violet-accent/55 bg-tint-violet text-ink'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {m.label}
@@ -474,7 +474,7 @@ export function CodingCompanionCard({
                 className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-9"
               >
                 <span className="hidden sm:inline">来源</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#a78bfa]" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-violet-ink" />
               </a>
             )}
 
@@ -485,7 +485,7 @@ export function CodingCompanionCard({
               title="填写课程/文档/报错链接"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-9"
             >
-              <Link2 className="h-3.5 w-3.5 text-[#98a2be]" />
+              <Link2 className="h-3.5 w-3.5 text-ink-muted" />
               <span className="hidden sm:inline">链接</span>
             </button>
           </div>
@@ -506,7 +506,7 @@ export function CodingCompanionCard({
 
         {/* Multi-AI Start Companion Bar */}
         <div className="tactile-well space-y-1.5 rounded-xl p-2.5 sm:p-3">
-          <p className="truncate text-[11px] font-semibold text-[#c4cbe0]">
+          <p className="truncate text-[11px] font-semibold text-ink-2">
             开练提示词：{modeMeta.label} · {effectiveTopic || '未命名课题'}
           </p>
           <AiLaunchBar
@@ -528,7 +528,7 @@ export function CodingCompanionCard({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-xs font-bold text-[#f7f8fc]">3 秒微笔记</h3>
+            <h3 className="text-xs font-bold text-ink">3 秒微笔记</h3>
             {CODING_MICRO_NOTE_TAGS.map((t) => {
               const active = noteTag === t.id;
               return (
@@ -540,7 +540,7 @@ export function CodingCompanionCard({
                   className={`min-h-[40px] rounded-lg border px-2 text-[11px] font-bold transition sm:min-h-[28px] ${
                     active
                       ? t.activeClass
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
+                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
                   }`}
                 >
                   {t.label}
@@ -553,7 +553,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={onViewAllNotes}
-              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#c4cbe0] hover:text-[#ffc44d] sm:min-h-[28px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-ink-2 hover:text-amber-ink sm:min-h-[28px]"
             >
               <span>查看全部 ({notes.length})</span>
               <ArrowRight className="h-3 w-3" />
@@ -598,9 +598,9 @@ export function CodingCompanionCard({
                     >
                       {tagMeta.label}
                     </span>
-                    <span className="truncate text-[#e6ebf8]">{n.content}</span>
+                    <span className="truncate text-ink">{n.content}</span>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#98a2be]">
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-muted">
                     {formatTimeHHMM(n.createdAt)}
                   </span>
                 </li>

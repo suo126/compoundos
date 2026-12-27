@@ -36,7 +36,7 @@ export function PillarCueStrip({
     >
       <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
         <Sparkles className={`mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0 ${meta.accentText}`} />
-        <p className="min-w-0 break-words leading-snug text-[#d9e0f2]">
+        <p className="min-w-0 break-words leading-snug text-ink">
           <span className={`mr-1.5 font-bold ${meta.accentText}`}>触发线索</span>
           <span>{cue}</span>
         </p>
@@ -59,7 +59,7 @@ export function PillarCueStrip({
             onClick={() => onOpenSettings('targets')}
             aria-label={`编辑${meta.shortLabel} If-Then 线索`}
             title="修改 If-Then 实施意图"
-            className="btn-tertiary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#9fa9c6] hover:text-[#f7f8fc] sm:min-h-[28px] sm:min-w-[28px]"
+            className="btn-tertiary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted hover:text-ink sm:min-h-[28px] sm:min-w-[28px]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>

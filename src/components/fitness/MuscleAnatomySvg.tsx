@@ -141,10 +141,10 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
 
   const getPathStyle = (slug: AnatomyMuscleSlug, kind: 'base' | 'face' | 'hair') => {
     if (kind === 'face') {
-      return { fill: '#222638', stroke: 'none', opacity: 1 };
+      return { fill: 'var(--bg-elevated-card)', stroke: 'none', opacity: 1 };
     }
     if (kind === 'hair') {
-      return { fill: '#2a2f44', stroke: 'none', opacity: 1 };
+      return { fill: 'var(--scrollbar-thumb)', stroke: 'none', opacity: 0.9 };
     }
     if (primary.has(slug)) {
       return {
@@ -162,15 +162,15 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
     }
     if (hoveredSlug === slug) {
       return {
-        fill: '#414968',
-        stroke: 'rgba(255, 255, 255, 0.16)',
-        opacity: 1,
+        fill: '#5E8BB5',
+        stroke: 'var(--border-strong)',
+        opacity: 0.72,
       };
     }
     return {
-      fill: '#2c3248',
-      stroke: 'rgba(255, 255, 255, 0.06)',
-      opacity: 1,
+      fill: 'var(--scrollbar-thumb)',
+      stroke: 'var(--border-subtle)',
+      opacity: 0.9,
     };
   };
 
@@ -188,7 +188,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
     label: string,
   ) => (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="font-mono text-[8.5px] font-semibold tracking-[0.12em] text-[#98a2be]">
+      <span className="font-mono text-[8.5px] font-semibold tracking-[0.12em] text-ink-muted">
         {label}
       </span>
       <svg
@@ -267,7 +267,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
       </div>
 
       {!compact && (
-        <div className="w-full truncate rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-1 text-center font-mono text-[10.5px] text-[#aeb6cc]">
+        <div className="w-full truncate rounded-lg border border-hairline bg-surface px-2 py-1 text-center font-mono text-[10.5px] text-ink-2">
           {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
         </div>
       )}

@@ -88,7 +88,7 @@ function PhysicalBookCover({
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-[96px] w-[68px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-l-[4px] rounded-r-[9px] border-b-[3px] border-b-black/55 pl-3 pr-2 py-2 sm:h-[108px] sm:w-[76px] sm:pl-3.5 sm:pr-2.5 sm:py-2.5"
+      className="relative flex h-[96px] w-[68px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-l-[4px] rounded-r-[9px] dark:border-b-[3px] dark:border-b-black/55 pl-3 pr-2 py-2 sm:h-[108px] sm:w-[76px] sm:pl-3.5 sm:pr-2.5 sm:py-2.5"
       style={{
         backgroundImage: theme.coverBg,
         borderTop: `1px solid ${theme.borderColor}`,
@@ -137,7 +137,7 @@ function PhysicalBookCover({
             : book.category || book.author || 'BOOK'}
         </span>
         {isFinished && (
-          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-[#2dd4a8] text-[#081e18] shadow-sm">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-mint-accent text-[#081e18] shadow-sm">
             <Check className="h-2.5 w-2.5 stroke-[3]" />
           </span>
         )}
@@ -165,8 +165,8 @@ function EmptyBookshelfSvg() {
         width="80"
         height="6"
         rx="3"
-        fill="#252a3d"
-        stroke="rgba(255,255,255,0.12)"
+        fill="var(--bg-elevated-card)"
+        stroke="var(--border-strong)"
         strokeWidth="1"
       />
       {/* Left Coral book */}
@@ -413,7 +413,7 @@ function BookProgressSlider({
         onKeyDown={handleKeyDown}
         className="group relative flex h-10 w-full cursor-pointer touch-pan-y select-none items-center focus:outline-none sm:h-9"
       >
-        <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#1d202e] shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]">
+        <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]">
           <div
             className={`progress-fill absolute inset-y-0 left-0 rounded-full transition-[width] ${
               dragging ? 'duration-0' : 'duration-150'
@@ -423,7 +423,7 @@ function BookProgressSlider({
 
           {gainWidth > 0 && (
             <div
-              className={`absolute inset-y-0 rounded-r-full bg-[#2dd4a8] transition-[width] ${
+              className={`absolute inset-y-0 rounded-r-full bg-mint-accent transition-[width] ${
                 dragging ? 'duration-0' : 'duration-150'
               }`}
               style={{
@@ -442,7 +442,7 @@ function BookProgressSlider({
         >
           {dragging && (
             <div
-              className={`surface-elevated absolute -top-9 whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#f7f8fc] ${bubbleAlignClass}`}
+              className={`surface-elevated absolute -top-9 whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink ${bubbleAlignClass}`}
             >
               {draftPct}% · {draftPage}页
               {deltaPages > 0 ? ` (+${deltaPages})` : ''}
@@ -452,8 +452,8 @@ function BookProgressSlider({
           <div
             className={`flex h-4 w-4 items-center justify-center rounded-full border-2 shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
               isComplete
-                ? 'border-[#2dd4a8] bg-[#f7f8fc]'
-                : 'border-[#ffb627] bg-[#f7f8fc]'
+                ? 'border-mint-accent bg-[#f7f8fc]'
+                : 'border-amber-accent bg-[#f7f8fc]'
             }`}
           />
         </div>
@@ -1106,7 +1106,7 @@ function BookRowCard({
     <article
       className={`tactile-card rounded-2xl p-4 transition sm:p-5 ${
         hasPageChanges || composerOpen
-          ? 'border-[#ffb627]/50 ring-1 ring-[#ffb627]/20'
+          ? 'border-amber-accent/50 ring-1 ring-amber-accent/20'
           : ''
       }`}
     >
@@ -1121,11 +1121,11 @@ function BookRowCard({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h3 className="truncate text-[15px] font-bold tracking-tight text-[#f7f8fc] sm:text-base">
+                <h3 className="truncate text-[15px] font-bold tracking-tight text-ink sm:text-base">
                   《{book.title}》
                 </h3>
                 {book.category && (
-                  <span className="inline-flex shrink-0 items-center rounded-md border border-[#a78bfa]/25 bg-[#a78bfa]/12 px-2 py-0.5 text-[11px] font-medium text-[#c8b8ff]">
+                  <span className="inline-flex shrink-0 items-center rounded-md border border-violet-accent/25 bg-violet-accent/12 px-2 py-0.5 text-[11px] font-medium text-violet-ink">
                     {book.category}
                   </span>
                 )}
@@ -1141,27 +1141,27 @@ function BookRowCard({
               {/* Primary Chapter Readout (Backward-compatible with page-only books like 《影响力》 120/452) */}
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 {chapterInfo?.chapter ? (
-                  <span className="inline-flex items-center rounded-md border border-[#ffb627]/40 bg-[#ffb627]/16 px-2 py-0.5 font-semibold text-[#ffd275]">
+                  <span className="inline-flex items-center rounded-md border border-amber-accent/40 bg-amber-accent/16 px-2 py-0.5 font-semibold text-amber-ink">
                     {chapterInfo.chapter}
                   </span>
                 ) : hasRealPageProgress ? (
-                  <span className="inline-flex items-center rounded-md border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono tabular-nums text-[#c4cbe0]">
+                  <span className="inline-flex items-center rounded-md border border-hairline bg-well px-2 py-0.5 font-mono tabular-nums text-ink-2">
                     未记章节 · {book.current_page}/{safeTotal} 页
                   </span>
                 ) : (
-                  <span className="text-[#98a2be]">未记章节 · 页码选填</span>
+                  <span className="text-ink-muted">未记章节 · 页码选填</span>
                 )}
 
                 {book.author && (
-                  <span className="truncate text-[#98a2be]">{book.author}</span>
+                  <span className="truncate text-ink-muted">{book.author}</span>
                 )}
 
                 {chapterInfo?.chapter && hasRealPageProgress && (
                   <>
-                    <span className="text-white/25" aria-hidden="true">
+                    <span className="text-[var(--divider-dot)]" aria-hidden="true">
                       ·
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                       {book.current_page}/{safeTotal} 页 ({draftPct}%)
                     </span>
                   </>
@@ -1174,7 +1174,7 @@ function BookRowCard({
               onClick={() => onEdit(book)}
               aria-label={`编辑《${book.title}》`}
               title="编辑书籍信息"
-              className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -1182,7 +1182,7 @@ function BookRowCard({
 
           {/* Latest Chapter Core Takeaway Preview */}
           {chapterInfo?.summary && (
-            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#c4cbe0]">
+            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-2">
               {chapterInfo.summary}
             </p>
           )}
@@ -1200,7 +1200,7 @@ function BookRowCard({
                   style={{ width: `${visualBarPct}%` }}
                 />
               </div>
-              <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
+              <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
                 {visualBarPct}%
               </span>
             </div>
@@ -1260,7 +1260,7 @@ function BookRowCard({
               aria-expanded={composerOpen}
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
             >
-              <NotebookPen className="h-3.5 w-3.5 text-[#2dd4a8]" />
+              <NotebookPen className="h-3.5 w-3.5 text-mint-ink" />
               <span>{composerOpen ? '收起记录' : '记本章收获'}</span>
             </button>
 
@@ -1270,10 +1270,10 @@ function BookRowCard({
                 onClick={() => onOpenToc(book)}
                 title="配置书籍章节目录地图，支持页码/章节自动命中核心概念"
                 className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 ${
-                  tocChapters.length > 0 ? 'btn-secondary text-[#ffd275]' : 'btn-tertiary'
+                  tocChapters.length > 0 ? 'btn-secondary text-amber-ink' : 'btn-tertiary'
                 }`}
               >
-                <BookOpenCheck className="h-3.5 w-3.5 text-[#ffb627]" />
+                <BookOpenCheck className="h-3.5 w-3.5 text-amber-ink" />
                 <span>{tocChapters.length > 0 ? `目录 ${tocChapters.length} 章` : '目录地图'}</span>
               </button>
             )}
@@ -1285,7 +1285,7 @@ function BookRowCard({
                 title="可选辅助：复制本章 Gemini 苏格拉底拷问提示词"
                 className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
               >
-                <Copy className="h-3.5 w-3.5 text-[#4da6ff]" />
+                <Copy className="h-3.5 w-3.5 text-sky-ink" />
                 <span>拷问本章</span>
               </button>
             )}
@@ -1315,7 +1315,7 @@ function BookRowCard({
             <div>
               <label
                 htmlFor={`book-chapter-${book.id}`}
-                className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+                className="mb-1 block text-[11px] font-medium text-ink-2"
               >
                 当前章节 / 小节
               </label>
@@ -1334,7 +1334,7 @@ function BookRowCard({
               <div className="sm:w-24">
                 <label
                   htmlFor={`book-mins-${book.id}`}
-                  className="mb-1 block text-[11px] text-[#98a2be]"
+                  className="mb-1 block text-[11px] text-ink-muted"
                 >
                   专注(分·选填)
                 </label>
@@ -1352,7 +1352,7 @@ function BookRowCard({
               <div className="sm:w-36">
                 <label
                   htmlFor={`book-pages-${book.id}`}
-                  className="mb-1 block text-[11px] text-[#98a2be]"
+                  className="mb-1 block text-[11px] text-ink-muted"
                 >
                   页码/区间(选填)
                 </label>
@@ -1371,13 +1371,13 @@ function BookRowCard({
           </div>
 
           {matchedTocChapters.length > 0 && (
-            <div className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3 py-2 text-[11px] text-[#ffe0a3]">
+            <div className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3 py-2 text-[11px] text-amber-ink">
               <span className="font-bold">自动命中章节：</span>
               {matchedTocChapters
                 .map((m) => `${m.chapter}《${m.title}》`)
                 .join(' / ')}
               {matchedTocChapters.some((m) => m.keywords.length > 0) && (
-                <span className="ml-1.5 text-[#ffd275]">
+                <span className="ml-1.5 text-amber-ink">
                   ·{' '}
                   {Array.from(
                     new Set(matchedTocChapters.flatMap((m) => m.keywords)),
@@ -1392,7 +1392,7 @@ function BookRowCard({
           <div>
             <label
               htmlFor={`book-takeaway-${book.id}`}
-              className="mb-1 block text-[11px] font-medium text-[#c4cbe0]"
+              className="mb-1 block text-[11px] font-medium text-ink-2"
             >
               本章核心内容 / 收获（1–3 句）
             </label>
@@ -1409,7 +1409,7 @@ function BookRowCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span className="text-[11px] text-[#98a2be]">
+            <span className="text-[11px] text-ink-muted">
               自动同步 Supabase · Notion · Sheets · Docs
             </span>
 
@@ -1441,13 +1441,13 @@ function BookRowCard({
       {/* Sync Badges feedback right after logging chapter takeaway */}
       {lastSyncStatus && (
         <div className="tactile-well mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
-          <span className="text-[11px] font-medium text-[#c4cbe0]">同步回执</span>
+          <span className="text-[11px] font-medium text-ink-2">同步回执</span>
           <SyncStatusBadges syncStatus={lastSyncStatus} variant="compact" />
         </div>
       )}
 
       {/* Secondary Optional Page Progress Footer (+10页 / +25页 preserved + expandable slider) */}
-      <div className="mt-3.5 border-t border-white/[0.08] pt-2.5">
+      <div className="mt-3.5 border-t border-hairline pt-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -1458,11 +1458,11 @@ function BookRowCard({
               <span>
                 页码(选填):{' '}
                 {hasPageChanges ? (
-                  <span className="font-semibold text-[#ffd275]">
+                  <span className="font-semibold text-amber-ink">
                     {book.current_page}→{draftPage}/{safeTotal}
                   </span>
                 ) : (
-                  <span className="text-[#c4cbe0]">
+                  <span className="text-ink-2">
                     {book.current_page}/{safeTotal} ({draftPct}%)
                   </span>
                 )}
@@ -1505,7 +1505,7 @@ function BookRowCard({
                   disabled={savingPage}
                   onClick={() => setDraftPage(book.current_page)}
                   aria-label="撤销页码修改"
-                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs text-[#c4cbe0] disabled:opacity-40 sm:min-h-0 sm:h-7 sm:text-[11px]"
+                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-xs text-ink-2 disabled:opacity-40 sm:min-h-0 sm:h-7 sm:text-[11px]"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>撤销</span>
@@ -1541,7 +1541,7 @@ function BookRowCard({
                 </button>
               </>
             ) : (
-              <span className="text-[11px] tabular-nums text-[#98a2be]">
+              <span className="text-[11px] tabular-nums text-ink-muted">
                 {book.status === 'finished'
                   ? `已完读 · ${formatCompactTimestamp(book.updated_at)}`
                   : chapterInfo?.updated_at
@@ -1564,14 +1564,14 @@ function BookRowCard({
               onChangePage={setDraftPage}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center rounded-xl border border-white/[0.08] bg-[#1d202e] p-1 text-xs">
+              <div className="inline-flex items-center rounded-xl border border-hairline bg-surface p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setUnitMode('page')}
                   className={`min-h-[40px] rounded-lg px-3 font-semibold transition sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px] ${
                     unitMode === 'page'
-                      ? 'bg-[#2b3148] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                      : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   页数
@@ -1581,8 +1581,8 @@ function BookRowCard({
                   onClick={() => setUnitMode('percent')}
                   className={`min-h-[40px] rounded-lg px-3 font-semibold transition sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px] ${
                     unitMode === 'percent'
-                      ? 'bg-[#2b3148] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                      : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                      ? 'bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   %
@@ -1600,9 +1600,9 @@ function BookRowCard({
                   aria-label={
                     unitMode === 'percent' ? '输入阅读百分比' : '输入当前页数'
                   }
-                  className="w-14 bg-transparent text-right text-xs font-semibold tabular-nums text-[#f7f8fc] focus:outline-none"
+                  className="w-14 bg-transparent text-right text-xs font-semibold tabular-nums text-ink focus:outline-none"
                 />
-                <span className="ml-1 font-mono text-[11px] tabular-nums text-[#98a2be]">
+                <span className="ml-1 font-mono text-[11px] tabular-nums text-ink-muted">
                   {unitMode === 'percent' ? '%' : `/${safeTotal}`}
                 </span>
               </div>
@@ -1667,18 +1667,18 @@ export function BookshelfSection({
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <BookMarked className="h-4 w-4 shrink-0 text-[#ffb627]" />
-            <h2 className="text-[15px] font-bold tracking-tight text-[#f7f8fc]">
+            <BookMarked className="h-4 w-4 shrink-0 text-amber-ink" />
+            <h2 className="text-[15px] font-bold tracking-tight text-ink">
               在读书架
             </h2>
             {books.length > 0 && (
-              <span className="font-mono text-xs tabular-nums text-[#98a2be]">
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
                 在读 {readingCount} · 完读 {finishedCount}
               </span>
             )}
           </div>
           {books.length > 0 && (
-            <p className="mt-0.5 text-xs text-[#98a2be]">
+            <p className="mt-0.5 text-xs text-ink-muted">
               以章节 + 1–3 句核心收获为主，同步写入 Notion / Sheets / Docs · 页码完全选填
             </p>
           )}
@@ -1698,8 +1698,8 @@ export function BookshelfSection({
                     onClick={() => setFilter(tab.id)}
                     className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2.5 ${
                       active
-                        ? 'bg-[#252a3d] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_6px_rgba(0,0,0,0.35)]'
-                        : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                        ? 'bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_6px_rgba(0,0,0,0.35)]'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <span>{tab.label}</span>
@@ -1715,18 +1715,18 @@ export function BookshelfSection({
 
       {/* Loading Skeleton */}
       {loading ? (
-        <div className="h-28 animate-pulse rounded-2xl bg-white/[0.04]" />
+        <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
       ) : visibleBooks.length === 0 ? (
         <div className="tactile-card flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex min-w-0 items-center gap-4">
             <EmptyBookshelfSvg />
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[#f7f8fc]">
+              <p className="text-sm font-bold text-ink">
                 {books.length === 0
                   ? '书架正等着第一本在读书'
                   : '当前筛选下暂无书籍'}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#98a2be]">
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                 {books.length === 0
                   ? '添一本书开始记录章节推进与 1–3 句核心收获，页码完全选填。'
                   : '可切换上方状态筛选或添加一本新书。'}
@@ -1739,7 +1739,7 @@ export function BookshelfSection({
             onClick={onAddBook}
             className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-4 text-xs sm:min-h-0 sm:h-9"
           >
-            <BookPlus className="h-3.5 w-3.5 text-[#ffb627]" />
+            <BookPlus className="h-3.5 w-3.5 text-amber-ink" />
             <span>+ 添加第一本在读书</span>
           </button>
         </div>

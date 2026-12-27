@@ -23,7 +23,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  Shield,
   WifiOff,
   Zap,
 } from 'lucide-react';
@@ -66,9 +65,12 @@ import {
   useCodingCompanionStore,
 } from '@/lib/v8-storage';
 import {
+  TWO_MINUTE_ICEBREAKERS,
   computeIdentityVotes,
   computeWeeklyLogsCountFromHeatmap,
 } from '@/lib/atomic-habits';
+import { applyThemeToDocument, readStoredTheme } from '@/lib/theme-core';
+import { V11_PILLAR_ASSETS } from '@/lib/v11-today';
 import {
   isValidSubTab,
   readSavedSubTabs,
@@ -92,11 +94,13 @@ import {
 import type { CheckoutTab } from './CheckoutModal';
 import { MotivationPanel } from './MotivationPanel';
 import { ReviewBlindBox } from './ReviewBlindBox';
+import { CompoundBrandGlyph } from './TactileIcons';
+import { ThemeToggleButton } from './ThemeToggleButton';
 import {
-  CompoundBrandGlyph,
-  FlameStreakSvg,
-  PillarEmblemSvg,
-} from './TactileIcons';
+  PillarIllustrationBadge,
+  TodayHeroCard,
+  TodayRingsAndWeekStrip,
+} from './V11Visuals';
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import { SegmentedTabs } from './ui/SegmentedTabs';
@@ -261,13 +265,13 @@ const DESKTOP_NAV_ITEMS: readonly SidebarNavItem[] = [
   },
 ] as const;
 
-const MOBILE_TAB_ACTIVE_PILL: Record<NavTab, string> = {
-  today: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
-  english: 'border-[#4da6ff]/35 bg-[#4da6ff]/16 text-[#62b3ff]',
-  coding: 'border-[#a78bfa]/35 bg-[#a78bfa]/16 text-[#b79dff]',
-  reading: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
-  fitness: 'border-[#2dd4a8]/35 bg-[#2dd4a8]/16 text-[#3de0b6]',
-  vault: 'border-[#ffb627]/35 bg-[#ffb627]/16 text-[#ffc44d]',
+const MOBILE_DOCK_DOT_COLOR: Record<NavTab, string> = {
+  today: 'bg-[#E6A94D]',
+  english: 'bg-[#5E8BB5]',
+  coding: 'bg-[#4B8B73]',
+  reading: 'bg-[#E6A94D]',
+  fitness: 'bg-[#E07A5F]',
+  vault: 'bg-[#E6A94D]',
 };
 
 interface CheckoutModalState {
@@ -553,6 +557,8 @@ export function AppShell() {
   }, [handleUnauthorized]);
 
   useEffect(() => {
+    // Keep <meta name="theme-color"> & html attributes synchronized after Next.js head hydration.
+    applyThemeToDocument(readStoredTheme(window.localStorage), document);
     // If background push was enabled on this device, make sure /sw.js stays registered.
     initPushOnLoad();
   }, []);
@@ -1461,14 +1467,14 @@ export function AppShell() {
       {/* Error Fallback */}
       {!loading && !dashboard && !requiresPin && fetchError && (
         <div className="flex min-h-screen items-center justify-center px-4">
-          <div className="surface-elevated w-full max-w-sm rounded-2xl p-6 text-center">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[#ff5c5c]/30 bg-[#ff5c5c]/14 text-[#ff8080]">
+          <div className="surface-elevated w-full max-w-sm rounded-[22px] p-6 text-center">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-coral-accent/30 bg-coral-accent/14 text-coral-ink">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-base font-bold text-[#f7f8fc]">
+            <h1 className="text-base font-bold text-ink">
               工作台初始化受阻
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#c4cbe0]">
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
               {fetchError}
             </p>
             <button
@@ -1524,30 +1530,30 @@ export function AppShell() {
           {/* ============================================================== */}
           {/* MOBILE STICKY TOP BAR (< lg)                                   */}
           {/* ============================================================== */}
-          <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#11131b]/[0.98] pt-safe lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/[0.92] backdrop-blur-md pt-safe dark:border-white/[0.08] dark:bg-[#11131b]/[0.96] lg:hidden">
             <div className="flex h-14 items-center justify-between gap-1.5 px-3">
-              {/* Left: Brand / Pillar Emblem + Title + Progress Pill */}
-              <div className="flex min-w-0 items-center gap-1.5">
+              {/* Left: Brand / Pillar 3D Badge + Title + Progress Pill */}
+              <div className="flex min-w-0 items-center gap-2">
                 {activeTab === 'today' ? (
                   <CompoundBrandGlyph className="h-7 w-7 shrink-0" />
                 ) : activeTab === 'vault' ? (
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffb627]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/35 bg-amber-accent/14 text-amber-ink">
                     <Library className="h-4 w-4" />
                   </span>
                 ) : activeNavMeta.pillar ? (
-                  <PillarEmblemSvg
+                  <PillarIllustrationBadge
                     pillar={activeNavMeta.pillar}
-                    className="h-7 w-7 shrink-0"
+                    size="sm"
                   />
                 ) : null}
-                <span className="truncate text-[14px] font-bold tracking-tight text-[#f7f8fc]">
+                <span className="truncate text-[14.5px] font-bold tracking-tight text-ink">
                   {activeTab === 'today' ? 'CompoundOS' : activeNavMeta.title}
                 </span>
                 {activeTab !== 'today' && (
                   <span
                     title={`4 大支柱达成 ${clampedProgress}%`}
-                    className={`shrink-0 rounded-lg border border-white/[0.09] bg-[#1d202e] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                      isPerfect ? 'text-[#3de0b6]' : 'text-[#ffc44d]'
+                    className={`shrink-0 rounded-lg border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                      isPerfect ? 'text-mint-ink' : 'text-amber-ink'
                     }`}
                   >
                     {clampedProgress}%
@@ -1555,17 +1561,9 @@ export function AppShell() {
                 )}
               </div>
 
-              {/* Right: Juicy Coral + 结账 Keycap, >=40px Vault Icon & Settings Icon */}
+              {/* Right: >=40px Theme Toggle, Vault Icon & Settings Icon */}
               <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  title="打开结账与快记"
-                  className="btn-primary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[11px] px-3 text-xs font-bold text-white"
-                >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.5] text-white" />
-                  <span>结账</span>
-                </button>
+                <ThemeToggleButton variant="compact" />
 
                 <button
                   type="button"
@@ -1575,10 +1573,10 @@ export function AppShell() {
                   aria-label="打开复利资产库与周复盘"
                   aria-current={activeTab === 'vault' ? 'page' : undefined}
                   title="复利资产库与周复盘"
-                  className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] border transition ${
+                  className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl border transition ${
                     activeTab === 'vault'
-                      ? 'border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffc44d]'
-                      : 'btn-secondary text-[#c4cbe0] hover:text-[#f7f8fc]'
+                      ? 'border-[#1D3E42] bg-[#1D3E42] text-white dark:border-[#ffb627]/45 dark:bg-[#ffb627]/18 dark:text-[#ffc44d]'
+                      : 'btn-secondary text-ink-2 hover:text-ink'
                   }`}
                 >
                   <Library className="h-4 w-4" />
@@ -1589,13 +1587,13 @@ export function AppShell() {
                   onClick={() => handleOpenSettings('targets')}
                   aria-label="打开设置与同步状态"
                   title="系统设置与同步状态"
-                  className="btn-secondary relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-[11px] text-[#c4cbe0] hover:text-[#f7f8fc]"
+                  className="btn-secondary relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl text-ink-2 hover:text-ink"
                 >
                   <Settings className="h-4 w-4" />
                   {(syncHasError || syncHasOk) && (
                     <span
                       className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
-                        syncHasError ? 'bg-[#ff5c5c]' : 'bg-[#2dd4a8]'
+                        syncHasError ? 'bg-coral-accent' : 'bg-mint-accent'
                       }`}
                     />
                   )}
@@ -1612,14 +1610,14 @@ export function AppShell() {
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-3.5 py-3 sm:px-6 lg:px-8 lg:py-3.5 xl:px-10">
+            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2.5 xl:px-10">
               {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"
-                  className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffd275]"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-accent/35 bg-amber-accent/12 px-3.5 py-2.5 text-xs font-medium text-amber-ink"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-accent" />
                     <span>
                       {isOffline
                         ? `当前处于离线/弱网模式${outboxCount > 0 ? ` · ${outboxCount} 条待同步` : ' · 已启用本地快照与离线写队列'}`
@@ -1656,19 +1654,6 @@ export function AppShell() {
                   };
                 });
 
-                const level = effectiveDashboard.stats.level;
-                const shieldRemaining =
-                  effectiveDashboard.stats.shield_remaining ?? 0;
-                const shieldActive = Boolean(
-                  effectiveDashboard.stats.shield_active || shieldRemaining > 0,
-                );
-                const levelBarWidth =
-                  xpPercent > 0
-                    ? xpPercent
-                    : effectiveDashboard.stats.current_level_xp > 0
-                      ? 3
-                      : 0;
-
                 const todayIdentityVotesCount = computeIdentityVotes(
                   effectiveDashboard,
                 ).reduce((sum, item) => sum + item.todayVotes, 0);
@@ -1700,108 +1685,28 @@ export function AppShell() {
                 );
 
                 return (
-                  <div className="space-y-2.5 lg:space-y-3">
+                  <div className="space-y-2">
                     {/* ====================================================== */}
-                    {/* 1. V9 COMPACT 1-LINE STATUS BAR + SEGMENTED TABS       */}
+                    {/* 1. V11 CLEAN TOP ROW: DATE + THEME TOGGLE + TABS       */}
                     {/* ====================================================== */}
-                    <section
-                      aria-label="今日状态概览"
-                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4"
+                    <header
+                      aria-label="今日工作台顶栏"
+                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                        {/* Left: Date · Lv · XP Progress Bar · Pillar % · Shield · Weekly Review */}
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs min-[1420px]:gap-x-2">
-                          <h1 className="sr-only">今日复利工作台</h1>
-                          <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
-                            {dateHeader.monthDay} {dateHeader.weekday}
-                          </span>
+                      <div className="flex min-w-0 items-baseline gap-2.5">
+                        <h1 className="text-[17px] font-extrabold tracking-[-0.02em] text-ink sm:text-[18px]">
+                          {dateHeader.monthDay} {dateHeader.weekday}
+                        </h1>
+                        <span className="truncate text-xs font-medium text-ink-muted">
+                          今日复利工作台
+                        </span>
+                      </div>
 
-                          <span
-                            title={`当前等级进度 ${xpPercent}% · 累计 ${effectiveDashboard.stats.total_xp.toLocaleString()} XP`}
-                            className="inline-flex items-center rounded-md border border-[#ffb627]/42 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ffd275]"
-                          >
-                            Lv.{level}
-                          </span>
+                      <div className="flex items-center gap-2">
+                        <span className="hidden lg:inline-flex">
+                          <ThemeToggleButton variant="compact" />
+                        </span>
 
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
-                              {effectiveDashboard.stats.current_level_xp}/
-                              {effectiveDashboard.stats.next_level_xp} XP
-                            </span>
-                            <div
-                              role="progressbar"
-                              aria-label={`Lv.${level} 升级进度`}
-                              aria-valuenow={xpPercent}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              className="h-2 w-14 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-16 min-[1420px]:w-24"
-                            >
-                              <div
-                                className="level-progress-fill h-full rounded-full transition-[width] duration-500 ease-out"
-                                style={{ width: `${levelBarWidth}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <span
-                            title={`四支柱参考总目标 ${totalTargetMinutes} 分钟 · 今日总 XP +${todayXp.totalTodayXp}`}
-                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                              isPerfect
-                                ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-                                : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0]'
-                            }`}
-                          >
-                            <span>{completedPillarsCount}/4</span>
-                            <span className="text-white/25">·</span>
-                            <span>{totalFocusedMinutes}m</span>
-                            {todayXp.totalTodayXp > 0 && (
-                              <>
-                                <span className="text-white/25">·</span>
-                                <span className="text-[#ffc44d]">
-                                  +{todayXp.totalTodayXp}
-                                </span>
-                              </>
-                            )}
-                          </span>
-
-                          <span
-                            title={`连胜 ${effectiveDashboard.stats.current_streak} 天 · 最佳 ${effectiveDashboard.stats.best_streak} 天`}
-                            className="hidden items-center gap-1 rounded-md border border-[#ffb627]/28 bg-[#ffb627]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffb627] sm:inline-flex"
-                          >
-                            <FlameStreakSvg className="h-3 w-3 shrink-0" />
-                            <span>{effectiveDashboard.stats.current_streak}天</span>
-                          </span>
-
-                          <span
-                            title={
-                              shieldActive
-                                ? `持有 ${shieldRemaining} 枚连胜护盾`
-                                : '当前暂无可用护盾'
-                            }
-                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                              shieldActive
-                                ? 'border-[#2dd4a8]/32 bg-[#2dd4a8]/12 text-[#3de0b6]'
-                                : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
-                            }`}
-                          >
-                            <Shield className="h-3 w-3 shrink-0" />
-                            <span>护盾 {shieldRemaining}</span>
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenVault({ view: 'weekly', date: null })
-                            }
-                            title="打开 14 天环比周复盘透视"
-                            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff] transition hover:border-[#4da6ff]/55 hover:bg-[#4da6ff]/20 hover:text-white sm:min-h-[26px]"
-                          >
-                            <BarChart3 className="h-3 w-3 shrink-0" />
-                            <span>周复盘</span>
-                          </button>
-                        </div>
-
-                        {/* Right: SegmentedTabs (今日行动 | 统计与回顾) */}
                         <SegmentedTabs
                           idPrefix="today-view"
                           ariaLabel="今日工作台视图切换"
@@ -1830,10 +1735,10 @@ export function AppShell() {
                           ]}
                         />
                       </div>
-                    </section>
+                    </header>
 
                     {/* ====================================================== */}
-                    {/* TAB 1: 今日行动 (Default 1-Screen Main Focus)          */}
+                    {/* TAB 1: 今日行动 (V11 Sage Warm 1-Screen Cockpit)       */}
                     {/* ====================================================== */}
                     {todaySubTab === 'action' ? (
                       <>
@@ -1841,9 +1746,32 @@ export function AppShell() {
                         role="tabpanel"
                         id="today-view-panel-action"
                         aria-labelledby="today-view-tab-action"
-                        className="space-y-2.5"
+                        className="space-y-2"
                       >
-                        {/* 1 & 2. Never Miss Twice (1-line) + 继续上次 · 2 分钟启动 */}
+                        {/* 1. Signature Deep Pine Teal Hero Card (hero-study.webp) */}
+                        <TodayHeroCard
+                          dashboard={effectiveDashboard}
+                          completedPillarsCount={completedPillarsCount}
+                          totalFocusedMinutes={totalFocusedMinutes}
+                          totalTargetMinutes={totalTargetMinutes}
+                          xpPercent={xpPercent}
+                          todayXp={todayXp}
+                          isPerfect={isPerfect}
+                          onOpenWeeklyReview={() =>
+                            handleOpenVault({ view: 'weekly', date: null })
+                          }
+                        />
+
+                        {/* 2. Four-Color SVG Rings + Compact 7-Day Check-In Dots */}
+                        <TodayRingsAndWeekStrip
+                          dashboard={effectiveDashboard}
+                          pillarMetrics={pillarMetrics}
+                          todayXpTotal={todayXp.totalTodayXp}
+                          onSelectTab={handleSelectTab}
+                          onPrefetchTab={prefetchTabChunk}
+                        />
+
+                        {/* 2.5 Optional Never Miss Twice + If-Then Cue 1-Line Strip */}
                         <AtomicHabitsCockpit
                           mode="action"
                           dashboard={effectiveDashboard}
@@ -1856,13 +1784,15 @@ export function AppShell() {
                           onToast={handleTabToast}
                         />
 
-                        {/* 3. 4-Pillar Compact Matrix (Desktop 4-Col / Mobile 2x2) */}
+                        {/* 3. Four Pastel 3D Illustration Pillar Cards (V10 Next Action + Count + 2m + Enter) */}
                         <section
                           aria-label="四大支柱快切卡"
                           className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
                         >
                           {pillarMetrics.map(
                             ({ pillarKey, meta, prog, metric }) => {
+                              const spec = V11_PILLAR_ASSETS[pillarKey];
+                              const icebreaker = TWO_MINUTE_ICEBREAKERS[pillarKey];
                               const isThisTimerActive =
                                 isTimerActive &&
                                 pomodoro.state.pillar === pillarKey;
@@ -1883,20 +1813,20 @@ export function AppShell() {
                                 statusBadge = {
                                   label: '已完成',
                                   className:
-                                    'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]',
+                                    'border-[#4B8B73]/30 bg-white/85 text-[#235A45] dark:border-[#2dd4a8]/35 dark:bg-[#2dd4a8]/14 dark:text-[#3de0b6]',
                                   kind: 'done',
                                 };
                               } else if (isThisTimerActive) {
                                 statusBadge = {
                                   label: '专注中',
                                   className:
-                                    'border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffc44d]',
+                                    'border-[#C98E2E]/40 bg-white/90 text-[#734B0B] dark:border-[#ffb627]/35 dark:bg-[#ffb627]/15 dark:text-[#ffc44d]',
                                   kind: 'live',
                                 };
                               } else if (focused > 0 && remainingMins > 0) {
                                 statusBadge = {
                                   label: `差 ${remainingMins}m`,
-                                  className: `${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText}`,
+                                  className: `bg-white/80 dark:bg-[#131621] ${meta.accentBorder} ${meta.accentText}`,
                                   kind: 'progress',
                                 };
                               } else {
@@ -1906,7 +1836,7 @@ export function AppShell() {
                                       ? '待开练'
                                       : '未开始',
                                   className:
-                                    'border-white/[0.08] bg-[#131621] text-[#c4cbe0]',
+                                    'border-[#1D3E42]/12 bg-white/80 text-ink-muted dark:border-white/[0.08] dark:bg-[#131621] dark:text-[#c4cbe0]',
                                   kind: 'idle',
                                 };
                               }
@@ -1920,9 +1850,9 @@ export function AppShell() {
                                   onTouchStart={() =>
                                     prefetchTabChunk(pillarKey)
                                   }
-                                  className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-2.5 transition hover:border-white/[0.15] sm:p-3 ${
+                                  className={`group relative flex min-w-0 flex-col justify-between rounded-[20px] border p-2.5 shadow-[0_4px_20px_rgba(29,62,66,0.05)] transition-[border-color,box-shadow] duration-150 sm:p-3 dark:border-b-[3px] dark:border-b-black/48 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_28px_-14px_rgba(4,6,14,0.64)] ${spec.cardClass} ${
                                     isThisTimerActive
-                                      ? 'ring-1 ring-[#ffb627]/55'
+                                      ? 'ring-2 ring-[#E6A94D]/70 dark:ring-[#ffb627]/55'
                                       : ''
                                   }`}
                                 >
@@ -1930,60 +1860,54 @@ export function AppShell() {
                                     type="button"
                                     onClick={() => handleSelectTab(pillarKey)}
                                     aria-label={`进入${meta.label}专栏`}
-                                    className="w-full text-left focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb627]/60"
+                                    className="w-full text-left focus-visible:rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3E42]/45 dark:focus-visible:ring-[#ffb627]/60"
                                   >
-                                    <div className="flex items-center justify-between gap-1.5">
-                                      <div className="flex min-w-0 items-center gap-2">
-                                        <PillarEmblemSvg
-                                          pillar={pillarKey}
-                                          className="h-7 w-7 shrink-0"
-                                        />
-                                        <span className="truncate text-[13px] font-bold tracking-tight text-[#f7f8fc]">
-                                          {meta.shortLabel}
-                                        </span>
-                                      </div>
-
-                                      <span
-                                        className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${statusBadge.className}`}
-                                      >
-                                        {statusBadge.kind === 'done' && (
-                                          <Check className="h-2.5 w-2.5 stroke-[2.8]" />
-                                        )}
-                                        {statusBadge.kind === 'live' && (
-                                          <span
-                                            aria-hidden="true"
-                                            className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
-                                          />
-                                        )}
-                                        <span>{statusBadge.label}</span>
-                                      </span>
-                                    </div>
-
-                                    <div className="mt-2 flex items-baseline justify-between gap-1.5">
-                                      <div className="min-w-0 truncate tabular-nums">
-                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[23px]">
-                                          {metric.primaryValue}
-                                        </span>
-                                        {metric.primaryUnit && (
-                                          <span className="ml-0.5 font-mono text-[11px] font-medium text-[#98a2be]">
-                                            {metric.primaryUnit}
+                                    {/* Header + Seamless 3D Clay Illustration */}
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="truncate text-[13.5px] font-extrabold tracking-tight text-ink">
+                                            {meta.shortLabel}
                                           </span>
-                                        )}
+                                          <span
+                                            className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums ${statusBadge.className}`}
+                                          >
+                                            {statusBadge.kind === 'done' && (
+                                              <Check className="h-2.5 w-2.5 stroke-[2.8]" />
+                                            )}
+                                            {statusBadge.kind === 'live' && (
+                                              <span
+                                                aria-hidden="true"
+                                                className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#E6A94D] text-[#E6A94D]"
+                                              />
+                                            )}
+                                            <span>{statusBadge.label}</span>
+                                          </span>
+                                        </div>
+
+                                        <div className="flex items-baseline gap-1 tabular-nums">
+                                          <span className="font-mono text-[20px] font-extrabold leading-none tracking-[-0.03em] text-ink sm:text-[22px]">
+                                            {metric.primaryValue}
+                                          </span>
+                                          {metric.primaryUnit && (
+                                            <span className="font-mono text-[11px] font-semibold text-ink-muted">
+                                              {metric.primaryUnit}
+                                            </span>
+                                          )}
+                                        </div>
                                       </div>
-                                      <span
-                                        className={`truncate text-[10.5px] font-medium tabular-nums ${
-                                          metric.completed
-                                            ? 'text-[#3de0b6]'
-                                            : 'text-[#98a2be]'
-                                        }`}
-                                      >
-                                        {metric.secondaryText}
-                                      </span>
+
+                                      <PillarIllustrationBadge
+                                        pillar={pillarKey}
+                                        size="lg"
+                                        seamless
+                                      />
                                     </div>
 
-                                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
+                                    {/* Sleek Progress Track */}
+                                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1D3E42]/[0.09] dark:border dark:border-white/[0.06] dark:bg-[#131621]">
                                       <div
-                                        className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
+                                        className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${meta.barColor}`}
                                         style={{
                                           width: `${metric.barPercent}%`,
                                         }}
@@ -1994,20 +1918,20 @@ export function AppShell() {
                                     <div className="mt-1.5 flex items-center justify-between gap-1.5">
                                       <p
                                         title={pillarPreviews[pillarKey].nextAction}
-                                        className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#b8c1da]"
+                                        className="min-w-0 flex-1 truncate text-[11px] font-medium text-ink-2"
                                       >
                                         {pillarPreviews[pillarKey].nextAction}
                                       </p>
                                       {pillarPreviews[pillarKey].hiddenCountText && (
                                         <span
-                                          className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums ${
+                                          className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums ${
                                             pillarPreviews[pillarKey].hiddenCountTone === 'alert'
-                                              ? 'bg-[#ff5c5c]/18 text-[#ff9999]'
+                                              ? 'bg-[#C96045]/14 text-[#983921] dark:bg-[#E07A5F]/18 dark:text-[#F5B5A3]'
                                               : pillarPreviews[pillarKey].hiddenCountTone === 'amber'
-                                                ? 'bg-[#ffb627]/16 text-[#ffd275]'
+                                                ? 'bg-[#C98E2E]/16 text-[#734B0B] dark:bg-[#ffb627]/16 dark:text-[#ffd275]'
                                                 : pillarPreviews[pillarKey].hiddenCountTone === 'mint'
-                                                  ? 'bg-[#2dd4a8]/16 text-[#74edd0]'
-                                                  : 'bg-white/[0.06] text-[#9fa9c6]'
+                                                  ? 'bg-[#4B8B73]/15 text-[#235A45] dark:bg-[#2dd4a8]/16 dark:text-[#74edd0]'
+                                                  : 'bg-[#1D3E42]/[0.08] text-ink-muted dark:bg-white/[0.06] dark:text-[#9fa9c6]'
                                           }`}
                                         >
                                           {pillarPreviews[pillarKey].hiddenCountText}
@@ -2016,11 +1940,12 @@ export function AppShell() {
                                     </div>
                                   </button>
 
+                                  {/* Footer Actions: Enter ↗ + 2m Quick Start */}
                                   <div className="mt-2 flex items-center justify-between gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => handleSelectTab(pillarKey)}
-                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[26px]"
+                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-semibold text-ink-muted transition hover:text-ink sm:min-h-[26px]"
                                     >
                                       <span>进入</span>
                                       <ArrowUpRight className="h-3 w-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -2029,21 +1954,23 @@ export function AppShell() {
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        handleStartFocus(pillarKey)
+                                        handleStartFocus(pillarKey, 2)
                                       }
-                                      title={`开始${meta.shortLabel}专注计时`}
-                                      aria-label={`开始${meta.shortLabel}专注`}
-                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[26px] sm:px-2.5 ${
+                                      title={`2 分钟破冰版：${icebreaker.microAction}`}
+                                      aria-label={`开始${meta.shortLabel} 2 分钟启动`}
+                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[10px] px-2.5 text-[11px] font-bold sm:min-h-[28px] ${
                                         isThisTimerActive
                                           ? 'btn-mint'
-                                          : 'btn-secondary text-[#f7f8fc]'
+                                          : 'btn-secondary text-ink'
                                       }`}
                                     >
-                                      <Play className="h-2.5 w-2.5 shrink-0 fill-current" />
-                                      <span>
-                                        {isThisTimerActive
-                                          ? '进行中'
-                                          : `${workbenchPrefs.focus_defaults[pillarKey]}m`}
+                                      <Play
+                                        className={`h-2.5 w-2.5 shrink-0 fill-current ${
+                                          isThisTimerActive ? '' : meta.accentText
+                                        }`}
+                                      />
+                                      <span className="whitespace-nowrap">
+                                        {isThisTimerActive ? '进行中' : '2m 启动'}
                                       </span>
                                     </button>
                                   </div>
@@ -2053,7 +1980,7 @@ export function AppShell() {
                           )}
                         </section>
 
-                        {/* 4. Compact 「3 秒起手」 Quick Checkin Bar (micro-actions collapsed) */}
+                        {/* 4. Compact 10-Second Quick Checkin Bar */}
                         <TodayActionDock
                           dashboard={effectiveDashboard}
                           context={sidebarContext}
@@ -2098,7 +2025,7 @@ export function AppShell() {
                                   ? 'mint'
                                   : 'muted',
                               icon: (
-                                <BarChart3 className="h-3.5 w-3.5 text-[#ffb627]" />
+                                <BarChart3 className="h-3.5 w-3.5 text-amber-accent" />
                               ),
                               onClick: () => handleChangeTodaySubTab('stats'),
                             },
@@ -2112,7 +2039,7 @@ export function AppShell() {
                                   : '闭环',
                               badgeTone:
                                 todayIdentityVotesCount > 0 ? 'amber' : 'muted',
-                              icon: <Zap className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                              icon: <Zap className="h-3.5 w-3.5 text-sky-accent" />,
                               onClick: () => handleChangeTodaySubTab('stats'),
                             },
                             {
@@ -2128,7 +2055,7 @@ export function AppShell() {
                                   ? 'alert'
                                   : 'default',
                               icon: (
-                                <Library className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                                <Library className="h-3.5 w-3.5 text-mint-accent" />
                               ),
                               onClick: handleOpenVaultDefault,
                             },
@@ -2281,60 +2208,119 @@ export function AppShell() {
           )}
 
           {/* ============================================================== */}
-          {/* MOBILE FIXED 5-SLOT TACTILE BOTTOM NAVIGATION BAR (< lg)       */}
+          {/* MOBILE FLOATING CAPSULE BOTTOM DOCK + CENTER AMBER (+) (< lg)  */}
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#11131b]/[0.98] lg:hidden"
+            className="mobile-floating-dock-offset fixed inset-x-3 z-40 mx-auto grid h-[62px] max-w-md grid-cols-6 items-center rounded-[26px] border border-white/[0.12] bg-[rgba(28,42,43,0.95)] px-1 shadow-[0_14px_34px_-8px_rgba(28,42,43,0.44)] backdrop-blur-xl dark:border-white/[0.14] dark:bg-[rgba(21,25,38,0.95)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.68)] lg:hidden"
           >
-            <div className="grid h-[var(--mobile-tabbar-height)] grid-cols-5 items-center px-1.5">
-              {MOBILE_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                const isDone = item.pillar
-                  ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
-                  : isPerfect;
+            {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const isDone = item.pillar
+                ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
+                : isPerfect;
 
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onMouseEnter={() => prefetchTabChunk(item.id)}
-                    onTouchStart={() => prefetchTabChunk(item.id)}
-                    onClick={() => handleSelectTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex min-h-[44px] h-full touch-manipulation flex-col items-center justify-center gap-1 transition active:scale-95 ${
-                      isActive
-                        ? 'text-[#f7f8fc]'
-                        : 'text-[#98a2be] hover:text-[#c4cbe0]'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseEnter={() => prefetchTabChunk(item.id)}
+                  onTouchStart={() => prefetchTabChunk(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
+                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
                     }`}
                   >
-                    <span
-                      className={`relative flex h-7 w-12 items-center justify-center rounded-xl border transition-colors ${
-                        isActive
-                          ? `${MOBILE_TAB_ACTIVE_PILL[item.id]} shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                          : 'border-transparent bg-transparent'
-                      }`}
-                    >
-                      <Icon
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={isActive ? 2.2 : 1.8}
+                    <Icon
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={isActive ? 2.2 : 1.8}
+                    />
+                    {isDone && (
+                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
                       />
-                      {isDone && (
-                        <span className="absolute right-2 top-1 h-1.5 w-1.5 rounded-full bg-[#2dd4a8]" />
-                      )}
-                    </span>
-                    <span
-                      className={`text-[10.5px] leading-none ${
-                        isActive ? 'font-bold text-[#f7f8fc]' : 'font-medium'
-                      }`}
-                    >
+                    )}
+                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
                       {item.label}
                     </span>
-                  </button>
-                );
-              })}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Center Raised Warm Amber (+) Quick Capture Button */}
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => openCheckoutModal(defaultCheckoutPillar)}
+                aria-label="结账 / 快记"
+                title="结账 / 快记"
+                data-testid="mobile-dock-add-btn"
+                className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-[#F6F7F4] bg-[#E6A94D] text-[#1C2A2B] shadow-[0_8px_20px_-4px_rgba(230,169,77,0.58)] transition active:scale-95 dark:border-[#14161f] dark:bg-[#ffb627] dark:text-[#181207]"
+              >
+                <Plus className="h-6 w-6 stroke-[2.6]" aria-hidden="true" />
+              </button>
             </div>
+
+            {MOBILE_NAV_ITEMS.slice(2).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const isDone = item.pillar
+                ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
+                : isPerfect;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseEnter={() => prefetchTabChunk(item.id)}
+                  onTouchStart={() => prefetchTabChunk(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
+                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={isActive ? 2.2 : 1.8}
+                    />
+                    {isDone && (
+                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
+                      />
+                    )}
+                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
+                      {item.label}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </nav>
 
           {/* ============================================================== */}

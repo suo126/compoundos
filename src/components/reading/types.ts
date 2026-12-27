@@ -104,17 +104,17 @@ export const BOOK_STATUS_META: Record<
   reading: {
     label: '在读',
     badgeClass:
-      'border border-[#ffb627]/35 bg-[#ffb627]/15 text-[#ffd275]',
+      'border border-amber-accent/35 bg-amber-accent/15 text-amber-ink',
   },
   finished: {
     label: '已完读',
     badgeClass:
-      'border border-[#2dd4a8]/35 bg-[#2dd4a8]/15 text-[#5ce8c3]',
+      'border border-mint-accent/35 bg-mint-accent/15 text-mint-ink',
   },
   wishlist: {
     label: '想读',
     badgeClass:
-      'border border-[#4da6ff]/30 bg-[#4da6ff]/12 text-[#82c2ff]',
+      'border border-sky-accent/30 bg-sky-accent/12 text-sky-ink',
   },
 };
 
@@ -195,25 +195,25 @@ export const INBOX_SOURCE_META: Record<
     label: '书籍',
     placeholderTitle: '选填书名（如：思考，快与慢）',
     pillActiveClass:
-      'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.22)]',
+      'border border-amber-accent/45 bg-amber-accent/18 text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,236,184,0.22)]',
     badgeClass:
-      'border border-[#ffb627]/32 bg-[#ffb627]/14 text-[#ffd275]',
+      'border border-amber-accent/32 bg-amber-accent/14 text-amber-ink',
   },
   tweet: {
     label: '推文',
     placeholderTitle: '选填作者或主题（如：@naval / 复利）',
     pillActiveClass:
-      'border border-[#4da6ff]/45 bg-[#4da6ff]/18 text-[#8ec8ff] shadow-[inset_0_1px_0_rgba(194,228,255,0.22)]',
+      'border border-sky-accent/45 bg-sky-accent/18 text-sky-ink dark:shadow-[inset_0_1px_0_rgba(194,228,255,0.22)]',
     badgeClass:
-      'border border-[#4da6ff]/32 bg-[#4da6ff]/14 text-[#8ec8ff]',
+      'border border-sky-accent/32 bg-sky-accent/14 text-sky-ink',
   },
   idea: {
     label: '灵感',
     placeholderTitle: '选填灵感主题（如：决策偏误）',
     pillActiveClass:
-      'border border-[#ff5c5c]/45 bg-[#ff5c5c]/18 text-[#ff9b9b] shadow-[inset_0_1px_0_rgba(255,204,204,0.22)]',
+      'border border-coral-accent/45 bg-coral-accent/18 text-coral-ink dark:shadow-[inset_0_1px_0_rgba(255,204,204,0.22)]',
     badgeClass:
-      'border border-[#ff5c5c]/32 bg-[#ff5c5c]/14 text-[#ff9b9b]',
+      'border border-coral-accent/32 bg-coral-accent/14 text-coral-ink',
   },
 };
 

@@ -233,12 +233,12 @@ export function SyncThinkingLoader({
     return (
       <div
         role="status"
-        className="inline-flex items-center gap-2 rounded-full border border-[#2dd4a8]/35 bg-[#131621] px-2.5 py-1 text-[11px] text-[#c4cbe0]"
+        className="inline-flex items-center gap-2 rounded-full border border-mint-accent/35 bg-well px-2.5 py-1 text-[11px] text-ink-2"
       >
-        <AnimatedCheckIcon className="h-3.5 w-3.5 text-[#2dd4a8]" />
-        <span className="font-semibold text-[#f7f8fc]">结算链路已完成</span>
+        <AnimatedCheckIcon className="h-3.5 w-3.5 text-mint-ink" />
+        <span className="font-semibold text-ink">结算链路已完成</span>
         {effectiveMs > 0 && (
-          <span className="font-mono text-[10.5px] tabular-nums text-[#98a2be]">
+          <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
             {formatSyncDuration(effectiveMs)}
           </span>
         )}
@@ -260,12 +260,12 @@ export function SyncThinkingLoader({
       {/* Top Bar: 8-ray instrument spinner + active shimmering stage + live timer */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <EightRaySpinner className="h-3.5 w-3.5 text-[#ffb627]" />
+          <EightRaySpinner className="h-3.5 w-3.5 text-amber-ink" />
           <span
             key={currentStageLabel}
             aria-live="polite"
             data-text={currentStageLabel}
-            className="sync-stage-enter sync-shimmer-text truncate text-xs font-semibold text-[#f7f8fc]"
+            className="sync-stage-enter sync-shimmer-text truncate text-xs font-semibold text-ink"
           >
             {currentStageLabel}
           </span>
@@ -273,7 +273,7 @@ export function SyncThinkingLoader({
 
         <span
           aria-hidden="true"
-          className="shrink-0 rounded-lg border border-[#ffb627]/30 bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#ffd275]"
+          className="shrink-0 rounded-lg border border-amber-accent/30 bg-well px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink"
         >
           {formatElapsedSeconds(effectiveMs)}
         </span>
@@ -290,18 +290,18 @@ export function SyncThinkingLoader({
               <span
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors ${
                   isActive
-                    ? 'border-[#ffb627]/45 bg-[#ffb627]/15 font-semibold text-[#f7f8fc]'
+                    ? 'border-amber-accent/45 bg-amber-accent/15 font-semibold text-ink'
                     : isDone
-                      ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#c4cbe0]'
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                      ? 'border-mint-accent/35 bg-mint-accent/12 text-ink-2'
+                      : 'border-hairline bg-well text-ink-muted'
                 }`}
               >
                 {isDone ? (
-                  <AnimatedCheckIcon className="h-3 w-3 text-[#2dd4a8]" />
+                  <AnimatedCheckIcon className="h-3 w-3 text-mint-ink" />
                 ) : isActive ? (
                   <span
                     aria-hidden="true"
-                    className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]"
+                    className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-amber-accent text-amber-ink"
                   />
                 ) : (
                   <span
@@ -315,7 +315,7 @@ export function SyncThinkingLoader({
               {idx < stages.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="font-mono text-[10px] text-[#98a2be]/75"
+                  className="font-mono text-[10px] text-ink-muted/75"
                 >
                   →
                 </span>
@@ -404,24 +404,24 @@ export function ToolCallCard({
       <span
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border ${
           status === 'error'
-            ? 'border-[#ff5c5c]/38 bg-[#ff5c5c]/14 text-[#ff8080]'
+            ? 'border-coral-accent/38 bg-coral-accent/14 text-coral-ink'
             : status === 'running'
-              ? 'border-[#ffb627]/38 bg-[#ffb627]/14 text-[#ffd275]'
+              ? 'border-amber-accent/38 bg-amber-accent/14 text-amber-ink'
               : status === 'ok'
-                ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#2dd4a8]'
-                : 'border-white/[0.1] bg-[#252a3d] text-[#c4cbe0]'
+                ? 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink'
+                : 'border-hairline bg-surface-raised text-ink-2'
         }`}
       >
         <ChannelIcon channel={channel} />
       </span>
 
-      <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-[#f7f8fc]">
+      <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-ink">
         {meta.toolName}
       </span>
 
       <span
         className={`hidden min-w-0 flex-1 truncate text-[11px] sm:inline ${
-          status === 'error' ? 'text-[#ff9b9b]' : 'text-[#98a2be]'
+          status === 'error' ? 'text-coral-ink' : 'text-ink-muted'
         }`}
       >
         {summaryText}
@@ -429,18 +429,18 @@ export function ToolCallCard({
 
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         {status === 'running' && (
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums text-[#ffd275]">
-            <ArcSpinner className="h-3 w-3 text-[#ffb627]" />
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink">
+            <ArcSpinner className="h-3 w-3 text-amber-ink" />
             <span>{formatSyncDuration(liveMs)}</span>
           </span>
         )}
 
         {status === 'ok' && (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2dd4a8]">
-            <AnimatedCheckIcon className="h-3.5 w-3.5 text-[#2dd4a8]" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-mint-ink">
+            <AnimatedCheckIcon className="h-3.5 w-3.5 text-mint-ink" />
             <span>已同步</span>
             {durationMs !== null && durationMs > 0 && (
-              <span className="font-mono text-[10.5px] font-normal tabular-nums text-[#98a2be]">
+              <span className="font-mono text-[10.5px] font-normal tabular-nums text-ink-muted">
                 {formatSyncDuration(durationMs)}
               </span>
             )}
@@ -448,22 +448,22 @@ export function ToolCallCard({
         )}
 
         {status === 'skipped' && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-[#98a2be]">
+          <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
             <MinusCircle className="h-3 w-3" aria-hidden="true" />
             <span>未配置</span>
           </span>
         )}
 
         {status === 'error' && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff8080]">
-            <AlertTriangle className="h-3.5 w-3.5 text-[#ff5c5c]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-coral-ink">
+            <AlertTriangle className="h-3.5 w-3.5 text-coral-ink" aria-hidden="true" />
             <span>异常</span>
           </span>
         )}
 
         {isExpandable && (
           <ChevronDown
-            className={`h-3.5 w-3.5 text-[#98a2be] transition-transform duration-200 ${
+            className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-200 ${
               isOpen ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -478,10 +478,10 @@ export function ToolCallCard({
       data-status={status}
       className={`overflow-hidden rounded-xl border transition-colors ${
         status === 'error'
-          ? 'border-[#ff5c5c]/35 bg-[#131621]'
+          ? 'border-coral-accent/35 bg-well'
           : status === 'running'
-            ? 'border-[#ffb627]/35 bg-[#131621]'
-            : 'border-white/[0.08] bg-[#131621]'
+            ? 'border-amber-accent/35 bg-well'
+            : 'border-hairline bg-well'
       }`}
     >
       {/* Single-line header row */}
@@ -492,7 +492,7 @@ export function ToolCallCard({
             aria-expanded={isOpen}
             aria-controls={detailsId}
             onClick={() => setOverrideOpen(!isOpen)}
-            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.04] sm:min-h-[38px]"
+            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--surface-tint-hover)] sm:min-h-[38px]"
           >
             {rowMainContent}
           </button>
@@ -509,7 +509,7 @@ export function ToolCallCard({
             rel="noopener noreferrer"
             title={`打开 ${meta.label} 外部链接`}
             aria-label={`打开 ${meta.label} 外部链接`}
-            className="mr-1 flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#c4cbe0] transition-colors hover:bg-white/[0.08] hover:text-[#f7f8fc] sm:mr-1.5 sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+            className="mr-1 flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:mr-1.5 sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
           >
             <ExternalLink className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
           </a>
@@ -526,9 +526,9 @@ export function ToolCallCard({
         >
           <div className="sync-accordion-inner">
             {status === 'error' ? (
-              <div className="space-y-2 border-t border-[#ff5c5c]/25 bg-[#ff5c5c]/[0.08] px-3 py-2.5 text-[11px]">
+              <div className="space-y-2 border-t border-coral-accent/25 bg-coral-accent/[0.08] px-3 py-2.5 text-[11px]">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 break-all font-mono text-[11px] leading-relaxed text-[#ffb3b3]">
+                  <p className="min-w-0 break-all font-mono text-[11px] leading-relaxed text-coral-ink">
                     {error || `${meta.label} 通道返回未知错误`}
                   </p>
                   <button
@@ -538,11 +538,11 @@ export function ToolCallCard({
                     }
                     title="复制错误详情"
                     aria-label="复制错误详情"
-                    className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-0 sm:h-7 sm:px-2 sm:text-[10.5px]"
+                    className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2.5 text-[11px] text-ink-2 sm:min-h-0 sm:h-7 sm:px-2 sm:text-[10.5px]"
                   >
                     {copiedDetail ? (
                       <>
-                        <Check className="h-3 w-3 text-[#2dd4a8]" />
+                        <Check className="h-3 w-3 text-mint-ink" />
                         <span>已复制</span>
                       </>
                     ) : (
@@ -554,13 +554,13 @@ export function ToolCallCard({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[#c4cbe0]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-ink-2">
                   <p className="leading-relaxed">{meta.envHint}</p>
                   {onRetry && (
                     <button
                       type="button"
                       onClick={onRetry}
-                      className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-3 text-[11px] text-[#f7f8fc] sm:min-h-0 sm:h-7 sm:px-2"
+                      className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-3 text-[11px] text-ink sm:min-h-0 sm:h-7 sm:px-2"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>重试</span>
@@ -569,25 +569,25 @@ export function ToolCallCard({
                 </div>
               </div>
             ) : status === 'skipped' ? (
-              <div className="border-t border-white/[0.07] bg-[#1d202e]/65 px-3 py-2 text-[11px] text-[#98a2be]">
-                <p className="font-mono text-[10.5px] text-[#c4cbe0]">
+              <div className="border-t border-hairline bg-surface/65 px-3 py-2 text-[11px] text-ink-muted">
+                <p className="font-mono text-[10.5px] text-ink-2">
                   {error || meta.skippedSummary}
                 </p>
                 <p className="mt-1 leading-relaxed">{meta.envHint}</p>
               </div>
             ) : reference ? (
-              <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#1d202e]/65 px-3 py-2 text-[11px]">
-                <span className="min-w-0 truncate font-mono text-[10.5px] text-[#c4cbe0]">
+              <div className="flex items-center justify-between gap-2 border-t border-hairline bg-surface/65 px-3 py-2 text-[11px]">
+                <span className="min-w-0 truncate font-mono text-[10.5px] text-ink-2">
                   {reference}
                 </span>
                 <button
                   type="button"
                   onClick={() => void handleCopyText(reference)}
-                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-0 sm:h-7 sm:px-2 sm:text-[10.5px]"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2.5 text-[11px] text-ink-2 sm:min-h-0 sm:h-7 sm:px-2 sm:text-[10.5px]"
                 >
                   {copiedDetail ? (
                     <>
-                      <Check className="h-3 w-3 text-[#2dd4a8]" />
+                      <Check className="h-3 w-3 text-mint-ink" />
                       <span>已复制</span>
                     </>
                   ) : (
@@ -643,7 +643,7 @@ export function ToolCallGroup({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-white/[0.1] border-b-[2px] border-b-black/45 bg-[#1d202e] ${
+      className={`overflow-hidden rounded-xl border border-hairline border-b-[2px] dark:border-b-black/45 bg-surface ${
         compact && !open ? 'w-auto max-w-full' : 'w-full'
       }`}
     >
@@ -652,26 +652,26 @@ export function ToolCallGroup({
         aria-expanded={open}
         aria-controls={listId}
         onClick={onToggle}
-        className={`flex w-full items-center justify-between gap-2.5 text-left transition-colors hover:bg-white/[0.04] ${
+        className={`flex w-full items-center justify-between gap-2.5 text-left transition-colors hover:bg-[var(--surface-tint-hover)] ${
           compact
             ? 'min-h-[40px] px-3 py-1.5 sm:min-h-[34px] sm:px-2.5'
-            : 'min-h-[42px] bg-[#252a3d]/70 px-3 py-2 sm:min-h-[40px]'
+            : 'min-h-[42px] bg-surface-raised/70 px-3 py-2 sm:min-h-[40px]'
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">
           {/* Leading status glyph */}
           {state === 'running' ? (
-            <ArcSpinner className="h-3.5 w-3.5 text-[#ffb627]" />
+            <ArcSpinner className="h-3.5 w-3.5 text-amber-ink" />
           ) : state === 'ok' ? (
-            <AnimatedCheckIcon className="h-3.5 w-3.5 text-[#2dd4a8]" />
+            <AnimatedCheckIcon className="h-3.5 w-3.5 text-mint-ink" />
           ) : state === 'error' || state === 'partial' ? (
             <AlertTriangle
-              className="h-3.5 w-3.5 shrink-0 text-[#ff5c5c]"
+              className="h-3.5 w-3.5 shrink-0 text-coral-ink"
               aria-hidden="true"
             />
           ) : (
             <MinusCircle
-              className="h-3.5 w-3.5 shrink-0 text-[#98a2be]"
+              className="h-3.5 w-3.5 shrink-0 text-ink-muted"
               aria-hidden="true"
             />
           )}
@@ -682,7 +682,7 @@ export function ToolCallGroup({
               {channels.map((ch, idx) => (
                 <span
                   key={ch}
-                  className={`flex h-5 w-5 items-center justify-center rounded-[6px] border border-white/[0.11] bg-[#131621] text-[#c4cbe0] ring-2 ring-[#252a3d] ${
+                  className={`flex h-5 w-5 items-center justify-center rounded-[6px] border border-hairline bg-well text-ink-2 ring-2 ring-surface-raised ${
                     idx > 0 ? '-ml-1.5' : ''
                   }`}
                 >
@@ -696,7 +696,7 @@ export function ToolCallGroup({
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span
               data-text={title}
-              className={`truncate text-xs font-semibold text-[#f7f8fc] ${
+              className={`truncate text-xs font-semibold text-ink ${
                 state === 'running' ? 'sync-shimmer-text' : ''
               }`}
             >
@@ -706,8 +706,8 @@ export function ToolCallGroup({
               <span
                 className={`shrink-0 text-[11px] font-semibold ${
                   secondaryTone === 'error'
-                    ? 'text-[#ff8080]'
-                    : 'text-[#98a2be]'
+                    ? 'text-coral-ink'
+                    : 'text-ink-muted'
                 }`}
               >
                 {secondaryTag}
@@ -720,14 +720,14 @@ export function ToolCallGroup({
           {shownMs !== null && shownMs > 0 && (
             <span
               className={`font-mono text-[11px] font-medium tabular-nums ${
-                state === 'running' ? 'text-[#ffd275]' : 'text-[#98a2be]'
+                state === 'running' ? 'text-amber-ink' : 'text-ink-muted'
               }`}
             >
               {formatSyncDuration(shownMs)}
             </span>
           )}
           <ChevronDown
-            className={`h-3.5 w-3.5 text-[#98a2be] transition-transform duration-200 ${
+            className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-200 ${
               open ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -743,7 +743,7 @@ export function ToolCallGroup({
         inert={!open}
       >
         <div className="sync-accordion-inner">
-          <div className="space-y-1.5 border-t border-white/[0.08] p-2">
+          <div className="space-y-1.5 border-t border-hairline p-2">
             {children}
           </div>
         </div>

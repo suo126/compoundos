@@ -52,7 +52,7 @@ function renderInlineCode(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="mx-0.5 rounded-md border border-white/[0.1] bg-[#0e1018] px-1.5 py-[1px] font-mono text-[11px] text-[#ffd275]"
+          className="mx-0.5 rounded-md border border-hairline bg-well px-1.5 py-[1px] font-mono text-[11px] text-amber-ink"
         >
           {part.slice(1, -1)}
         </code>
@@ -79,13 +79,13 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
     nodes.push(
       <div
         key={key}
-        className="my-2 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1018]"
+        className="my-2 overflow-hidden rounded-xl border border-hairline bg-well"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1 font-mono text-[10px] text-[#98a2be]">
+        <div className="flex items-center justify-between gap-2 border-b border-hairline px-3 py-1 font-mono text-[10px] text-ink-muted">
           <span>{fenceLang || 'code'}</span>
-          <span className="font-sans text-[10px] text-[#98a2be]/80">可左右滑动</span>
+          <span className="font-sans text-[10px] text-ink-muted/80">可左右滑动</span>
         </div>
-        <pre className="overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-[#e6eaf7]">
+        <pre className="overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-ink">
           <code>{fenceLines.join('\n')}</code>
         </pre>
       </div>,
@@ -121,7 +121,7 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
       nodes.push(
         <h4
           key={`h3-${idx}`}
-          className="mt-3 text-xs font-bold tracking-tight text-[#ffd275]"
+          className="mt-3 text-xs font-bold tracking-tight text-amber-ink"
         >
           {renderInlineCode(trimmed.slice(4))}
         </h4>,
@@ -133,7 +133,7 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
       nodes.push(
         <h3
           key={`h2-${idx}`}
-          className="mt-3 text-[13px] font-bold tracking-tight text-[#f7f8fc]"
+          className="mt-3 text-[13px] font-bold tracking-tight text-ink"
         >
           {renderInlineCode(trimmed.replace(/^#+\s+/, ''))}
         </h3>,
@@ -145,9 +145,9 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
       nodes.push(
         <div
           key={`li-${idx}`}
-          className="flex items-start gap-2 pl-1 text-xs leading-relaxed text-[#d7dced]"
+          className="flex items-start gap-2 pl-1 text-xs leading-relaxed text-ink"
         >
-          <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[#ffb627]" />
+          <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-amber-accent" />
           <span className="min-w-0 break-words">
             {renderInlineCode(trimmed.replace(/^[-*•]\s+/, ''))}
           </span>
@@ -159,7 +159,7 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
     nodes.push(
       <p
         key={`p-${idx}`}
-        className="break-words text-xs leading-relaxed text-[#d7dced]"
+        className="break-words text-xs leading-relaxed text-ink"
       >
         {renderInlineCode(rawLine)}
       </p>,
@@ -401,15 +401,15 @@ function VaultCardModalContent({
       onClose={onClose}
       closeDisabled={saving || deleting}
       ariaLabelledBy="vault-modal-title"
-      backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/72 p-0 sm:items-center sm:p-5"
+      backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-5"
       panelClassName="surface-elevated flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl lg:max-w-3xl"
     >
         {/* Top Bar */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-hairline px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">
             <h2
               id="vault-modal-title"
-              className="break-words text-base font-bold leading-snug text-[#f7f8fc] sm:text-lg"
+              className="break-words text-base font-bold leading-snug text-ink sm:text-lg"
             >
               {mode === 'edit' ? '编辑复利卡片' : item.title}
             </h2>
@@ -420,20 +420,20 @@ function VaultCardModalContent({
                 <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                 {pMeta.shortLabel}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131621] px-2 py-0.5 font-mono text-[#c4cbe0]">
-                <Calendar className="h-3 w-3 text-[#98a2be]" />
+              <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-ink-2">
+                <Calendar className="h-3 w-3 text-ink-muted" />
                 {item.log_date}
               </span>
-              <span className="rounded-md border border-[#ffb627]/30 bg-[#ffb627]/14 px-2 py-0.5 font-mono font-bold tabular-nums text-[#ffd275]">
+              <span className="rounded-md border border-amber-accent/30 bg-amber-accent/14 px-2 py-0.5 font-mono font-bold tabular-nums text-amber-ink">
                 +{item.xp_earned} XP
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${
                   item.srs.is_due
-                    ? 'border-[#ff5c5c]/35 bg-[#ff5c5c]/14 text-[#ff9999]'
+                    ? 'border-coral-accent/35 bg-coral-accent/14 text-coral-ink'
                     : item.srs.eligible
-                      ? 'border-[#2dd4a8]/30 bg-[#2dd4a8]/12 text-[#3de0b6]'
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                      ? 'border-mint-accent/30 bg-mint-accent/12 text-mint-ink'
+                      : 'border-hairline bg-well text-ink-muted'
                 }`}
               >
                 <Brain className="h-3 w-3" />
@@ -450,7 +450,7 @@ function VaultCardModalContent({
             type="button"
             onClick={onClose}
             aria-label="关闭详情弹窗"
-            className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] hover:text-[#f7f8fc] sm:h-9 sm:w-9"
+            className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:text-ink sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" />
           </button>
@@ -461,9 +461,9 @@ function VaultCardModalContent({
           {errorMsg && (
             <div
               role="alert"
-              className="mb-3.5 flex items-start gap-2 rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3 py-2.5 text-xs text-[#ffb0b0]"
+              className="mb-3.5 flex items-start gap-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2.5 text-xs text-coral-ink"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral-ink" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -472,14 +472,14 @@ function VaultCardModalContent({
             <div className="space-y-4">
               {/* Summary */}
               <div className="tactile-well rounded-xl p-3.5">
-                <p className="text-[11px] font-semibold text-[#98a2be]">
+                <p className="text-[11px] font-semibold text-ink-muted">
                   一句话战果摘要
                 </p>
-                <p className="mt-1 break-words text-sm leading-relaxed text-[#f7f8fc]">
+                <p className="mt-1 break-words text-sm leading-relaxed text-ink">
                   {item.loot_summary}
                 </p>
                 {(item.source_name || item.chapter) && (
-                  <p className="mt-2 font-mono text-[11px] text-[#98a2be]">
+                  <p className="mt-2 font-mono text-[11px] text-ink-muted">
                     来源：{item.source_name ?? '未命名'}
                     {item.chapter ? ` · ${item.chapter}` : ''}
                   </p>
@@ -495,7 +495,7 @@ function VaultCardModalContent({
                     {item.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-lg border border-white/[0.09] bg-[#131621] px-2 py-1 text-[11px] font-medium text-[#c4cbe0]"
+                        className="rounded-lg border border-hairline bg-well px-2 py-1 text-[11px] font-medium text-ink-2"
                       >
                         #{tag}
                       </span>
@@ -507,7 +507,7 @@ function VaultCardModalContent({
                         href={item.notion_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-white/[0.1] bg-[#131621] px-2.5 text-[11px] font-semibold text-[#62b3ff] hover:text-[#9fd0ff] sm:min-h-0 sm:h-7"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-hairline bg-well px-2.5 text-[11px] font-semibold text-sky-ink hover:text-sky-ink sm:min-h-0 sm:h-7"
                       >
                         <span>Notion 原卡</span>
                         <ExternalLink className="h-3 w-3" />
@@ -518,7 +518,7 @@ function VaultCardModalContent({
                         href={item.doc_ref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-white/[0.1] bg-[#131621] px-2.5 text-[11px] font-semibold text-[#3de0b6] hover:text-[#7ef5d4] sm:min-h-0 sm:h-7"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-hairline bg-well px-2.5 text-[11px] font-semibold text-mint-ink hover:text-mint-ink sm:min-h-0 sm:h-7"
                       >
                         <span>Google Docs</span>
                         <ExternalLink className="h-3 w-3" />
@@ -529,32 +529,32 @@ function VaultCardModalContent({
               )}
 
               {/* Active Recall Question */}
-              <div className="rounded-xl border border-[#ffb627]/25 bg-[#ffb627]/[0.06] p-3.5">
+              <div className="rounded-xl border border-amber-accent/25 bg-amber-accent/[0.06] p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#ffd275]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-ink">
                     <Sparkles className="h-3.5 w-3.5" />
                     主动回忆自测题
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuestionRevealed((v) => !v)}
-                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-[11px] font-semibold text-[#ffd275] hover:bg-white/[0.06] sm:min-h-0 sm:h-6"
+                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-[11px] font-semibold text-amber-ink hover:bg-[var(--surface-tint-hover)] sm:min-h-0 sm:h-6"
                   >
                     {questionRevealed ? '隐藏参考要点' : '显示参考要点'}
                   </button>
                 </div>
-                <p className="mt-1.5 break-words text-[13px] leading-relaxed text-[#f7f8fc]">
+                <p className="mt-1.5 break-words text-[13px] leading-relaxed text-ink">
                   {item.review_question}
                 </p>
 
                 {questionRevealed && item.takeaways.length > 0 && (
-                  <ul className="mt-3 space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                  <ul className="mt-3 space-y-1.5 border-t border-hairline pt-2.5">
                     {item.takeaways.map((t, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2 text-xs leading-relaxed text-[#e6eaf7]"
+                        className="flex items-start gap-2 text-xs leading-relaxed text-ink"
                       >
-                        <span className="font-mono text-[11px] font-bold text-[#ffb627]">
+                        <span className="font-mono text-[11px] font-bold text-amber-ink">
                           {idx + 1}.
                         </span>
                         <span className="min-w-0 break-words">{t}</span>
@@ -567,10 +567,10 @@ function VaultCardModalContent({
               {/* Action Scenario */}
               {item.action_scenario && (
                 <div className="tactile-well rounded-xl p-3.5">
-                  <p className="text-[11px] font-semibold text-[#98a2be]">
+                  <p className="text-[11px] font-semibold text-ink-muted">
                     迁移应用场景
                   </p>
-                  <p className="mt-1 break-words text-xs leading-relaxed text-[#d7dced]">
+                  <p className="mt-1 break-words text-xs leading-relaxed text-ink">
                     {item.action_scenario}
                   </p>
                 </div>
@@ -579,7 +579,7 @@ function VaultCardModalContent({
               {/* Full Notes */}
               {item.full_notes && (
                 <div className="tactile-well rounded-xl p-3.5">
-                  <p className="mb-2 text-[11px] font-semibold text-[#98a2be]">
+                  <p className="mb-2 text-[11px] font-semibold text-ink-muted">
                     完整复盘笔记
                   </p>
                   <div className="space-y-1">
@@ -590,7 +590,7 @@ function VaultCardModalContent({
 
               {/* Workout-linked notice */}
               {item.is_workout_linked && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2dd4a8]/28 bg-[#2dd4a8]/10 px-3.5 py-2.5 text-xs text-[#9ff4de]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-mint-accent/28 bg-mint-accent/10 px-3.5 py-2.5 text-xs text-mint-ink">
                   <span>此记录与「健身」训练组绑定，如需删除请前往健身栏目操作以保持组数一致。</span>
                   {onOpenFitnessTab && (
                     <button
@@ -610,7 +610,7 @@ function VaultCardModalContent({
           ) : (
             <form id="vault-edit-form" onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
-                <label htmlFor="vault-edit-title" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-title" className="mb-1 block text-xs font-semibold text-ink-2">
                   标题
                 </label>
                 <input
@@ -626,7 +626,7 @@ function VaultCardModalContent({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="vault-edit-pillar" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                  <label htmlFor="vault-edit-pillar" className="mb-1 block text-xs font-semibold text-ink-2">
                     所属支柱
                   </label>
                   <select
@@ -636,14 +636,14 @@ function VaultCardModalContent({
                     className="input-obsidian min-h-[44px] w-full rounded-xl px-3 text-sm sm:min-h-[40px] sm:text-xs"
                   >
                     {ALL_PILLARS.map((p) => (
-                      <option key={p} value={p} className="bg-[#131621] text-[#f7f8fc]">
+                      <option key={p} value={p} className="bg-well text-ink">
                         {PILLAR_META[p].label}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="vault-edit-tags" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                  <label htmlFor="vault-edit-tags" className="mb-1 block text-xs font-semibold text-ink-2">
                     检索标签（空格或逗号分隔）
                   </label>
                   <input
@@ -658,7 +658,7 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label htmlFor="vault-edit-summary" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-summary" className="mb-1 block text-xs font-semibold text-ink-2">
                   一句话战果摘要
                 </label>
                 <input
@@ -673,7 +673,7 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label htmlFor="vault-edit-takeaways" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-takeaways" className="mb-1 block text-xs font-semibold text-ink-2">
                   核心结论（每行一条）
                 </label>
                 <textarea
@@ -686,7 +686,7 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label htmlFor="vault-edit-action" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-action" className="mb-1 block text-xs font-semibold text-ink-2">
                   迁移应用场景
                 </label>
                 <textarea
@@ -700,7 +700,7 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label htmlFor="vault-edit-question" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-question" className="mb-1 block text-xs font-semibold text-ink-2">
                   主动回忆考题（盲盒正面）
                 </label>
                 <textarea
@@ -714,7 +714,7 @@ function VaultCardModalContent({
               </div>
 
               <div>
-                <label htmlFor="vault-edit-notes" className="mb-1 block text-xs font-semibold text-[#c4cbe0]">
+                <label htmlFor="vault-edit-notes" className="mb-1 block text-xs font-semibold text-ink-2">
                   完整复盘笔记（支持 Markdown）
                 </label>
                 <textarea
@@ -734,14 +734,14 @@ function VaultCardModalContent({
         <div
           className={`flex shrink-0 items-center justify-between gap-1.5 border-t px-3 py-3 pb-safe sm:gap-2 sm:px-5 ${
             showDeleteConfirm && mode === 'read'
-              ? 'border-[#ff5c5c]/40 bg-[#2a171c]'
-              : 'border-white/[0.08] bg-[#171a27]'
+              ? 'border-coral-accent/40 bg-tint-coral'
+              : 'border-hairline bg-well'
           }`}
         >
           {mode === 'read' ? (
             showDeleteConfirm && !item.is_workout_linked ? (
               <>
-                <span className="min-w-0 truncate text-xs font-semibold text-[#ffc0c0]">
+                <span className="min-w-0 truncate text-xs font-semibold text-coral-ink">
                   确认删除？{item.xp_earned > 0 ? `（-${item.xp_earned} XP）` : ''}
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
@@ -801,7 +801,7 @@ function VaultCardModalContent({
                     className="btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold sm:min-h-0 sm:h-9 sm:gap-1.5 sm:px-3"
                   >
                     {copied ? (
-                      <Check className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                      <Check className="h-3.5 w-3.5 text-mint-ink" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -827,7 +827,7 @@ function VaultCardModalContent({
                       disabled={!configured || deleting}
                       onClick={() => setShowDeleteConfirm(true)}
                       aria-label="删除此卡片"
-                      className="btn-secondary inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center px-2.5 text-xs font-semibold text-[#ff8080] hover:border-[#ff5c5c]/40 sm:min-h-0 sm:h-9 sm:min-w-0"
+                      className="btn-secondary inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center px-2.5 text-xs font-semibold text-coral-ink hover:border-coral-accent/40 sm:min-h-0 sm:h-9 sm:min-w-0"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span className="ml-1 hidden sm:inline">删除</span>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { THEME_COLORS, THEME_INIT_INLINE_SCRIPT } from '@/lib/theme-core';
 import './globals.css';
 
 const inter = Inter({
@@ -18,7 +19,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   applicationName: 'CompoundOS',
   title: 'CompoundOS · 个人复利学习指挥舱',
-  description: '个人主力学习与复利知识平台 V2.0 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
+  description: '个人主力学习与复利知识平台 V11 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
   manifest: '/manifest.json',
   icons: {
     icon: [
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'CompoundOS',
   },
   other: {
@@ -45,7 +46,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
-  themeColor: '#14161f',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: THEME_COLORS.light },
+    { media: '(prefers-color-scheme: dark)', color: THEME_COLORS.dark },
+  ],
 };
 
 export default function RootLayout({
@@ -56,9 +60,16 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
-      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="cockpit-bg min-h-screen text-[#f7f8fc] antialiased selection:bg-[#ffb627]/30 selection:text-white">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_INLINE_SCRIPT }}
+        />
+      </head>
+      <body className="cockpit-bg min-h-screen text-[var(--ink-primary)] antialiased">
         <div aria-hidden="true" className="cockpit-backdrop" />
         {children}
       </body>

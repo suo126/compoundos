@@ -45,22 +45,22 @@ export class TabErrorBoundary extends Component<
     return (
       <section
         role="alert"
-        className="tactile-card mx-auto my-6 max-w-lg rounded-2xl border border-[#ff6b81]/30 p-6 text-center"
+        className="tactile-card mx-auto my-6 max-w-lg rounded-[22px] border-coral-accent/35 p-6 text-center"
       >
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ff6b81]/15 text-[#ff6b81]">
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-coral-accent/15 text-coral-ink">
           <AlertTriangle className="h-5 w-5" />
         </div>
-        <h2 className="text-base font-bold text-[#f7f8fc]">
+        <h2 className="text-base font-bold text-ink">
           当前专栏渲染中断
         </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#a1a7b8]">
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
           {this.state.message}
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => this.setState({ hasError: false, message: '' })}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#ffb627] px-4 py-2 text-xs font-semibold text-[#14161f] hover:brightness-105"
+            className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             重试当前栏目
@@ -72,7 +72,7 @@ export class TabErrorBoundary extends Component<
                 this.setState({ hasError: false, message: '' });
                 this.props.onResetToToday?.();
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#e4e7f0] hover:bg-white/[0.08]"
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium"
             >
               <Home className="h-3.5 w-3.5" />
               回到今日总览
