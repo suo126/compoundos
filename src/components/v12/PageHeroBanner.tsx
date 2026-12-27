@@ -147,14 +147,14 @@ export const PageHeroBanner = memo(function PageHeroBanner({
         <div
           className={`relative z-10 flex flex-col justify-between px-4 sm:max-w-[66%] sm:px-5 lg:max-w-[60%] ${
             compact
-              ? 'min-h-[110px] gap-1.5 py-2 sm:min-h-[114px] sm:py-2.5'
-              : 'min-h-[122px] gap-2 py-2.5 sm:min-h-[130px] sm:py-3'
+              ? 'min-h-[106px] gap-1.5 py-2 sm:min-h-[92px] sm:gap-1 sm:py-1.5 wide:min-h-[114px] wide:gap-1.5 wide:py-2.5'
+              : 'min-h-[120px] gap-2 py-2.5 sm:min-h-[112px] sm:gap-1.5 sm:py-2 wide:min-h-[130px] wide:gap-2 wide:py-3'
           }`}
         >
           {/* Row 1: Title + Goal & Status Badges */}
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="text-[18.5px] font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-[21px]">
+              <h1 className="text-[18.5px] font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-[19.5px] wide:text-[21px]">
                 {title}
               </h1>
 
@@ -202,7 +202,7 @@ export const PageHeroBanner = memo(function PageHeroBanner({
 
           {/* Row 2: Actions Bar */}
           {actions && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0 wide:pt-0.5">
               {actions}
             </div>
           )}

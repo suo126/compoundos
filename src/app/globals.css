@@ -2,6 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
+  --breakpoint-wide: 85.0625rem;
   --color-canvas: var(--bg-canvas);
   --color-rail: var(--bg-rail);
   --color-surface: var(--bg-surface);
@@ -607,6 +608,20 @@ html[data-theme="dark"] .v12-bento-card {
     transform: none;
     transition: border-color 120ms ease;
   }
+}
+
+/* CompoundOS V12 3D Pastel Bento Icon — Crisp Subject + Radial Edge Melt (Light), Studio Tile (Dark) */
+.v12-icon-img {
+  mask-image: radial-gradient(circle closest-side at center, #000 74%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side at center, #000 74%, transparent 100%);
+  filter: contrast(1.06) saturate(1.08);
+}
+
+html.dark .v12-icon-img,
+html[data-theme="dark"] .v12-icon-img {
+  mask-image: none;
+  -webkit-mask-image: none;
+  filter: brightness(0.86) contrast(1.05) saturate(1.08);
 }
 
 /* Elevated Modal / Popover / Floating Surface */

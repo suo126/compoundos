@@ -111,7 +111,7 @@ export function AiLaunchBar({
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className={compact ? 'space-y-1.5 wide:space-y-2' : 'space-y-2.5'}>
       {/* Multi-AI Provider Launch Buttons */}
       <div
         role="group"
@@ -127,7 +127,11 @@ export function AiLaunchBar({
               disabled={!hasPrompt}
               onClick={() => void handleLaunchProvider(provider)}
               title={`复制提示词并打开 ${provider.name}`}
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 dark:border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px] ${
+              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 dark:border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 ${
+                compact
+                  ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                  : 'sm:min-h-[36px]'
+              } ${
                 isJustLaunched
                   ? 'border-mint-accent/60 bg-mint-accent/18 text-mint-ink'
                   : provider.buttonClass
@@ -159,7 +163,11 @@ export function AiLaunchBar({
           type="button"
           disabled={!hasPrompt}
           onClick={() => void handleCopyOnly()}
-          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 sm:min-h-[36px]"
+          className={`btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 ${
+            compact
+              ? 'sm:min-h-[32px] wide:min-h-[36px]'
+              : 'sm:min-h-[36px]'
+          }`}
         >
           {copiedOnly ? (
             <Check aria-hidden="true" className="h-3.5 w-3.5 text-mint-ink" />
@@ -173,7 +181,11 @@ export function AiLaunchBar({
           <button
             type="button"
             onClick={() => onOpenCheckout(pillar, undefined, 'gemini_json')}
-            className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[36px]"
+            className={`btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold ${
+              compact
+                ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                : 'sm:min-h-[36px]'
+            }`}
           >
             <ClipboardPaste aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span>{checkoutLabel}</span>
@@ -230,7 +242,11 @@ export function AiLaunchBar({
             type="button"
             aria-expanded={previewOpen}
             onClick={() => setPreviewOpen((v) => !v)}
-            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:min-h-[32px] sm:px-2"
+            className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:px-2 ${
+              compact
+                ? 'sm:min-h-[24px] wide:min-h-[28px]'
+                : 'sm:min-h-[32px]'
+            }`}
           >
             <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
             <ChevronDown

@@ -670,7 +670,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         inModal
           ? 'p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
           : compact
-            ? 'p-2.5 sm:p-3'
+            ? 'p-2.5 lg:p-2 wide:p-3'
             : 'p-4 sm:p-5'
       } ${
         !inModal && isDone
@@ -796,7 +796,7 @@ export const RestTimerCard = memo(function RestTimerCard({
           title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
           className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-well p-1 shadow-[inset_0_2px_6px_rgba(29,62,66,0.08)] ring-1 ring-hairline transition hover:ring-hairline-strong active:scale-[0.985] dark:shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] dark:ring-white/[0.08] ${
             compact && !inModal
-              ? 'h-[98px] w-[98px]'
+              ? 'h-[90px] w-[90px] wide:h-[98px] wide:w-[98px]'
               : inModal
                 ? 'h-[172px] w-[172px]'
                 : 'h-[196px] w-[196px]'
@@ -806,7 +806,7 @@ export const RestTimerCard = memo(function RestTimerCard({
             viewBox="0 0 200 200"
             className={`select-none ${
               compact && !inModal
-                ? 'h-[90px] w-[90px]'
+                ? 'h-[82px] w-[82px] wide:h-[90px] wide:w-[90px]'
                 : inModal
                   ? 'h-[164px] w-[164px]'
                   : 'h-[188px] w-[188px]'
@@ -968,7 +968,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* Tactile 4-Preset Row */}
-      <div className={compact ? 'mt-2 grid grid-cols-4 gap-1.5' : 'mt-3.5 grid grid-cols-4 gap-2'}>
+      <div className={compact ? 'mt-1.5 grid grid-cols-4 gap-1.5 wide:mt-2' : 'mt-3.5 grid grid-cols-4 gap-2'}>
         {REST_PRESETS_SECONDS.map((sec) => {
           const isSelectedPreset = state.presetSeconds === sec;
           const isRecommended = recommendedSeconds === sec;
@@ -1002,7 +1002,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* 3D-Lip Playback & Fine-Tune Keycaps (-15s / Start-Pause / +15s / Reset) */}
-      <div className={compact ? 'mt-2 flex items-center gap-1.5' : 'mt-2.5 flex items-center gap-1.5'}>
+      <div className={compact ? 'mt-1.5 flex items-center gap-1.5 wide:mt-2' : 'mt-2.5 flex items-center gap-1.5'}>
         <button
           type="button"
           onClick={() => handleAdjustSeconds(-15)}

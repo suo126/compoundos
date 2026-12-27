@@ -1606,11 +1606,11 @@ export function AppShell() {
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-5 ${
+            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-3 wide:pb-5 ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2.5 xl:px-10">
+            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-2.5">
               {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"

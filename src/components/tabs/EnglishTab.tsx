@@ -1270,12 +1270,11 @@ export const EnglishTab = memo(function EnglishTab({
     return [
       {
         ...base[0],
-        active: subView === 'warmup' && focusCompleted,
+        active: subView === 'warmup',
         onClick: () => onStartFocus('english', englishFocusDefault),
       },
       {
         ...base[1],
-        active: subView === 'warmup' && !focusCompleted,
         onClick: () => {
           if (totalVocabCount > 0) {
             handleStartFlashcards('all');
@@ -1319,7 +1318,7 @@ export const EnglishTab = memo(function EnglishTab({
   // ==========================================================================
 
   return (
-    <div className="min-w-0 space-y-2.5">
+    <div className="min-w-0 space-y-2 wide:space-y-3">
       {/* ==================================================================== */}
       {/* 1. V12 EDITORIAL HERO BANNER (hero-english.webp)                     */}
       {/* ==================================================================== */}
@@ -1406,6 +1405,7 @@ export const EnglishTab = memo(function EnglishTab({
       {/* ==================================================================== */}
       <PillarMetricStrip
         ariaLabel="英语实战四维节奏圆环"
+        tone="sky"
         items={englishRings}
       />
 
@@ -1478,7 +1478,7 @@ export const EnglishTab = memo(function EnglishTab({
           role="tabpanel"
           id="english-view-panel-warmup"
           aria-labelledby="english-view-tab-warmup"
-          className="min-w-0 space-y-2.5"
+          className="min-w-0 space-y-2 wide:space-y-3"
         >
           {/* Warmup Card + Inline 1-Minute Sprint (side-by-side on xl when cards exist) */}
           <div
@@ -1491,7 +1491,7 @@ export const EnglishTab = memo(function EnglishTab({
             {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
             <section
               aria-label="今日 2 分钟语境热身"
-              className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-amber-accent/32 p-3.5 sm:p-4"
+              className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-amber-accent/32 p-3 sm:p-3.5 wide:gap-3.5 wide:p-5"
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1801,7 +1801,7 @@ export const EnglishTab = memo(function EnglishTab({
             <form
               onSubmit={(e) => void handleQuickLogBbdc(e)}
               aria-label="不背单词今日快记"
-              className="tactile-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between"
+              className="tactile-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between wide:p-4"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span

@@ -1113,7 +1113,7 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               onClick={() => onStartFocus('fitness', 2)}
               title="2 分钟破冰热身倒计时"
-              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px]"
             >
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               <span>2m 热身</span>
@@ -1133,7 +1133,7 @@ export const FitnessTab = memo(function FitnessTab({
                   ? '回到今日开练记录训练组'
                   : '10 秒健身快记（直接记入战利品流水）'
               }
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-8 sm:min-h-[32px] wide:h-9 wide:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
             >
               <ReceiptText className="h-3.5 w-3.5 text-[#FFD7CC]" aria-hidden="true" />
               <span>开始记录</span>
@@ -1153,6 +1153,7 @@ export const FitnessTab = memo(function FitnessTab({
       {/* ================================================================== */}
       <PillarMetricStrip
         compact
+        tone="peach"
         ariaLabel="健身实战四维节奏圆环"
         items={fitnessRings}
       />
@@ -1307,10 +1308,10 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-workout"
           aria-labelledby="fitness-view-tab-workout"
-          className="pb-mobile-fitness-workout space-y-1.5"
+          className="pb-mobile-fitness-workout space-y-1.5 wide:space-y-2"
         >
           {/* 2-Column Desktop (Left Sticky RestTimer + Supps, Right Compact LiftPRLogger) */}
-          <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-3">
+          <div className="flex flex-col gap-2 lg:grid lg:grid-cols-12 lg:items-start lg:gap-2.5 wide:gap-3">
             {/* Right Column on Desktop / First on Mobile */}
             <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
               {loading && !overview ? (
@@ -1336,7 +1337,7 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
 
             {/* Left Sticky Column on Desktop: RestTimerCard (First-Screen Visible) + Compact Supps Strip */}
-            <div className="order-2 min-w-0 space-y-2 lg:order-1 lg:col-span-5 lg:sticky lg:top-4">
+            <div className="order-2 min-w-0 space-y-1.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-4 wide:space-y-2">
               <div ref={restSectionRef}>
                 <RestTimerCard
                   compact
@@ -1433,7 +1434,7 @@ export const FitnessTab = memo(function FitnessTab({
           {/* V12 Pastel 3D Bento Row (PR Report / 50 Exercise Library / PR Hall & Body) */}
           <PastelBentoGrid
             compact
-            sectionLabel={null}
+            sectionLabel="本栏还有"
             ariaLabel="体能健身其他视图直达"
             columns={3}
             items={[

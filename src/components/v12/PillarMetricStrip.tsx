@@ -2,7 +2,11 @@
 
 import { memo, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
-import type { PillarRingMetricSpec } from '@/lib/v12-pages';
+import {
+  V12_PASTEL_TONES,
+  type PastelBentoTone,
+  type PillarRingMetricSpec,
+} from '@/lib/v12-pages';
 
 export interface PillarMetricRingItem extends PillarRingMetricSpec {
   /** Click action (e.g. switch sub-tab or launch quick action) */
@@ -18,6 +22,8 @@ export interface PillarMetricRingItem extends PillarRingMetricSpec {
 interface PillarMetricStripProps {
   ariaLabel: string;
   items: readonly PillarMetricRingItem[];
+  /** Page semantic tone used for light-mode active ring soft tint & matching hairline ring */
+  tone?: PastelBentoTone;
   compact?: boolean;
   className?: string;
 }
@@ -35,14 +41,17 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export const PillarMetricStrip = memo(function PillarMetricStrip({
   ariaLabel,
   items,
+  tone = 'indigo',
   compact = false,
   className = '',
 }: PillarMetricStripProps) {
+  const activeRingClass = V12_PASTEL_TONES[tone].ringActiveClass;
+
   return (
     <section
       aria-label={ariaLabel}
-      className={`tactile-card grid grid-cols-4 gap-1 rounded-[20px] px-1.5 sm:gap-2 sm:px-3 ${
-        compact ? 'py-1' : 'py-1.5'
+      className={`tactile-card grid grid-cols-4 gap-1 rounded-[20px] px-1.5 sm:gap-2 sm:px-2.5 wide:px-3 ${
+        compact ? 'py-1' : 'py-1 wide:py-1.5'
       } ${className}`}
     >
       {items.map((item) => {
@@ -50,7 +59,7 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
         const dashOffset = RING_CIRCUMFERENCE * (1 - clampedPct / 100);
         const ringInner = (
           <>
-            <span className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center sm:h-[42px] sm:w-[42px]">
+            <span className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center sm:h-[38px] sm:w-[38px] wide:h-[42px] wide:w-[42px]">
               <svg
                 viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
                 className="h-full w-full -rotate-90"
@@ -85,7 +94,7 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
                   />
                 )}
               </svg>
-              <span className="absolute flex items-center justify-center font-mono text-[10px] font-extrabold leading-none tabular-nums text-ink sm:text-[10.5px]">
+              <span className="absolute flex items-center justify-center font-mono text-[10px] font-extrabold leading-none tabular-nums text-ink wide:text-[10.5px]">
                 {item.completed && item.centerText === '✓' ? (
                   <Check
                     className="h-3.5 w-3.5 stroke-[3]"
@@ -102,7 +111,7 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
                 <span className="truncate text-[10.5px] font-bold leading-tight text-ink sm:hidden">
                   {item.shortLabel}
                 </span>
-                <span className="hidden truncate text-[12px] font-bold leading-tight text-ink sm:inline">
+                <span className="hidden truncate text-[11.5px] font-bold leading-tight text-ink sm:inline wide:text-[12px]">
                   {item.label}
                 </span>
                 {item.badge && (
@@ -111,17 +120,15 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
                   </span>
                 )}
               </span>
-              <span className="hidden max-w-full truncate font-mono text-[10.5px] font-medium tabular-nums text-ink-muted sm:inline">
+              <span className="hidden max-w-full truncate font-mono text-[10px] font-medium tabular-nums text-ink-muted sm:inline wide:text-[10.5px]">
                 {item.subText}
               </span>
             </span>
           </>
         );
 
-        const sharedClass = `group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3E42]/55 dark:focus-visible:ring-[#ffb627]/70 sm:min-h-[46px] sm:flex-row sm:justify-start sm:gap-2.5 sm:px-2.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
-          item.active
-            ? 'bg-[var(--surface-tint-soft)] ring-1 ring-inset ring-hairline-strong dark:bg-white/[0.06] dark:ring-white/[0.14]'
-            : ''
+        const sharedClass = `group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3E42]/55 dark:focus-visible:ring-[#ffb627]/70 sm:min-h-[44px] sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-0.5 wide:min-h-[46px] wide:gap-2.5 wide:px-2.5 wide:py-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+          item.active ? activeRingClass : ''
         }`;
 
         if (item.href) {

@@ -1051,7 +1051,7 @@ export const CodingTab = memo(function CodingTab({
   ]);
 
   return (
-    <section className="min-w-0 space-y-2.5">
+    <section className="min-w-0 space-y-2 wide:space-y-2.5">
       {/* ================================================================== */}
       {/* 1. V12 EDITORIAL HERO BANNER (hero-coding.webp)                    */}
       {/* ================================================================== */}
@@ -1148,6 +1148,7 @@ export const CodingTab = memo(function CodingTab({
       {/* ================================================================== */}
       <PillarMetricStrip
         ariaLabel="编程实战四维节奏圆环"
+        tone="sage"
         items={codingRings}
       />
 
@@ -1228,7 +1229,7 @@ export const CodingTab = memo(function CodingTab({
           role="tabpanel"
           id="coding-view-panel-companion"
           aria-labelledby="coding-view-tab-companion"
-          className="space-y-2.5"
+          className="space-y-2 wide:space-y-2.5"
         >
           <CodingCompanionCard
             view="start"

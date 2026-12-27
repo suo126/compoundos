@@ -535,7 +535,7 @@ export function VaultTab({
   }
 
   return (
-    <div className="space-y-2.5" data-vault-hero-asset={activeVaultHeroSrc}>
+    <div className="space-y-2 wide:space-y-3" data-vault-hero-asset={activeVaultHeroSrc}>
       {/* ================================================================== */}
       {/* 1. V12 EDITORIAL HERO BANNER (hero-vault <-> alt-hero-vault-sage)  */}
       {/* ================================================================== */}
@@ -607,6 +607,7 @@ export function VaultTab({
       {/* ================================================================== */}
       <PillarMetricStrip
         ariaLabel="复利档案库四维节奏圆环"
+        tone="indigo"
         items={vaultRings}
       />
 
@@ -659,7 +660,7 @@ export function VaultTab({
           role="tabpanel"
           id="vault-view-panel-due"
           aria-labelledby="vault-view-tab-due"
-          className="space-y-3"
+          className="space-y-2.5 wide:space-y-3.5"
         >
           {loading ? (
             <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
@@ -672,6 +673,7 @@ export function VaultTab({
             </div>
           ) : dueItems.length === 0 ? (
             <V12EmptyStateCard
+              spacious
               iconSrc={V12_ASSETS.iconVaultBox}
               tone="indigo"
               title={
@@ -704,6 +706,26 @@ export function VaultTab({
                     <span>记一条卡片</span>
                   </button>
                 </>
+              }
+              footer={
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-2">
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-ink">复利复习节律</span>
+                    <span className="rounded-md border border-[#4B5E82]/22 bg-white/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#324568] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#BDD0F7]">
+                      D+1 → D+3 → D+7 → D+14 → D+30
+                    </span>
+                    <span className="hidden sm:inline text-ink-muted">
+                      结账卡片自动入队，按逾期优先推送翻卡自测
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchView('archive')}
+                    className="font-bold text-[#324568] underline-offset-2 hover:underline dark:text-[#BDD0F7]"
+                  >
+                    查看全部档案 (⌘J)
+                  </button>
+                </div>
               }
             />
           ) : (
@@ -758,10 +780,11 @@ export function VaultTab({
             </>
           )}
 
-          {/* V12 Pastel 3D Bento Matrix (Archive / 14d Weekly Review / Quick Card) */}
+          {/* V12 Pastel 3D Bento Matrix (2×2 spacious when empty for 1440 balance; 3-col when due cards exist) */}
           <PastelBentoGrid
             ariaLabel="复利库其他视图直达"
-            columns={3}
+            columns={dueItems.length === 0 ? '2x2' : 3}
+            spacious={dueItems.length === 0}
             items={[
               {
                 id: V12_PAGE_BENTO_BLUEPRINTS.vault[0].id,

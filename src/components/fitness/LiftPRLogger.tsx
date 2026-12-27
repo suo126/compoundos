@@ -552,7 +552,7 @@ export function LiftPRLogger({
       {/* Studio Lift Input & Anatomical Telemetry Panel */}
       <section
         aria-label="王牌动作顶组与 PR 记录器"
-        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 sm:p-3' : 'p-4 sm:p-5'}`}
+        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 lg:p-2 wide:p-3' : 'p-4 sm:p-5'}`}
       >
         {/* Clean Tactile Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -625,7 +625,7 @@ export function LiftPRLogger({
         )}
 
         {/* Muscle-Group Filter Pills + Exercise Search (Compact mobile toggle saves 44px on first screen) */}
-        <div className="mt-1.5 flex flex-col gap-1.5 sm:mt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+        <div className="mt-1.5 flex flex-col gap-1.5 sm:mt-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 lg:mt-1 wide:mt-2">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <div
               role="group"
@@ -715,7 +715,7 @@ export function LiftPRLogger({
         <div
           className={
             compact
-              ? 'scroll-fade-x mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+              ? 'scroll-fade-x mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-5 lg:mt-1 wide:mt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
               : 'mt-2.5 flex flex-wrap gap-1.5'
           }
         >
@@ -741,7 +741,7 @@ export function LiftPRLogger({
                     aria-pressed={isSelected}
                     className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition active:translate-y-[1px] ${
                       compact
-                        ? 'min-h-[40px] sm:h-8 sm:min-h-0'
+                        ? 'min-h-[40px] sm:h-7 sm:min-h-0 wide:h-8'
                         : 'min-h-[40px] sm:h-8 sm:min-h-0'
                     } ${
                       hasLoggedToday
@@ -782,16 +782,16 @@ export function LiftPRLogger({
 
         {/* Anatomical Telemetry Bay (Mobile collapses SVG behind button; Desktop stays visible & sleek) */}
         <div
-          className={`tactile-well rounded-2xl ${compact ? 'mt-1.5 p-2 sm:mt-1.5 sm:p-2' : 'mt-3.5 p-3.5'}`}
+          className={`tactile-well rounded-2xl ${compact ? 'mt-1.5 p-2 lg:mt-1 lg:p-1.5 wide:mt-1.5 wide:p-2' : 'mt-3.5 p-3.5'}`}
         >
-          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-2.5">
+          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-2 wide:gap-2.5">
             {/* Left: Interactive Muscle Anatomy SVG (Always visible on lg+; collapsible on mobile in compact mode) */}
             <div
               className={
                 compact
                   ? `${
                       anatomyOpenMobile ? 'block' : 'hidden'
-                    } mx-auto w-[148px] shrink-0 lg:mx-0 lg:block lg:w-[114px]`
+                    } mx-auto w-[148px] shrink-0 lg:mx-0 lg:block lg:w-[82px] wide:w-[114px]`
                   : 'mx-auto w-full max-w-[216px] shrink-0 sm:mx-0 sm:w-[196px]'
               }
             >
@@ -808,8 +808,8 @@ export function LiftPRLogger({
             </div>
 
             {/* Right: Exercise Telemetry, Muscle Pills & PR Strip */}
-            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-              <div className="space-y-1.5">
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 wide:gap-1.5">
+              <div className="space-y-1 wide:space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-[13.5px] font-bold tracking-tight text-ink sm:text-sm">
@@ -1027,7 +1027,7 @@ export function LiftPRLogger({
               <div
                 className={`${
                   compact && !activeHistory ? 'hidden sm:flex' : 'flex'
-                } flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs ${
+                } flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1 text-xs wide:py-1.5 ${
                   willBreakPR
                     ? 'border-amber-accent/50 bg-amber-accent/14 text-amber-ink'
                     : 'border-hairline bg-surface text-ink-2'
@@ -1094,7 +1094,14 @@ export function LiftPRLogger({
         </div>
 
         {/* Lift Logging Form */}
-        <form onSubmit={handleSubmit} className="mt-2 space-y-2">
+        <form
+          onSubmit={handleSubmit}
+          className={
+            compact
+              ? 'mt-1.5 space-y-1.5 wide:mt-2 wide:space-y-2'
+              : 'mt-2 space-y-2'
+          }
+        >
           {/* Custom / Editable Exercise Name Input (In compact mode, toggled via pencil button or shown when empty/custom) */}
           {(!compact ||
             customExerciseEditing ||
@@ -1148,9 +1155,9 @@ export function LiftPRLogger({
           >
             {/* Weight Well */}
             <div
-              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2' : 'p-3'}`}
+              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 lg:p-1 wide:p-2' : 'p-3'}`}
             >
-              <div className="mb-1 flex items-center justify-between px-0.5">
+              <div className={`flex items-center justify-between px-0.5 ${compact ? 'mb-0.5 wide:mb-1' : 'mb-1'}`}>
                 <label
                   htmlFor="fitness-weight-kg"
                   className="text-[11px] font-semibold text-ink-2"
@@ -1165,7 +1172,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepWeight(-2.5)}
                   aria-label="减少 2.5 公斤"
                   title="减少 2.5 kg"
-                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 >
                   -2.5
                 </button>
@@ -1178,14 +1185,14 @@ export function LiftPRLogger({
                   max={1000}
                   value={weightInput}
                   onChange={(e) => setWeightInput(e.target.value)}
-                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 wide:text-xl ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 />
                 <button
                   type="button"
                   onClick={() => handleStepWeight(2.5)}
                   aria-label="增加 2.5 公斤"
                   title="增加 2.5 kg"
-                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 >
                   +2.5
                 </button>
@@ -1194,9 +1201,9 @@ export function LiftPRLogger({
 
             {/* Reps Well */}
             <div
-              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2' : 'p-3'}`}
+              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 lg:p-1 wide:p-2' : 'p-3'}`}
             >
-              <div className="mb-1 flex items-center justify-between px-0.5">
+              <div className={`flex items-center justify-between px-0.5 ${compact ? 'mb-0.5 wide:mb-1' : 'mb-1'}`}>
                 <label
                   htmlFor="fitness-reps"
                   className="text-[11px] font-semibold text-ink-2"
@@ -1213,7 +1220,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepReps(-1)}
                   aria-label="减少 1 次"
                   title="减少 1 次"
-                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -1226,14 +1233,14 @@ export function LiftPRLogger({
                   max={500}
                   value={repsInput}
                   onChange={(e) => setRepsInput(e.target.value)}
-                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 wide:text-xl ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 />
                 <button
                   type="button"
                   onClick={() => handleStepReps(1)}
                   aria-label="增加 1 次"
                   title="增加 1 次"
-                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -1253,7 +1260,9 @@ export function LiftPRLogger({
                   type="button"
                   onClick={() => setSets(count)}
                   aria-pressed={sets === count}
-                  className={`min-h-[40px] min-w-[40px] rounded-[10px] px-1.5 font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:min-w-[42px] sm:px-2.5 ${
+                  className={`min-h-[40px] min-w-[40px] rounded-[10px] px-1.5 font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-[42px] sm:px-2.5 ${
+                    compact ? 'sm:h-7 wide:h-8' : 'sm:h-8'
+                  } ${
                     sets === count
                       ? 'border border-amber-accent/60 border-b-[2.5px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
                       : 'btn-secondary text-ink-2'
@@ -1267,7 +1276,9 @@ export function LiftPRLogger({
             <button
               type="button"
               onClick={() => setShowNotesField((v) => !v)}
-              className="btn-secondary min-h-[40px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] font-semibold text-ink-2 sm:h-8 sm:min-h-0"
+              className={`btn-secondary min-h-[40px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] font-semibold text-ink-2 sm:min-h-0 ${
+                compact ? 'sm:h-7 wide:h-8' : 'sm:h-8'
+              }`}
             >
               {showNotesField ? '收起' : '+ 备注'}
             </button>
@@ -1325,11 +1336,13 @@ export function LiftPRLogger({
           )}
 
           {/* Main CTA Row: Juicy Coral/Mango Log Keycap + Secondary Rest Timer Keycap */}
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex items-center gap-2 pt-0 wide:pt-0.5">
             <button
               type="submit"
               disabled={submitting}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-2 px-4 text-sm font-bold ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-2 px-4 text-sm font-bold ${
+                compact ? 'h-11 lg:h-8 wide:h-10' : 'h-11'
+              } ${
                 willBreakPR ? 'btn-mango' : 'btn-primary'
               }`}
             >
@@ -1359,7 +1372,9 @@ export function LiftPRLogger({
                   onStartRestTimer();
                 }}
                 title="立即开启组间休息倒计时"
-                className="btn-secondary inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-ink sm:px-4"
+                className={`btn-secondary inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold text-ink sm:px-4 ${
+                  compact ? 'h-11 lg:h-8 wide:h-10' : 'h-11'
+                }`}
               >
                 <Timer className="h-4 w-4 text-amber-ink" />
                 <span>开组休</span>

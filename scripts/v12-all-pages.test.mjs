@@ -137,6 +137,10 @@ test('V12 ring calculators clamp 0/over-100/NaN edge cases and produce 4 valid r
   assert.equal(engZero.length, 4);
   assert.equal(engZero[0].percent, 0);
   assert.equal(engZero[0].centerText, '0m');
+  assert.equal(engZero[0].targetSubTab, 'warmup');
+  assert.equal(engZero[1].targetSubTab, undefined);
+  assert.equal(engZero[2].targetSubTab, 'mining');
+  assert.equal(engZero[3].targetSubTab, 'lab');
   assert.equal(engZero[3].centerText, '待配');
 
   const engFull = computeEnglishRings({
@@ -263,7 +267,23 @@ test('V12 hero base colors & pastel Bento light/dark tokens meet WCAG AA contras
       darkMuted >= 4.5 && darkBody >= 7.0,
       `Dark Bento ${tone.id} (${tone.darkBgHex}) failed AA: muted=${darkMuted.toFixed(2)}, body=${darkBody.toFixed(2)}`,
     );
+    assert.ok(
+      tone.ringActiveClass.includes(tone.lightBgHex) &&
+        tone.ringActiveClass.includes('dark:bg-white/[0.06]'),
+      `Tone ${tone.id} ringActiveClass must use semantic light pastel ${tone.lightBgHex} and preserve dark highlight`,
+    );
   }
+
+  // Verify EnglishTab warmup active highlight is locked to ring 1 (index 0) and never falls back to ring 2
+  const englishTabSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/tabs/EnglishTab.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    englishTabSrc.includes("active: subView === 'warmup'") &&
+      !englishTabSrc.includes("active: subView === 'warmup' && !focusCompleted"),
+    'EnglishTab warmup active highlight must always map to Ring 1 (今日专注)',
+  );
 
   // Verify globals.css defines all 6 v12 hero background CSS custom properties
   const globalsCss = fs.readFileSync(

@@ -916,7 +916,7 @@ export const ReadingTab = memo(function ReadingTab({
   ]);
 
   return (
-    <div className="min-w-0 space-y-2.5">
+    <div className="min-w-0 space-y-2 wide:space-y-3">
       {/* ================================================================== */}
       {/* 1. V12 EDITORIAL HERO BANNER (hero-reading.webp)                   */}
       {/* ================================================================== */}
@@ -1001,6 +1001,7 @@ export const ReadingTab = memo(function ReadingTab({
       {/* ================================================================== */}
       <PillarMetricStrip
         ariaLabel="阅读实战四维节奏圆环"
+        tone="cream"
         items={readingRings}
       />
 
@@ -1073,12 +1074,12 @@ export const ReadingTab = memo(function ReadingTab({
           role="tabpanel"
           id="reading-view-panel-today"
           aria-labelledby="reading-view-tab-today"
-          className="min-w-0 space-y-2.5"
+          className="min-w-0 space-y-2 wide:space-y-3"
         >
           {/* 今日 2 分钟接续卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
             aria-label="今日 2 分钟接续与进度推进"
-            className="tactile-hero-card space-y-3 rounded-2xl border-amber-accent/32 p-3.5 sm:p-4"
+            className="tactile-hero-card space-y-2.5 rounded-2xl border-amber-accent/32 p-3 sm:p-3.5 wide:space-y-3.5 wide:p-5"
           >
             {/* Top Row: Active Book + Chapter/Page + 2m Icebreaker */}
             <div className="flex flex-wrap items-center justify-between gap-2">

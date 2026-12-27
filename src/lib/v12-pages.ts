@@ -199,6 +199,8 @@ export interface PastelToneSpec {
   lightBgHex: string;
   darkBgHex: string;
   cardClass: string;
+  /** Light-mode semantic soft tint + translucent border for active 4-ring item (dark keeps existing frosted highlight) */
+  ringActiveClass: string;
   /** Background color behind the seamless 3D icon so edges blend with zero seam */
   iconWellLightBgHex: string;
   iconWellClass: string;
@@ -213,6 +215,8 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       darkBgHex: '#192334',
       cardClass:
         'bg-[#EEF4F9] border-[#5E8BB5]/22 dark:bg-[#192334] dark:border-[#62b3ff]/24',
+      ringActiveClass:
+        'bg-[#EEF4F9] ring-1 ring-inset ring-[#5E8BB5]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
       iconWellLightBgHex: '#EEF4F9',
       iconWellClass: 'bg-[#EEF4F9] dark:bg-[#E4ECF1]',
       accentTextClass: 'text-[#28547D] dark:text-[#9FD0FF]',
@@ -223,6 +227,8 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       darkBgHex: '#172824',
       cardClass:
         'bg-[#EDF4F0] border-[#4B8B73]/22 dark:bg-[#172824] dark:border-[#4B8B73]/30',
+      ringActiveClass:
+        'bg-[#EDF4F0] ring-1 ring-inset ring-[#4B8B73]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
       iconWellLightBgHex: '#EDF4F0',
       iconWellClass: 'bg-[#EDF4F0] dark:bg-[#EAEFE9]',
       accentTextClass: 'text-[#235A45] dark:text-[#7BF2D5]',
@@ -233,6 +239,8 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       darkBgHex: '#272219',
       cardClass:
         'bg-[#FAF4E8] border-[#C98E2E]/24 dark:bg-[#272219] dark:border-[#ffb627]/26',
+      ringActiveClass:
+        'bg-[#FAF4E8] ring-1 ring-inset ring-[#C98E2E]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
       iconWellLightBgHex: '#FAF4E8',
       iconWellClass: 'bg-[#FAF4E8] dark:bg-[#F9F1E6]',
       accentTextClass: 'text-[#734B0B] dark:text-[#FFD57E]',
@@ -243,6 +251,8 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       darkBgHex: '#2A1D1B',
       cardClass:
         'bg-[#F9EFEA] border-[#C96045]/22 dark:bg-[#2A1D1B] dark:border-[#E07A5F]/28',
+      ringActiveClass:
+        'bg-[#F9EFEA] ring-1 ring-inset ring-[#C96045]/22 dark:bg-white/[0.06] dark:ring-white/[0.14]',
       iconWellLightBgHex: '#F9EFEA',
       iconWellClass: 'bg-[#F9EFEA] dark:bg-[#F8EDE8]',
       accentTextClass: 'text-[#983921] dark:text-[#FFB5A0]',
@@ -253,6 +263,8 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       darkBgHex: '#1D2232',
       cardClass:
         'bg-[#EFF1F5] border-[#4B5E82]/22 dark:bg-[#1D2232] dark:border-[#8FA4D4]/28',
+      ringActiveClass:
+        'bg-[#EFF1F5] ring-1 ring-inset ring-[#4B5E82]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
       iconWellLightBgHex: '#EFF1F5',
       iconWellClass: 'bg-[#EFF1F5] dark:bg-[#EBEFF3]',
       accentTextClass: 'text-[#324568] dark:text-[#BDD0F7]',
@@ -393,7 +405,6 @@ export function computeEnglishRings(input: {
       trackDarkCss:
         due > 0 ? RING_PALETTE.fitness.trackDark : RING_PALETTE.coding.trackDark,
       completed: total > 0 && due === 0,
-      targetSubTab: 'warmup',
       ariaLabel: `词库复习：待复习 ${due} 词 / 共 ${total} 词，点击进入复习`,
     },
     {
