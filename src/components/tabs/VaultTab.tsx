@@ -384,20 +384,19 @@ export function VaultTab({
         onClick={() => setActiveItem(item)}
         className="tactile-card group flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition hover:border-white/[0.18]"
       >
-        <div className="flex w-full min-w-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
-              {pMeta.shortLabel}
-            </span>
-            <h3 className="truncate text-[13.5px] font-bold text-[#f7f8fc] group-hover:text-[#ffd275]">
-              {item.title}
-            </h3>
-          </div>
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sm:flex-nowrap">
+          <span
+            className={`order-1 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
+            {pMeta.shortLabel}
+          </span>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <h3 className="order-3 line-clamp-2 w-full break-words text-[13.5px] font-bold leading-snug text-[#f7f8fc] group-hover:text-[#ffd275] sm:order-2 sm:w-auto sm:min-w-0 sm:flex-1 sm:truncate sm:leading-normal">
+            {item.title}
+          </h3>
+
+          <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3">
             <span className="font-mono text-[10.5px] tabular-nums text-[#98a2be]">
               {item.log_date}
             </span>
@@ -742,8 +741,8 @@ export function VaultTab({
               </div>
             </div>
 
-            {/* Horizontally Scrollable Pillar Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {/* Flex-Wrap Pillar Chips (zero right-edge clipping on 375px) */}
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPillarFilter('all')}

@@ -336,7 +336,7 @@ export const EnglishTab = memo(function EnglishTab({
   );
   const [listDueOnly, setListDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [vocabListLimit, setVocabListLimit] = useState<number>(120);
+  const [vocabListLimit, setVocabListLimit] = useState<number>(12);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -2547,7 +2547,7 @@ export const EnglishTab = memo(function EnglishTab({
                     : '当前筛选条件下没有匹配词条，可切换卡包或清除上方记忆阶梯筛选。'}
                 </div>
               ) : (
-                <div className="tactile-well max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl px-3.5">
+                <div className="tactile-well divide-y divide-white/[0.06] rounded-xl px-3.5">
                   {visibleListCards.slice(0, vocabListLimit).map((card) => {
                     const meta = VOCAB_DECK_META[card.deck];
                     const isDue =
@@ -2648,16 +2648,16 @@ export const EnglishTab = memo(function EnglishTab({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setVocabListLimit((n) => n + 120)}
-                        className="btn-secondary min-h-[34px] rounded-lg px-3 text-[11px] font-semibold"
+                        onClick={() => setVocabListLimit((n) => n + 20)}
+                        className="btn-secondary min-h-[38px] rounded-lg px-3 text-[11px] font-semibold sm:min-h-[34px]"
                       >
-                        加载更多 +120
+                        加载更多 +20
                       </button>
                       {visibleListCards.length <= 1000 && (
                         <button
                           type="button"
                           onClick={() => setVocabListLimit(visibleListCards.length)}
-                          className="btn-tertiary min-h-[34px] rounded-lg px-2.5 text-[11px]"
+                          className="btn-tertiary min-h-[38px] rounded-lg px-2.5 text-[11px] sm:min-h-[34px]"
                         >
                           全部展开
                         </button>

@@ -86,6 +86,7 @@ export function CodingCompanionCard({
   const [noteDraft, setNoteDraft] = useState('');
   const [showSourceInput, setShowSourceInput] = useState(false);
   const [debriefOpen, setDebriefOpen] = useState(view === 'notes');
+  const [notesLimit, setNotesLimit] = useState(12);
 
   const effectiveTopic = activeTopic.trim() || activeBoss?.title || '';
   const effectiveSourceUrl =
@@ -299,46 +300,59 @@ export function CodingCompanionCard({
               : '当前标签下暂无记录，切换到「全部」查看。'}
           </div>
         ) : (
-          <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
-            {filteredNotes.map((n) => {
-              const tagMeta =
-                CODING_MICRO_NOTE_TAGS.find((t) => t.id === n.tag) ??
-                CODING_MICRO_NOTE_TAGS[0]!;
-              return (
-                <li
-                  key={n.id}
-                  className="tactile-well flex items-start justify-between gap-2 rounded-xl px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`rounded border px-1.5 py-0 text-[10px] font-bold ${tagMeta.badgeClass}`}
-                      >
-                        {tagMeta.label}
-                      </span>
-                      <span className="font-mono text-[10px] tabular-nums text-[#98a2be]">
-                        {formatTimeHHMM(n.createdAt)}
-                      </span>
-                      {n.topic && (
-                        <span className="max-w-[180px] truncate text-[10.5px] text-[#98a2be]">
-                          {n.topic}
-                        </span>
-                      )}
-                    </div>
-                    <p className="break-words text-[#e6ebf8]">{n.content}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteNote(n.id)}
-                    aria-label="删除微笔记"
-                    className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/14 hover:text-[#ff9494] sm:min-h-[30px] sm:min-w-[30px]"
+          <div className="space-y-2">
+            <ul className="space-y-1.5">
+              {filteredNotes.slice(0, notesLimit).map((n) => {
+                const tagMeta =
+                  CODING_MICRO_NOTE_TAGS.find((t) => t.id === n.tag) ??
+                  CODING_MICRO_NOTE_TAGS[0]!;
+                return (
+                  <li
+                    key={n.id}
+                    className="tactile-well flex items-start justify-between gap-2 rounded-xl px-3 py-2 text-xs"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded border px-1.5 py-0 text-[10px] font-bold ${tagMeta.badgeClass}`}
+                        >
+                          {tagMeta.label}
+                        </span>
+                        <span className="font-mono text-[10px] tabular-nums text-[#98a2be]">
+                          {formatTimeHHMM(n.createdAt)}
+                        </span>
+                        {n.topic && (
+                          <span className="max-w-[180px] truncate text-[10.5px] text-[#98a2be]">
+                            {n.topic}
+                          </span>
+                        )}
+                      </div>
+                      <p className="break-words text-[#e6ebf8]">{n.content}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteNote(n.id)}
+                      aria-label="删除微笔记"
+                      className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/14 hover:text-[#ff9494] sm:min-h-[30px] sm:min-w-[30px]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {filteredNotes.length > notesLimit && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setNotesLimit((n) => n + 15)}
+                  className="btn-secondary min-h-[38px] rounded-lg px-3.5 text-[11px] font-bold sm:h-8 sm:min-h-0"
+                >
+                  展开更多微笔记（{notesLimit}/{filteredNotes.length}）
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Deliberate Practice Closing Loop Debrief Box */}

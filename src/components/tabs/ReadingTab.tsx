@@ -189,6 +189,7 @@ export const ReadingTab = memo(function ReadingTab({
   const [tocDraftByKey, setTocDraftByKey] = useState<Record<string, string>>(
     {},
   );
+  const [tocPreviewExpanded, setTocPreviewExpanded] = useState(false);
 
   const outputLaunchRef = useRef<HTMLDivElement | null>(null);
   const inboxSectionRef = useRef<HTMLDivElement | null>(null);
@@ -1348,14 +1349,14 @@ export const ReadingTab = memo(function ReadingTab({
                 className="input-obsidian w-full resize-y rounded-xl px-3 py-2 font-mono text-xs leading-relaxed"
               />
 
-              <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] text-[#98a2be]">
                   支持 JSON 数组或「章节名 p.起-止 | 关键词」
                 </span>
                 <button
                   type="button"
                   onClick={handleSaveInlineToc}
-                  className="btn-mango inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                  className="btn-mango inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-0"
                 >
                   <Check className="h-3.5 w-3.5 stroke-[2.6]" />
                   <span>保存目录 ({parsedInlineToc.length} 章)</span>
@@ -1364,31 +1365,47 @@ export const ReadingTab = memo(function ReadingTab({
             </div>
 
             {parsedInlineToc.length > 0 && (
-              <ul className="tactile-well max-h-48 space-y-1.5 overflow-y-auto rounded-xl p-2.5">
-                {parsedInlineToc.map((ch, idx) => (
-                  <li
-                    key={`${ch.chapter}-${idx}`}
-                    className="rounded-lg border border-white/[0.06] bg-[#1d202e] px-2.5 py-1.5 text-xs"
+              <div className="tactile-well space-y-1.5 rounded-xl p-2.5">
+                <ul className="space-y-1.5">
+                  {(tocPreviewExpanded
+                    ? parsedInlineToc
+                    : parsedInlineToc.slice(0, 5)
+                  ).map((ch, idx) => (
+                    <li
+                      key={`${ch.chapter}-${idx}`}
+                      className="rounded-lg border border-white/[0.06] bg-[#1d202e] px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-bold text-[#f7f8fc]">
+                          <span className="mr-1.5 text-[#ffb627]">
+                            {ch.chapter}
+                          </span>
+                          {ch.title}
+                        </span>
+                        {ch.startPage !== null && (
+                          <span className="shrink-0 font-mono text-[10.5px] text-[#98a2be]">
+                            p.{ch.startPage}
+                            {ch.endPage !== null && ch.endPage !== ch.startPage
+                              ? `–${ch.endPage}`
+                              : ''}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {parsedInlineToc.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setTocPreviewExpanded((v) => !v)}
+                    className="btn-tertiary flex min-h-[36px] w-full items-center justify-center rounded-lg text-[11px] font-semibold text-[#c4cbe0] sm:min-h-[28px]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-bold text-[#f7f8fc]">
-                        <span className="mr-1.5 text-[#ffb627]">
-                          {ch.chapter}
-                        </span>
-                        {ch.title}
-                      </span>
-                      {ch.startPage !== null && (
-                        <span className="shrink-0 font-mono text-[10.5px] text-[#98a2be]">
-                          p.{ch.startPage}
-                          {ch.endPage !== null && ch.endPage !== ch.startPage
-                            ? `–${ch.endPage}`
-                            : ''}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    {tocPreviewExpanded
+                      ? '收起章节目录'
+                      : `展开全部 ${parsedInlineToc.length} 章目录`}
+                  </button>
+                )}
+              </div>
             )}
           </section>
 

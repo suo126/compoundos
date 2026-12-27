@@ -542,7 +542,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
           highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 text-[#ffb627]">
             <Brain className="h-3.5 w-3.5" />
           </span>
@@ -550,7 +550,8 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             旧知盲盒
           </span>
           <span className="truncate font-mono text-xs font-semibold tabular-nums text-[#ffc44d]">
-            今日 {totalDueCount} 张待复习
+            <span className="sm:hidden">{totalDueCount} 待复习</span>
+            <span className="hidden sm:inline">今日 {totalDueCount} 张待复习</span>
           </span>
         </div>
 

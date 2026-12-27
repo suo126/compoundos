@@ -64,7 +64,7 @@ export function SegmentedTabs<T extends string>({
     right: boolean;
   }>({ left: false, right: false });
 
-  const isDenseMobile = items.length >= 4;
+  const isDenseMobile = items.length >= 3;
 
   const activeIndex = Math.max(
     0,
@@ -177,7 +177,9 @@ export function SegmentedTabs<T extends string>({
   }
 
   return (
-    <div className={`relative max-w-full ${className}`}>
+    <div
+      className={`relative max-w-full ${fullWidthOnMobile ? 'w-full sm:w-auto' : ''} ${className}`}
+    >
       {scrollEdges.left && (
         <span
           aria-hidden="true"
@@ -242,7 +244,7 @@ export function SegmentedTabs<T extends string>({
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={`relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-[9px] font-bold tabular-nums transition-colors duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${
                 isDenseMobile
-                  ? 'gap-1 px-2 text-[11.5px] sm:gap-1.5 sm:px-3.5 sm:text-xs'
+                  ? 'gap-1 px-1.5 text-[11px] sm:gap-1.5 sm:px-3.5 sm:text-xs'
                   : 'gap-1.5 px-3 text-xs sm:px-3.5'
               } ${
                 fullWidthOnMobile ? 'flex-1 sm:flex-initial' : ''
@@ -276,7 +278,11 @@ export function SegmentedTabs<T extends string>({
               )}
               {badgeVisible && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums ${badgeClass}`}
+                  className={`rounded-full font-mono font-extrabold leading-none tabular-nums ${
+                    isDenseMobile
+                      ? 'px-1 py-0.5 text-[9.5px] sm:px-1.5 sm:text-[10px]'
+                      : 'px-1.5 py-0.5 text-[10px]'
+                  } ${badgeClass}`}
                 >
                   {item.badge}
                 </span>

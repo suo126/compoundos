@@ -189,6 +189,7 @@ export const FitnessTab = memo(function FitnessTab({
     'all' | ExerciseMuscleGroup
   >('all');
   const [librarySearch, setLibrarySearch] = useState('');
+  const [libraryLimit, setLibraryLimit] = useState(10);
   const [selectedLibrarySpec, setSelectedLibrarySpec] =
     useState<ExerciseSpec | null>(EXERCISE_LIBRARY[0] ?? null);
   const [externalExercise, setExternalExercise] = useState<{
@@ -1331,7 +1332,10 @@ export const FitnessTab = memo(function FitnessTab({
                 <div className="flex flex-wrap gap-1">
                   <button
                     type="button"
-                    onClick={() => setLibraryMuscle('all')}
+                    onClick={() => {
+                      setLibraryMuscle('all');
+                      setLibraryLimit(10);
+                    }}
                     className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
                       libraryMuscle === 'all'
                         ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
@@ -1344,7 +1348,10 @@ export const FitnessTab = memo(function FitnessTab({
                     <button
                       key={g}
                       type="button"
-                      onClick={() => setLibraryMuscle(g)}
+                      onClick={() => {
+                        setLibraryMuscle(g);
+                        setLibraryLimit(10);
+                      }}
                       className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
                         libraryMuscle === g
                           ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
@@ -1362,10 +1369,13 @@ export const FitnessTab = memo(function FitnessTab({
                 <input
                   type="search"
                   value={librarySearch}
-                  onChange={(e) => setLibrarySearch(e.target.value)}
+                  onChange={(e) => {
+                    setLibrarySearch(e.target.value);
+                    setLibraryLimit(10);
+                  }}
                   placeholder="搜索动作或肌群…"
                   aria-label="搜索动作百科"
-                  className="input-obsidian h-9 w-full rounded-xl pl-8 pr-3 text-xs sm:h-8"
+                  className="input-obsidian min-h-[40px] w-full rounded-xl pl-8 pr-3 text-xs sm:h-8 sm:min-h-0"
                 />
               </div>
             </div>
@@ -1410,39 +1420,62 @@ export const FitnessTab = memo(function FitnessTab({
                 )}
               </div>
 
-              {/* Right Exercise Cards List */}
-              <div className="grid max-h-[360px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:col-span-8">
-                {filteredLibrary.map((spec) => {
-                  const isActive = selectedLibrarySpec?.name === spec.name;
-                  return (
-                    <div
-                      key={spec.name}
-                      className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
-                        isActive ? 'border-[#ffb627]/50 bg-[#252432]' : ''
-                      }`}
+              {/* Right Exercise Cards List (progressive pagination, zero scroll trap) */}
+              <div className="space-y-2.5 lg:col-span-8">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {filteredLibrary.slice(0, libraryLimit).map((spec) => {
+                    const isActive = selectedLibrarySpec?.name === spec.name;
+                    return (
+                      <div
+                        key={spec.name}
+                        className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                          isActive ? 'border-[#ffb627]/50 bg-[#252432]' : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLibrarySpec(spec)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate font-bold text-[#f7f8fc]">
+                            {spec.name}
+                          </div>
+                          <div className="mt-0.5 truncate text-[10.5px] text-[#98a2be]">
+                            {spec.primaryMuscle} · {spec.repRange}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUseLibraryExercise(spec)}
+                          className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0"
+                        >
+                          开练
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {filteredLibrary.length > libraryLimit && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                      已显示 {Math.min(libraryLimit, filteredLibrary.length)} / {filteredLibrary.length} 个动作
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLibraryLimit((n) => n + 12)}
+                      className="btn-secondary min-h-[38px] rounded-lg px-3 text-[11px] font-bold sm:h-8 sm:min-h-0"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedLibrarySpec(spec)}
-                        className="min-w-0 flex-1 text-left"
-                      >
-                        <div className="truncate font-bold text-[#f7f8fc]">
-                          {spec.name}
-                        </div>
-                        <div className="mt-0.5 truncate text-[10.5px] text-[#98a2be]">
-                          {spec.primaryMuscle} · {spec.repRange}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUseLibraryExercise(spec)}
-                        className="btn-secondary inline-flex min-h-[34px] shrink-0 items-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0"
-                      >
-                        开练
-                      </button>
-                    </div>
-                  );
-                })}
+                      展开更多 +12
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLibraryLimit(filteredLibrary.length)}
+                      className="btn-tertiary min-h-[38px] rounded-lg px-2.5 text-[11px] sm:h-8 sm:min-h-0"
+                    >
+                      查看全部
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -1843,7 +1876,7 @@ export const FitnessTab = memo(function FitnessTab({
                             ? `已练 ${daySets} 组`
                             : '休息日'
                       }${day.has_pr ? ' · 当日破 PR' : ''}`}
-                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 py-2 text-center transition ${
+                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 pt-4 pb-2 text-center transition sm:py-2 ${
                         hasWork
                           ? isToday
                             ? 'border-[#ffb627] border-b-[#12785d] bg-gradient-to-b from-[#1a3e36] to-[#152d28] ring-1 ring-[#ffb627]/75'
@@ -1883,9 +1916,9 @@ export const FitnessTab = memo(function FitnessTab({
                       {day.has_pr && (
                         <span
                           aria-label="当日破 PR"
-                          className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#ffb627]/20"
+                          className="absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full bg-[#ffb627]/20 sm:h-3.5 sm:w-3.5"
                         >
-                          <Star className="h-2.5 w-2.5 fill-[#ffb627] text-[#ffb627]" />
+                          <Star className="h-2 w-2 fill-[#ffb627] text-[#ffb627] sm:h-2.5 sm:w-2.5" />
                         </span>
                       )}
                     </div>
