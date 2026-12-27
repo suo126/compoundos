@@ -118,12 +118,14 @@ export function resolveExerciseAnatomySlugs(
 interface MuscleAnatomySvgProps {
   exerciseSpec: ExerciseSpec | null;
   fallbackGroup?: ExerciseMuscleGroup;
+  compact?: boolean;
   onSelectMuscleGroup?: (group: ExerciseMuscleGroup) => void;
 }
 
 export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   exerciseSpec,
   fallbackGroup,
+  compact = false,
   onSelectMuscleGroup,
 }: MuscleAnatomySvgProps) {
   const uid = useId().replace(/:/g, '');
@@ -185,13 +187,17 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
     viewBox: string,
     label: string,
   ) => (
-    <div className="flex flex-col items-center gap-1">
-      <span className="font-mono text-[9px] font-semibold tracking-[0.12em] text-[#98a2be]">
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="font-mono text-[8.5px] font-semibold tracking-[0.12em] text-[#98a2be]">
         {label}
       </span>
       <svg
         viewBox={viewBox}
-        className="h-[158px] w-[79px] select-none sm:h-[168px] sm:w-[84px]"
+        className={
+          compact
+            ? 'h-[116px] w-[58px] select-none sm:h-[124px] sm:w-[62px]'
+            : 'h-[158px] w-[79px] select-none sm:h-[168px] sm:w-[84px]'
+        }
         aria-label={label === 'FRONT' ? '人体正面肌群解剖图' : '人体背面肌群解剖图'}
       >
         <path
@@ -260,9 +266,11 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
         {renderFigure(ANATOMY_BACK_PARTS, ANATOMY_BACK_OUTLINE, '766 96 640 1264', 'BACK')}
       </div>
 
-      <div className="w-full truncate rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-1 text-center font-mono text-[10.5px] text-[#aeb6cc]">
-        {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
-      </div>
+      {!compact && (
+        <div className="w-full truncate rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-1 text-center font-mono text-[10.5px] text-[#aeb6cc]">
+          {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
+        </div>
+      )}
     </div>
   );
 });

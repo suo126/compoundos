@@ -13,6 +13,7 @@ import {
 import dynamic from 'next/dynamic';
 import {
   AlertCircle,
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
   Check,
@@ -25,7 +26,6 @@ import {
   Flame,
   FlaskConical,
   KeyRound,
-  Layers,
   Loader2,
   Maximize2,
   Minus,
@@ -43,6 +43,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import {
   buildSentenceMiningWarmupPrompt,
   resolveEnglishLabUrl,
@@ -111,7 +113,7 @@ const VocabImportModal = dynamic(
   { ssr: false },
 );
 
-type EnglishSubView = 'all' | 'decks' | 'builder';
+type EnglishSubView = 'warmup' | 'mining' | 'lab';
 type SrsStageBucketId = 0 | 1 | 2 | 3 | 4;
 
 interface SrsStageBucketMeta {
@@ -290,7 +292,7 @@ export const EnglishTab = memo(function EnglishTab({
   const [revealLabAuth, setRevealLabAuth] = useState(false);
   const [copiedLabAuth, setCopiedLabAuth] = useState(false);
 
-  const [subView, setSubView] = useState<EnglishSubView>('decks');
+  const [subView, setSubView] = useState<EnglishSubView>('warmup');
   const wordTableRef = useRef<HTMLElement | null>(null);
   const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(() =>
     getCachedApiData<GetVocabDecksResponse>(API_CACHE_KEYS.vocabDecksAll),
@@ -334,7 +336,7 @@ export const EnglishTab = memo(function EnglishTab({
   );
   const [listDueOnly, setListDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [vocabListLimit, setVocabListLimit] = useState<number>(120);
+  const [vocabListLimit, setVocabListLimit] = useState<number>(12);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -639,8 +641,8 @@ export const EnglishTab = memo(function EnglishTab({
   function handleStageBucketSelect(bucketId: SrsStageBucketId) {
     const next = activeStageBucket === bucketId ? null : bucketId;
     setActiveStageBucket(next);
-    if (next !== null && subView === 'decks') {
-      setSubView('builder');
+    if (next !== null && subView !== 'mining') {
+      setSubView('mining');
       scrollToWordTable();
     }
   }
@@ -1173,116 +1175,116 @@ export const EnglishTab = memo(function EnglishTab({
     sprintStartedAtRef.current = Date.now();
   }
 
+  const englishMoreItems: MoreMenuItem[] = [
+    {
+      id: 'site',
+      label: englishSiteHost
+        ? `去四级刷词 (${englishSiteHost})`
+        : '去四级网站刷词',
+      icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#4da6ff]" />,
+      onClick: handleOpenEnglishSite,
+    },
+    {
+      id: 'import',
+      label: '导入词条 / 词表',
+      icon: <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />,
+      onClick: () =>
+        openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck),
+    },
+    {
+      id: 'checkout',
+      label: '粘贴 AI 结账 JSON',
+      icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      onClick: () => onOpenCheckout('english', undefined, 'gemini_json'),
+    },
+    ...(!hasEnglishUrl && onOpenSettings
+      ? [
+          {
+            id: 'settings-url',
+            label: '配置四级网站外链',
+            icon: <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />,
+            tone: 'amber' as const,
+            onClick: () => onOpenSettings('focus', true),
+          },
+        ]
+      : []),
+    {
+      id: 'refresh',
+      label: '刷新词库与专注',
+      icon: (
+        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+      ),
+      disabled: loading,
+      onClick: () => {
+        void Promise.all([fetchDecks(), onRefresh()]);
+        onToast('已刷新英语词库与专注数据');
+      },
+    },
+  ];
+
   // ==========================================================================
   // Render
   // ==========================================================================
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-3.5">
       {/* ==================================================================== */}
-      {/* 1. COMPACT TACTILE COMMAND HEADER                                    */}
+      {/* 1. V9 1-LINE COMPACT HEADER                                          */}
       {/* ==================================================================== */}
       <header
         aria-label="英语实战指挥条"
-        className="space-y-3 border-b border-white/[0.08] pb-4"
+        className="space-y-2 border-b border-white/[0.08] pb-3"
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: Emblem + Title + Live Stats Pill */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
-            <PillarEmblemSvg pillar="english" className="h-10 w-10" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-extrabold tracking-[-0.025em] text-[#f7f8fc] sm:text-2xl">
-                  英语实战
-                </h1>
-                {focusCompleted && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-bold text-[#74edd0]">
-                    <Check className="h-3 w-3 stroke-[2.8]" />
-                    <span>今日已达标</span>
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#aeb6cc]">
-                今日{' '}
-                <strong className="font-bold text-[#f7f8fc]">
-                  {focusedMinutes}
-                </strong>
-                /{targetMinutes}m · 共{' '}
-                <strong className="font-bold text-[#f7f8fc]">
-                  {totalVocabCount}
-                </strong>{' '}
-                词 · 待复习{' '}
-                <strong
-                  className={`font-bold ${
-                    totalDueCount > 0 ? 'text-[#ff9494]' : 'text-[#2dd4a8]'
-                  }`}
-                >
-                  {totalDueCount}
-                </strong>{' '}
-                词
-              </p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Emblem + Title (desktop) + Inline Key Stats */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="hidden shrink-0 lg:inline-flex">
+              <PillarEmblemSvg pillar="english" className="h-8 w-8" />
+            </span>
+            <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+              英语实战
+            </h1>
+            <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-[#aeb6cc]">
+              今日{' '}
+              <strong className="font-bold text-[#f7f8fc]">
+                {focusedMinutes}
+              </strong>
+              /{targetMinutes}m ·{' '}
+              <strong className="font-bold text-[#f7f8fc]">
+                {totalVocabCount}
+              </strong>{' '}
+              词 · 待复习{' '}
+              <strong
+                className={`font-bold ${
+                  totalDueCount > 0 ? 'text-[#ff9494]' : 'text-[#2dd4a8]'
+                }`}
+              >
+                {totalDueCount}
+              </strong>
+            </p>
+            {focusCompleted && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#74edd0]">
+                <Check className="h-3 w-3 stroke-[2.8]" />
+                <span>达标</span>
+              </span>
+            )}
           </div>
 
-          {/* Right: Tactile Action Keycaps */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleOpenEnglishSite}
-              className="btn-sky inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <span>去四级网站刷词</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              {englishSiteHost && (
-                <span className="hidden rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#081626] xl:inline">
-                  {englishSiteHost}
-                </span>
-              )}
-            </button>
-
+          {/* Right: 1 Primary CTA + Compact More Menu */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => onStartFocus('english', englishFocusDefault)}
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:min-h-0 sm:min-w-0 sm:h-9"
+              className="btn-primary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
             >
-              <Play className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+              <Play className="h-3 w-3 shrink-0 fill-current" />
               <span>{englishFocusDefault}m 专注</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck)
-              }
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <Upload className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
-              <span>导入词条</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('english', undefined, 'gemini_json')}
-              title="粘贴 AI 结账 JSON，一键同步 Notion · Sheets · Docs"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <ClipboardPaste className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
-              <span>粘贴 JSON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void Promise.all([fetchDecks(), onRefresh()]);
-                onToast('已刷新英语词库与专注数据');
-              }}
-              disabled={loading}
-              aria-label="刷新英语工作台"
-              title="刷新英语词库与专注数据"
-              className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+            <MoreMenu
+              items={englishMoreItems}
+              ariaLabel="英语工作台更多操作"
+            />
           </div>
         </div>
 
@@ -1300,29 +1302,6 @@ export const EnglishTab = memo(function EnglishTab({
             style={{ width: `${focusPercent}%` }}
           />
         </div>
-
-        {!hasEnglishUrl && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-3 py-2 text-[11.5px] text-[#ffe09e]">
-            <div className="flex min-w-0 items-center gap-2">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-              <span>尚未配置四级刷词网站链接，可在设置中一键绑定常用网址。</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenSettings) {
-                  onOpenSettings('focus', true);
-                } else {
-                  onToast('请点击顶部或侧栏「设置」打开专注与外链面板');
-                }
-              }}
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-[11px] font-bold text-[#ffe09e] sm:min-h-0 sm:min-w-0 sm:h-7"
-            >
-              <Settings2 className="h-3 w-3 shrink-0 text-[#ffb627]" />
-              <span>去设置外链</span>
-            </button>
-          </div>
-        )}
       </header>
 
       {/* V8 Atomic Habits If-Then Trigger Cue */}
@@ -1333,304 +1312,50 @@ export const EnglishTab = memo(function EnglishTab({
       />
 
       {(loadError || decksData?.warning) && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-4 py-3 text-xs text-[#ffe09e]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627]" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-3.5 py-2.5 text-xs text-[#ffe09e]">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
           <p className="leading-relaxed">{loadError || decksData?.warning}</p>
         </div>
       )}
 
       {/* ==================================================================== */}
-      {/* 1.5 V8 实验精学区（CET-4 Lab）直达卡 + 科学语境热身                  */}
+      {/* 2. V9 SEGMENTED TABS: 今日热身（默认）｜ 语境挖句 ｜ CET-4 Lab        */}
       {/* ==================================================================== */}
-      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
-        {/* CET-4 Lab Direct Card (Zero Hardcoded Auth Code) */}
-        <section
-          aria-label="实验精学区 CET-4 Lab 直达卡"
-          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#4da6ff]/30 p-4"
-        >
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 shrink-0 text-[#4da6ff]" />
-                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
-                  实验精学区 · CET-4 Lab
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowLabAuthInput((v) => !v)}
-                className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[34px] sm:px-2"
-              >
-                <KeyRound className="h-3 w-3 text-[#ffb627]" />
-                <span>{labLocalAuthCode ? '本地认证码已存' : '本机认证码'}</span>
-              </button>
-            </div>
-
-            <p className="text-xs leading-relaxed text-[#c4cbe0]">
-              {prefs.english_lab_note ||
-                '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
-            </p>
-
-            {showLabAuthInput && (
-              <div className="tactile-well space-y-2 rounded-xl p-2.5">
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type={revealLabAuth ? 'text' : 'password'}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={labLocalAuthCode}
-                    onChange={(e) => setLabLocalAuthCode(e.target.value)}
-                    placeholder="仅填你自己的实验区认证码（留空亦可）"
-                    aria-label="实验精学区本地认证码"
-                    className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setRevealLabAuth((v) => !v)}
-                    aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
-                    className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
-                  >
-                    {revealLabAuth ? (
-                      <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
-                    ) : (
-                      <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                  {labLocalAuthCode && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await copyTextToClipboard(labLocalAuthCode);
-                        if (ok) {
-                          setCopiedLabAuth(true);
-                          window.setTimeout(() => setCopiedLabAuth(false), 1800);
-                          onToast('已复制本地认证码');
-                        } else {
-                          onToast('复制失败，请手动复制');
-                        }
-                      }}
-                      className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
-                    >
-                      {copiedLabAuth ? (
-                        <Check aria-hidden="true" className="h-3 w-3 text-[#3de0b6]" />
-                      ) : (
-                        <Copy aria-hidden="true" className="h-3 w-3" />
-                      )}
-                      <span>{copiedLabAuth ? '已复制' : '复制'}</span>
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10.5px] leading-snug text-[#98a2be]">
-                    安全承诺：认证码仅存于当前标签页会话（sessionStorage），PIN 锁定或关闭标签页自动清除，绝不上传服务端。
-                  </p>
-                  {labLocalAuthCode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearEnglishLabLocalAuth();
-                        setRevealLabAuth(false);
-                        onToast('已清除本机实验区认证码');
-                      }}
-                      className="btn-tertiary inline-flex min-h-[44px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px] sm:px-2"
-                    >
-                      <Trash2 aria-hidden="true" className="h-3 w-3" />
-                      <span>清除本机认证码</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {hasEnglishLabUrl ? (
-              <a
-                href={englishLabUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
-              >
-                <span>进入实验精学区</span>
-                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenSettings?.('focus', true)}
-                className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
-              >
-                <Settings2 aria-hidden="true" className="h-3.5 w-3.5 text-[#ffb627]" />
-                <span>配置实验区网址</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => openImportModal('cet4')}
-              className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
-            >
-              <Upload aria-hidden="true" className="h-3.5 w-3.5 text-[#2dd4a8]" />
-              <span>导入实验区 JSON / MD 词卡</span>
-            </button>
-
-            {labLocalAuthCode && !showLabAuthInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  clearEnglishLabLocalAuth();
-                  setRevealLabAuth(false);
-                  onToast('已清除本机实验区认证码');
-                }}
-                className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[36px]"
-              >
-                <Trash2 aria-hidden="true" className="h-3 w-3" />
-                <span>清除本机认证码</span>
-              </button>
-            )}
-          </div>
-        </section>
-
-        {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
-        <section
-          aria-label="今日 2 分钟语境热身"
-          className="tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[#ffb627]/30 p-4"
-        >
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
-                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
-                  今日 2 分钟语境热身
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onStartFocus('english', 2)}
-                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
-              >
-                <Play className="h-3 w-3 fill-current" />
-                <span>2m 破冰</span>
-              </button>
-            </div>
-            <p className="text-xs leading-relaxed text-[#c4cbe0]">
-              少背孤立词表，多从原句/听力里挖 3–5 个高价值表达并开口造句。
-            </p>
-            {sentenceWarmupCards.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {sentenceWarmupCards.map((c) => (
-                  <span
-                    key={c.id}
-                    title={c.example || c.meaning || c.word}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
-                      c.example
-                        ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#8df5d8]'
-                        : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0]'
-                    }`}
-                  >
-                    <span>{c.word}</span>
-                    {c.example && (
-                      <span className="text-[9.5px] font-normal text-[#3de0b6]">
-                        含原句
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <AiLaunchBar
-            prompt={sentenceWarmupPrompt}
-            pillar="english"
-            label="语境造句拷问提示词"
-            compact
-            onOpenCheckout={onOpenCheckout}
-            onToast={onToast}
-            checkoutLabel="粘回 JSON 结账"
-          />
-        </section>
-      </div>
-
-      {/* ==================================================================== */}
-      {/* 2. 3-MODE TACTILE SECONDARY IA SWITCHER                              */}
-      {/* ==================================================================== */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="英语工作台子视图切换"
-          className="tactile-well grid w-full grid-cols-3 items-center gap-1 rounded-xl p-1 sm:inline-flex sm:w-auto sm:rounded-full"
-        >
-          {(
-            [
-              {
-                key: 'decks',
-                mobileLabel: '今日实战',
-                desktopLabel: '今日实战',
-                icon: Zap,
-                activeIconClass: 'text-[#ffb627]',
-                badge: totalDueCount > 0 ? String(totalDueCount) : null,
-                badgeClass: 'bg-[#ff5c5c]/20 text-[#ff9999]',
-              },
-              {
-                key: 'builder',
-                mobileLabel: '记忆词库',
-                desktopLabel: '词库与记忆曲线',
-                icon: BookOpen,
-                activeIconClass: 'text-[#4da6ff]',
-                badge: totalVocabCount > 0 ? String(totalVocabCount) : null,
-                badgeClass: 'bg-white/[0.08] text-[#c4cbe0]',
-              },
-              {
-                key: 'all',
-                mobileLabel: '全景',
-                desktopLabel: '全景工作台',
-                icon: Layers,
-                activeIconClass: 'text-[#2dd4a8]',
-                badge: null as string | null,
-                badgeClass: '',
-              },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = subView === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSubView(tab.key)}
-                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-xs ${
-                  active
-                    ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                    : 'border border-transparent text-[#aeb6cc] hover:text-[#f7f8fc]'
-                }`}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    active ? tab.activeIconClass : 'text-[#98a2be]'
-                  }`}
-                />
-                <span className="sm:hidden">{tab.mobileLabel}</span>
-                <span className="hidden sm:inline">{tab.desktopLabel}</span>
-                {tab.badge && (
-                  <span
-                    className={`hidden rounded-full px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold sm:inline ${tab.badgeClass}`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedTabs
+          idPrefix="english-view"
+          ariaLabel="英语工作台子视图切换"
+          value={subView}
+          onChange={setSubView}
+          fullWidthOnMobile
+          items={[
+            {
+              id: 'warmup',
+              label: '今日热身',
+              icon: <Sparkles className="h-3.5 w-3.5" />,
+              badge: totalDueCount > 0 ? totalDueCount : null,
+              badgeTone: 'alert',
+            },
+            {
+              id: 'mining',
+              label: '语境挖句',
+              icon: <BookOpen className="h-3.5 w-3.5" />,
+              badge: totalVocabCount > 0 ? totalVocabCount : null,
+              badgeTone: 'default',
+            },
+            {
+              id: 'lab',
+              label: 'CET-4 Lab',
+              icon: <FlaskConical className="h-3.5 w-3.5" />,
+            },
+          ]}
+        />
 
         {totalDueCount > 0 && (
           <button
             type="button"
             onClick={() => handleStartFlashcards('all')}
-            className="btn-mango hidden min-h-[40px] min-w-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:inline-flex sm:min-h-0 sm:min-w-0 sm:h-8"
+            className="btn-mango hidden min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:inline-flex"
           >
             <Zap className="h-3.5 w-3.5 fill-current" />
             <span>全屏联刷 ({totalDueCount})</span>
@@ -1639,375 +1364,362 @@ export const EnglishTab = memo(function EnglishTab({
       </div>
 
       {/* ==================================================================== */}
-      {/* MODULE A: 今日实战 — 即时翻卡 / 新手精选词包 + 不背单词 + 4 主题卡包   */}
+      {/* TAB 1: 今日热身 ('warmup', Default — Compact 1-Screen Focus)          */}
       {/* ==================================================================== */}
-      {(subView === 'decks' || subView === 'all') && (
-        <div className="min-w-0 space-y-5">
-          {/* A0-EMPTY. Starter Pack One-Tap Loader (when totalVocabCount === 0) */}
-          {!loading && totalVocabCount === 0 && (
+      {subView === 'warmup' ? (
+        <div
+          role="tabpanel"
+          id="english-view-panel-warmup"
+          aria-labelledby="english-view-tab-warmup"
+          className="min-w-0 space-y-3.5"
+        >
+          {/* Warmup Card + Inline 1-Minute Sprint (side-by-side on xl when cards exist) */}
+          <div
+            className={
+              allCards.length > 0
+                ? 'grid grid-cols-1 gap-3.5 xl:grid-cols-2 xl:items-start'
+                : 'space-y-3.5'
+            }
+          >
+            {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
             <section
-              aria-label="精选词包一键载入"
-              className="tactile-card space-y-3.5 rounded-2xl p-4 sm:p-5"
+              aria-label="今日 2 分钟语境热身"
+              className="tactile-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-[#ffb627]/28 p-3.5 sm:p-4"
             >
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
-                    1 秒载入精选词包，直接开刷翻卡
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#aeb6cc]">
-                    内置音标、中文释义与地道例句，零手动整理 CSV，点一下立刻解锁翻卡冲刺
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={loadingStarterKey !== null}
-                  onClick={() => void handleLoadStarterPack('bundle')}
-                  className="btn-primary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9"
-                >
-                  {loadingStarterKey === 'bundle' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <PackagePlus className="h-3.5 w-3.5" />
-                  )}
-                  <span>一键全装 (36 词)</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {FEATURED_STARTER_DECKS.map((deckKey) => {
-                  const pack = STARTER_VOCAB_PACK_META[deckKey];
-                  const isBusy = loadingStarterKey === deckKey;
-                  return (
-                    <div
-                      key={deckKey}
-                      className="tactile-well flex min-w-0 flex-col justify-between gap-3 rounded-xl p-3.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={`h-2 w-2 shrink-0 rounded-full ${pack.accentDot}`}
-                          />
-                          <h3 className="truncate text-sm font-extrabold text-[#f7f8fc]">
-                            {pack.label}
-                          </h3>
-                        </div>
-                        <p className="mt-1 truncate font-mono text-[11px] text-[#98a2be]">
-                          {pack.preview}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={loadingStarterKey !== null}
-                        onClick={() => void handleLoadStarterPack(deckKey)}
-                        className={`${pack.btnClass} inline-flex min-h-[40px] min-w-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Zap className="h-3.5 w-3.5" />
-                        )}
-                        <span>{isBusy ? '正在装入…' : `载入 ${pack.shortLabel}`}</span>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* A0-ACTIVE. Inline 1-Minute Sprint Flashcard Widget (when allCards.length > 0) */}
-          {allCards.length > 0 && (
-            <section
-              aria-label="1 分钟即时翻卡冲刺"
-              className="tactile-card space-y-3.5 rounded-2xl p-4 sm:p-5"
-            >
-              {/* Widget Header: Title + Live Combo Badge + Session XP + Fullscreen Trigger */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
-                    1 分钟即时翻卡
-                  </h2>
-                  <span
-                    key={`inline-combo-${sprintCombo}`}
-                    className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-[#ffd06b] ${
-                      sprintCombo > 0 ? 'animate-xp-pop' : ''
-                    }`}
-                  >
-                    <Flame className="h-3 w-3 text-[#ffb627]" />
-                    <span>连击 ×{sprintCombo}</span>
-                  </span>
-
-                  {sprintSessionXp > 0 && (
-                    <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#7df0d0]">
-                      +{sprintSessionXp} XP
-                    </span>
-                  )}
-
-                  {sprintQueueInfo.remainingCount > 0 && (
-                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
-                      {sprintQueueInfo.isPracticeAhead
-                        ? `提前巩固 · 余 ${sprintQueueInfo.remainingCount} 词`
-                        : `今日待刷 ${sprintQueueInfo.remainingCount} 词`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {sprintUnsettled.reviewed > 0 && (
-                    <button
-                      type="button"
-                      disabled={sprintSettling}
-                      onClick={() =>
-                        void settleInlineSprintBatch(
-                          sprintUnsettled,
-                          0,
-                          sprintCombo,
-                        )
-                      }
-                      className={`${
-                        sprintSettleError ? 'btn-mango' : 'btn-mint'
-                      } inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-2.5 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8`}
-                    >
-                      {sprintSettling ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : sprintSettleError ? (
-                        <RotateCcw className="h-3.5 w-3.5 stroke-[2.4]" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                      )}
-                      <span>
-                        {sprintSettleError
-                          ? `重试结算 ${sprintUnsettled.reviewed} 词`
-                          : `结算 ${sprintUnsettled.reviewed} 词`}
-                      </span>
-                    </button>
-                  )}
-
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
+                    <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                      今日 2 分钟语境热身
+                    </h2>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => handleStartFlashcards('all')}
-                    title="打开全屏闪卡竞技场（支持键盘快捷键 Space / 1 / 2 / 3）"
-                    className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
+                    onClick={() => onStartFocus('english', 2)}
+                    className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" />
-                    <span>全屏模式</span>
+                    <Play className="h-2.5 w-2.5 fill-current" />
+                    <span>2m 破冰</span>
                   </button>
                 </div>
+                <p className="text-xs text-[#aeb6cc]">
+                  从原句/听力挖 3–5 个高价值表达并开口造句，直接发给 AI 纠偏结账。
+                </p>
+                {sentenceWarmupCards.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {sentenceWarmupCards.map((c) => (
+                      <span
+                        key={c.id}
+                        title={c.example || c.meaning || c.word}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                          c.example
+                            ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#8df5d8]'
+                            : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0]'
+                        }`}
+                      >
+                        <span>{c.word}</span>
+                        {c.example && (
+                          <span className="text-[9.5px] font-normal text-[#3de0b6]">
+                            含原句
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {sprintSettleError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-2 text-xs text-[#ffd275]"
-                >
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-                  <span>{sprintSettleError}</span>
-                </div>
-              )}
+              <AiLaunchBar
+                prompt={sentenceWarmupPrompt}
+                pillar="english"
+                label="语境造句拷问提示词"
+                compact
+                onOpenCheckout={onOpenCheckout}
+                onToast={onToast}
+                checkoutLabel="粘回 JSON 结账"
+              />
+            </section>
 
-              {currentSprintCard ? (
-                <div className="space-y-3">
-                  {/* Interactive Tactile Flashcard Stage */}
-                  <div
-                    key={currentSprintCard.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSprintFlipped((v) => !v)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSprintFlipped((v) => !v);
-                      }
-                    }}
-                    aria-label={
-                      sprintFlipped
-                        ? '点击翻回单词正面'
-                        : '点击翻开查看释义与例句'
-                    }
-                    className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-xl border p-4 transition active:translate-y-[1px] sm:p-5 ${
-                      sprintFlipped
-                        ? 'border-[#2dd4a8]/45 bg-[#172334]'
-                        : 'border-white/[0.1] hover:border-[#4da6ff]/45'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${VOCAB_DECK_META[currentSprintCard.deck].accentBorder} ${VOCAB_DECK_META[currentSprintCard.deck].accentBg} ${VOCAB_DECK_META[currentSprintCard.deck].accentText}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${VOCAB_DECK_META[currentSprintCard.deck].dotColor}`}
-                          />
-                          <span>{VOCAB_DECK_META[currentSprintCard.deck].name}</span>
-                        </span>
-                        <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#c4cbe0]">
-                          {getVocabStageLabel(currentSprintCard.stage)}
-                        </span>
-                      </div>
+            {/* Inline 1-Minute Sprint Flashcard Widget (when allCards.length > 0) */}
+            {allCards.length > 0 && (
+              <section
+                aria-label="1 分钟即时翻卡冲刺"
+                className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4"
+              >
+                {/* Widget Header: Title + Live Combo Badge + Session XP + Fullscreen Trigger */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                      1 分钟即时翻卡
+                    </h2>
+                    <span
+                      key={`inline-combo-${sprintCombo}`}
+                      className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ffd06b] ${
+                        sprintCombo > 0 ? 'animate-xp-pop' : ''
+                      }`}
+                    >
+                      <Flame className="h-3 w-3 text-[#ffb627]" />
+                      <span>×{sprintCombo}</span>
+                    </span>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          speakSprintWord(currentSprintCard.word);
-                        }}
-                        aria-label={`朗读 ${currentSprintCard.word}`}
-                        title="朗读发音"
-                        className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#4da6ff] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
-                    </div>
+                    {sprintSessionXp > 0 && (
+                      <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#7df0d0]">
+                        +{sprintSessionXp} XP
+                      </span>
+                    )}
 
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                          {currentSprintCard.word}
-                        </div>
-                        {currentSprintCard.phonetic && (
-                          <div className="mt-1 font-mono text-xs text-[#8ac6ff] sm:text-sm">
-                            {currentSprintCard.phonetic}
-                          </div>
-                        )}
-                      </div>
-
-                      {!sprintFlipped && (
-                        <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2.5 py-1 text-[11px] font-bold text-[#9bd0ff] sm:self-center">
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>点击查看释义与例句</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {sprintFlipped && (
-                      <div className="mt-3.5 space-y-2 border-t border-white/[0.08] pt-3">
-                        <p className="text-sm font-extrabold leading-relaxed text-[#7df0d0] sm:text-[15px]">
-                          {currentSprintCard.meaning ||
-                            '暂未录入中文释义（可直接造句回忆）'}
-                        </p>
-                        {currentSprintCard.example ? (
-                          <div className="flex items-start justify-between gap-2 rounded-lg border border-[#4da6ff]/28 bg-[#101624] px-3 py-2">
-                            <div className="min-w-0 flex-1">
-                              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-[#8ac6ff]">
-                                原句上下文 · Sentence Mining
-                              </span>
-                              <p className="text-xs leading-relaxed text-[#e6eeff]">
-                                {currentSprintCard.example}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakSprintWord(currentSprintCard.example!);
-                              }}
-                              aria-label="跟读原句发音"
-                              title="跟读原句 (Shadowing)"
-                              className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-[#8ac6ff]"
-                            >
-                              <Volume2 className="h-3.5 w-3.5" />
-                              <span>跟读</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="rounded-lg border border-dashed border-white/[0.12] bg-[#10131e] px-3 py-1.5 text-[11px] text-[#98a2be]">
-                            暂无原句上下文 — 建议点上方「语境造句拷问」为它补 1 句真实造句，告别孤立死记。
-                          </p>
-                        )}
-                      </div>
+                    {sprintQueueInfo.remainingCount > 0 && (
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
+                        余 {sprintQueueInfo.remainingCount} 词
+                      </span>
                     )}
                   </div>
 
-                  {/* Direct 1-Tap Rating Keycaps */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      disabled={sprintSubmitting !== null || sprintSettling}
-                      onClick={() => void handleInlineSprintRate('forgot')}
-                      className="btn-secondary flex min-h-[44px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs text-[#ffb0b0] disabled:opacity-50 sm:h-10"
-                    >
-                      {sprintSubmitting === 'forgot' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <RotateCcw className="h-3.5 w-3.5 text-[#ff8080]" />
-                      )}
-                      <span>再记一次</span>
-                    </button>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {sprintUnsettled.reviewed > 0 && (
+                      <button
+                        type="button"
+                        disabled={sprintSettling}
+                        onClick={() =>
+                          void settleInlineSprintBatch(
+                            sprintUnsettled,
+                            0,
+                            sprintCombo,
+                          )
+                        }
+                        className={`${
+                          sprintSettleError ? 'btn-mango' : 'btn-mint'
+                        } inline-flex min-h-[36px] items-center justify-center gap-1 px-2.5 text-[11px] disabled:opacity-50 sm:min-h-[30px]`}
+                      >
+                        {sprintSettling ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : sprintSettleError ? (
+                          <RotateCcw className="h-3 w-3 stroke-[2.4]" />
+                        ) : (
+                          <Check className="h-3 w-3 stroke-[2.6]" />
+                        )}
+                        <span>
+                          {sprintSettleError
+                            ? `重试 ${sprintUnsettled.reviewed}词`
+                            : `结算 ${sprintUnsettled.reviewed}词`}
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      disabled={sprintSubmitting !== null || sprintSettling}
-                      onClick={() => void handleInlineSprintRate('know')}
-                      className="btn-mint flex min-h-[44px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-10"
+                      onClick={() => handleStartFlashcards('all')}
+                      title="打开全屏闪卡竞技场（Space / 1 / 2 / 3）"
+                      className="btn-tertiary inline-flex min-h-[36px] items-center justify-center gap-1 px-2 text-[11px] sm:min-h-[30px]"
                     >
-                      {sprintSubmitting === 'know' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-                      )}
-                      <span className="whitespace-nowrap text-[11.5px] sm:text-xs">
-                        {`记住了 (+5 XP · +${computeNextSrsStep('know', currentSprintCard.stage).intervalDays}天)`}
-                      </span>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span>全屏</span>
                     </button>
                   </div>
                 </div>
-              ) : (
-                <div className="tactile-well flex flex-col items-start justify-between gap-3 rounded-xl px-4 py-3.5 sm:flex-row sm:items-center">
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-[#7df0d0]">
-                      本轮 {sprintSessionReviewed} 词全部刷完！最高连击 ×
+
+                {sprintSettleError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-2 text-xs text-[#ffd275]"
+                  >
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <span>{sprintSettleError}</span>
+                  </div>
+                )}
+
+                {currentSprintCard ? (
+                  <div className="space-y-2.5">
+                    <div
+                      key={currentSprintCard.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSprintFlipped((v) => !v)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSprintFlipped((v) => !v);
+                        }
+                      }}
+                      aria-label={
+                        sprintFlipped
+                          ? '点击翻回单词正面'
+                          : '点击翻开查看释义与例句'
+                      }
+                      className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-xl border p-3.5 transition active:translate-y-[1px] ${
+                        sprintFlipped
+                          ? 'border-[#2dd4a8]/45 bg-[#172334]'
+                          : 'border-white/[0.1] hover:border-[#4da6ff]/45'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${VOCAB_DECK_META[currentSprintCard.deck].accentBorder} ${VOCAB_DECK_META[currentSprintCard.deck].accentBg} ${VOCAB_DECK_META[currentSprintCard.deck].accentText}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${VOCAB_DECK_META[currentSprintCard.deck].dotColor}`}
+                            />
+                            <span>
+                              {VOCAB_DECK_META[currentSprintCard.deck].name}
+                            </span>
+                          </span>
+                          <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#c4cbe0]">
+                            {getVocabStageLabel(currentSprintCard.stage)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakSprintWord(currentSprintCard.word);
+                          }}
+                          aria-label={`朗读 ${currentSprintCard.word}`}
+                          title="朗读发音"
+                          className="btn-secondary flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-[#4da6ff] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                            {currentSprintCard.word}
+                          </div>
+                          {currentSprintCard.phonetic && (
+                            <div className="mt-0.5 font-mono text-xs text-[#8ac6ff]">
+                              {currentSprintCard.phonetic}
+                            </div>
+                          )}
+                        </div>
+
+                        {!sprintFlipped && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#9bd0ff]">
+                            <Eye className="h-3 w-3" />
+                            <span>点开释义</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {sprintFlipped && (
+                        <div className="mt-2.5 space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                          <p className="text-sm font-extrabold leading-relaxed text-[#7df0d0]">
+                            {currentSprintCard.meaning ||
+                              '暂未录入中文释义（可直接造句回忆）'}
+                          </p>
+                          {currentSprintCard.example ? (
+                            <div className="flex items-start justify-between gap-2 rounded-lg border border-[#4da6ff]/28 bg-[#101624] px-2.5 py-1.5">
+                              <p className="min-w-0 flex-1 text-xs leading-relaxed text-[#e6eeff]">
+                                {currentSprintCard.example}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakSprintWord(currentSprintCard.example!);
+                                }}
+                                aria-label="跟读原句发音"
+                                className="btn-secondary inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-[#8ac6ff]"
+                              >
+                                <Volume2 className="h-3 w-3" />
+                                <span>跟读</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-[#98a2be]">
+                              暂无原句 — 可用左侧语境造句拷问补充真实语境。
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={sprintSubmitting !== null || sprintSettling}
+                        onClick={() => void handleInlineSprintRate('forgot')}
+                        className="btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs text-[#ffb0b0] disabled:opacity-50 sm:h-9"
+                      >
+                        {sprintSubmitting === 'forgot' ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-3.5 w-3.5 text-[#ff8080]" />
+                        )}
+                        <span>再记一次</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={sprintSubmitting !== null || sprintSettling}
+                        onClick={() => void handleInlineSprintRate('know')}
+                        className="btn-mint flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-9"
+                      >
+                        {sprintSubmitting === 'know' ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                        )}
+                        <span className="truncate">
+                          {`记住了 (+${computeNextSrsStep('know', currentSprintCard.stage).intervalDays}天)`}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-3">
+                    <p className="text-xs font-extrabold text-[#7df0d0]">
+                      本轮 {sprintSessionReviewed} 词完成 · 最高连击 ×
                       {sprintMaxCombo}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#aeb6cc]">
-                      累计获得 +{sprintSessionXp} XP · 随时开启新一轮巩固记忆曲线
-                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRestartInlineSprint}
+                      className="btn-mango inline-flex min-h-[36px] shrink-0 items-center gap-1 px-3 text-xs"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>再来一轮</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleRestartInlineSprint}
-                    className="btn-mango inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>再来一轮</span>
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
-          {/* A1. 3-Second 「不背单词」 Tactile Capsule Bar */}
-          <div className="space-y-2.5">
+                )}
+              </section>
+            )}
+          </div>
+
+          {/* Compact 「不背单词 · 3秒速记打卡」 Bar */}
+          <div className="space-y-2">
             <form
               onSubmit={(e) => void handleQuickLogBbdc(e)}
               aria-label="不背单词今日快记"
-              className="tactile-card flex flex-col gap-3 rounded-2xl p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between"
+              className="tactile-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/30 border-b-[2.5px] border-b-black/55 bg-gradient-to-b from-[#332744] to-[#231a30]"
+                  className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[#ffb627]/30 bg-[#281f38]"
                 >
                   <Clock3 className="h-4 w-4 text-[#ffb627]" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
-                    不背单词 · 3秒速记打卡
+                  <h2 className="text-xs font-extrabold text-[#f7f8fc] sm:text-sm">
+                    不背单词 · 3 秒速记打卡
                   </h2>
-                  <p className="mt-0.5 truncate text-xs text-[#aeb6cc]">
-                    外部刷词 App 完赛后直接记入英语支柱并同步知识库
+                  <p className="truncate text-[11px] text-[#98a2be]">
+                    外部刷词完赛后一键入账英语支柱
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
-                <div className="flex flex-col gap-2 min-[420px]:grid min-[420px]:grid-cols-2 sm:flex sm:flex-row sm:items-center">
-                  {/* Words Stepper Capsule */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                  {/* Words Stepper */}
                   <div
                     role="group"
                     aria-label="背词数量调整"
-                    className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1 sm:gap-1"
+                    className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1"
                   >
                     <button
                       type="button"
@@ -2023,11 +1735,11 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <label className="inline-flex items-center gap-0.5 px-0.5">
+                    <label className="inline-flex items-center gap-0.5 px-1">
                       <input
                         type="number"
                         inputMode="numeric"
@@ -2036,9 +1748,9 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcWords}
                         onChange={(e) => setBbdcWordsDraft(e.target.value)}
                         aria-label="不背单词今日背词数"
-                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-10"
+                        className="w-11 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:w-10"
                       />
-                      <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
+                      <span className="text-[11px] font-semibold text-[#aeb6cc]">
                         词
                       </span>
                     </label>
@@ -2056,17 +1768,17 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  {/* Minutes Stepper Capsule */}
+                  {/* Minutes Stepper */}
                   <div
                     role="group"
                     aria-label="学习分钟调整"
-                    className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1 sm:gap-1"
+                    className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1"
                   >
                     <button
                       type="button"
@@ -2082,11 +1794,11 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <label className="inline-flex items-center gap-0.5 px-0.5">
+                    <label className="inline-flex items-center gap-0.5 px-1">
                       <input
                         type="number"
                         inputMode="numeric"
@@ -2095,9 +1807,9 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcMinutes}
                         onChange={(e) => setBbdcMinutesDraft(e.target.value)}
                         aria-label="不背单词学习分钟数"
-                        className="min-h-[40px] w-14 min-w-[52px] bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:min-w-0 sm:w-9"
+                        className="w-10 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:w-9"
                       />
-                      <span className="shrink-0 text-[11px] font-semibold text-[#aeb6cc]">
+                      <span className="text-[11px] font-semibold text-[#aeb6cc]">
                         分
                       </span>
                     </label>
@@ -2115,18 +1827,17 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.11] border-b-2 border-b-black/50 bg-[#282e44] text-[#f7f8fc] transition hover:bg-[#333b57] active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Juicy Coral Primary Keycap CTA */}
                 <button
                   type="submit"
                   disabled={submittingBbdc}
-                  className="btn-primary inline-flex min-h-[42px] min-w-[40px] w-full items-center justify-center gap-1.5 px-4 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-auto"
+                  className="btn-primary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-4 text-xs disabled:opacity-50 sm:h-9 sm:min-h-[36px] sm:w-auto"
                 >
                   {submittingBbdc ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2138,22 +1849,171 @@ export const EnglishTab = memo(function EnglishTab({
               </div>
             </form>
 
-            {/* Preserved SyncStatusBadges Receipt */}
             {bbdcSyncStatus && (
-              <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
-                <span className="text-[11.5px] font-semibold text-[#aeb6cc]">
+              <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
+                <span className="text-[11px] font-semibold text-[#aeb6cc]">
                   「不背单词」同步回执
                 </span>
-                <SyncStatusBadges syncStatus={bbdcSyncStatus} variant="compact" />
+                <SyncStatusBadges
+                  syncStatus={bbdcSyncStatus}
+                  variant="compact"
+                />
               </div>
             )}
           </div>
 
-          {/* A2. 4 主题卡包词库 (2×2 Tactile Deck Grid) */}
-          <section aria-label="4 主题卡包词库" className="space-y-3">
+          {/* 2 Quick-Jump Cards to 语境挖句 & CET-4 Lab */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSubView('mining');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
+              className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#ffb627]/35"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <BookOpen className="h-4 w-4 shrink-0 text-[#4da6ff]" />
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#f7f8fc]">
+                    语境挖句 · 词库与造句机
+                  </div>
+                  <div className="truncate text-[11px] text-[#98a2be]">
+                    {totalVocabCount > 0
+                      ? `4 主题词库 ${totalVocabCount} 词 · SRS 阶梯 · 跨词库造句`
+                      : '一键载入 36 词精选包 · 4 主题词库 · 跨词库造句'}
+                  </div>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#ffb627]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSubView('lab');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
+              className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#4da6ff]/40"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <FlaskConical className="h-4 w-4 shrink-0 text-[#ffb627]" />
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#f7f8fc]">
+                    CET-4 Lab · 实验精学区
+                  </div>
+                  <div className="truncate text-[11px] text-[#98a2be]">
+                    直达精学听读 · 导入 JSON/MD 词卡 · 本机认证码
+                  </div>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#4da6ff]" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-warmup"
+          aria-labelledby="english-view-tab-warmup"
+          hidden
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 2: 语境挖句 ('mining' — Starter Pack + 4 Decks + SRS + Builder + Table) */}
+      {/* ==================================================================== */}
+      {subView === 'mining' ? (
+        <div
+          role="tabpanel"
+          id="english-view-panel-mining"
+          aria-labelledby="english-view-tab-mining"
+          className="min-w-0 space-y-4"
+        >
+          {/* Starter Pack One-Tap Loader (when totalVocabCount === 0) */}
+          {!loading && totalVocabCount === 0 && (
+            <section
+              aria-label="精选词包一键载入"
+              className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                    1 秒载入精选词包 (36 词)
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                    内置音标、释义与地道例句，零整理即刻解锁翻卡与跨词库造句
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loadingStarterKey !== null}
+                  onClick={() => void handleLoadStarterPack('bundle')}
+                  className="btn-primary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs disabled:opacity-50 sm:h-9 sm:min-h-0"
+                >
+                  {loadingStarterKey === 'bundle' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PackagePlus className="h-3.5 w-3.5" />
+                  )}
+                  <span>一键全装 (36 词)</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {FEATURED_STARTER_DECKS.map((deckKey) => {
+                  const pack = STARTER_VOCAB_PACK_META[deckKey];
+                  const isBusy = loadingStarterKey === deckKey;
+                  return (
+                    <div
+                      key={deckKey}
+                      className="tactile-well flex min-w-0 flex-col justify-between gap-2.5 rounded-xl p-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 shrink-0 rounded-full ${pack.accentDot}`}
+                          />
+                          <h3 className="truncate text-xs font-extrabold text-[#f7f8fc]">
+                            {pack.label}
+                          </h3>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#98a2be]">
+                          {pack.preview}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={loadingStarterKey !== null}
+                        onClick={() => void handleLoadStarterPack(deckKey)}
+                        className={`${pack.btnClass} inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-8 sm:min-h-0`}
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Zap className="h-3.5 w-3.5" />
+                        )}
+                        <span>{isBusy ? '正在装入…' : `载入 ${pack.shortLabel}`}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* 4 主题卡包词库 (2×2 Tactile Deck Grid) */}
+          <section aria-label="4 主题卡包词库" className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
                   4 主题卡包词库
                 </h2>
                 <span className="font-mono text-xs tabular-nums text-[#aeb6cc]">
@@ -2172,7 +2032,7 @@ export const EnglishTab = memo(function EnglishTab({
                 <button
                   type="button"
                   onClick={() => handleStartFlashcards('all')}
-                  className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 px-3 text-xs tabular-nums sm:hidden"
+                  className="btn-mango inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 text-xs tabular-nums sm:hidden"
                 >
                   <Zap className="h-3.5 w-3.5 fill-current" />
                   <span>全库联刷 ({totalDueCount})</span>
@@ -2180,7 +2040,7 @@ export const EnglishTab = memo(function EnglishTab({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {deckSummaries.map((deck) => {
                 const meta = VOCAB_DECK_META[deck.key];
                 const isExporting = exportingDeck === deck.key;
@@ -2197,21 +2057,17 @@ export const EnglishTab = memo(function EnglishTab({
                 return (
                   <article
                     key={deck.key}
-                    className={`tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl p-4 transition-colors ${
-                      isFiltered && subView !== 'decks'
+                    className={`tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl p-3.5 transition-colors sm:p-4 ${
+                      isFiltered
                         ? `${DECK_SELECTED_BORDER[deck.key]} bg-[#222638]`
                         : 'hover:border-white/[0.16]'
                     }`}
                   >
-                    {/* Deck Identity + Stats + Smooth Colorful Mastery Track */}
                     <button
                       type="button"
                       onClick={() => {
                         if (deck.total > 0) {
                           setActiveListDeck(deck.key);
-                          if (subView === 'decks') {
-                            setSubView('builder');
-                          }
                           scrollToWordTable();
                         } else {
                           openImportModal(deck.key);
@@ -2219,25 +2075,28 @@ export const EnglishTab = memo(function EnglishTab({
                       }}
                       title={
                         deck.total > 0
-                          ? `进入「造句与词表」筛选查看「${deck.name}」`
+                          ? `在下方词表筛选「${deck.name}」`
                           : `点击导入词条至「${deck.name}」`
                       }
-                      className="group flex min-h-[40px] min-w-[40px] w-full items-start gap-3 text-left"
+                      className="group flex min-h-[40px] w-full items-start gap-3 text-left"
                     >
-                      <VocabDeckEmblemSvg deckKey={deck.key} className="h-12 w-12" />
+                      <VocabDeckEmblemSvg
+                        deckKey={deck.key}
+                        className="h-11 w-11 shrink-0"
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate text-[14px] font-extrabold text-[#f7f8fc] group-hover:text-white">
+                          <h3 className="truncate text-[13.5px] font-extrabold text-[#f7f8fc] group-hover:text-white">
                             {deck.name}
                           </h3>
 
                           {hasDue ? (
-                            <span className="shrink-0 rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ff9999]">
+                            <span className="shrink-0 rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[10.5px] font-extrabold tabular-nums text-[#ff9999]">
                               {deck.due} 待刷
                             </span>
                           ) : deck.total > 0 ? (
-                            <span className="shrink-0 rounded-full border border-[#2dd4a8]/32 bg-[#2dd4a8]/15 px-2 py-0.5 text-[11px] font-extrabold text-[#7df0d0]">
+                            <span className="shrink-0 rounded-full border border-[#2dd4a8]/32 bg-[#2dd4a8]/15 px-2 py-0.5 text-[10.5px] font-extrabold text-[#7df0d0]">
                               已清空
                             </span>
                           ) : (
@@ -2254,20 +2113,18 @@ export const EnglishTab = memo(function EnglishTab({
                             </strong>{' '}
                             词 · 掌握 {deck.mastered}
                           </span>
-                          <span className="font-mono text-[11.5px] font-bold text-[#c4cbe0]">
+                          <span className="font-mono text-[11px] font-bold text-[#c4cbe0]">
                             {deck.mastery_percent}%
                           </span>
                         </div>
 
-                        {/* Smooth Rounded Mastery Track */}
                         <div
                           role="progressbar"
                           aria-label={`${deck.name}掌握度`}
                           aria-valuenow={deck.mastery_percent}
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          title={`已掌握 ${deck.mastered} 词 · 巩固中 ${deck.learning} 词 · 总计 ${deck.total} 词`}
-                          className="tactile-well mt-2 flex h-2 w-full overflow-hidden rounded-full"
+                          className="tactile-well mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full"
                         >
                           {deck.mastery_percent > 0 && (
                             <div
@@ -2285,14 +2142,13 @@ export const EnglishTab = memo(function EnglishTab({
                       </div>
                     </button>
 
-                    {/* Clean Non-Duplicated Deck Actions */}
                     {deck.total === 0 ? (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={loadingStarterKey !== null}
                           onClick={() => void handleLoadStarterPack(deck.key)}
-                          className={`${STARTER_VOCAB_PACK_META[deck.key].btnClass} flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9`}
+                          className={`${STARTER_VOCAB_PACK_META[deck.key].btnClass} flex min-h-[38px] flex-1 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-8 sm:min-h-0`}
                         >
                           {loadingStarterKey === deck.key ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2308,7 +2164,7 @@ export const EnglishTab = memo(function EnglishTab({
                         <button
                           type="button"
                           onClick={() => openImportModal(deck.key)}
-                          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+                          className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:h-8 sm:min-h-0"
                         >
                           <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />
                           <span>导入</span>
@@ -2319,7 +2175,7 @@ export const EnglishTab = memo(function EnglishTab({
                         <button
                           type="button"
                           onClick={() => handleStartFlashcards(deck.key)}
-                          className={`flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                          className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:h-8 sm:min-h-0 ${
                             hasDue ? 'btn-mint' : 'btn-secondary'
                           }`}
                         >
@@ -2332,7 +2188,7 @@ export const EnglishTab = memo(function EnglishTab({
                         <button
                           type="button"
                           onClick={() => openImportModal(deck.key)}
-                          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-9"
+                          className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:h-8 sm:min-h-0"
                         >
                           <Upload className="h-3.5 w-3.5 text-[#aeb6cc]" />
                           <span>导入</span>
@@ -2344,7 +2200,7 @@ export const EnglishTab = memo(function EnglishTab({
                           onClick={() => void handleExportAnki(deck.key)}
                           title={`导出「${deck.name}」为 Anki CSV`}
                           aria-label={`导出${deck.name}为 Anki CSV`}
-                          className="btn-tertiary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg disabled:opacity-40 sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9"
+                          className="btn-tertiary flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg disabled:opacity-40 sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0"
                         >
                           {isExporting ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2359,22 +2215,15 @@ export const EnglishTab = memo(function EnglishTab({
               })}
             </div>
           </section>
-        </div>
-      )}
 
-      {/* ==================================================================== */}
-      {/* MODULE B: SRS 记忆曲线 + 跨词库抽词造句机 + 词表管理 ('builder'|'all') */}
-      {/* ==================================================================== */}
-      {(subView === 'builder' || subView === 'all') && (
-        <div className="min-w-0 space-y-5">
-          {/* B0. SRS 5-Stage Memory Ladder Visualization */}
+          {/* SRS 5-Stage Memory Ladder Visualization */}
           <section
             aria-label="SRS 5 阶记忆阶梯"
-            className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
+            className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
                   SRS 记忆阶梯
                 </h2>
                 <span className="rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#7df0d0]">
@@ -2395,7 +2244,7 @@ export const EnglishTab = memo(function EnglishTab({
                   <button
                     type="button"
                     onClick={() => setActiveStageBucket(null)}
-                    className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-7"
+                    className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:h-7 sm:min-h-0"
                   >
                     <X className="h-3 w-3 text-[#ffb627]" />
                     <span>清除筛选</span>
@@ -2698,7 +2547,7 @@ export const EnglishTab = memo(function EnglishTab({
                     : '当前筛选条件下没有匹配词条，可切换卡包或清除上方记忆阶梯筛选。'}
                 </div>
               ) : (
-                <div className="tactile-well max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl px-3.5">
+                <div className="tactile-well divide-y divide-white/[0.06] rounded-xl px-3.5">
                   {visibleListCards.slice(0, vocabListLimit).map((card) => {
                     const meta = VOCAB_DECK_META[card.deck];
                     const isDue =
@@ -2799,16 +2648,16 @@ export const EnglishTab = memo(function EnglishTab({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setVocabListLimit((n) => n + 120)}
-                        className="btn-secondary min-h-[34px] rounded-lg px-3 text-[11px] font-semibold"
+                        onClick={() => setVocabListLimit((n) => n + 20)}
+                        className="btn-secondary min-h-[38px] rounded-lg px-3 text-[11px] font-semibold sm:min-h-[34px]"
                       >
-                        加载更多 +120
+                        加载更多 +20
                       </button>
                       {visibleListCards.length <= 1000 && (
                         <button
                           type="button"
                           onClick={() => setVocabListLimit(visibleListCards.length)}
-                          className="btn-tertiary min-h-[34px] rounded-lg px-2.5 text-[11px]"
+                          className="btn-tertiary min-h-[38px] rounded-lg px-2.5 text-[11px] sm:min-h-[34px]"
                         >
                           全部展开
                         </button>
@@ -2820,6 +2669,202 @@ export const EnglishTab = memo(function EnglishTab({
             </div>
           </section>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-mining"
+          aria-labelledby="english-view-tab-mining"
+          hidden
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 3: CET-4 Lab ('lab' — 实验精学区直达 + 认证码管理 + 外链设置)     */}
+      {/* ==================================================================== */}
+      {subView === 'lab' ? (
+        <div
+          role="tabpanel"
+          id="english-view-panel-lab"
+          aria-labelledby="english-view-tab-lab"
+          className="min-w-0 space-y-3.5"
+        >
+          <section
+            aria-label="实验精学区 CET-4 Lab 直达卡"
+            className="tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl border-[#4da6ff]/30 p-4"
+          >
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FlaskConical className="h-4 w-4 shrink-0 text-[#4da6ff]" />
+                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                    实验精学区 · CET-4 Lab
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowLabAuthInput((v) => !v)}
+                  className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-[32px]"
+                >
+                  <KeyRound className="h-3 w-3 text-[#ffb627]" />
+                  <span>
+                    {labLocalAuthCode ? '本机认证码已存' : '本机认证码'}
+                  </span>
+                </button>
+              </div>
+
+              <p className="text-xs leading-relaxed text-[#c4cbe0]">
+                {prefs.english_lab_note ||
+                  '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
+              </p>
+
+              {showLabAuthInput && (
+                <div className="tactile-well space-y-2 rounded-xl p-3">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type={revealLabAuth ? 'text' : 'password'}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={labLocalAuthCode}
+                      onChange={(e) => setLabLocalAuthCode(e.target.value)}
+                      placeholder="仅填你自己的实验区认证码（留空亦可）"
+                      aria-label="实验精学区本地认证码"
+                      className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-lg px-2.5 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setRevealLabAuth((v) => !v)}
+                      aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
+                      className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
+                    >
+                      {revealLabAuth ? (
+                        <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    {labLocalAuthCode && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await copyTextToClipboard(labLocalAuthCode);
+                          if (ok) {
+                            setCopiedLabAuth(true);
+                            window.setTimeout(
+                              () => setCopiedLabAuth(false),
+                              1800,
+                            );
+                            onToast('已复制本地认证码');
+                          } else {
+                            onToast('复制失败，请手动复制');
+                          }
+                        }}
+                        className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"
+                      >
+                        {copiedLabAuth ? (
+                          <Check
+                            aria-hidden="true"
+                            className="h-3 w-3 text-[#3de0b6]"
+                          />
+                        ) : (
+                          <Copy aria-hidden="true" className="h-3 w-3" />
+                        )}
+                        <span>{copiedLabAuth ? '已复制' : '复制'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[10.5px] leading-snug text-[#98a2be]">
+                      认证码仅存于当前标签页 sessionStorage，PIN 锁定或关闭即清除，绝不上传服务端。
+                    </p>
+                    {labLocalAuthCode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearEnglishLabLocalAuth();
+                          setRevealLabAuth(false);
+                          onToast('已清除本机实验区认证码');
+                        }}
+                        className="btn-tertiary inline-flex min-h-[38px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px]"
+                      >
+                        <Trash2 aria-hidden="true" className="h-3 w-3" />
+                        <span>清除本机认证码</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {hasEnglishLabUrl ? (
+                <a
+                  href={englishLabUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
+                >
+                  <span>进入实验精学区</span>
+                  <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings?.('focus', true)}
+                  className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 px-3 text-xs sm:min-h-[36px]"
+                >
+                  <Settings2
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-[#ffb627]"
+                  />
+                  <span>配置实验区网址</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openImportModal('cet4')}
+                className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
+              >
+                <Upload
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-[#2dd4a8]"
+                />
+                <span>导入实验区 JSON / MD 词卡</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenEnglishSite}
+                className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
+              >
+                <span>去四级刷词站</span>
+                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 text-[#4da6ff]" />
+              </button>
+
+              {labLocalAuthCode && !showLabAuthInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearEnglishLabLocalAuth();
+                    setRevealLabAuth(false);
+                    onToast('已清除本机实验区认证码');
+                  }}
+                  className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[36px]"
+                >
+                  <Trash2 aria-hidden="true" className="h-3 w-3" />
+                  <span>清除本机认证码</span>
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-lab"
+          aria-labelledby="english-view-tab-lab"
+          hidden
+        />
       )}
 
       {flashcardState.open && (

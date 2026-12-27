@@ -269,9 +269,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
             return (
               <li
                 key={item.id}
-                className={`tactile-well flex items-start justify-between gap-2.5 rounded-xl px-3 py-2.5 transition ${
-                  item.completed ? 'opacity-65' : ''
-                }`}
+                className="tactile-well flex items-start justify-between gap-2.5 rounded-xl px-3 py-2.5 transition"
               >
                 <button
                   type="button"
@@ -291,12 +289,12 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                   </span>
                   <span className="min-w-0 flex-1 text-xs leading-relaxed">
                     <span className="font-semibold text-[#ffd275]">如果</span>{' '}
-                    <span className={item.completed ? 'line-through text-[#98a2be]' : 'text-[#e4e7f0]'}>
+                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-[#aeb6cc]' : 'text-[#e4e7f0]'}>
                       {item.trigger_if.replace(/^(?:如果|若)\s*[：:，,]?\s*/, '')}
                     </span>
                     <span className="mx-1.5 font-mono text-[#98a2be]">→</span>
                     <span className="font-semibold text-[#3de0b6]">那么</span>{' '}
-                    <span className={item.completed ? 'line-through text-[#98a2be]' : 'font-semibold text-[#f7f8fc]'}>
+                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-[#aeb6cc]' : 'font-semibold text-[#f7f8fc]'}>
                       {item.action_then.replace(/^(?:那么|就|则)\s*[：:，,]?\s*/, '')}
                     </span>
                     {pMeta && (

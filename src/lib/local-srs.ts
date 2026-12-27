@@ -435,6 +435,22 @@ export function matchesVaultQuery(item: VaultItem, query: string): boolean {
   return terms.every((term) => haystack.includes(term));
 }
 
+/**
+ * 筛选到期复利卡片并按逾期优先（next_review_date 升序、created_at 降序）排序
+ */
+export function filterAndSortDueVaultItems(
+  items: readonly VaultItem[],
+): VaultItem[] {
+  return items
+    .filter((item) => item.srs.is_due)
+    .sort((a, b) => {
+      const dateA = a.srs.next_review_date || '9999-99-99';
+      const dateB = b.srs.next_review_date || '9999-99-99';
+      if (dateA !== dateB) return dateA.localeCompare(dateB);
+      return (b.created_at ?? '').localeCompare(a.created_at ?? '');
+    });
+}
+
 export function aggregateVaultTags(
   items: readonly VaultItem[],
   maxCount = 16,

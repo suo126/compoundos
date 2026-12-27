@@ -281,9 +281,9 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
 
   // Expanded Tactile Sculpted Focus Player Module
   return (
-    <div className="px-3 pb-2.5 pt-2.5">
+    <div className="px-2.5 py-2">
       <div
-        className={`rounded-2xl border border-b-[3px] border-b-black/55 bg-[#1d202e] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] transition-colors ${
+        className={`rounded-xl border border-b-[3px] border-b-black/55 bg-[#1d202e] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] transition-colors ${
           hasSyncError
             ? 'border-[#ff5c5c]/45'
             : isRunning
@@ -310,7 +310,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                     ? `开始「${pillarMeta.shortLabel}」正计时专注`
                     : `开始 ${state.durationMinutes} 分钟「${pillarMeta.shortLabel}」专注`
             }
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:translate-y-[1.5px] active:border-b ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:translate-y-[1.5px] active:border-b ${
               isRunning
                 ? 'border border-[#beffee]/45 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#3de0b6] to-[#22bd94] text-[#081e18] shadow-[inset_0_1px_0_rgba(255,255,255,0.36),0_4px_10px_-3px_rgba(45,212,168,0.38)] hover:brightness-105'
                 : isCompleted
@@ -450,7 +450,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           onClick={onOpenModal}
           aria-label={`番茄钟已专注进度 ${Math.round(progressPercent)}%，${elapsedMetaText}，点击打开面板`}
           title={`${elapsedMetaText} · 点击打开专注番茄钟面板`}
-          className="mt-2.5 block w-full py-0.5 text-left"
+          className="mt-2 block w-full py-0.5 text-left"
         >
           <span className="block h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
             <span

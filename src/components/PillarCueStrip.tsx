@@ -49,7 +49,8 @@ export function PillarCueStrip({
           className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px] sm:px-2.5"
         >
           <Play className="h-2.5 w-2.5 fill-current" />
-          <span>2m · {icebreaker.label}</span>
+          <span className="sm:hidden">2m·{icebreaker.shortLabel}</span>
+          <span className="hidden sm:inline">2m · {icebreaker.label}</span>
         </button>
 
         {onOpenSettings && (

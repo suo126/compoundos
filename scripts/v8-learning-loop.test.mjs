@@ -37,6 +37,7 @@ const {
 } = await import('../src/lib/english-lab.ts');
 
 const {
+  TWO_MINUTE_ICEBREAKERS,
   computeIdentityVotes,
   computeKnowledgeLoopStats,
   computeNeverMissTwiceStatus,
@@ -1017,4 +1018,17 @@ test('v8-sync timestamp + tombstone reconciliation prevents micro-note resurrect
   );
   assert.equal(requeued.book_toc?.['原子习惯']?.[0]?.title, '本地新版');
   assert.equal(requeued.coding_companion?.activeTopic, 'Updated Local Topic');
+});
+
+test('TWO_MINUTE_ICEBREAKERS defines concise mobile shortLabels for all 4 core pillars without truncation risk', () => {
+  for (const pillar of ['english', 'coding', 'reading', 'fitness']) {
+    const item = TWO_MINUTE_ICEBREAKERS[pillar];
+    assert.ok(item, `missing icebreaker for ${pillar}`);
+    assert.equal(item.durationMinutes, 2);
+    assert.ok(item.label.length >= 3);
+    assert.ok(
+      item.shortLabel.length >= 2 && item.shortLabel.length <= 6,
+      `${pillar} shortLabel "${item.shortLabel}" should be compact for 375px 2x2 grid`,
+    );
+  }
 });

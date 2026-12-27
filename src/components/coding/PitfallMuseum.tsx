@@ -496,7 +496,7 @@ export function PitfallMuseum({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="line-clamp-1 min-w-0 flex-1 break-words text-[13.5px] font-extrabold leading-snug text-[#f7f8fc] group-hover:text-white">
+                      <h3 className="line-clamp-2 min-w-0 flex-1 break-words text-[13.5px] font-extrabold leading-snug text-[#f7f8fc] group-hover:text-white">
                         {card.title}
                       </h3>
                       <span

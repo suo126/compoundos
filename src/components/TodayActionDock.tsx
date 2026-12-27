@@ -373,51 +373,19 @@ export const TodayActionDock = memo(function TodayActionDock({
 
   return (
     <section
-      aria-label="今日破冰微行动"
-      className="tactile-card rounded-2xl p-4 sm:p-5"
+      aria-label="3 秒起手极速记账"
+      className="tactile-card rounded-2xl p-3 sm:p-3.5"
     >
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
-            今日破冰微行动
-          </h2>
-          <span className="rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
-            3 秒起手
-          </span>
-          <span className="rounded-lg border border-white/[0.08] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
-            {pendingActionCount === 0
-              ? '4 大支柱全部就绪'
-              : `剩余 ${pendingActionCount} 项待破冰`}
-          </span>
-        </div>
-        <button
-          type="button"
-          aria-expanded={showDetailedCards}
-          onClick={() => setShowDetailedCards((v) => !v)}
-          className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px]"
-        >
-          <span>{showDetailedCards ? '收起微行动详情' : '展开微行动详情'}</span>
-          {showDetailedCards ? (
-            <ChevronUp className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" />
-          )}
-        </button>
-      </div>
-
-      {/* Inline 「10 秒随手记一笔」 Direct Quick-Capture Bar (Top of Dock for Immediate Mobile Reach) */}
+      {/* Compact Single-Card 10-Second Quick Checkin Bar (No duplicate 4 cards by default) */}
       <form
         onSubmit={handleQuickSubmit}
-        className="tactile-well mb-4 rounded-2xl p-3 transition focus-within:border-[#ffb627]/45 sm:p-3.5"
+        className="space-y-2"
       >
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
               <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
               <span>10 秒随手记一笔</span>
-            </span>
-            <span className="text-[11px] text-[#98a2be]">
-              免弹窗免 Gemini，回车直接入账
             </span>
             {detectedQuickDuration && (
               <span className="rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#3de0b6]">
@@ -426,45 +394,65 @@ export const TodayActionDock = memo(function TodayActionDock({
             )}
           </div>
 
-          {/* 5 Pillar Dot Selector */}
-          <div
-            role="group"
-            aria-label="选择快速记账支柱"
-            className="grid grid-cols-5 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5"
-          >
-            {QUICK_BAR_PILLAR_ORDER.filter((p) => ALL_PILLARS.includes(p)).map(
-              (pillar) => {
-                const pMeta = PILLAR_META[pillar];
-                const selected = quickPillar === pillar;
-                return (
-                  <button
-                    key={pillar}
-                    type="button"
-                    disabled={submitting}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setQuickPillar(pillar);
-                      setInlineError(null);
-                    }}
-                    className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl border px-1.5 text-xs font-semibold transition disabled:opacity-50 sm:min-h-[34px] sm:px-2.5 ${
-                      selected
-                        ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                        : 'border-white/[0.06] bg-[#191d2b] text-[#98a2be] hover:border-white/[0.14] hover:text-[#f7f8fc]'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${pMeta.dotColor}`}
-                    />
-                    <span className="truncate">{pMeta.shortLabel}</span>
-                  </button>
-                );
-              },
-            )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* 5 Pillar Dot Selector */}
+            <div
+              role="group"
+              aria-label="选择快速记账支柱"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {QUICK_BAR_PILLAR_ORDER.filter((p) => ALL_PILLARS.includes(p)).map(
+                (pillar) => {
+                  const pMeta = PILLAR_META[pillar];
+                  const selected = quickPillar === pillar;
+                  return (
+                    <button
+                      key={pillar}
+                      type="button"
+                      disabled={submitting}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setQuickPillar(pillar);
+                        setInlineError(null);
+                      }}
+                      className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-semibold transition disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
+                        selected
+                          ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
+                          : 'border-white/[0.06] bg-[#131621] text-[#98a2be] hover:border-white/[0.14] hover:text-[#f7f8fc]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${pMeta.dotColor}`}
+                      />
+                      <span className="truncate">{pMeta.shortLabel}</span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+
+            <button
+              type="button"
+              aria-expanded={showDetailedCards}
+              onClick={() => setShowDetailedCards((v) => !v)}
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
+            >
+              <span>
+                {showDetailedCards
+                  ? '收起快捷动作'
+                  : `快捷动作${pendingActionCount > 0 ? ` (${pendingActionCount})` : ''}`}
+              </span>
+              {showDetailedCards ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             type="text"
             value={quickText}
@@ -476,13 +464,13 @@ export const TodayActionDock = memo(function TodayActionDock({
             placeholder={QUICK_BAR_PLACEHOLDERS[quickPillar]}
             aria-label="10 秒随手记一笔内容"
             maxLength={300}
-            className="input-obsidian min-h-[44px] w-full min-w-0 flex-1 rounded-xl px-3.5 text-sm sm:min-h-[42px] sm:text-xs"
+            className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3 text-sm sm:min-h-[38px] sm:text-xs"
           />
 
           <button
             type="submit"
             disabled={submitting || !quickText.trim()}
-            className="btn-mango inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:min-h-[42px]"
+            className="btn-mango inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:min-h-[38px]"
           >
             {submitting ? (
               <>
@@ -501,7 +489,7 @@ export const TodayActionDock = memo(function TodayActionDock({
         {inlineError && (
           <div
             role="alert"
-            className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#ff9999]"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#ff9999]"
           >
             <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
             <span>{inlineError}</span>
@@ -511,7 +499,7 @@ export const TodayActionDock = memo(function TodayActionDock({
         {lastSavedBanner && !inlineError && (
           <div
             role="status"
-            className={`mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold ${
+            className={`flex flex-wrap items-center gap-2 text-xs font-semibold ${
               lastSavedBanner.queuedOffline ? 'text-[#ffd275]' : 'text-[#3de0b6]'
             }`}
           >
@@ -534,61 +522,16 @@ export const TodayActionDock = memo(function TodayActionDock({
         )}
       </form>
 
-      {/* Compact 4-Pillar 1-Tap Micro-Win Strip (Default) or Expanded Detail Cards */}
-      {!showDetailedCards ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {actions.map((item) => {
-            const pillarMeta = PILLAR_META[item.id];
-            return (
-              <div
-                key={item.id}
-                className="tactile-well flex min-h-[52px] min-w-0 items-center justify-between gap-2.5 rounded-xl px-3 py-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className="flex min-h-[40px] min-w-0 flex-1 flex-col justify-center items-start text-left"
-                >
-                  <span className="inline-flex max-w-full items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
-                    <span
-                      aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
-                    />
-                    <span className="shrink-0">{pillarMeta.shortLabel}</span>
-                    <span
-                      className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0 font-mono text-[10px] font-bold tabular-nums ${item.badgeClass}`}
-                    >
-                      {item.badgeText}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 max-w-full truncate text-[11px] text-[#98a2be]">
-                    {item.primaryText}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStartFocus(item.id, 10)}
-                  title={`开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                  aria-label={`开启${pillarMeta.shortLabel} 10分钟破冰`}
-                  className="btn-secondary inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#f7f8fc]"
-                >
-                  <Play
-                    className={`h-3.5 w-3.5 fill-current ${pillarMeta.accentText}`}
-                  />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Collapsible 4-Pillar Quick Actions (Hidden by default to eliminate duplication) */}
+      {showDetailedCards && (
+        <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-white/[0.07] pt-3 sm:grid-cols-2 xl:grid-cols-4">
           {actions.map((item) => {
             const Icon = item.Icon;
             const pillarMeta = PILLAR_META[item.id];
             return (
               <div
                 key={item.id}
-                className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3.5 transition hover:border-white/[0.15]"
+                className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3 transition hover:border-white/[0.15]"
               >
                 <div className="w-full min-w-0">
                   <div className="flex items-center justify-between gap-2">
@@ -611,22 +554,22 @@ export const TodayActionDock = memo(function TodayActionDock({
                     </span>
                   </div>
 
-                  <p className="mt-2 truncate text-[13.5px] font-bold text-[#f7f8fc]">
+                  <p className="mt-1.5 truncate text-[13px] font-bold text-[#f7f8fc]">
                     {item.primaryText}
                   </p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-[#98a2be]">
+                  <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
                     {item.subText}
                   </p>
                 </div>
 
                 {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
-                <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                <div className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => onStartFocus(item.id, 10)}
                       title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                      className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-[#f7f8fc]"
                     >
                       <Play
                         className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
@@ -638,7 +581,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onOpenQuickCapture(item.id)}
                       title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                      className="btn-secondary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11.5px] font-bold text-[#f7f8fc]"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-[#f7f8fc]"
                     >
                       <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
                       <span className="truncate">3 秒直记</span>
@@ -648,7 +591,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                   <button
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className="group flex min-h-[40px] w-full items-center justify-between rounded-lg px-2 text-[11.5px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
+                    className="group flex min-h-[36px] w-full items-center justify-between rounded-lg px-2 text-[11px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
                   >
                     <span className="truncate">{item.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />

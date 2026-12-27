@@ -15,6 +15,7 @@ import {
   aggregateVaultTags,
   computeUpdatedSrsPayload,
   extractVaultItem,
+  filterAndSortDueVaultItems,
   isWorkoutLinkedLog,
   matchesVaultQuery,
 } from '@/lib/local-srs';
@@ -78,6 +79,7 @@ export async function GET(request: NextRequest) {
   const dateParam = (searchParams.get('date') ?? '').trim();
   const rangeParam = (searchParams.get('range') ?? '90d').trim().toLowerCase();
   const includeMicroParam = searchParams.get('include_micro');
+  const dueOnly = searchParams.get('due_only') === 'true';
 
   const limitRaw = Number(searchParams.get('limit') ?? '40');
   const limit = Number.isFinite(limitRaw)
@@ -123,6 +125,7 @@ export async function GET(request: NextRequest) {
       ok: true,
       items: [],
       total_count: 0,
+      due_count: 0,
       has_more: false,
       pillar_counts: createEmptyPillarCounts(),
       top_tags: [],
@@ -187,6 +190,7 @@ export async function GET(request: NextRequest) {
       ? allNormalized
       : allNormalized.filter((item) => !item.is_micro_log);
 
+    const dueCount = visiblePool.filter((item) => item.srs.is_due).length;
     const topTags = aggregateVaultTags(visiblePool, 16);
 
     const tagLower = tagParam.toLowerCase();
@@ -202,9 +206,13 @@ export async function GET(request: NextRequest) {
       pillarCounts[item.pillar] += 1;
     }
 
-    const filtered = pillarFilter
+    const pillarFiltered = pillarFilter
       ? searchTagPool.filter((item) => item.pillar === pillarFilter)
       : searchTagPool;
+
+    const filtered = dueOnly
+      ? filterAndSortDueVaultItems(pillarFiltered)
+      : pillarFiltered;
 
     const totalCount = filtered.length;
     const paged = filtered.slice(offset, offset + limit);
@@ -223,6 +231,7 @@ export async function GET(request: NextRequest) {
       ok: true,
       items: paged,
       total_count: totalCount,
+      due_count: dueCount,
       has_more: hasMore,
       pillar_counts: pillarCounts,
       top_tags: topTags,

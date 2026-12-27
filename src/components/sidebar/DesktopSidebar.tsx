@@ -17,6 +17,7 @@ import {
 import {
   computeKnowledgeLoopStats,
   computeWeeklyLogsCountFromHeatmap,
+  resolvePendingDraftsTargetTab,
 } from '@/lib/atomic-habits';
 import type {
   DailyCorePillar,
@@ -422,15 +423,15 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       ) : (
         <div className="shrink-0">
           {/* Brand Lockup + Subtle Collapse Button */}
-          <div className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-4">
+          <div className="flex items-center justify-between gap-2 px-3.5 pb-1.5 pt-3">
             <button
               type="button"
               onClick={() => onSelectTab('today')}
               title="返回今日工作台"
-              className="flex min-w-0 items-center gap-2.5 rounded-lg text-left transition hover:opacity-95"
+              className="flex min-w-0 items-center gap-2 rounded-lg text-left transition hover:opacity-95"
             >
-              <CompoundBrandGlyph className="h-7 w-7" />
-              <span className="truncate text-[15px] font-bold tracking-[-0.02em] text-[#f7f8fc]">
+              <CompoundBrandGlyph className="h-6 w-6" />
+              <span className="truncate text-[14.5px] font-bold tracking-[-0.02em] text-[#f7f8fc]">
                 CompoundOS
               </span>
             </button>
@@ -448,20 +449,20 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           </div>
 
           {/* Juicy Coral 3D-Lip Primary Keycap (+ 结账 / 快记 ⌘K) */}
-          <div className="px-3 pb-2 pt-0.5">
+          <div className="px-3 pb-1.5 pt-0.5">
             <button
               type="button"
               onClick={onOpenCheckout}
               title="打开结账与快记弹窗 (⌘K)"
-              className="btn-primary flex h-9 w-full items-center justify-between gap-2 rounded-[11px] px-3 text-white"
+              className="btn-primary flex h-8 w-full items-center justify-between gap-2 rounded-[10px] px-2.5 text-white"
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <Plus className="h-4 w-4 shrink-0 stroke-[2.5] text-white" />
-                <span className="truncate text-[13px] font-bold tracking-[-0.01em] text-white">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Plus className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-white" />
+                <span className="truncate text-[12.5px] font-bold tracking-[-0.01em] text-white">
                   结账 / 快记
                 </span>
               </span>
-              <kbd className="shrink-0 rounded-[6px] border border-white/25 bg-black/20 px-1.5 py-[3px] font-mono text-[10px] font-semibold leading-none text-white/95">
+              <kbd className="shrink-0 rounded-[5px] border border-white/25 bg-black/20 px-1.5 py-[2px] font-mono text-[9.5px] font-semibold leading-none text-white/95">
                 ⌘K
               </kbd>
             </button>
@@ -473,9 +474,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       {/* SCROLLABLE MIDDLE RAIL: PRIMARY NAV + 当前进行中 + 同步通道        */}
       {/* ================================================================== */}
       <div
-        className={`flex-1 overflow-y-auto ${collapsed ? 'px-2 py-1' : 'px-3 py-1'}`}
+        className={`flex-1 overflow-y-auto ${collapsed ? 'px-2 py-1' : 'px-2.5 py-0.5'}`}
       >
-        {/* 2. PRIMARY NAVIGATION (5 Tactile Capsules) */}
+        {/* 2. PRIMARY NAVIGATION (6 Tactile Capsules) */}
         <nav aria-label="核心工作区导航">
           <div className={collapsed ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}>
             {navItems.map((item) => {
@@ -548,7 +549,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   onFocus={() => onPrefetchTab?.(item.id)}
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-[4.5px] text-left text-[13px] transition-colors ${
+                  className={`group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-[3.5px] text-left text-[12.5px] transition-colors ${
                     isActive
                       ? 'border border-white/[0.1] border-b-2 border-b-black/50 bg-[#1d202e] font-semibold text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                       : 'border border-transparent border-b-2 border-b-transparent font-medium text-[#c4cbe0] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
@@ -644,7 +645,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             aria-label="当前进行中"
             className="mt-1.5 border-t border-white/[0.07] pt-1.5"
           >
-            <div className="px-2.5 pb-0.5 text-[10.5px] font-semibold text-[#98a2be]">
+            <div className="px-2 pb-0.5 text-[10px] font-semibold text-[#98a2be]">
               当前进行中
             </div>
 
@@ -658,9 +659,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     ? `有 ${context.reviews.dueCount} 张旧知卡片待复习 · 点击打开盲盒`
                     : '查看今日旧知盲盒'
                 }
-                className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
+                className="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-1.5">
                   <Brain
                     className={`h-3.5 w-3.5 shrink-0 transition-colors ${
                       context.reviews.dueCount > 0
@@ -668,7 +669,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                         : 'text-[#98a2be] group-hover:text-[#f7f8fc]'
                     }`}
                   />
-                  <span className="truncate text-[12px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                  <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                     旧知盲盒
                   </span>
                 </span>
@@ -676,24 +677,24 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 {context.reviews.loading ? (
                   <span
                     aria-hidden="true"
-                    className="h-3.5 w-11 shrink-0 animate-pulse rounded bg-white/[0.07]"
+                    className="h-3 w-10 shrink-0 animate-pulse rounded bg-white/[0.07]"
                   />
                 ) : context.reviews.dueCount > 0 ? (
-                  <span className="shrink-0 rounded-md border border-[#ffb627]/30 bg-[#ffb627]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none tabular-nums text-[#ffc44d]">
-                    {context.reviews.dueCount} 张待复习
+                  <span className="shrink-0 rounded-md border border-[#ffb627]/30 bg-[#ffb627]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums text-[#ffc44d]">
+                    {context.reviews.dueCount} 待复习
                   </span>
                 ) : context.reviews.configured === false ? (
-                  <span className="shrink-0 text-[11px] text-[#98a2be]">
+                  <span className="shrink-0 text-[10.5px] text-[#98a2be]">
                     未接入
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[11px] text-[#98a2be]">
-                    暂无待复习
+                  <span className="shrink-0 text-[10.5px] text-[#98a2be]">
+                    暂无
                   </span>
                 )}
               </button>
 
-              {/* Row 2: 在读书籍 */}
+              {/* Row 2: 在读书籍 (Compact 1-Line) */}
               <button
                 type="button"
                 onClick={() => onSelectTab('reading')}
@@ -702,31 +703,31 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     ? `在读书籍：《${context.activeBook.title}》 · 点击前往阅读`
                     : '前往阅读书架添加在读书籍'
                 }
-                className="group flex w-full items-start gap-2 rounded-xl px-2.5 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
+                className="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <BookMarked className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#ffb627]" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[10.5px] leading-tight text-[#98a2be]">
-                    在读书籍
-                  </span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <BookMarked className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#ffb627]" />
                   {context.readingLoading ? (
                     <span
                       aria-hidden="true"
-                      className="mt-1 block h-3.5 w-24 animate-pulse rounded bg-white/[0.07]"
+                      className="h-3 w-20 animate-pulse rounded bg-white/[0.07]"
                     />
                   ) : context.activeBook ? (
-                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                    <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                       《{context.activeBook.title}》
                     </span>
                   ) : (
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#98a2be] group-hover:text-[#c4cbe0]">
-                      添加在读书籍
+                    <span className="truncate text-[11.5px] text-[#98a2be] group-hover:text-[#c4cbe0]">
+                      在读书籍
                     </span>
                   )}
                 </span>
+                {!context.readingLoading && !context.activeBook && (
+                  <span className="shrink-0 text-[10.5px] text-[#98a2be]">添加</span>
+                )}
               </button>
 
-              {/* Row 3: 编程下一课 */}
+              {/* Row 3: 编程下一课 (Compact 1-Line) */}
               <button
                 type="button"
                 onClick={() => onSelectTab('coding')}
@@ -735,37 +736,36 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     ? `编程下一课：${context.nextMilestone.title}（${context.nextMilestone.phase}）· 点击前往编程`
                     : '前往编程工作台查看学习路线'
                 }
-                className="group flex w-full items-start gap-2 rounded-xl px-2.5 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
+                className="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <Compass className="mt-[2px] h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#a78bfa]" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-1.5 text-[10.5px] leading-tight text-[#98a2be]">
-                    <span>编程下一课</span>
-                    {context.nextMilestone?.status === 'in_progress' && (
-                      <span className="text-[10px] font-semibold text-[#ffc44d]">
-                        进行中
-                      </span>
-                    )}
-                  </span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Compass className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#a78bfa]" />
                   {context.codingLoading ? (
                     <span
                       aria-hidden="true"
-                      className="mt-1 block h-3.5 w-28 animate-pulse rounded bg-white/[0.07]"
+                      className="h-3 w-24 animate-pulse rounded bg-white/[0.07]"
                     />
                   ) : context.nextMilestone ? (
-                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                    <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                       {context.nextMilestone.title}
                     </span>
                   ) : context.allMilestonesDone ? (
-                    <span className="mt-0.5 block truncate text-[12px] font-medium leading-snug text-[#3de0b6]">
-                      全部路线已通关
+                    <span className="truncate text-[11.5px] font-medium text-[#3de0b6]">
+                      编程全通关
                     </span>
                   ) : (
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-[#98a2be] group-hover:text-[#c4cbe0]">
-                      规划编程路线
+                    <span className="truncate text-[11.5px] text-[#98a2be] group-hover:text-[#c4cbe0]">
+                      编程路线
                     </span>
                   )}
                 </span>
+                {!context.codingLoading && context.nextMilestone?.status === 'in_progress' ? (
+                  <span className="shrink-0 text-[10px] font-semibold text-[#ffc44d]">
+                    进行中
+                  </span>
+                ) : !context.codingLoading && !context.nextMilestone && !context.allMilestonesDone ? (
+                  <span className="shrink-0 text-[10.5px] text-[#98a2be]">规划</span>
+                ) : null}
               </button>
 
               {/* Row 4: 今日分化与体能 */}
@@ -773,11 +773,11 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 type="button"
                 onClick={() => onSelectTab('fitness')}
                 title="前往体能健身工作台"
-                className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
+                className="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#1d202e]/70"
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-1.5">
                   <Dumbbell className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-colors group-hover:text-[#2dd4a8]" />
-                  <span className="truncate text-[12px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                  <span className="truncate text-[11.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                     {context.todaySplit
                       ? `今日 · ${SPLIT_META[context.todaySplit]?.label ?? '训练'}日`
                       : `推荐 · ${SPLIT_META[context.recommendedSplit]?.label ?? '胸'}日`}
@@ -792,7 +792,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 >
                   {context.todayFitnessSets > 0
                     ? `${context.todayFitnessSets} 组`
-                    : '去开练'}
+                    : '开练'}
                 </span>
               </button>
             </div>
@@ -805,80 +805,64 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             aria-label="我与 AI 与知识库闭环胶囊"
             className="mt-1.5 border-t border-white/[0.07] pt-1.5"
           >
-            <div className="flex items-center justify-between px-2.5 pb-0.5 text-[10.5px] font-semibold text-[#98a2be]">
+            <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-semibold text-[#98a2be]">
               <span className="inline-flex items-center gap-1">
                 <Layers className="h-3 w-3 text-[#ffb627]" />
                 <span>我 ↔ AI ↔ 知识库</span>
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1 px-1">
+            <div className="grid grid-cols-3 gap-1 px-0.5">
               <button
                 type="button"
-                onClick={() => onSelectTab('reading')}
+                onClick={() =>
+                  onSelectTab(
+                    resolvePendingDraftsTargetTab(
+                      context.pendingInboxCount,
+                      codingMicroNotesCount,
+                    ),
+                  )
+                }
                 title="待拷问草稿（阅读闪记 + 编程微笔记）"
-                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1 text-center transition hover:border-[#ffb627]/35 hover:bg-[#1d202e]"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-0.5 text-center transition hover:border-[#ffb627]/35 hover:bg-[#1d202e]"
               >
-                <span className="font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                <span className="font-mono text-[11.5px] font-bold leading-tight tabular-nums text-[#ffd275]">
                   {loopStats.pendingDraftsCount}
                 </span>
-                <span className="text-[9.5px] text-[#98a2be]">待拷问</span>
+                <span className="text-[9.5px] leading-tight text-[#98a2be]">待拷问</span>
               </button>
               <button
                 type="button"
                 onClick={() => (onOpenVault ? onOpenVault() : onSelectTab('vault'))}
                 title="本周已入库卡片"
-                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1 text-center transition hover:border-[#2dd4a8]/35 hover:bg-[#1d202e]"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-0.5 text-center transition hover:border-[#2dd4a8]/35 hover:bg-[#1d202e]"
               >
-                <span className="font-mono text-xs font-bold tabular-nums text-[#74edd0]">
+                <span className="font-mono text-[11.5px] font-bold leading-tight tabular-nums text-[#74edd0]">
                   {loopStats.weeklyCardsCount}
                 </span>
-                <span className="text-[9.5px] text-[#98a2be]">本周入库</span>
+                <span className="text-[9.5px] leading-tight text-[#98a2be]">周入库</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenBlindBox}
                 title="本地 + Notion 复习待办"
-                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-1 text-center transition hover:border-[#4da6ff]/35 hover:bg-[#1d202e]"
+                className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-0.5 text-center transition hover:border-[#4da6ff]/35 hover:bg-[#1d202e]"
               >
-                <span className="font-mono text-xs font-bold tabular-nums text-[#8ac6ff]">
+                <span className="font-mono text-[11.5px] font-bold leading-tight tabular-nums text-[#8ac6ff]">
                   {loopStats.dueReviewsCount}
                 </span>
-                <span className="text-[9.5px] text-[#98a2be]">待复习</span>
+                <span className="text-[9.5px] leading-tight text-[#98a2be]">待复习</span>
               </button>
             </div>
           </section>
         )}
 
-        {/* 4. KNOWLEDGE BASE SYNC STRIP */}
+        {/* 4. KNOWLEDGE BASE SYNC STRIP (Compact 1-Row) */}
         {!collapsed && (
           <section
             aria-label="知识库同步状态"
             className="mt-1.5 border-t border-white/[0.07] pt-1.5"
           >
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-0.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#98a2be]">
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    syncIsActive
-                      ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
-                      : syncHasError
-                        ? 'bg-[#ff5c5c]'
-                        : syncHasOnline
-                          ? 'bg-[#2dd4a8]'
-                          : 'bg-[#98a2be]/45'
-                  }`}
-                />
-                <span>同步通道</span>
-              </span>
-              {syncIsActive && (
-                <span className="font-mono text-[10px] font-semibold text-[#ffc44d]">
-                  {syncing ? '同步中' : '检测中'}
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-1 px-1">
+            <div className="grid grid-cols-3 gap-1 px-0.5">
               {syncRows.map((row) => {
                 const shortName =
                   row.id === 'notion'
@@ -892,7 +876,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     type="button"
                     onClick={() => onOpenSettings('integrations')}
                     title={`${row.name}：${row.label}${row.tooltip ? ` · ${row.tooltip}` : ''}`}
-                    className="group flex min-w-0 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-[#131621]/70 px-1.5 py-1 text-center transition-colors hover:border-white/[0.14] hover:bg-[#1d202e]"
+                    className="group flex min-w-0 items-center justify-center gap-1 rounded-lg border border-white/[0.06] bg-[#131621]/70 px-1 py-1 text-center transition-colors hover:border-white/[0.14] hover:bg-[#1d202e]"
                   >
                     <span
                       aria-hidden="true"
@@ -900,7 +884,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                         row.tone,
                       )}`}
                     />
-                    <span className="truncate text-[10.5px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
+                    <span className="truncate text-[10px] font-medium text-[#c4cbe0] group-hover:text-[#f7f8fc]">
                       {shortName}
                     </span>
                   </button>
@@ -999,17 +983,17 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           </button>
         </div>
       ) : (
-        <div className="shrink-0 space-y-2 border-t border-white/[0.08] px-3 py-2.5">
+        <div className="shrink-0 space-y-1.5 border-t border-white/[0.08] px-3 py-2">
           <button
             type="button"
             onClick={() => onOpenSettings('targets')}
-            className="btn-secondary flex h-9 w-full items-center justify-between gap-2 rounded-xl px-3 text-xs font-semibold text-[#c4cbe0] hover:text-[#f7f8fc]"
+            className="btn-secondary flex h-8 w-full items-center justify-between gap-2 rounded-xl px-2.5 text-[11.5px] font-semibold text-[#c4cbe0] hover:text-[#f7f8fc]"
           >
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5">
               <Settings className="h-3.5 w-3.5 text-[#ffb627]" />
               <span>系统设置与偏好</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#98a2be]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#98a2be]">
               {syncIsActive ? (
                 <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]" />
               ) : syncHasError ? (
@@ -1017,15 +1001,15 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               ) : syncHasOnline ? (
                 <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4a8]" />
               ) : null}
-              <span>4 分区</span>
+              <span>设置</span>
             </span>
           </button>
 
           <div className="flex items-center justify-between gap-2 px-0.5">
-            <div title={xpTooltip} className="flex min-w-0 items-center gap-2">
+            <div title={xpTooltip} className="flex min-w-0 items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="relative flex h-5 w-5 shrink-0 items-center justify-center"
+                className="relative flex h-4 w-4 shrink-0 items-center justify-center"
               >
                 <svg viewBox="0 0 20 20" className="h-full w-full -rotate-90">
                   <circle
@@ -1051,7 +1035,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 </svg>
               </span>
 
-              <span className="truncate font-mono text-[11.5px] font-semibold tabular-nums text-[#f7f8fc]">
+              <span className="truncate font-mono text-[11px] font-semibold tabular-nums text-[#f7f8fc]">
                 Lv.{dashboard.stats.level}
                 <span className="mx-1 text-white/25">·</span>
                 <span className="font-medium text-[#98a2be]">
@@ -1064,8 +1048,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               title={`当前连胜 ${dashboard.stats.current_streak} 天 · 护盾 ${dashboard.stats.shield_remaining} 枚`}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#ffb627]/24 bg-[#ffb627]/12 px-1.5 py-0.5"
             >
-              <FlameStreakSvg className="h-3.5 w-3.5" />
-              <span className="font-mono text-[11px] font-bold leading-none tabular-nums text-[#ffb627]">
+              <FlameStreakSvg className="h-3 w-3" />
+              <span className="font-mono text-[10.5px] font-bold leading-none tabular-nums text-[#ffb627]">
                 {dashboard.stats.current_streak}天
               </span>
             </span>

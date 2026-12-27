@@ -1160,8 +1160,10 @@ export const MotivationPanel = memo(function MotivationPanel({
           }
         >
           {heatmapStudioCard}
-          {/* On mobile when expanded, also include the 7-day smooth area curve */}
-          <div className="lg:hidden">{weeklySection}</div>
+          {/* On mobile when collapsible accordion is used, also include the 7-day smooth area curve */}
+          {collapsibleAnalyticsOnMobile && (
+            <div className="lg:hidden">{weeklySection}</div>
+          )}
         </div>
       </aside>
     );
