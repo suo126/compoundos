@@ -989,7 +989,7 @@ export const ReadingTab = memo(function ReadingTab({
       {/* ================================================================== */}
       {/* TAB 1: 今日推进 ('today', Default — Compact 1-Screen Focus)         */}
       {/* ================================================================== */}
-      {sectionView === 'today' && (
+      {sectionView === 'today' ? (
         <div
           role="tabpanel"
           id="reading-view-panel-today"
@@ -1048,12 +1048,12 @@ export const ReadingTab = memo(function ReadingTab({
               </div>
             </div>
 
-            {/* Inline Quick Progress Update Form (Compact 2-col on mobile, 1-row on sm+) */}
+            {/* Inline Quick Progress Update Form (Mobile: Book full-row, Progress+Thoughts+Save row 2; Desktop: 1 crisp row) */}
             <form
               onSubmit={(e) => void handleQuickProgressSubmit(e)}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-12 sm:items-center"
+              className="grid grid-cols-12 gap-2 sm:items-center"
             >
-              <div className="col-span-1 sm:col-span-3">
+              <div className="col-span-12 sm:col-span-3">
                 {books.length > 0 ? (
                   <select
                     value={activeBook?.id ?? ''}
@@ -1072,37 +1072,37 @@ export const ReadingTab = memo(function ReadingTab({
                     type="text"
                     value={customBookTitle}
                     onChange={(e) => setCustomBookTitle(e.target.value)}
-                    placeholder="书名（如：影响力）…"
+                    placeholder="书名，如：影响力…"
                     aria-label="在读书名"
                     className="input-obsidian min-h-[40px] w-full rounded-xl px-2.5 text-xs sm:h-9"
                   />
                 )}
               </div>
 
-              <div className="col-span-1 sm:col-span-3">
+              <div className="col-span-5 sm:col-span-3">
                 <input
                   type="text"
                   value={progressInput}
                   onChange={(e) => setProgressInput(e.target.value)}
-                  placeholder="页码/章节（80-120）…"
+                  placeholder="页码/章节…"
                   aria-label="起止页或章节"
                   className="input-obsidian min-h-[40px] w-full rounded-xl px-2.5 text-xs sm:h-9"
                 />
               </div>
 
-              <div className="col-span-2 flex gap-2 sm:col-span-6">
+              <div className="col-span-7 flex min-w-0 gap-1.5 sm:col-span-6 sm:gap-2">
                 <input
                   type="text"
                   value={quickThoughts}
                   onChange={(e) => setQuickThoughts(e.target.value)}
-                  placeholder="1 句想法或反直觉困惑（选填）…"
+                  placeholder="1句想法…"
                   aria-label="本章想法或困惑"
                   className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-2.5 text-xs sm:h-9"
                 />
                 <button
                   type="submit"
                   disabled={savingQuickProgress}
-                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-3 text-xs font-bold text-[#f7f8fc] sm:h-9"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc] sm:h-9 sm:px-3"
                 >
                   {savingQuickProgress ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1181,7 +1181,12 @@ export const ReadingTab = memo(function ReadingTab({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setSectionView('toc')}
+              onClick={() => {
+                setSectionView('toc');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
               className="tactile-card group flex min-h-[48px] items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition hover:border-[#ffb627]/35"
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -1200,7 +1205,12 @@ export const ReadingTab = memo(function ReadingTab({
 
             <button
               type="button"
-              onClick={() => setSectionView('shelf')}
+              onClick={() => {
+                setSectionView('shelf');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
               className="tactile-card group flex min-h-[48px] items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition hover:border-[#4da6ff]/35"
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -1218,12 +1228,19 @@ export const ReadingTab = memo(function ReadingTab({
             </button>
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="reading-view-panel-today"
+          aria-labelledby="reading-view-tab-today"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 2: 目录与提示词 ('toc' — TOC Editor + AI Warmup + Full Prompt)  */}
       {/* ================================================================== */}
-      {sectionView === 'toc' && (
+      {sectionView === 'toc' ? (
         <div
           role="tabpanel"
           id="reading-view-panel-toc"
@@ -1413,12 +1430,19 @@ export const ReadingTab = memo(function ReadingTab({
             />
           </section>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="reading-view-panel-toc"
+          aria-labelledby="reading-view-tab-toc"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 3: 书架管理 ('shelf' — Funnel + Bookshelf + Inbox + Models)     */}
       {/* ================================================================== */}
-      {sectionView === 'shelf' && (
+      {sectionView === 'shelf' ? (
         <div
           role="tabpanel"
           id="reading-view-panel-shelf"
@@ -1551,6 +1575,9 @@ export const ReadingTab = memo(function ReadingTab({
             onTriggerOutputLaunch={(ctx) => {
               setOutputLaunchCtx(ctx);
               setSectionView('today');
+              if (typeof window !== 'undefined' && window.scrollY > 120) {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }
             }}
             onBookUpdated={handleBookUpdated}
             onChapterLogged={handleChapterLogged}
@@ -1585,6 +1612,13 @@ export const ReadingTab = memo(function ReadingTab({
             />
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="reading-view-panel-shelf"
+          aria-labelledby="reading-view-tab-shelf"
+          hidden
+        />
       )}
 
       {tocModalBook && (

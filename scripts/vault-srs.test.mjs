@@ -5,9 +5,12 @@ import test from 'node:test';
 register(new URL('./ts-loader.mjs', import.meta.url));
 
 const {
+  aggregateVaultTags,
   buildLocalReviewCard,
   computeUpdatedSrsPayload,
   extractVaultItem,
+  filterAndSortDueVaultItems,
+  formatVaultCardMarkdown,
   isMicroLogRecord,
   matchesVaultQuery,
   mergeAndDedupReviewCards,
@@ -418,4 +421,147 @@ test('computeWeeklyInsights calculates WoW deltas, weakest pillar, milestones, a
   assert.ok(prompt.includes('平板卧推 80kg × 8'));
   assert.ok(prompt.includes('Zod 严格契约边界校验'));
   assert.ok(prompt.includes(CHECKOUT_PROTOCOL_BLOCK.slice(0, 40)));
+});
+
+test('filterAndSortDueVaultItems surfaces older due cards beyond 40-item page cap in overdue-first order', () => {
+  const today = '2026-12-26';
+  const rows = [];
+
+  // 45 recent cards NOT due yet (next_review_date in future)
+  for (let i = 0; i < 45; i += 1) {
+    rows.push(
+      extractVaultItem(
+        {
+          id: `00000000-0000-4000-8000-${String(100 + i).padStart(12, '0')}`,
+          log_date: '2026-12-25',
+          pillar: i % 2 === 0 ? 'coding' : 'reading',
+          title: `近期新卡 #${i + 1}`,
+          loot_summary: '尚未到期',
+          xp_earned: 30,
+          notion_url: null,
+          doc_ref: null,
+          raw_payload: {
+            tags: ['近期'],
+            _srs: { stage: 2, next_review_date: '2027-01-05' },
+          },
+          created_at: `2026-12-25T10:${String(i % 60).padStart(2, '0')}:00.000Z`,
+        },
+        today,
+      ),
+    );
+  }
+
+  // 5 older due cards (past index 40!) with different overdue dates + 1 ineligible micro-log
+  const overdueSpecs = [
+    { id: 'due-mid', date: '2026-12-24', next: '2026-12-25', title: '逾期1天卡' },
+    { id: 'due-oldest', date: '2026-12-10', next: '2026-12-20', title: '最久逾期卡' },
+    { id: 'due-today-early', date: '2026-12-22', next: '2026-12-26', title: '今日到期旧卡', createdAt: '2026-12-22T08:00:00.000Z' },
+    { id: 'due-today-late', date: '2026-12-22', next: '2026-12-26', title: '今日到期新卡', createdAt: '2026-12-22T18:00:00.000Z' },
+  ];
+  for (const spec of overdueSpecs) {
+    rows.push(
+      extractVaultItem(
+        {
+          id: spec.id,
+          log_date: spec.date,
+          pillar: 'thinking',
+          title: spec.title,
+          loot_summary: `摘要：${spec.title}`,
+          xp_earned: 30,
+          notion_url: null,
+          doc_ref: null,
+          raw_payload: {
+            tags: ['复利', 'SRS'],
+            _srs: { stage: 1, next_review_date: spec.next },
+          },
+          created_at: spec.createdAt ?? `${spec.date}T12:00:00.000Z`,
+        },
+        today,
+      ),
+    );
+  }
+  rows.push(
+    extractVaultItem(
+      {
+        id: 'micro-not-enrolled',
+        log_date: '2026-12-10',
+        pillar: 'fitness',
+        title: '胸日 · 平板卧推 80kg × 8',
+        loot_summary: '微打卡',
+        xp_earned: 10,
+        notion_url: null,
+        doc_ref: null,
+        raw_payload: { source: 'v2_fitness_log', workout_log_id: 'w1' },
+        created_at: '2026-12-10T12:00:00.000Z',
+      },
+      today,
+    ),
+  );
+
+  // Confirm first 40 newest items have 0 due cards (reproducing the R1 pagination gap)
+  assert.equal(rows.slice(0, 40).filter((item) => item.srs.is_due).length, 0);
+
+  // Server-side due_only helper finds all 4 due items sorted overdue-first, skipping micro-log
+  const due = filterAndSortDueVaultItems(rows);
+  assert.deepEqual(
+    due.map((d) => d.id),
+    ['due-oldest', 'due-mid', 'due-today-late', 'due-today-early'],
+  );
+});
+
+test('Vault archive multi-filtering, tag aggregation, modal markdown export, and enqueue→review lifecycle', () => {
+  const today = '2026-12-26';
+  const baseRow = {
+    id: '00000000-0000-4000-8000-000000000099',
+    log_date: '2026-12-25',
+    pillar: 'coding',
+    title: 'React 状态隔离与不可变更新',
+    loot_summary: '避免共享引用导致静默跳渲染',
+    xp_earned: 30,
+    notion_url: null,
+    doc_ref: null,
+    raw_payload: {
+      tags: ['React', '架构'],
+      takeaways: ['派生状态优先用 useMemo', '事件回写保持不可变'],
+      action_scenario: '复杂筛选表格与弹窗同步',
+      review_question: '为什么直接 mutate 数组会让 memo 子组件失效？',
+      full_notes: '## 核心结论\n- `Object.is` 浅比较无法感知原地修改',
+      _srs: { stage: 2, next_review_date: '2027-01-10', review_count: 2 },
+    },
+    created_at: '2026-12-25T10:00:00.000Z',
+  };
+
+  const initialItem = extractVaultItem(baseRow, today);
+  assert.equal(initialItem.srs.is_due, false);
+  assert.equal(matchesVaultQuery(initialItem, 'React Object.is'), true);
+  assert.equal(matchesVaultQuery(initialItem, 'React 不存在'), false);
+
+  const tags = aggregateVaultTags([initialItem], 10);
+  assert.equal(tags.length, 2);
+  assert.equal(tags[0].count, 1);
+
+  const md = formatVaultCardMarkdown(initialItem);
+  assert.ok(md.includes('# React 状态隔离与不可变更新'));
+  assert.ok(md.includes('#React #架构'));
+  assert.ok(md.includes('为什么直接 mutate 数组会让 memo 子组件失效？'));
+
+  // Enqueue into today's blind box without losing edited fields
+  const enqueued = computeUpdatedSrsPayload(baseRow.raw_payload, 'enqueue_today', today);
+  const enqueuedItem = extractVaultItem(
+    { ...baseRow, raw_payload: enqueued.nextRawPayload },
+    today,
+  );
+  assert.equal(enqueuedItem.srs.is_due, true);
+  assert.equal(enqueuedItem.srs.next_review_date, today);
+  assert.deepEqual(enqueuedItem.takeaways, ['派生状态优先用 useMemo', '事件回写保持不可变']);
+
+  // Mark remembered -> exits due queue and advances stage
+  const reviewed = computeUpdatedSrsPayload(enqueued.nextRawPayload, 'remembered', today);
+  const reviewedItem = extractVaultItem(
+    { ...baseRow, raw_payload: reviewed.nextRawPayload },
+    today,
+  );
+  assert.equal(reviewedItem.srs.is_due, false);
+  assert.ok(reviewedItem.srs.stage > initialItem.srs.stage);
+  assert.ok(reviewedItem.srs.next_review_date > today);
 });

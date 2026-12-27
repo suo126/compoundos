@@ -17,6 +17,7 @@ import {
 import {
   computeKnowledgeLoopStats,
   computeWeeklyLogsCountFromHeatmap,
+  resolvePendingDraftsTargetTab,
 } from '@/lib/atomic-habits';
 import type {
   DailyCorePillar,
@@ -813,7 +814,14 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             <div className="grid grid-cols-3 gap-1 px-0.5">
               <button
                 type="button"
-                onClick={() => onSelectTab('reading')}
+                onClick={() =>
+                  onSelectTab(
+                    resolvePendingDraftsTargetTab(
+                      context.pendingInboxCount,
+                      codingMicroNotesCount,
+                    ),
+                  )
+                }
                 title="待拷问草稿（阅读闪记 + 编程微笔记）"
                 className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-[#131621]/80 px-1 py-0.5 text-center transition hover:border-[#ffb627]/35 hover:bg-[#1d202e]"
               >

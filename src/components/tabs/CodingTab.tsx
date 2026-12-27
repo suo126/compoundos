@@ -1089,6 +1089,7 @@ export const CodingTab = memo(function CodingTab({
         ariaLabel="编程工作台视图切换"
         value={sectionView}
         onChange={setSectionView}
+        fullWidthOnMobile
         items={[
           {
             id: 'companion',
@@ -1123,7 +1124,7 @@ export const CodingTab = memo(function CodingTab({
       {/* ================================================================== */}
       {/* TAB 1: 伴学开工 ('companion', Default — Compact 1-Screen Focus)     */}
       {/* ================================================================== */}
-      {sectionView === 'companion' && (
+      {sectionView === 'companion' ? (
         <div
           ref={companionSectionRef}
           role="tabpanel"
@@ -1147,18 +1148,30 @@ export const CodingTab = memo(function CodingTab({
             onAddNote={addMicroNote}
             onDeleteNote={deleteMicroNote}
             onClearNotes={clearNotesForTopic}
-            onViewAllNotes={() => setSectionView('notes')}
+            onViewAllNotes={() => {
+              setSectionView('notes');
+              if (typeof window !== 'undefined' && window.scrollY > 120) {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }
+            }}
             onStartFocus={onStartFocus}
             onOpenCheckout={onOpenCheckout}
             onToast={onToast}
           />
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-companion"
+          aria-labelledby="coding-view-tab-companion"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 2: 微笔记 ('notes' — Full Stream + Debrief + Legacy Quick-Log)  */}
       {/* ================================================================== */}
-      {sectionView === 'notes' && (
+      {sectionView === 'notes' ? (
         <div
           role="tabpanel"
           id="coding-view-panel-notes"
@@ -1323,12 +1336,19 @@ export const CodingTab = memo(function CodingTab({
             )}
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-notes"
+          aria-labelledby="coding-view-tab-notes"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 3: 路线图 ('roadmap' — Boss + Phases + Serpentine Timeline)     */}
       {/* ================================================================== */}
-      {sectionView === 'roadmap' && (
+      {sectionView === 'roadmap' ? (
         <div
           role="tabpanel"
           id="coding-view-panel-roadmap"
@@ -1548,6 +1568,9 @@ export const CodingTab = memo(function CodingTab({
                 activeSourceUrl: sourceUrl ?? '',
               });
               setSectionView('companion');
+              if (typeof window !== 'undefined' && window.scrollY > 120) {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }
               onStartFocus('coding', 2, {
                 openModal: false,
                 toastMessage: `已将「${milestone.title}」填入伴学开工并开启 2m 破冰`,
@@ -1562,12 +1585,19 @@ export const CodingTab = memo(function CodingTab({
             onOpenCreateModal={() => setCreateModalOpen(true)}
           />
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-roadmap"
+          aria-labelledby="coding-view-tab-roadmap"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 4: 踩坑图鉴 ('museum' — Firepower Heatbar + Pitfall Museum)     */}
       {/* ================================================================== */}
-      {sectionView === 'museum' && (
+      {sectionView === 'museum' ? (
         <div
           role="tabpanel"
           id="coding-view-panel-museum"
@@ -1674,6 +1704,13 @@ export const CodingTab = memo(function CodingTab({
             onToast={(msg) => onToast(msg)}
           />
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="coding-view-panel-museum"
+          aria-labelledby="coding-view-tab-museum"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}

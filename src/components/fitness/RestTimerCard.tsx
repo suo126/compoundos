@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   BellRing,
+  Maximize2,
   Minus,
   Pause,
   Play,
@@ -10,8 +11,10 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
+import { ModalShell } from '@/components/ModalShell';
 import {
   getClientWorkbenchPreferences,
   useWorkbenchPreferences,
@@ -188,6 +191,8 @@ interface RestTimerCardProps {
   recommendedExerciseName?: string | null;
   autoRestAfterLog: boolean;
   compact?: boolean;
+  /** 手机端 (< lg) 呈现吸底紧凑计时条，点开弹出完整 60 刻度表盘；桌面端保持完整卡片 */
+  mobileStickyBar?: boolean;
   onToggleAutoRest: () => void;
   onRestFinished?: () => void;
 }
@@ -198,6 +203,7 @@ export const RestTimerCard = memo(function RestTimerCard({
   recommendedExerciseName = null,
   autoRestAfterLog,
   compact = false,
+  mobileStickyBar = false,
   onToggleAutoRest,
   onRestFinished,
 }: RestTimerCardProps) {
@@ -214,6 +220,7 @@ export const RestTimerCard = memo(function RestTimerCard({
 
   const [state, setState] = useState<PersistedRestState>(DEFAULT_REST_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const [mobileDialOpen, setMobileDialOpen] = useState(false);
 
   const stateRef = useRef<PersistedRestState>(state);
   const defaultRestSecondsRef = useRef<number>(defaultRestSeconds);
@@ -653,15 +660,15 @@ export const RestTimerCard = memo(function RestTimerCard({
 
   const litTickCount = Math.round(dialFraction * 60);
 
-  return (
+  const renderFullCard = (inModal = false) => (
     <section
       aria-label="组间休息倒计时"
-      className={`tactile-card relative rounded-2xl transition ${
-        compact ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5'
+      className={`${inModal ? '' : 'tactile-card rounded-2xl'} relative transition ${
+        inModal ? 'p-4 pb-safe' : compact ? 'p-2.5 sm:p-3' : 'p-4 sm:p-5'
       } ${
-        isDone
+        !inModal && isDone
           ? 'ring-1 ring-[#2dd4a8]/60'
-          : isFinalTenSeconds
+          : !inModal && isFinalTenSeconds
             ? 'ring-1 ring-[#ffb627]/60'
             : ''
       }`}
@@ -753,11 +760,22 @@ export const RestTimerCard = memo(function RestTimerCard({
               {state.muted ? '静音' : '铃声'}
             </span>
           </button>
+
+          {inModal && (
+            <button
+              type="button"
+              onClick={() => setMobileDialOpen(false)}
+              aria-label="关闭组间休息表盘"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[10px] text-[#c4cbe0] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Bespoke 60-Tick Circular Chronograph Dial (Click dial to Start / Pause) */}
-      <div className={compact ? 'mt-2 flex justify-center' : 'mt-3.5 flex justify-center'}>
+      <div className={compact && !inModal ? 'mt-2 flex justify-center' : 'mt-3 flex justify-center'}>
         <button
           type="button"
           onClick={handlePauseOrResume}
@@ -770,12 +788,22 @@ export const RestTimerCard = memo(function RestTimerCard({
           }
           title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
           className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-[#131621] p-1 shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/[0.08] transition hover:ring-white/[0.16] active:scale-[0.985] ${
-            compact ? 'h-[132px] w-[132px] sm:h-[144px] sm:w-[144px]' : 'h-[196px] w-[196px]'
+            compact && !inModal
+              ? 'h-[124px] w-[124px]'
+              : inModal
+                ? 'h-[172px] w-[172px]'
+                : 'h-[196px] w-[196px]'
           }`}
         >
           <svg
             viewBox="0 0 200 200"
-            className={`select-none ${compact ? 'h-[124px] w-[124px] sm:h-[136px] sm:w-[136px]' : 'h-[188px] w-[188px]'}`}
+            className={`select-none ${
+              compact && !inModal
+                ? 'h-[116px] w-[116px]'
+                : inModal
+                  ? 'h-[164px] w-[164px]'
+                  : 'h-[188px] w-[188px]'
+            }`}
             aria-hidden="true"
           >
             <defs>
@@ -1023,7 +1051,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         </button>
       </div>
 
-      {!compact && (
+      {(!compact || inModal) && (
         <p className="mt-3 text-center text-[11px] leading-relaxed text-[#98a2be]">
           {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
             ? '提示音与震动已在设置中关闭 · 锁屏零丢秒'
@@ -1033,5 +1061,128 @@ export const RestTimerCard = memo(function RestTimerCard({
         </p>
       )}
     </section>
+  );
+
+  if (!mobileStickyBar) {
+    return renderFullCard(false);
+  }
+
+  return (
+    <>
+      {/* Desktop (>= lg): Full Chronograph Card */}
+      <div className="hidden lg:block">{renderFullCard(false)}</div>
+
+      {/* Mobile (< lg): Sticky-Bottom Compact Rest Bar (Above Tab Bar & Safe Area) */}
+      <div
+        role="region"
+        aria-label="组间休息快捷计时条"
+        className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-30 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-1.5 lg:hidden ${
+          isDone
+            ? 'border-[#2dd4a8]/60 ring-1 ring-[#2dd4a8]/45'
+            : isFinalTenSeconds
+              ? 'border-[#ffb627]/60 ring-1 ring-[#ffb627]/45'
+              : 'border-white/[0.14]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setMobileDialOpen(true)}
+          aria-label="展开组间休息完整表盘"
+          className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              isDone
+                ? 'bg-[#2dd4a8]'
+                : isRunning
+                  ? isFinalTenSeconds
+                    ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                    : 'live-pulse-dot bg-[#ff5c5c] text-[#ff5c5c]'
+                  : isPaused
+                    ? 'bg-[#ffb627]'
+                    : 'bg-[#2dd4a8]/75'
+            }`}
+          />
+          <span
+            className={`font-mono text-lg font-extrabold leading-none tracking-tight tabular-nums ${
+              isDone
+                ? 'text-[#3de0b6]'
+                : isFinalTenSeconds
+                  ? 'text-[#ffc44d]'
+                  : 'text-[#f7f8fc]'
+            }`}
+          >
+            {formatRestClockMs(state.remainingMs)}
+          </span>
+          <span className="truncate text-[11px] font-semibold text-[#98a2be]">
+            {isDone
+              ? '开下一组'
+              : isRunning
+                ? '休息中'
+                : isPaused
+                  ? '已暂停'
+                  : recommendedSeconds
+                    ? `组休·推${recommendedSeconds}s`
+                    : '组间休息'}
+          </span>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handlePauseOrResume}
+            aria-label={isRunning ? '暂停组间休息' : '开始组间休息'}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-3 text-xs font-bold ${
+              isRunning ? 'btn-mint' : 'btn-primary'
+            }`}
+          >
+            {isRunning ? (
+              <>
+                <Pause className="h-3.5 w-3.5 fill-current" />
+                <span>暂停</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>{isPaused ? '继续' : '开始'}</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="重置组间休息倒计时"
+            title="重置"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileDialOpen(true)}
+            aria-label="打开完整组间休息表盘"
+            title="完整表盘与预设"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#ffb627]"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Full Chronograph Sheet */}
+      {mobileDialOpen && (
+        <ModalShell
+          open={mobileDialOpen}
+          onClose={() => setMobileDialOpen(false)}
+          ariaLabel="组间休息完整表盘"
+          panelClassName="surface-elevated w-full max-w-md overflow-hidden rounded-t-3xl sm:rounded-2xl"
+        >
+          {renderFullCard(true)}
+        </ModalShell>
+      )}
+    </>
   );
 });

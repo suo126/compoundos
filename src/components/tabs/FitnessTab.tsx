@@ -334,9 +334,16 @@ export const FitnessTab = memo(function FitnessTab({
 
   const triggerRestTimer = useCallback((scrollIntoView = false) => {
     setRestTrigger({ id: Date.now() });
-    if (scrollIntoView && restSectionRef.current) {
+    if (
+      scrollIntoView &&
+      restSectionRef.current &&
+      restSectionRef.current.offsetHeight > 0
+    ) {
+      const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
       restSectionRef.current.scrollIntoView({
-        behavior: 'smooth',
+        behavior: reduceMotion ? 'auto' : 'smooth',
         block: 'nearest',
       });
     }
@@ -861,6 +868,9 @@ export const FitnessTab = memo(function FitnessTab({
     setManualInspectedMuscle(group);
     const targetSplit = mapMuscleGroupToSplit(group, splitScheme);
     setSubView('workout');
+    if (typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     if (targetSplit !== selectedSplit) {
       void handleSelectSplit(targetSplit);
     } else {
@@ -916,6 +926,9 @@ export const FitnessTab = memo(function FitnessTab({
       seq: (prev?.seq ?? 0) + 1,
     }));
     setSubView('workout');
+    if (typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     onToast(`已载入「${spec.name}」到今日开练`);
   };
 
@@ -950,19 +963,19 @@ export const FitnessTab = memo(function FitnessTab({
   ];
 
   return (
-    <div className="min-w-0 space-y-3.5">
+    <div className="min-w-0 space-y-2 lg:space-y-3">
       {/* ================================================================== */}
       {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
       <header
         aria-label="体能健身顶栏"
-        className="flex flex-col gap-2 border-b border-white/[0.08] pb-3 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-2 border-b border-white/[0.08] pb-2 lg:flex-row lg:items-center lg:justify-between lg:pb-2.5"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="hidden shrink-0 lg:inline-flex">
+        <div className="hidden min-w-0 flex-wrap items-center gap-2 lg:flex">
+          <span className="inline-flex shrink-0">
             <PillarEmblemSvg pillar="fitness" className="h-8 w-8" />
           </span>
-          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+          <h1 className="text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc]">
             体能健身
           </h1>
 
@@ -981,8 +994,9 @@ export const FitnessTab = memo(function FitnessTab({
             </span>
           )}
         </div>
+        <h1 className="sr-only lg:hidden">体能健身</h1>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-1.5 lg:justify-end">
           {/* Compact Scheme Rocker: 四分化 / 推拉腿 */}
           <div
             role="group"
@@ -1085,9 +1099,9 @@ export const FitnessTab = memo(function FitnessTab({
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs font-medium text-[#ffe3a3]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-1.5 text-[11.5px] font-medium text-[#ffe3a3]">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-          <span>{overview.warning}</span>
+          <span className="truncate">{overview.warning}</span>
         </div>
       )}
 
@@ -1110,12 +1124,12 @@ export const FitnessTab = memo(function FitnessTab({
       {/* ================================================================== */}
       {/* TAB 1: 今日开练 ('workout', Default — Compact Split Chips + 2-Col)  */}
       {/* ================================================================== */}
-      {subView === 'workout' && (
+      {subView === 'workout' ? (
         <div
           role="tabpanel"
           id="fitness-view-panel-workout"
           aria-labelledby="fitness-view-tab-workout"
-          className="space-y-3"
+          className="space-y-2 pb-16 lg:space-y-2.5 lg:pb-0"
         >
           {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1192,10 +1206,11 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
 
             {/* Left Sticky Column on Desktop: RestTimerCard (First-Screen Visible) + Compact Supps Strip */}
-            <div className="order-2 min-w-0 space-y-3 lg:order-1 lg:col-span-5 lg:sticky lg:top-5">
+            <div className="order-2 min-w-0 space-y-2.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-5">
               <div ref={restSectionRef}>
                 <RestTimerCard
                   compact
+                  mobileStickyBar
                   externalTrigger={restTrigger}
                   recommendedSeconds={
                     loading && !overview
@@ -1268,7 +1283,12 @@ export const FitnessTab = memo(function FitnessTab({
 
                   <button
                     type="button"
-                    onClick={() => setSubView('library')}
+                    onClick={() => {
+                      setSubView('library');
+                      if (typeof window !== 'undefined' && window.scrollY > 120) {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }
+                    }}
                     className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc]"
                   >
                     <span className="truncate">动作百科 / PR</span>
@@ -1279,12 +1299,19 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-workout"
+          aria-labelledby="fitness-view-tab-workout"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 2: 动作与 PR ('library' — 50 动作百科 + 体重补剂 + PR 殿堂)      */}
       {/* ================================================================== */}
-      {subView === 'library' && (
+      {subView === 'library' ? (
         <div
           role="tabpanel"
           id="fitness-view-panel-library"
@@ -1454,8 +1481,13 @@ export const FitnessTab = memo(function FitnessTab({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setSubView('workout')}
-                    className="btn-primary inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-8 sm:min-h-0"
+                    onClick={() => {
+                      setSubView('workout');
+                      if (typeof window !== 'undefined' && window.scrollY > 120) {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }
+                    }}
+                    className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-8 sm:min-h-0"
                   >
                     <Dumbbell className="h-3.5 w-3.5" />
                     <span>前往今日开练</span>
@@ -1541,12 +1573,19 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-library"
+          aria-labelledby="fitness-view-tab-library"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 3: 训练战报 ('report' — 今日记录 + 战报卡 + 7日轮换 + 肌群热力)   */}
       {/* ================================================================== */}
-      {subView === 'report' && (
+      {subView === 'report' ? (
         <div
           role="tabpanel"
           id="fitness-view-panel-report"
@@ -1576,8 +1615,13 @@ export const FitnessTab = memo(function FitnessTab({
                   <span>今日尚未记录训练组</span>
                   <button
                     type="button"
-                    onClick={() => setSubView('workout')}
-                    className="btn-secondary min-h-[34px] px-3 text-xs font-bold text-[#f7f8fc]"
+                    onClick={() => {
+                      setSubView('workout');
+                      if (typeof window !== 'undefined' && window.scrollY > 120) {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }
+                    }}
+                    className="btn-secondary min-h-[40px] px-3 text-xs font-bold text-[#f7f8fc] sm:min-h-[34px]"
                   >
                     去开练
                   </button>
@@ -1976,6 +2020,13 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
           </section>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="fitness-view-panel-report"
+          aria-labelledby="fitness-view-tab-report"
+          hidden
+        />
       )}
     </div>
   );

@@ -614,7 +614,6 @@
     transition:
       transform 200ms var(--ease-out),
       width 200ms var(--ease-out);
-    will-change: transform, width;
   }
 }
 
@@ -762,6 +761,12 @@
 
 .mobile-floating-capsule {
   bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 10px);
+}
+
+.mobile-rest-bar {
+  bottom: calc(
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 8px
+  );
 }
 
 .pb-mobile-shell {

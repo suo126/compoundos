@@ -1366,7 +1366,7 @@ export const EnglishTab = memo(function EnglishTab({
       {/* ==================================================================== */}
       {/* TAB 1: 今日热身 ('warmup', Default — Compact 1-Screen Focus)          */}
       {/* ==================================================================== */}
-      {subView === 'warmup' && (
+      {subView === 'warmup' ? (
         <div
           role="tabpanel"
           id="english-view-panel-warmup"
@@ -1397,7 +1397,7 @@ export const EnglishTab = memo(function EnglishTab({
                   <button
                     type="button"
                     onClick={() => onStartFocus('english', 2)}
-                    className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                    className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
                   >
                     <Play className="h-2.5 w-2.5 fill-current" />
                     <span>2m 破冰</span>
@@ -1735,7 +1735,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -1768,7 +1768,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1794,7 +1794,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -1827,7 +1827,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1866,7 +1866,12 @@ export const EnglishTab = memo(function EnglishTab({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => setSubView('mining')}
+              onClick={() => {
+                setSubView('mining');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
               className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#ffb627]/35"
             >
               <div className="flex min-w-0 items-center gap-2.5">
@@ -1887,7 +1892,12 @@ export const EnglishTab = memo(function EnglishTab({
 
             <button
               type="button"
-              onClick={() => setSubView('lab')}
+              onClick={() => {
+                setSubView('lab');
+                if (typeof window !== 'undefined' && window.scrollY > 120) {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+              }}
               className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#4da6ff]/40"
             >
               <div className="flex min-w-0 items-center gap-2.5">
@@ -1905,12 +1915,19 @@ export const EnglishTab = memo(function EnglishTab({
             </button>
           </div>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-warmup"
+          aria-labelledby="english-view-tab-warmup"
+          hidden
+        />
       )}
 
       {/* ==================================================================== */}
       {/* TAB 2: 语境挖句 ('mining' — Starter Pack + 4 Decks + SRS + Builder + Table) */}
       {/* ==================================================================== */}
-      {subView === 'mining' && (
+      {subView === 'mining' ? (
         <div
           role="tabpanel"
           id="english-view-panel-mining"
@@ -2652,12 +2669,19 @@ export const EnglishTab = memo(function EnglishTab({
             </div>
           </section>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-mining"
+          aria-labelledby="english-view-tab-mining"
+          hidden
+        />
       )}
 
       {/* ==================================================================== */}
       {/* TAB 3: CET-4 Lab ('lab' — 实验精学区直达 + 认证码管理 + 外链设置)     */}
       {/* ==================================================================== */}
-      {subView === 'lab' && (
+      {subView === 'lab' ? (
         <div
           role="tabpanel"
           id="english-view-panel-lab"
@@ -2834,6 +2858,13 @@ export const EnglishTab = memo(function EnglishTab({
             </div>
           </section>
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="english-view-panel-lab"
+          aria-labelledby="english-view-tab-lab"
+          hidden
+        />
       )}
 
       {flashcardState.open && (

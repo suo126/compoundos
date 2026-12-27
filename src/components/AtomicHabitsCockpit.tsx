@@ -403,24 +403,24 @@ export function AtomicHabitsCockpit({
   // ACTION MODE (V9 First-Screen Main Focus: Compact 4-Col Desktop / 2x2 Mobile)
   // ==========================================================================
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* 1. Dismissible 1-Line Never Miss Twice Alert Strip (only if actually missed yesterday) */}
       {atRiskItems.length > 0 && neverMissBanner && !dismissedNeverMiss && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ffb627]/32 bg-[#ffb627]/[0.09] px-3 py-2 text-xs text-[#ffe0a3]"
+          className="flex flex-col gap-2 rounded-xl border border-[#ffb627]/32 bg-[#ffb627]/[0.09] px-3 py-2 text-xs text-[#ffe0a3] sm:flex-row sm:items-center sm:justify-between sm:py-1.5"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
-            <span className="truncate leading-snug">{neverMissBanner}</span>
+          <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627] sm:mt-0" />
+            <span className="leading-snug sm:truncate">{neverMissBanner}</span>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
             {atRiskItems.slice(0, 2).map((item) => (
               <button
                 key={item.pillar}
                 type="button"
                 onClick={() => onStartFocus(item.pillar, 2)}
-                className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
               >
                 <Play className="h-2.5 w-2.5 fill-current" />
                 <span>2m 续{PILLAR_META[item.pillar].shortLabel}</span>
@@ -430,7 +430,7 @@ export function AtomicHabitsCockpit({
               type="button"
               onClick={() => setDismissedNeverMiss(true)}
               aria-label="暂时关闭防连断提示"
-              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#ffe0a3]/80 hover:bg-white/[0.08] hover:text-white sm:min-h-[30px] sm:min-w-[30px]"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#ffe0a3]/80 hover:bg-white/[0.08] hover:text-white sm:min-h-[30px] sm:min-w-[30px]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -441,7 +441,7 @@ export function AtomicHabitsCockpit({
       {/* 2. Unique Main Focus Card: 继续上次 · 2 分钟启动 */}
       <section
         aria-label="继续上次 2 分钟启动"
-        className="tactile-card space-y-2.5 rounded-2xl p-3.5 sm:p-4"
+        className="tactile-card space-y-2 rounded-2xl p-3 sm:p-3.5"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[14px] font-extrabold tracking-tight text-[#f7f8fc]">
@@ -451,7 +451,7 @@ export function AtomicHabitsCockpit({
             type="button"
             onClick={handleToggleCueEditor}
             title={activeCuesSummary}
-            className="btn-tertiary inline-flex min-h-[36px] max-w-[60%] items-center gap-1.5 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
+            className="btn-tertiary inline-flex min-h-[40px] max-w-[60%] items-center gap-1.5 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
           >
             <Edit3 className="h-3 w-3 shrink-0 text-[#ffb627]" />
             <span className="truncate">
@@ -468,7 +468,7 @@ export function AtomicHabitsCockpit({
             return (
               <div
                 key={anchor.pillar}
-                className="tactile-well flex min-w-0 flex-col justify-between gap-2 rounded-xl p-2.5 sm:p-3"
+                className="tactile-well flex min-w-0 flex-col justify-between gap-2 rounded-xl p-2.5"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center justify-between gap-1">
@@ -483,7 +483,7 @@ export function AtomicHabitsCockpit({
                       type="button"
                       onClick={() => onSelectTab(anchor.pillar)}
                       aria-label={`进入${meta.shortLabel}专栏`}
-                      className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 rounded px-1 text-[10.5px] font-semibold text-[#98a2be] hover:text-[#f7f8fc]"
+                      className="-my-1.5 inline-flex min-h-[40px] shrink-0 items-center gap-0.5 rounded px-1.5 text-[10.5px] font-semibold text-[#98a2be] hover:text-[#f7f8fc] sm:my-0 sm:min-h-[26px] sm:px-1"
                     >
                       <span>进入</span>
                       <ArrowRight className="h-3 w-3" />
@@ -502,12 +502,17 @@ export function AtomicHabitsCockpit({
                   type="button"
                   onClick={() => onStartFocus(anchor.pillar, 2)}
                   title={`2 分钟破冰版：${icebreaker.microAction}`}
-                  className="btn-secondary flex min-h-[40px] w-full items-center justify-center gap-1 px-2 text-[11.5px] font-bold text-[#f7f8fc] sm:min-h-[32px]"
+                  className="btn-secondary flex min-h-[40px] w-full items-center justify-center gap-1 px-2 text-[11.5px] font-bold text-[#f7f8fc] sm:min-h-[30px]"
                 >
                   <Play
                     className={`h-3 w-3 shrink-0 fill-current ${meta.accentText}`}
                   />
-                  <span className="truncate">2m · {icebreaker.label}</span>
+                  <span className="whitespace-nowrap sm:hidden">
+                    2m·{icebreaker.shortLabel}
+                  </span>
+                  <span className="hidden truncate sm:inline">
+                    2m · {icebreaker.label}
+                  </span>
                 </button>
               </div>
             );

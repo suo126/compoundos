@@ -460,11 +460,11 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5 transition-shadow ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 transition-shadow sm:gap-3 sm:px-4 ${
           highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ffb627]/25 bg-[#ffb627]/12 text-[#ffb627]">
             <Brain className="h-3.5 w-3.5" />
           </span>
@@ -477,12 +477,9 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                 今日已完成 {reviewedCount} 张旧知复习
               </span>
             ) : isUnconfiguredBoth ? (
-              <>
-                <span className="sm:hidden">未接入云端</span>
-                <span className="hidden sm:inline">
-                  接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡
-                </span>
-              </>
+              <span className="hidden sm:inline">
+                接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡
+              </span>
             ) : localPoolCount > 0 ? (
               `已排期 ${localPoolCount} 张 · ${
                 upcoming3dCount > 0
@@ -512,9 +509,10 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-[10px] px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
             >
-              配置指引
+              <span className="sm:hidden">配置</span>
+              <span className="hidden sm:inline">配置指引</span>
             </button>
           )}
           <button
@@ -522,7 +520,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             onClick={() => void handleRefresh()}
             title="刷新旧知盲盒"
             aria-label="刷新旧知盲盒"
-            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] h-10 items-center justify-center gap-1 rounded-[10px] px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] h-10 items-center justify-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">刷新</span>
@@ -540,7 +538,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 transition-shadow ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 transition-shadow ${
           highlighted ? 'ring-2 ring-[#ffb627]/55' : ''
         }`}
       >
@@ -561,7 +559,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             type="button"
             onClick={() => setExpanded(true)}
             aria-expanded={false}
-            className="btn-mango inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-3 text-xs font-extrabold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
+            className="btn-mango inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-3 text-xs font-extrabold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
           >
             <span>展开</span>
             <ChevronDown className="h-3.5 w-3.5" />
@@ -570,7 +568,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenVault}
-              className="btn-secondary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <Library className="h-3.5 w-3.5 text-[#ffb627]" />
               <span>复利库</span>
@@ -614,7 +612,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               type="button"
               onClick={() => setExpanded(false)}
               aria-expanded={true}
-              className="btn-tertiary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <span>收起</span>
               <ChevronUp className="h-3.5 w-3.5" />
@@ -626,7 +624,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             disabled={loading}
             title="刷新今日盲盒"
             aria-label="刷新今日盲盒"
-            className="btn-tertiary inline-flex min-h-[38px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">刷新</span>
@@ -637,7 +635,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       {/* Active Card */}
       <div
         key={currentCard.id}
-        className={`animate-card-enter transition-[transform,opacity] duration-200 ${
+        className={`animate-card-enter transition-[transform,opacity] duration-200 motion-reduce:transition-none ${
           slidingOut === 'right'
             ? 'translate-x-6 opacity-0'
             : slidingOut === 'left'

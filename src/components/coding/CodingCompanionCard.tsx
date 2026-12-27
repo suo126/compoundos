@@ -194,7 +194,7 @@ export function CodingCompanionCard({
               <button
                 type="button"
                 onClick={() => onClearNotes()}
-                className="btn-tertiary min-h-[38px] rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[32px]"
+                className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[32px]"
               >
                 清空草稿
               </button>
@@ -202,7 +202,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => setDebriefOpen((v) => !v)}
-              className="btn-mint inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[32px]"
+              className="btn-mint inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:min-h-[32px]"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>
@@ -223,7 +223,7 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
+                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
                     active
                       ? t.activeClass
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -391,7 +391,7 @@ export function CodingCompanionCard({
               <button
                 type="button"
                 onClick={handleResetToBoss}
-                className="btn-secondary inline-flex min-h-[36px] items-center whitespace-nowrap px-2.5 text-[11px] sm:min-h-[30px]"
+                className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap px-2.5 text-[11px] sm:min-h-[30px]"
               >
                 预填 Boss
               </button>
@@ -399,7 +399,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => onStartFocus('coding', 2)}
-              className="btn-mango inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+              className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
             >
               <Play className="h-2.5 w-2.5 fill-current" />
               <span>2m 破冰</span>
@@ -423,7 +423,7 @@ export function CodingCompanionCard({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onUpdateCompanion({ activeMode: m.id })}
-                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:min-h-[30px] sm:px-2.5 ${
+                  className={`min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold transition sm:min-h-[30px] sm:px-2.5 ${
                     active
                       ? 'border border-[#a78bfa]/55 bg-[#2a2248] text-[#f7f8fc]'
                       : 'text-[#98a2be] hover:text-[#f7f8fc]'
@@ -523,7 +523,7 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold transition sm:min-h-[28px] ${
+                  className={`min-h-[40px] rounded-lg border px-2 text-[11px] font-bold transition sm:min-h-[28px] ${
                     active
                       ? t.activeClass
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -539,7 +539,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={onViewAllNotes}
-              className="btn-tertiary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#c4cbe0] hover:text-[#ffc44d] sm:min-h-[28px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#c4cbe0] hover:text-[#ffc44d] sm:min-h-[28px]"
             >
               <span>查看全部 ({notes.length})</span>
               <ArrowRight className="h-3 w-3" />

@@ -59,11 +59,30 @@ export function SegmentedTabs<T extends string>({
     width: number;
     ready: boolean;
   }>({ x: 0, width: 0, ready: false });
+  const [scrollEdges, setScrollEdges] = useState<{
+    left: boolean;
+    right: boolean;
+  }>({ left: false, right: false });
+
+  const isDenseMobile = items.length >= 4;
 
   const activeIndex = Math.max(
     0,
     items.findIndex((item) => item.id === value),
   );
+
+  const syncScrollEdges = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const maxScroll = container.scrollWidth - container.clientWidth;
+    const nextLeft = container.scrollLeft > 4;
+    const nextRight = maxScroll > 4 && container.scrollLeft < maxScroll - 4;
+    setScrollEdges((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight },
+    );
+  }, []);
 
   const syncIndicator = useCallback(() => {
     const activeBtn = buttonRefs.current[activeIndex];
@@ -76,7 +95,8 @@ export function SegmentedTabs<T extends string>({
         ? prev
         : { x: nextX, width: nextWidth, ready: true },
     );
-  }, [activeIndex]);
+    syncScrollEdges();
+  }, [activeIndex, syncScrollEdges]);
 
   useIsomorphicLayoutEffect(() => {
     syncIndicator();
@@ -93,6 +113,9 @@ export function SegmentedTabs<T extends string>({
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => syncIndicator());
       observer.observe(trackEl);
+      if (scrollContainerRef.current) {
+        observer.observe(scrollContainerRef.current);
+      }
       for (const btn of buttonRefs.current) {
         if (btn) observer.observe(btn);
       }
@@ -121,6 +144,17 @@ export function SegmentedTabs<T extends string>({
     }
   }, [activeIndex]);
 
+  const handleSelectItem = useCallback(
+    (nextId: T) => {
+      if (nextId === value) return;
+      onChange(nextId);
+      if (typeof window !== 'undefined' && window.scrollY > 120) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    },
+    [onChange, value],
+  );
+
   function handleKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex: number | null = null;
     if (e.key === 'ArrowRight') {
@@ -137,16 +171,30 @@ export function SegmentedTabs<T extends string>({
       e.preventDefault();
       const targetItem = items[nextIndex];
       if (!targetItem) return;
-      onChange(targetItem.id);
+      handleSelectItem(targetItem.id);
       buttonRefs.current[nextIndex]?.focus();
     }
   }
 
   return (
-    <div
-      ref={scrollContainerRef}
-      className={`max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
-    >
+    <div className={`relative max-w-full ${className}`}>
+      {scrollEdges.left && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 rounded-l-xl bg-gradient-to-r from-[#14161f] to-transparent"
+        />
+      )}
+      {scrollEdges.right && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 rounded-r-xl bg-gradient-to-l from-[#14161f] via-[#14161f]/80 to-transparent"
+        />
+      )}
+      <div
+        ref={scrollContainerRef}
+        onScroll={syncScrollEdges}
+        className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
       <div
         ref={trackRef}
         role="tablist"
@@ -190,9 +238,13 @@ export function SegmentedTabs<T extends string>({
               aria-selected={isActive}
               aria-controls={`${idPrefix}-panel-${item.id}`}
               tabIndex={isActive ? 0 : -1}
-              onClick={() => onChange(item.id)}
+              onClick={() => handleSelectItem(item.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 text-xs font-bold tabular-nums transition-colors duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-3.5 ${
+              className={`relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-[9px] font-bold tabular-nums transition-colors duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                isDenseMobile
+                  ? 'gap-1 px-2 text-[11.5px] sm:gap-1.5 sm:px-3.5 sm:text-xs'
+                  : 'gap-1.5 px-3 text-xs sm:px-3.5'
+              } ${
                 fullWidthOnMobile ? 'flex-1 sm:flex-initial' : ''
               } ${
                 isActive
@@ -206,6 +258,8 @@ export function SegmentedTabs<T extends string>({
                 <span
                   aria-hidden="true"
                   className={`shrink-0 transition-colors ${
+                    isDenseMobile ? 'hidden sm:inline-flex' : ''
+                  } ${
                     isActive ? 'text-[#ffb627]' : 'text-[#98a2be]'
                   }`}
                 >
@@ -230,6 +284,7 @@ export function SegmentedTabs<T extends string>({
             </button>
           );
         })}
+      </div>
       </div>
     </div>
   );

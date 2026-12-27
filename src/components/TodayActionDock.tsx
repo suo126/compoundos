@@ -374,12 +374,12 @@ export const TodayActionDock = memo(function TodayActionDock({
   return (
     <section
       aria-label="3 秒起手极速记账"
-      className="tactile-card rounded-2xl p-3.5 sm:p-4"
+      className="tactile-card rounded-2xl p-3 sm:p-3.5"
     >
       {/* Compact Single-Card 10-Second Quick Checkin Bar (No duplicate 4 cards by default) */}
       <form
         onSubmit={handleQuickSubmit}
-        className="space-y-2.5"
+        className="space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -415,7 +415,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                         setQuickPillar(pillar);
                         setInlineError(null);
                       }}
-                      className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-semibold transition disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
+                      className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-semibold transition disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
                         selected
                           ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
                           : 'border-white/[0.06] bg-[#131621] text-[#98a2be] hover:border-white/[0.14] hover:text-[#f7f8fc]'
@@ -436,7 +436,7 @@ export const TodayActionDock = memo(function TodayActionDock({
               type="button"
               aria-expanded={showDetailedCards}
               onClick={() => setShowDetailedCards((v) => !v)}
-              className="btn-tertiary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
             >
               <span>
                 {showDetailedCards

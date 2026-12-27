@@ -90,6 +90,7 @@ export function VaultTab({
 
   const [items, setItems] = useState<VaultItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [dueCount, setDueCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [pillarCounts, setPillarCounts] = useState<Record<Pillar, number>>({
     english: 0,
@@ -139,6 +140,7 @@ export function VaultTab({
       if (viewMode === 'due') {
         params.set('range', 'all');
         params.set('include_micro', 'false');
+        params.set('due_only', 'true');
         return `/api/vault?${params.toString()}`;
       }
       if (selectedDate) {
@@ -212,6 +214,11 @@ export function VaultTab({
         return [...prev, ...data.items.filter((it) => !seen.has(it.id))];
       });
       setTotalCount(data.total_count);
+      setDueCount(
+        typeof data.due_count === 'number'
+          ? data.due_count
+          : data.items.filter((it) => it.srs.is_due).length,
+      );
       setHasMore(data.has_more);
       setPillarCounts(data.pillar_counts);
       setTopTags(data.top_tags);
@@ -260,6 +267,11 @@ export function VaultTab({
       const data = res.data;
       setItems(data.items);
       setTotalCount(data.total_count);
+      setDueCount(
+        typeof data.due_count === 'number'
+          ? data.due_count
+          : data.items.filter((it) => it.srs.is_due).length,
+      );
       setHasMore(data.has_more);
       setPillarCounts(data.pillar_counts);
       setTopTags(data.top_tags);
@@ -318,6 +330,7 @@ export function VaultTab({
   };
 
   const handleItemEnqueued = (itemId: string, nextReviewDate: string) => {
+    const wasAlreadyDue = items.some((it) => it.id === itemId && it.srs.is_due);
     const patch = (it: VaultItem): VaultItem =>
       it.id === itemId
         ? {
@@ -332,6 +345,9 @@ export function VaultTab({
         : it;
     setItems((prev) => prev.map(patch));
     setActiveItem((prev) => (prev ? patch(prev) : null));
+    if (!wasAlreadyDue) {
+      setDueCount((c) => c + 1);
+    }
     invalidateApiCache(['/api/vault', API_CACHE_KEYS.reviews]);
     onReviewsMutated?.();
   };
@@ -340,6 +356,7 @@ export function VaultTab({
     () => items.filter((item) => item.srs.is_due),
     [items],
   );
+  const displayDueCount = Math.max(dueCount, dueItems.length);
 
   const allPillarCount = ALL_PILLARS.reduce(
     (sum, p) => sum + (pillarCounts?.[p] ?? 0),
@@ -353,6 +370,9 @@ export function VaultTab({
   function handleSwitchView(next: VaultViewMode) {
     setViewMode(next);
     onViewChange?.(next === 'weekly' ? 'weekly' : 'archive');
+    if (typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }
 
   function renderSummaryCard(item: VaultItem) {
@@ -415,11 +435,11 @@ export function VaultTab({
             复利资产库
           </h1>
           <span className="rounded-lg border border-white/[0.08] bg-[#1d202e] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#c4cbe0]">
-            {totalCount} 条
+            {viewMode === 'due' ? `${allPillarCount || totalCount} 条` : `${totalCount} 条`}
           </span>
-          {dueItems.length > 0 && (
+          {displayDueCount > 0 && (
             <span className="rounded-lg border border-[#ff5c5c]/32 bg-[#ff5c5c]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ff9999]">
-              {dueItems.length} 待复习
+              {displayDueCount} 待复习
             </span>
           )}
         </div>
@@ -458,14 +478,19 @@ export function VaultTab({
             id: 'due',
             label: '待复习',
             icon: <Brain className="h-3.5 w-3.5" />,
-            badge: dueItems.length > 0 ? dueItems.length : null,
+            badge: displayDueCount > 0 ? displayDueCount : null,
             badgeTone: 'alert',
           },
           {
             id: 'archive',
             label: '全部档案',
             icon: <Library className="h-3.5 w-3.5" />,
-            badge: totalCount > 0 ? totalCount : null,
+            badge:
+              (viewMode === 'due' ? allPillarCount : totalCount) > 0
+                ? viewMode === 'due'
+                  ? allPillarCount
+                  : totalCount
+                : null,
             badgeTone: 'default',
           },
           {
@@ -494,7 +519,7 @@ export function VaultTab({
       {/* ================================================================== */}
       {/* TAB 1: 待复习 ('due', Default — Summary-Only Due List)              */}
       {/* ================================================================== */}
-      {viewMode === 'due' && (
+      {viewMode === 'due' ? (
         <div
           role="tabpanel"
           id="vault-view-panel-due"
@@ -546,17 +571,46 @@ export function VaultTab({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-              {dueItems.map((item) => renderSummaryCard(item))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {dueItems.map((item) => renderSummaryCard(item))}
+              </div>
+
+              {hasMore && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() =>
+                      void fetchVault({ append: true, force: true })
+                    }
+                    className="btn-secondary inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-bold sm:h-9 sm:min-h-0"
+                  >
+                    {loadingMore && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    <span>
+                      加载更多待复习（{dueItems.length}/{displayDueCount}）
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-due"
+          aria-labelledby="vault-view-tab-due"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 2: 全部档案 ('archive' — Search + Filters + Summary Cards)      */}
       {/* ================================================================== */}
-      {viewMode === 'archive' && (
+      {viewMode === 'archive' ? (
         <div
           role="tabpanel"
           id="vault-view-panel-archive"
@@ -644,7 +698,7 @@ export function VaultTab({
                         key={opt.id}
                         type="button"
                         onClick={() => setRange(opt.id)}
-                        className={`min-h-[34px] rounded-lg px-2 text-[11px] font-semibold transition sm:h-7 sm:min-h-0 ${
+                        className={`min-h-[40px] rounded-lg px-2 text-[11px] font-semibold transition sm:h-7 sm:min-h-0 ${
                           range === opt.id
                             ? 'bg-[#252a3d] text-[#f7f8fc]'
                             : 'text-[#98a2be] hover:text-[#f7f8fc]'
@@ -660,7 +714,7 @@ export function VaultTab({
                   type="button"
                   aria-pressed={includeMicro}
                   onClick={() => setIncludeMicro((v) => !v)}
-                  className={`inline-flex min-h-[38px] items-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-semibold transition sm:h-9 sm:min-h-0 ${
+                  className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-semibold transition sm:h-9 sm:min-h-0 ${
                     includeMicro
                       ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd275]'
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -674,7 +728,7 @@ export function VaultTab({
                     type="button"
                     aria-expanded={tagsExpanded}
                     onClick={() => setTagsExpanded((v) => !v)}
-                    className="btn-secondary inline-flex min-h-[38px] items-center gap-1 px-2.5 text-[11px] sm:h-9 sm:min-h-0"
+                    className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-[11px] sm:h-9 sm:min-h-0"
                   >
                     <Tag className="h-3 w-3 text-[#ffb627]" />
                     <span>标签</span>
@@ -693,7 +747,7 @@ export function VaultTab({
               <button
                 type="button"
                 onClick={() => setPillarFilter('all')}
-                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
                   pillarFilter === 'all'
                     ? 'border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffd275]'
                     : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.15]'
@@ -713,7 +767,7 @@ export function VaultTab({
                     key={p}
                     type="button"
                     onClick={() => setPillarFilter(p)}
-                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
                       active
                         ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
                         : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.15]'
@@ -851,12 +905,19 @@ export function VaultTab({
             </>
           )}
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-archive"
+          aria-labelledby="vault-view-tab-archive"
+          hidden
+        />
       )}
 
       {/* ================================================================== */}
       {/* TAB 3: 周复盘 ('weekly' — WeeklyReviewView Preserved)               */}
       {/* ================================================================== */}
-      {viewMode === 'weekly' && (
+      {viewMode === 'weekly' ? (
         <div
           role="tabpanel"
           id="vault-view-panel-weekly"
@@ -870,6 +931,13 @@ export function VaultTab({
             onToast={onToast}
           />
         </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="vault-view-panel-weekly"
+          aria-labelledby="vault-view-tab-weekly"
+          hidden
+        />
       )}
 
       {/* Card Detail / Edit / Delete Modal */}

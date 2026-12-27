@@ -284,11 +284,17 @@ function readRouteFromUrl(): {
   }
   const params = new URLSearchParams(window.location.search);
   const rawTab = (params.get('tab') ?? '').trim().toLowerCase() as NavTab;
-  const tab: NavTab = VALID_NAV_TABS.has(rawTab) ? rawTab : 'today';
-  const view = params.get('view') === 'weekly' ? 'weekly' : 'archive';
   const rawDate = (params.get('date') ?? '').trim();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
-  const focusReviews = params.get('focus') === 'reviews';
+  const tab: NavTab = VALID_NAV_TABS.has(rawTab)
+    ? rawTab
+    : date
+      ? 'vault'
+      : 'today';
+  const view = params.get('view') === 'weekly' ? 'weekly' : 'archive';
+  const focusReviews =
+    params.get('focus') === 'reviews' ||
+    window.location.hash === '#review-blind-box';
   const shareTitle = params.get('share_title')?.trim() ?? '';
   const shareText = params.get('share_text')?.trim() ?? '';
   const shareUrl = params.get('share_url')?.trim() ?? '';
@@ -527,6 +533,8 @@ export function AppShell() {
         }));
       }
       if (initial.focusReviews) {
+        setActiveTab('today');
+        setTodaySubTab('action');
         setFocusBlindBoxSeq((n) => n + 1);
       }
       if (initial.sharePreset) {
@@ -552,11 +560,24 @@ export function AppShell() {
           navSeq: prev.navSeq + 1,
         }));
       }
+      if (route.focusReviews) {
+        setTodaySubTab('action');
+        setFocusBlindBoxSeq((n) => n + 1);
+      }
+    };
+    const onHashChange = () => {
+      if (window.location.hash === '#review-blind-box') {
+        setActiveTab('today');
+        setTodaySubTab('action');
+        setFocusBlindBoxSeq((n) => n + 1);
+      }
     };
     window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onHashChange);
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onHashChange);
     };
   }, []);
 
@@ -1261,7 +1282,13 @@ export function AppShell() {
     const rafId = window.requestAnimationFrame(() => {
       const el = document.getElementById('review-blind-box');
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const reduceMotion = window.matchMedia(
+          '(prefers-reduced-motion: reduce)',
+        ).matches;
+        el.scrollIntoView({
+          behavior: reduceMotion ? 'auto' : 'smooth',
+          block: 'center',
+        });
       }
       setBlindBoxHighlighted(true);
       highlightTimer = window.setTimeout(() => {
@@ -1497,11 +1524,11 @@ export function AppShell() {
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out lg:pb-8 ${
+            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-5 ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-3.5 py-3.5 sm:px-6 lg:px-8 lg:py-5 xl:px-10">
+            <div className="mx-auto max-w-[1440px] px-3.5 py-3 sm:px-6 lg:px-8 lg:py-3.5 xl:px-10">
               {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"
@@ -1559,13 +1586,13 @@ export function AppShell() {
                       : 0;
 
                 return (
-                  <div className="space-y-3.5 lg:space-y-4">
+                  <div className="space-y-2.5 lg:space-y-3">
                     {/* ====================================================== */}
                     {/* 1. V9 COMPACT 1-LINE STATUS BAR + SEGMENTED TABS       */}
                     {/* ====================================================== */}
                     <section
                       aria-label="今日状态概览"
-                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2.5 sm:px-4 sm:py-3"
+                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4 sm:py-2.5"
                     >
                       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
                         {/* Left: Date · Lv · XP Progress Bar · Pillar % · Shield · Weekly Review */}
@@ -1698,11 +1725,12 @@ export function AppShell() {
                     {/* TAB 1: 今日行动 (Default 1-Screen Main Focus)          */}
                     {/* ====================================================== */}
                     {todaySubTab === 'action' ? (
+                      <>
                       <div
                         role="tabpanel"
                         id="today-view-panel-action"
                         aria-labelledby="today-view-tab-action"
-                        className="space-y-3.5"
+                        className="space-y-2.5 lg:space-y-3"
                       >
                         {/* 1 & 2. Never Miss Twice (1-line) + 继续上次 · 2 分钟启动 */}
                         <AtomicHabitsCockpit
@@ -1781,7 +1809,7 @@ export function AppShell() {
                                   onTouchStart={() =>
                                     prefetchTabChunk(pillarKey)
                                   }
-                                  className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-3 transition hover:border-white/[0.15] sm:p-3.5 ${
+                                  className={`tactile-card group relative flex min-w-0 flex-col justify-between rounded-2xl p-2.5 transition hover:border-white/[0.15] sm:p-3 ${
                                     isThisTimerActive
                                       ? 'ring-1 ring-[#ffb627]/55'
                                       : ''
@@ -1914,10 +1942,24 @@ export function AppShell() {
                           onNotify={pushToast}
                         />
                       </div>
+                      <div
+                        role="tabpanel"
+                        id="today-view-panel-stats"
+                        aria-labelledby="today-view-tab-stats"
+                        hidden
+                      />
+                      </>
                     ) : (
                       /* ====================================================== */
                       /* TAB 2: 统计与回顾 (Full Analytics + Review + Habits)    */
                       /* ====================================================== */
+                      <>
+                      <div
+                        role="tabpanel"
+                        id="today-view-panel-action"
+                        aria-labelledby="today-view-tab-action"
+                        hidden
+                      />
                       <div
                         role="tabpanel"
                         id="today-view-panel-stats"
@@ -1981,6 +2023,7 @@ export function AppShell() {
                           </div>
                         </div>
                       </div>
+                      </>
                     )}
                   </div>
                 );

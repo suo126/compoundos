@@ -13,6 +13,7 @@ import type {
 export interface TwoMinuteIcebreaker {
   pillar: DailyCorePillar;
   label: string;
+  shortLabel: string;
   microAction: string;
   durationMinutes: 2;
 }
@@ -24,24 +25,28 @@ export const TWO_MINUTE_ICEBREAKERS: Record<
   english: {
     pillar: 'english',
     label: '听 1 个语境句',
+    shortLabel: '听语境',
     microAction: '打开 1 张带例句词卡跟读并造 1 句短句',
     durationMinutes: 2,
   },
   coding: {
     pillar: 'coding',
     label: '记 1 个报错/卡点',
+    shortLabel: '记报错',
     microAction: '打开伴学启动器，敲 1 行微笔记或问 AI 1 个反问',
     durationMinutes: 2,
   },
   reading: {
     pillar: 'reading',
     label: '读 1 页书',
+    shortLabel: '读 1 页',
     microAction: '翻开在读书接续上次章节，抓 1 个核心关键词',
     durationMinutes: 2,
   },
   fitness: {
     pillar: 'fitness',
     label: '练 1 组热身',
+    shortLabel: '练 1 组',
     microAction: '先做 1 组轻重量热身或活动肩髋，点下 +1 组',
     durationMinutes: 2,
   },

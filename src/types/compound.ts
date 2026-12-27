@@ -1249,6 +1249,7 @@ export interface GetVaultResponse {
   ok: true;
   items: VaultItem[];
   total_count: number;
+  due_count?: number;
   has_more: boolean;
   pillar_counts: Record<Pillar, number>;
   top_tags: VaultTagCount[];
