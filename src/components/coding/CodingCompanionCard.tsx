@@ -380,10 +380,10 @@ export function CodingCompanionCard({
   // VIEW 1: 伴学开工紧凑首屏 ('start')
   // ==========================================================================
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2">
       <section
         aria-label="编程伴学开工卡"
-        className="tactile-hero-card space-y-3 rounded-2xl border-violet-accent/34 p-3.5 sm:p-4"
+        className="tactile-hero-card space-y-2 rounded-2xl border-violet-accent/34 p-3 sm:p-3.5"
       >
         {/* Top Row: Title + 4-Mode Segmented + 2m Icebreaker */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -505,7 +505,7 @@ export function CodingCompanionCard({
         )}
 
         {/* Multi-AI Start Companion Bar */}
-        <div className="tactile-well space-y-1.5 rounded-xl p-2.5 sm:p-3">
+        <div className="tactile-well space-y-1 rounded-xl p-2 sm:p-2.5">
           <p className="truncate text-[11px] font-semibold text-ink-2">
             开练提示词：{modeMeta.label} · {effectiveTopic || '未命名课题'}
           </p>
@@ -524,7 +524,7 @@ export function CodingCompanionCard({
       {/* Compact 1-Row Quick Micro-Note Composer + 1-2 Recent Preview */}
       <section
         aria-label="快捷微笔记"
-        className="tactile-card space-y-2.5 rounded-2xl p-3.5 sm:p-4"
+        className="tactile-card space-y-2 rounded-2xl p-3 sm:p-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">

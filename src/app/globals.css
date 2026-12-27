@@ -111,6 +111,20 @@
     --pillar-fitness-art-bg: #F3E4DE;
     --pillar-fitness-track: #EED8CF;
 
+    /* CompoundOS V12 Inner-Page Editorial Hero & Pastel Bento Tokens (Light) */
+    --v12-english-bg: #1F3B4D;
+    --v12-coding-bg: #1A3B36;
+    --v12-reading-bg: #382B22;
+    --v12-fitness-bg: #3B2825;
+    --v12-vault-bg: #232C3D;
+    --v12-vault-sage-bg: #243832;
+
+    --v12-bento-sky: #EEF4F9;
+    --v12-bento-sage: #EDF4F0;
+    --v12-bento-cream: #FAF4E8;
+    --v12-bento-peach: #F9EFEA;
+    --v12-bento-indigo: #EFF1F5;
+
     /* Semantic Tone Variables (WCAG AA >= 5.8:1 on white, well, chips & pastel cards) */
     --tone-amber: #C98E2E;
     --tone-amber-bright: #E6A94D;
@@ -251,6 +265,20 @@
     --pillar-fitness-bg: rgba(224, 122, 95, 0.16);
     --pillar-fitness-art-bg: #F3E4DE;
     --pillar-fitness-track: rgba(224, 122, 95, 0.22);
+
+    /* CompoundOS V12 Inner-Page Editorial Hero & Pastel Bento Tokens (Dark) */
+    --v12-english-bg: #1B3343;
+    --v12-coding-bg: #16332F;
+    --v12-reading-bg: #30251D;
+    --v12-fitness-bg: #33221F;
+    --v12-vault-bg: #1D2534;
+    --v12-vault-sage-bg: #1E302A;
+
+    --v12-bento-sky: #192334;
+    --v12-bento-sage: #172824;
+    --v12-bento-cream: #272219;
+    --v12-bento-peach: #2A1D1B;
+    --v12-bento-indigo: #1D2232;
 
     --tone-amber: #ffb627;
     --tone-amber-bright: #ffc857;
@@ -521,6 +549,64 @@ html[data-theme="dark"] .v11-hero-card {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 18px 38px -16px rgba(3, 5, 12, 0.78);
+}
+
+/* CompoundOS V12 Inner-Page Editorial Hero Banner */
+.v12-hero-banner {
+  border: 1px solid rgba(29, 62, 66, 0.18);
+  box-shadow: 0 12px 30px -12px rgba(20, 36, 40, 0.30);
+}
+
+html.dark .v12-hero-banner,
+html[data-theme="dark"] .v12-hero-banner {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 16px 36px -16px rgba(3, 5, 12, 0.78);
+}
+
+/* CompoundOS V12 Pastel 3D Bento Card (Hover Lift Only on Pointer-Fine Devices) */
+.v12-bento-card {
+  box-shadow: 0 4px 18px rgba(29, 62, 66, 0.05);
+  transition:
+    transform 160ms var(--ease-out),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+html.dark .v12-bento-card,
+html[data-theme="dark"] .v12-bento-card {
+  border-bottom-width: 3px;
+  border-bottom-color: rgba(0, 0, 0, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 26px -14px rgba(4, 6, 14, 0.65);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v12-bento-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px -8px rgba(29, 62, 66, 0.14);
+  }
+  html.dark .v12-bento-card:hover,
+  html[data-theme="dark"] .v12-bento-card:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 16px 32px -12px rgba(2, 4, 12, 0.8);
+  }
+}
+
+.v12-bento-card:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v12-bento-card,
+  .v12-bento-card:hover,
+  .v12-bento-card:active {
+    transform: none;
+    transition: border-color 120ms ease;
+  }
 }
 
 /* Elevated Modal / Popover / Floating Surface */

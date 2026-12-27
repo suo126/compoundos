@@ -20,6 +20,8 @@ import {
   isQuickReadingLogCard,
   type MentalModelCard,
 } from './types';
+import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
+import { V12_ASSETS } from '@/lib/v12-pages';
 
 type ModelPillarFilter = 'all' | 'reading' | 'thinking';
 
@@ -589,28 +591,22 @@ export function MentalModelsWall({
         {loading ? (
           <div className="h-24 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
         ) : distilledModels.length === 0 ? (
-          <div className="tactile-card flex flex-col gap-3.5 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <MentalModelGlyphSvg seed="empty-prism" pillar="thinking" />
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-ink sm:text-sm">
-                  思维模型陈列墙正等待第一枚硬核洞见
-                </p>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  在上方闪记箱打包金句发给 Gemini 深度拷问后，点击右侧粘贴 JSON 永久入库。
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenCheckout('thinking')}
-              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
-            >
-              <Layers className="h-3.5 w-3.5 text-violet-ink" />
-              <span>沉淀思维模型</span>
-            </button>
-          </div>
+          <V12EmptyStateCard
+            iconSrc={V12_ASSETS.iconReadingSpark}
+            tone="cream"
+            title="思维模型陈列墙正等待第一枚硬核洞见"
+            description="在上方闪记箱打包金句发给 Gemini 深度拷问后，点击右侧粘贴 JSON 永久入库。"
+            actions={
+              <button
+                type="button"
+                onClick={() => onOpenCheckout('thinking')}
+                className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-0"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>沉淀思维模型</span>
+              </button>
+            }
+          />
         ) : filteredModels.length === 0 ? (
           <div className="tactile-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
             <p className="text-xs text-ink-2">没有符合当前筛选条件的思维模型</p>

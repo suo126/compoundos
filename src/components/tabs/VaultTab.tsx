@@ -34,7 +34,20 @@ import {
 } from '@/lib/client-cache';
 import { PILLAR_META, getReviewStageLabel } from '@/components/ui-meta';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
-import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import {
+  PastelBentoGrid,
+  V12EmptyStateCard,
+} from '@/components/v12/PastelBentoGrid';
+import {
+  V12_ASSETS,
+  V12_HERO_THEMES,
+  V12_PAGE_BENTO_BLUEPRINTS,
+  computeVaultRings,
+  vaultHeroAsset,
+} from '@/lib/v12-pages';
 import { VaultCardModal } from '@/components/vault/VaultCardModal';
 import { WeeklyReviewView } from '@/components/vault/WeeklyReviewView';
 import { useRememberedSubTab } from '@/lib/use-subtab';
@@ -379,6 +392,19 @@ export function VaultTab({
     () => computeVaultWeeklyBadge({ weeklyMinutes: weeklyFocusMinutes }),
     [weeklyFocusMinutes],
   );
+  const archiveTotalCount =
+    viewMode === 'due' ? Math.max(allPillarCount, totalCount) : totalCount;
+  const weeklyAddedCount = useMemo(() => {
+    const heat7 = (dashboard?.heatmap_90d ?? []).slice(-7);
+    const activeDaysOrLogs = heat7.reduce(
+      (sum, d) => sum + (Number(d.xp_earned) > 0 ? 1 : 0),
+      0,
+    );
+    const todayLootLen = dashboard?.today_loot?.length ?? 0;
+    return Math.max(activeDaysOrLogs, todayLootLen);
+  }, [dashboard]);
+  const activeVaultHeroSrc = vaultHeroAsset(viewMode);
+  const isWeeklyMode = viewMode === 'weekly';
   const totalDaySessionMinutes = daySessions.reduce(
     (sum, s) => sum + (Number(s.duration_minutes) || 0),
     0,
@@ -391,6 +417,75 @@ export function VaultTab({
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }
+
+  const vaultMoreItems: MoreMenuItem[] = [
+    {
+      id: 'vault-ai-checkout',
+      label: '粘贴 AI 结账 JSON 入库',
+      badge: 'AI',
+      badgeTone: 'amber',
+      icon: <Sparkles className="h-3.5 w-3.5 text-amber-ink" />,
+      onClick: () => onOpenCheckout('thinking', undefined, 'gemini_json'),
+    },
+    {
+      id: 'vault-jump-archive',
+      label: '全部档案检索 (⌘J)',
+      badge: archiveTotalCount > 0 ? `${archiveTotalCount}条` : null,
+      icon: <Search className="h-3.5 w-3.5 text-sky-ink" />,
+      onClick: () => handleSwitchView('archive'),
+    },
+    {
+      id: 'vault-jump-weekly',
+      label: '14 日周复盘透视',
+      badge: weeklyTabBadge.text,
+      badgeTone: weeklyTabBadge.tone === 'muted' ? 'default' : weeklyTabBadge.tone,
+      icon: <TrendingUp className="h-3.5 w-3.5 text-mint-ink" />,
+      onClick: () => handleSwitchView('weekly'),
+    },
+    {
+      id: 'vault-refresh',
+      label: '刷新档案与周复盘',
+      icon: <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />,
+      onClick: handleManualRefresh,
+    },
+  ];
+
+  const vaultRings = useMemo(() => {
+    const base = computeVaultRings({
+      dueCount: displayDueCount,
+      archiveTotal: archiveTotalCount,
+      weeklyAddedCount,
+      weeklyFocusMinutes,
+    });
+    return [
+      {
+        ...base[0],
+        active: viewMode === 'due',
+        onClick: () => handleSwitchView('due'),
+      },
+      {
+        ...base[1],
+        active: viewMode === 'archive',
+        onClick: () => handleSwitchView('archive'),
+      },
+      {
+        ...base[2],
+        onClick: () => handleSwitchView('archive'),
+      },
+      {
+        ...base[3],
+        active: viewMode === 'weekly',
+        onClick: () => handleSwitchView('weekly'),
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    archiveTotalCount,
+    displayDueCount,
+    viewMode,
+    weeklyAddedCount,
+    weeklyFocusMinutes,
+  ]);
 
   function renderSummaryCard(item: VaultItem) {
     const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
@@ -440,47 +535,80 @@ export function VaultTab({
   }
 
   return (
-    <div className="space-y-3.5">
-      {/* V9 1-Line Compact Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-accent/35 bg-amber-accent/14 text-amber-ink lg:flex">
-            <Library className="h-4 w-4" />
-          </span>
-          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-ink lg:not-sr-only">
-            复利资产库
-          </h1>
-          <span className="rounded-lg border border-hairline bg-surface px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink-2">
-            {viewMode === 'due' ? `${allPillarCount || totalCount} 条` : `${totalCount} 条`}
-          </span>
-          {displayDueCount > 0 && (
-            <span className="rounded-lg border border-coral-accent/32 bg-coral-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-coral-ink">
-              {displayDueCount} 待复习
+    <div className="space-y-2.5" data-vault-hero-asset={activeVaultHeroSrc}>
+      {/* ================================================================== */}
+      {/* 1. V12 EDITORIAL HERO BANNER (hero-vault <-> alt-hero-vault-sage)  */}
+      {/* ================================================================== */}
+      <PageHeroBanner
+        theme={V12_HERO_THEMES.vault}
+        alternateTheme={V12_HERO_THEMES['vault-sage']}
+        useAlternate={isWeeklyMode}
+        ariaLabel="复利档案库主视觉总览"
+        title="复利档案库"
+        badge={
+          isWeeklyMode
+            ? '周复盘 · 14 日透视'
+            : displayDueCount > 0
+              ? `${displayDueCount} 张待复习`
+              : '今日已清空'
+        }
+        summary={
+          <>
+            <span>
+              今日待复习 <strong className="font-extrabold text-white">{displayDueCount}</strong>
             </span>
-          )}
-        </div>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              档案总数 <strong className="font-extrabold text-white">{archiveTotalCount}</strong>
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              本周活跃 <strong className="font-extrabold text-white">{weeklyAddedCount}</strong>
+            </span>
+          </>
+        }
+        warningText={warning && viewMode !== 'weekly' ? warning : null}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
+              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+            >
+              <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span>记一条卡片</span>
+            </button>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold text-white sm:h-9 sm:min-h-[36px]"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            <span>记一条卡片</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              aria-label="刷新复利档案库"
+              title="刷新数据"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+              />
+              <span>刷新</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            aria-label="刷新复利资产库"
-            title="刷新数据"
-            className="btn-secondary inline-flex min-h-[40px] w-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px] sm:w-9"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </header>
+            <MoreMenu
+              variant="hero"
+              items={vaultMoreItems}
+              ariaLabel="复利档案库更多操作"
+            />
+          </>
+        }
+      />
+
+      {/* ================================================================== */}
+      {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
+      {/* ================================================================== */}
+      <PillarMetricStrip
+        ariaLabel="复利档案库四维节奏圆环"
+        items={vaultRings}
+      />
 
       {/* V9 3-Tab Segmented Switcher: 待复习（默认）｜ 全部档案 ｜ 周复盘 */}
       <SegmentedTabs
@@ -501,12 +629,7 @@ export function VaultTab({
             id: 'archive',
             label: '全部档案',
             icon: <Library className="h-3.5 w-3.5" />,
-            badge:
-              (viewMode === 'due' ? allPillarCount : totalCount) > 0
-                ? viewMode === 'due'
-                  ? allPillarCount
-                  : totalCount
-                : null,
+            badge: archiveTotalCount > 0 ? archiveTotalCount : null,
             badgeTone: 'default',
           },
           {
@@ -518,12 +641,6 @@ export function VaultTab({
           },
         ]}
       />
-
-      {warning && viewMode !== 'weekly' && (
-        <div className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3.5 py-2 text-xs text-amber-ink">
-          {warning}
-        </div>
-      )}
 
       {errorMsg && viewMode !== 'weekly' && (
         <div
@@ -554,40 +671,41 @@ export function VaultTab({
               ))}
             </div>
           ) : dueItems.length === 0 ? (
-            <div className="tactile-card flex flex-col items-center justify-center rounded-2xl px-5 py-8 text-center">
-              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-amber-accent/28 bg-amber-accent/12 text-amber-ink">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <h2 className="text-sm font-bold text-ink">
-                {!configured
+            <V12EmptyStateCard
+              iconSrc={V12_ASSETS.iconVaultBox}
+              tone="indigo"
+              title={
+                !configured
                   ? '尚未接入云端数据库'
-                  : '今日暂无到期复习卡片'}
-              </h2>
-              <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-muted">
-                {!configured
+                  : '今日暂无到期复习卡片'
+              }
+              description={
+                !configured
                   ? '配置 Supabase 后，结账与随手记将按本地 SRS 遗忘曲线自动推送复习卡片。'
-                  : '所有到期卡片均已清空，可浏览全部档案回看旧知或新记一条知识卡片。'}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSwitchView('archive')}
-                  className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
-                >
-                  去全部档案
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenCheckout('thinking', undefined, 'quick_loot')
-                  }
-                  className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-extrabold sm:h-9 sm:min-h-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>记一条卡片</span>
-                </button>
-              </div>
-            </div>
+                  : '所有到期卡片均已清空，可打开周复盘审视 14 日趋势，或新记一条复利知识卡片。'
+              }
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchView('weekly')}
+                    className="btn-secondary min-h-[40px] px-3.5 text-xs font-semibold sm:h-9 sm:min-h-0"
+                  >
+                    打开周复盘
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenCheckout('thinking', undefined, 'quick_loot')
+                    }
+                    className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-extrabold sm:h-9 sm:min-h-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>记一条卡片</span>
+                  </button>
+                </>
+              }
+            />
           ) : (
             <>
               <div className="tactile-hero-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 sm:px-4">
@@ -640,35 +758,40 @@ export function VaultTab({
             </>
           )}
 
-          {/* Compact 「本栏还有」 Quick-Jump Dock */}
-          <SubViewQuickDock
+          {/* V12 Pastel 3D Bento Matrix (Archive / 14d Weekly Review / Quick Card) */}
+          <PastelBentoGrid
             ariaLabel="复利库其他视图直达"
+            columns={3}
             items={[
               {
-                id: 'vault-dock-archive',
-                label: '全部档案检索',
-                detail: '按支柱 / 标签 / 日期回放 (⌘J)',
-                badge: allPillarCount > 0 ? `${allPillarCount}条` : '检索',
-                badgeTone: allPillarCount > 0 ? 'default' : 'muted',
-                icon: <Search className="h-3.5 w-3.5 text-sky-ink" />,
+                id: V12_PAGE_BENTO_BLUEPRINTS.vault[0].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.vault[0].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.vault[0].defaultSubtitle,
+                badge: archiveTotalCount > 0 ? `${archiveTotalCount} 条` : '检索',
+                badgeTone: archiveTotalCount > 0 ? 'default' : 'muted',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.vault[0].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.vault[0].iconSrc,
                 onClick: () => handleSwitchView('archive'),
               },
               {
-                id: 'vault-dock-weekly',
-                label: '14日周复盘透视',
-                detail: '四支柱环比诊断与 AI 周复盘',
+                id: V12_PAGE_BENTO_BLUEPRINTS.vault[1].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.vault[1].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.vault[1].defaultSubtitle,
                 badge: weeklyTabBadge.text,
                 badgeTone: weeklyTabBadge.tone,
-                icon: <TrendingUp className="h-3.5 w-3.5 text-mint-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.vault[1].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.vault[1].iconSrc,
                 onClick: () => handleSwitchView('weekly'),
               },
               {
-                id: 'vault-dock-new',
-                label: '记一条知识卡片',
-                detail: '快速记账或粘贴 AI 结账 JSON',
+                id: V12_PAGE_BENTO_BLUEPRINTS.vault[2].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.vault[2].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.vault[2].defaultSubtitle,
                 badge: '+XP',
                 badgeTone: 'amber',
-                icon: <Plus className="h-3.5 w-3.5 text-amber-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.vault[2].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.vault[2].iconSrc,
+                actionLabel: '新建',
                 onClick: () =>
                   onOpenCheckout('thinking', undefined, 'quick_loot'),
               },
@@ -899,61 +1022,62 @@ export function VaultTab({
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="tactile-card flex flex-col items-center justify-center rounded-2xl px-5 py-8 text-center">
-              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-amber-accent/28 bg-amber-accent/12 text-amber-ink">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <h2 className="text-sm font-bold text-ink">
-                {!configured
+            <V12EmptyStateCard
+              iconSrc={V12_ASSETS.iconVaultBox}
+              tone="indigo"
+              title={
+                !configured
                   ? '尚未接入云端数据库'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||
                       selectedDate
                     ? '当前筛选条件下暂无匹配卡片'
-                    : '复利档案库还是空的'}
-              </h2>
-              <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-muted">
-                {!configured
+                    : '复利档案库还是空的'
+              }
+              description={
+                !configured
                   ? '配置 Supabase 后，所有结账卡片与随手记将自动沉淀于此。'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||
                       selectedDate
                     ? '尝试清空搜索词、放宽时间范围，或开启「含微打卡」。'
-                    : '完成一次 3 秒直记或 AI 深度结账，知识资产即刻沉淀入库。'}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {(debouncedQuery ||
-                  pillarFilter !== 'all' ||
-                  selectedTag ||
-                  selectedDate) && (
+                    : '完成一次 3 秒直记或 AI 深度结账，知识资产即刻沉淀入库。'
+              }
+              actions={
+                <>
+                  {(debouncedQuery ||
+                    pillarFilter !== 'all' ||
+                    selectedTag ||
+                    selectedDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchInput('');
+                        setDebouncedQuery('');
+                        setPillarFilter('all');
+                        setSelectedTag('');
+                        handleClearDateFilter();
+                      }}
+                      className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
+                    >
+                      重置全部筛选
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchInput('');
-                      setDebouncedQuery('');
-                      setPillarFilter('all');
-                      setSelectedTag('');
-                      handleClearDateFilter();
-                    }}
-                    className="btn-secondary min-h-[40px] px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
+                    onClick={() =>
+                      onOpenCheckout('thinking', undefined, 'quick_loot')
+                    }
+                    className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-extrabold sm:h-9 sm:min-h-0"
                   >
-                    重置全部筛选
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>立即记第一条</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenCheckout('thinking', undefined, 'quick_loot')
-                  }
-                  className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-4 text-xs font-semibold sm:h-9 sm:min-h-0"
-                >
-                  <Plus className="h-3.5 w-3.5 text-amber-ink" />
-                  <span>立即记第一条</span>
-                </button>
-              </div>
-            </div>
+                </>
+              }
+            />
           ) : (
             <>
               <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">

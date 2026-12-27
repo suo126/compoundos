@@ -552,7 +552,7 @@ export function LiftPRLogger({
       {/* Studio Lift Input & Anatomical Telemetry Panel */}
       <section
         aria-label="王牌动作顶组与 PR 记录器"
-        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 sm:p-3.5' : 'p-4 sm:p-5'}`}
+        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 sm:p-3' : 'p-4 sm:p-5'}`}
       >
         {/* Clean Tactile Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -782,16 +782,16 @@ export function LiftPRLogger({
 
         {/* Anatomical Telemetry Bay (Mobile collapses SVG behind button; Desktop stays visible & sleek) */}
         <div
-          className={`tactile-well rounded-2xl ${compact ? 'mt-1.5 p-2 sm:mt-2 sm:p-2.5' : 'mt-3.5 p-3.5'}`}
+          className={`tactile-well rounded-2xl ${compact ? 'mt-1.5 p-2 sm:mt-1.5 sm:p-2' : 'mt-3.5 p-3.5'}`}
         >
-          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-3">
+          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-2.5">
             {/* Left: Interactive Muscle Anatomy SVG (Always visible on lg+; collapsible on mobile in compact mode) */}
             <div
               className={
                 compact
                   ? `${
                       anatomyOpenMobile ? 'block' : 'hidden'
-                    } mx-auto w-[148px] shrink-0 lg:mx-0 lg:block lg:w-[132px]`
+                    } mx-auto w-[148px] shrink-0 lg:mx-0 lg:block lg:w-[114px]`
                   : 'mx-auto w-full max-w-[216px] shrink-0 sm:mx-0 sm:w-[196px]'
               }
             >
@@ -1148,9 +1148,9 @@ export function LiftPRLogger({
           >
             {/* Weight Well */}
             <div
-              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2.5' : 'p-3'}`}
+              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2' : 'p-3'}`}
             >
-              <div className="mb-1 flex items-center justify-between px-0.5 sm:mb-1.5">
+              <div className="mb-1 flex items-center justify-between px-0.5">
                 <label
                   htmlFor="fitness-weight-kg"
                   className="text-[11px] font-semibold text-ink-2"
@@ -1165,7 +1165,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepWeight(-2.5)}
                   aria-label="减少 2.5 公斤"
                   title="减少 2.5 kg"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px]"
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 >
                   -2.5
                 </button>
@@ -1178,14 +1178,14 @@ export function LiftPRLogger({
                   max={1000}
                   value={weightInput}
                   onChange={(e) => setWeightInput(e.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl"
+                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 />
                 <button
                   type="button"
                   onClick={() => handleStepWeight(2.5)}
                   aria-label="增加 2.5 公斤"
                   title="增加 2.5 kg"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px]"
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 >
                   +2.5
                 </button>
@@ -1194,9 +1194,9 @@ export function LiftPRLogger({
 
             {/* Reps Well */}
             <div
-              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2.5' : 'p-3'}`}
+              className={`tactile-well rounded-2xl ${compact ? 'p-1.5 sm:p-2' : 'p-3'}`}
             >
-              <div className="mb-1 flex items-center justify-between px-0.5 sm:mb-1.5">
+              <div className="mb-1 flex items-center justify-between px-0.5">
                 <label
                   htmlFor="fitness-reps"
                   className="text-[11px] font-semibold text-ink-2"
@@ -1213,7 +1213,7 @@ export function LiftPRLogger({
                   onClick={() => handleStepReps(-1)}
                   aria-label="减少 1 次"
                   title="减少 1 次"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px]"
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -1226,14 +1226,14 @@ export function LiftPRLogger({
                   max={500}
                   value={repsInput}
                   onChange={(e) => setRepsInput(e.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl"
+                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 sm:text-xl ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 />
                 <button
                   type="button"
                   onClick={() => handleStepReps(1)}
                   aria-label="增加 1 次"
                   title="增加 1 次"
-                  className="btn-secondary flex h-10 min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px]"
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center text-ink sm:min-w-[42px] ${compact ? 'h-10 sm:h-9' : 'h-10'}`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>

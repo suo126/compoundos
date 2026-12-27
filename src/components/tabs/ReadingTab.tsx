@@ -55,10 +55,16 @@ import type {
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import { PastelBentoGrid } from '@/components/v12/PastelBentoGrid';
+import {
+  V12_HERO_THEMES,
+  V12_PAGE_BENTO_BLUEPRINTS,
+  computeReadingRings,
+} from '@/lib/v12-pages';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   computeReadingShelfBadge,
@@ -792,6 +798,31 @@ export const ReadingTab = memo(function ReadingTab({
 
   const readingMoreItems: MoreMenuItem[] = [
     {
+      id: 'focus-reading',
+      label: `专注阅读 ${readingFocusDefault}m`,
+      badge: `${readingFocusDefault}m`,
+      badgeTone: 'amber',
+      icon: <Timer className="h-3.5 w-3.5 text-amber-ink" />,
+      onClick: () => onStartFocus('reading', readingFocusDefault),
+    },
+    {
+      id: 'toc-map',
+      label: '目录地图与提示词',
+      badge: activeBookToc.length > 0 ? `${activeBookToc.length}章` : '导入',
+      icon: <BookOpenCheck className="h-3.5 w-3.5 text-amber-ink" />,
+      onClick: () => setSectionView('toc'),
+    },
+    {
+      id: 'shelf-manage',
+      label: '书架管理',
+      badge: books.length > 0 ? `${books.length}本` : null,
+      icon: <BookMarked className="h-3.5 w-3.5 text-sky-ink" />,
+      onClick: () => {
+        setShelfPanel('books');
+        setSectionView('shelf');
+      },
+    },
+    {
       id: 'checkout',
       label: '粘贴 AI 结账 JSON',
       badge: 'AI',
@@ -833,113 +864,145 @@ export const ReadingTab = memo(function ReadingTab({
       : []),
   ];
 
-  return (
-    <div className="min-w-0 space-y-3.5">
-      {/* ================================================================== */}
-      {/* 1. V9 1-LINE COMPACT HEADER                                        */}
-      {/* ================================================================== */}
-      <header
-        aria-label="阅读与思维极速操作区"
-        className="space-y-2 border-b border-hairline pb-3"
-      >
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left Identity + Inline Key Counters */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="hidden shrink-0 lg:inline-flex">
-              <PillarIllustrationBadge pillar="reading" size="md" />
-            </span>
-            <h1 className="sr-only text-lg font-extrabold tracking-tight text-ink lg:not-sr-only">
-              阅读与思维
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap font-mono text-xs tabular-nums text-ink-2">
-              <span>
-                今日{' '}
-                <strong className="font-bold text-ink">
-                  {focusedMinutes}
-                </strong>
-                /{targetMinutes}m
-              </span>
-              <span className="text-[var(--divider-dot)]" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                在读{' '}
-                <strong className="font-bold text-ink">
-                  {readingBooks.length}
-                </strong>
-              </span>
-              <span className="text-[var(--divider-dot)]" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                闪记{' '}
-                <strong className="font-bold text-sky-ink">
-                  {inbox.length}
-                </strong>
-              </span>
-              <span className="text-[var(--divider-dot)]" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                模型{' '}
-                <strong className="font-bold text-amber-ink">
-                  {distilledModelsCount}
-                </strong>
-              </span>
-            </div>
-            {focusCompleted && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[10.5px] font-bold text-mint-ink">
-                <Check className="h-3 w-3 stroke-[2.8]" />
-                <span>达标</span>
-              </span>
-            )}
-          </div>
+  const readingRings = useMemo(() => {
+    const base = computeReadingRings({
+      focusedMinutes,
+      targetMinutes,
+      focusCompleted,
+      activeBookPercent,
+      readingBooksCount: readingBooks.length,
+      inboxCount: inbox.length,
+      modelsCount: distilledModelsCount,
+    });
+    return [
+      {
+        ...base[0],
+        active: sectionView === 'today',
+        onClick: () => setSectionView('today'),
+      },
+      {
+        ...base[1],
+        active: sectionView === 'toc',
+        onClick: () => setSectionView('toc'),
+      },
+      {
+        ...base[2],
+        active: sectionView === 'shelf' && shelfPanel === 'inbox',
+        onClick: () => {
+          setShelfPanel('inbox');
+          setSectionView('shelf');
+        },
+      },
+      {
+        ...base[3],
+        active: sectionView === 'shelf' && shelfPanel === 'models',
+        onClick: () => {
+          setShelfPanel('models');
+          setSectionView('shelf');
+        },
+      },
+    ];
+  }, [
+    activeBookPercent,
+    distilledModelsCount,
+    focusCompleted,
+    focusedMinutes,
+    inbox.length,
+    readingBooks.length,
+    sectionView,
+    setSectionView,
+    shelfPanel,
+    targetMinutes,
+  ]);
 
-          {/* Right Keycaps: 添书/记进度 + 专注 30m + 更多 */}
-          <div className="flex shrink-0 items-center gap-1.5">
+  return (
+    <div className="min-w-0 space-y-2.5">
+      {/* ================================================================== */}
+      {/* 1. V12 EDITORIAL HERO BANNER (hero-reading.webp)                   */}
+      {/* ================================================================== */}
+      <PageHeroBanner
+        theme={V12_HERO_THEMES.reading}
+        ariaLabel="阅读实战主视觉总览"
+        title="阅读实战"
+        badge={
+          focusCompleted
+            ? '今日达标'
+            : activeBook
+              ? `进度 ${activeBookPercent}%`
+              : `目标 ${targetMinutes}m`
+        }
+        extraBadges={
+          focusCompleted ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#74D8B3]/40 bg-[#4B8B73]/30 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#D4F7E8]">
+              <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
+              <span>已完成</span>
+            </span>
+          ) : null
+        }
+        summary={
+          <>
+            {activeBook ? (
+              <>
+                <span className="max-w-[200px] truncate font-bold text-white sm:max-w-[260px]">
+                  《{activeBook.title}》
+                </span>
+                <span className="font-mono text-white/90">
+                  p.{activeBook.current_page}/{activeBook.total_pages}（{activeBookPercent}%）
+                </span>
+                <span aria-hidden="true" className="text-white/45">·</span>
+              </>
+            ) : null}
+            <span>
+              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              闪记 <strong className="font-extrabold text-white">{inbox.length}</strong> 条
+            </span>
+          </>
+        }
+        progressPercent={focusPercent}
+        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
+        warningText={!error && warning ? warning : null}
+        actions={
+          <>
             <button
               type="button"
               onClick={() =>
                 setBookModalState({ open: true, editingBook: null })
               }
-              className="btn-primary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:h-9 sm:min-h-[36px]"
+              className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
             >
-              <BookPlus className="h-3.5 w-3.5 shrink-0" />
-              <span>添书/记进度</span>
+              <BookPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>添书</span>
             </button>
 
             <button
               type="button"
-              onClick={() => onStartFocus('reading', readingFocusDefault)}
-              title={`开启 ${readingFocusDefault} 分钟深度阅读番茄钟`}
-              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
+              onClick={() => onStartFocus('reading', 2)}
+              title="开启 2 分钟接续阅读倒计时"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold tabular-nums text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
             >
-              <Timer className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
-              <span>专注 {readingFocusDefault}m</span>
+              <Timer className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
+              <span>2 分钟接续</span>
             </button>
 
             <MoreMenu
+              variant="hero"
               items={readingMoreItems}
               ariaLabel="阅读工作台更多操作"
             />
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Sleek Mango Reading Focus Progress Bar */}
-        <div
-          role="progressbar"
-          aria-label="今日阅读专注进度"
-          aria-valuenow={focusPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="tactile-well h-1.5 w-full overflow-hidden rounded-full"
-        >
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#eb9f0e] to-[#ffd275] transition-[width] duration-500"
-            style={{ width: `${focusPercent}%` }}
-          />
-        </div>
-      </header>
+      {/* ================================================================== */}
+      {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
+      {/* ================================================================== */}
+      <PillarMetricStrip
+        ariaLabel="阅读实战四维节奏圆环"
+        items={readingRings}
+      />
 
       {/* V8 Atomic Habits If-Then Trigger Cue */}
       <PillarCueStrip
@@ -948,33 +1011,21 @@ export const ReadingTab = memo(function ReadingTab({
         onOpenSettings={onOpenSettings}
       />
 
-      {/* Warning / Error Banner */}
-      {(warning || error) && (
-        <div
-          className={`tactile-card flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
-            error
-              ? 'border-coral-accent/40 bg-tint-coral text-coral-ink'
-              : 'border-amber-accent/30 text-ink-2'
-          }`}
-        >
-          <AlertTriangle
-            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-              error ? 'text-coral-ink' : 'text-amber-ink'
-            }`}
-          />
+      {/* Error Banner */}
+      {error && (
+        <div className="tactile-card flex items-start gap-2 rounded-xl border-coral-accent/40 bg-tint-coral px-3.5 py-2.5 text-xs leading-relaxed text-coral-ink">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral-ink" />
           <div className="min-w-0 flex-1">
-            <p>{error ?? warning}</p>
+            <p>{error}</p>
           </div>
-          {error && (
-            <button
-              type="button"
-              onClick={() => void fetchOverview()}
-              className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 px-2.5 text-xs sm:h-7 sm:min-h-0"
-            >
-              <RefreshCw className="h-3 w-3" />
-              <span>重试</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void fetchOverview()}
+            className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 px-2.5 text-xs sm:h-7 sm:min-h-0"
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>重试</span>
+          </button>
         </div>
       )}
 
@@ -1022,7 +1073,7 @@ export const ReadingTab = memo(function ReadingTab({
           role="tabpanel"
           id="reading-view-panel-today"
           aria-labelledby="reading-view-tab-today"
-          className="min-w-0 space-y-3.5"
+          className="min-w-0 space-y-2.5"
         >
           {/* 今日 2 分钟接续卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
@@ -1205,53 +1256,58 @@ export const ReadingTab = memo(function ReadingTab({
             )}
           </div>
 
-          {/* Compact 「本栏还有」 Quick-Jump Dock (Direct jump to TOC / Books / Inbox / Models) */}
-          <SubViewQuickDock
+          {/* V12 Pastel 3D Bento Matrix (Direct jump to TOC / Books / Inbox / Models) */}
+          <PastelBentoGrid
             ariaLabel="阅读工作台其他视图直达"
+            columns={4}
             items={[
               {
-                id: 'reading-dock-toc',
-                label: '目录与完整提示词',
-                detail: 'AI 梳理全书章节地图',
+                id: V12_PAGE_BENTO_BLUEPRINTS.reading[0].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.reading[0].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.reading[0].defaultSubtitle,
                 badge:
                   activeBookToc.length > 0
-                    ? `${activeBookToc.length}章`
+                    ? `${activeBookToc.length} 章`
                     : '去导入',
                 badgeTone: activeBookToc.length > 0 ? 'amber' : 'muted',
-                icon: <BookOpenCheck className="h-3.5 w-3.5 text-amber-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.reading[0].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.reading[0].iconSrc,
                 onClick: () => setSectionView('toc'),
               },
               {
-                id: 'reading-dock-books',
-                label: '在读书架',
-                detail: `完读 ${finishedBooksCount} · 想读 ${wishlistCount}`,
-                badge: `${readingBooks.length}在读`,
+                id: V12_PAGE_BENTO_BLUEPRINTS.reading[1].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.reading[1].title,
+                subtitle: `完读 ${finishedBooksCount} 本 · 想读 ${wishlistCount} 本`,
+                badge: `${readingBooks.length} 在读`,
                 badgeTone: readingBooks.length > 0 ? 'default' : 'muted',
-                icon: <BookMarked className="h-3.5 w-3.5 text-sky-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.reading[1].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.reading[1].iconSrc,
                 onClick: () => {
                   setShelfPanel('books');
                   setSectionView('shelf');
                 },
               },
               {
-                id: 'reading-dock-inbox',
-                label: '闪记箱',
-                detail: '随手记金句与推文提纯',
-                badge: inbox.length > 0 ? `${inbox.length}待挖` : '0条',
+                id: V12_PAGE_BENTO_BLUEPRINTS.reading[2].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.reading[2].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.reading[2].defaultSubtitle,
+                badge: inbox.length > 0 ? `${inbox.length} 待挖` : '0 条',
                 badgeTone: inbox.length > 0 ? 'amber' : 'muted',
-                icon: <Inbox className="h-3.5 w-3.5 text-sky-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.reading[2].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.reading[2].iconSrc,
                 onClick: () => {
                   setShelfPanel('inbox');
                   setSectionView('shelf');
                 },
               },
               {
-                id: 'reading-dock-models',
-                label: '思维模型墙',
-                detail: '已沉淀核心结论与反例边界',
-                badge: `${distilledModelsCount}枚`,
+                id: V12_PAGE_BENTO_BLUEPRINTS.reading[3].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.reading[3].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.reading[3].defaultSubtitle,
+                badge: `${distilledModelsCount} 枚`,
                 badgeTone: distilledModelsCount > 0 ? 'mint' : 'muted',
-                icon: <BrainCircuit className="h-3.5 w-3.5 text-violet-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.reading[3].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.reading[3].iconSrc,
                 onClick: () => {
                   setShelfPanel('models');
                   setSectionView('shelf');

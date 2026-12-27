@@ -25,7 +25,18 @@ import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import {
+  PastelBentoGrid,
+  V12EmptyStateCard,
+} from '@/components/v12/PastelBentoGrid';
+import {
+  V12_ASSETS,
+  V12_HERO_THEMES,
+  V12_PAGE_BENTO_BLUEPRINTS,
+  computeFitnessRings,
+} from '@/lib/v12-pages';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   copyTextToClipboard,
@@ -53,7 +64,6 @@ import type {
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
 import { FlameStreakSvg } from '@/components/TactileIcons';
-import { PillarIllustrationBadge } from '@/components/V11Visuals';
 const MuscleAnatomySvg = dynamic(
   () =>
     import('@/components/fitness/MuscleAnatomySvg').then(
@@ -950,6 +960,14 @@ export const FitnessTab = memo(function FitnessTab({
 
   const fitnessMoreItems: MoreMenuItem[] = [
     {
+      id: 'quick-checkout',
+      label: '10 秒健身快记入账',
+      badge: '快记',
+      badgeTone: 'amber',
+      icon: <ReceiptText className="h-3.5 w-3.5 text-amber-ink" />,
+      onClick: () => onOpenCheckout('fitness'),
+    },
+    {
       id: 'jump-library',
       label: '50 动作百科与解剖图',
       badge: `${EXERCISE_LIBRARY.length}动作`,
@@ -989,52 +1007,258 @@ export const FitnessTab = memo(function FitnessTab({
     },
   ];
 
+  const todayExercisesCount = useMemo(
+    () => new Set(todayLogs.map((l) => l.exercise_name)).size,
+    [todayLogs],
+  );
+  const weeklyWorkoutsCount = useMemo(
+    () =>
+      (overview?.recent_splits_7d ?? []).filter(
+        (d) => (d.sets_count ?? d.logs_count) > 0,
+      ).length,
+    [overview?.recent_splits_7d],
+  );
+  const supplementsTakenCount =
+    (proteinTaken ? 1 : 0) + (creatineTaken ? 1 : 0);
+
+  const fitnessRings = useMemo(() => {
+    const base = computeFitnessRings({
+      todaySets: todayTotalSets,
+      targetSets: 12,
+      exerciseLibraryCount: EXERCISE_LIBRARY.length,
+      prCount: prHallOfFame.items.length,
+      supplementsTaken: supplementsTakenCount,
+    });
+    return [
+      {
+        ...base[0],
+        active: subView === 'workout',
+        onClick: () => setSubView('workout'),
+      },
+      {
+        ...base[1],
+        active: subView === 'library',
+        onClick: () => {
+          setLibraryPanel('encyclopedia');
+          setSubView('library');
+        },
+      },
+      {
+        ...base[2],
+        active: subView === 'report',
+        onClick: () => setSubView('report'),
+      },
+      {
+        ...base[3],
+        onClick: () => {
+          if (!proteinTaken) {
+            void handleToggleSupplement('protein_taken');
+          } else if (!creatineTaken) {
+            void handleToggleSupplement('creatine_taken');
+          } else {
+            setLibraryPanel('pr_body');
+            setSubView('library');
+          }
+        },
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    creatineTaken,
+    prHallOfFame.items.length,
+    proteinTaken,
+    subView,
+    supplementsTakenCount,
+    todayTotalSets,
+  ]);
+
   return (
-    <div className="min-w-0 space-y-1.5 lg:space-y-2">
+    <div className="min-w-0 space-y-1.5">
       {/* ================================================================== */}
-      {/* 1. V9 1-LINE COMPACT HEADER                                        */}
+      {/* 1. V12 EDITORIAL HERO BANNER (hero-fitness.webp)                   */}
       {/* ================================================================== */}
-      <header
-        aria-label="体能健身顶栏"
-        className="flex flex-col gap-1.5 border-b border-hairline pb-1.5 lg:flex-row lg:items-center lg:justify-between"
-      >
-        <div className="hidden min-w-0 flex-wrap items-center gap-2 lg:flex">
-          <span className="inline-flex shrink-0">
-            <PillarIllustrationBadge pillar="fitness" size="sm" className="h-9 w-9 rounded-[11px]" />
-          </span>
-          <h1 className="text-lg font-extrabold tracking-[-0.025em] text-ink">
-            体能健身
-          </h1>
-
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-mint-accent/35 bg-mint-accent/12 px-2.5 py-0.5 text-xs font-bold tabular-nums text-mint-ink">
-            {isFitnessLit && <Check className="h-3 w-3 stroke-[2.8]" />}
-            <span>
-              今日 {todayTotalSets} 组 ·{' '}
-              {isFitnessLit ? '已达标' : '记 1 组即达标'}
-            </span>
-          </span>
-
-          {todayPrCount > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-accent/45 bg-amber-accent/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+      <PageHeroBanner
+        compact
+        theme={V12_HERO_THEMES.fitness}
+        ariaLabel="健身实战主视觉总览"
+        title="健身实战"
+        badge={isFitnessLit ? '今日已达标' : '记 1 组即达标'}
+        extraBadges={
+          todayPrCount > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/22 px-2 py-0.5 font-mono text-[11px] font-bold leading-tight tabular-nums text-[#FCE1A6]">
               <FlameStreakSvg className="h-3 w-3" />
               <span>{todayPrCount} PR</span>
             </span>
-          )}
-        </div>
-        <h1 className="sr-only lg:hidden">体能健身</h1>
+          ) : null
+        }
+        summary={
+          <>
+            <span>
+              今日 <strong className="font-extrabold text-white">{todayTotalSets}</strong> 组 / <strong className="font-extrabold text-white">{todayExercisesCount}</strong> 动作
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              本周 <strong className="font-extrabold text-white">{weeklyWorkoutsCount}</strong> 练
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              补剂打卡 <strong className="font-extrabold text-white">{supplementsTakenCount}</strong>/2
+            </span>
+          </>
+        }
+        warningText={overview?.warning ?? null}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => onStartFocus('fitness', 2)}
+              title="2 分钟破冰热身倒计时"
+              className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+            >
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+              <span>2m 热身</span>
+            </button>
 
-        <div className="flex items-center justify-between gap-1.5 lg:justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                if (subView !== 'workout') {
+                  setSubView('workout');
+                } else {
+                  onOpenCheckout('fitness');
+                }
+              }}
+              title={
+                subView !== 'workout'
+                  ? '回到今日开练记录训练组'
+                  : '10 秒健身快记（直接记入战利品流水）'
+              }
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+            >
+              <ReceiptText className="h-3.5 w-3.5 text-[#FFD7CC]" aria-hidden="true" />
+              <span>开始记录</span>
+            </button>
+
+            <MoreMenu
+              variant="hero"
+              items={fitnessMoreItems}
+              ariaLabel="健身工作台更多操作"
+            />
+          </>
+        }
+      />
+
+      {/* ================================================================== */}
+      {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
+      {/* ================================================================== */}
+      <PillarMetricStrip
+        compact
+        ariaLabel="健身实战四维节奏圆环"
+        items={fitnessRings}
+      />
+
+      {/* V8 Atomic Habits If-Then Trigger Cue */}
+      <PillarCueStrip
+        pillar="fitness"
+        onStartFocus={onStartFocus}
+        onOpenSettings={onOpenSettings}
+      />
+
+      {/* ================================================================== */}
+      {/* 3. V9 3-TAB SEGMENTED SWITCHER + DESKTOP SPLIT CHIPS (1 CRISP ROW) */}
+      {/* ================================================================== */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <SegmentedTabs
+          idPrefix="fitness-view"
+          ariaLabel="体能健身子视图切换"
+          value={subView}
+          onChange={setSubView}
+          fullWidthOnMobile
+          items={[
+            {
+              id: 'workout',
+              label: '今日开练',
+              icon: <Dumbbell className="h-3.5 w-3.5" />,
+              badge: todayTotalSets > 0 ? `${todayTotalSets}组` : '0组',
+              badgeTone: todayTotalSets > 0 ? 'mint' : 'muted',
+            },
+            {
+              id: 'library',
+              label: '动作与 PR',
+              icon: <BookOpen className="h-3.5 w-3.5" />,
+              badge:
+                prHallOfFame.items.length > 0
+                  ? `${prHallOfFame.items.length}PR`
+                  : `${EXERCISE_LIBRARY.length}动作`,
+              badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
+            },
+            {
+              id: 'report',
+              label: '训练战报',
+              icon: <Activity className="h-3.5 w-3.5" />,
+              badge:
+                muscleLoad7d.totalSets7d > 0
+                  ? `${muscleLoad7d.totalSets7d}组`
+                  : '7日',
+              badgeTone: muscleLoad7d.totalSets7d > 0 ? 'default' : 'muted',
+            },
+          ]}
+        />
+
+        {/* Desktop & Mobile Split Selector + Scheme Rocker (merged onto same row on lg+ for <=830px 1-screen fit) */}
+        <div className="flex w-full flex-wrap items-center justify-between gap-1.5 lg:w-auto lg:justify-end">
+          {subView === 'workout' && (
+            <div className="grid flex-1 grid-cols-4 gap-1 sm:max-w-[300px] lg:w-[270px] lg:flex-none">
+              {activeSchemeSplits.map((splitKey) => {
+                const meta = SPLIT_META[splitKey];
+                const isSelected = selectedSplit === splitKey;
+                const splitSetsToday = todaySetsBySplit[splitKey] ?? 0;
+                const hasSetsToday = splitSetsToday > 0;
+                const isRecommendedToday =
+                  todayTotalSets === 0 && recommendedSplit === splitKey;
+
+                return (
+                  <button
+                    key={splitKey}
+                    type="button"
+                    disabled={savingSplit}
+                    onClick={() => void handleSelectSplit(splitKey)}
+                    aria-pressed={isSelected}
+                    className={`flex min-h-[40px] items-center justify-center gap-0.5 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:px-2 ${
+                      isSelected
+                        ? hasSetsToday
+                          ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
+                          : 'border border-coral-accent/65 border-b-2 dark:border-b-[#841b24] bg-tint-coral text-ink'
+                        : 'tactile-card text-ink-2 hover:bg-surface-raised hover:text-ink'
+                    }`}
+                  >
+                    <span className="truncate">{meta.label}</span>
+                    {hasSetsToday ? (
+                      <span className="rounded bg-mint-accent/20 px-1 py-0 font-mono text-[9.5px] font-bold text-mint-ink">
+                        {splitSetsToday}
+                      </span>
+                    ) : isRecommendedToday ? (
+                      <span className="rounded bg-amber-accent/20 px-1 py-0 text-[9px] font-extrabold text-amber-ink">
+                        推
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Compact Scheme Rocker: 四分化 / 推拉腿 */}
           <div
             role="group"
             aria-label="训练分化方案切换"
-            className="tactile-well inline-flex rounded-xl p-0.5"
+            className="tactile-well inline-flex shrink-0 rounded-xl p-0.5"
           >
             <button
               type="button"
               onClick={() => setManualScheme('bro4')}
               aria-pressed={splitScheme === 'bro4'}
-              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
+              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold transition sm:h-8 sm:min-h-0 sm:px-2.5 ${
                 splitScheme === 'bro4'
                   ? 'border border-hairline-strong bg-surface-raised text-ink'
                   : 'text-ink-muted hover:text-ink'
@@ -1046,7 +1270,7 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               onClick={() => setManualScheme('ppl')}
               aria-pressed={splitScheme === 'ppl'}
-              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
+              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold transition sm:h-8 sm:min-h-0 sm:px-2.5 ${
                 splitScheme === 'ppl'
                   ? 'border border-hairline-strong bg-surface-raised text-ink'
                   : 'text-ink-muted hover:text-ink'
@@ -1055,86 +1279,10 @@ export const FitnessTab = memo(function FitnessTab({
               推拉腿
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onStartFocus('fitness', 2)}
-            title="2 分钟破冰热身倒计时"
-            className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
-          >
-            <Play className="h-3 w-3 fill-current" />
-            <span>2m 热身</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenCheckout('fitness')}
-            title="10 秒健身快记（直接记入战利品流水）"
-            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink sm:h-9 sm:min-h-[36px]"
-          >
-            <ReceiptText className="h-3.5 w-3.5 text-amber-ink" />
-            <span>快记</span>
-          </button>
-
-          <MoreMenu items={fitnessMoreItems} ariaLabel="健身工作台更多操作" />
         </div>
-      </header>
+      </div>
 
-      {/* V8 Atomic Habits If-Then Trigger Cue */}
-      <PillarCueStrip
-        pillar="fitness"
-        onStartFocus={onStartFocus}
-        onOpenSettings={onOpenSettings}
-      />
-
-      {/* ================================================================== */}
-      {/* 2. V9 3-TAB SEGMENTED SWITCHER: 今日开练（默认）｜ 动作与 PR ｜ 训练战报 */}
-      {/* ================================================================== */}
-      <SegmentedTabs
-        idPrefix="fitness-view"
-        ariaLabel="体能健身子视图切换"
-        value={subView}
-        onChange={setSubView}
-        fullWidthOnMobile
-        items={[
-          {
-            id: 'workout',
-            label: '今日开练',
-            icon: <Dumbbell className="h-3.5 w-3.5" />,
-            badge: todayTotalSets > 0 ? `${todayTotalSets}组` : '0组',
-            badgeTone: todayTotalSets > 0 ? 'mint' : 'muted',
-          },
-          {
-            id: 'library',
-            label: '动作与 PR',
-            icon: <BookOpen className="h-3.5 w-3.5" />,
-            badge:
-              prHallOfFame.items.length > 0
-                ? `${prHallOfFame.items.length}PR`
-                : `${EXERCISE_LIBRARY.length}动作`,
-            badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
-          },
-          {
-            id: 'report',
-            label: '训练战报',
-            icon: <Activity className="h-3.5 w-3.5" />,
-            badge:
-              muscleLoad7d.totalSets7d > 0
-                ? `${muscleLoad7d.totalSets7d}组`
-                : '7日',
-            badgeTone: muscleLoad7d.totalSets7d > 0 ? 'default' : 'muted',
-          },
-        ]}
-      />
-
-      {/* Warning / Error Banners */}
-      {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-accent/40 bg-amber-accent/12 px-3 py-1 text-[11px] font-medium text-amber-ink">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
-          <span className="truncate">{overview.warning}</span>
-        </div>
-      )}
-
+      {/* Error Banner */}
       {error && (
         <div className="flex items-center justify-between gap-2.5 rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3.5 py-2.5 text-xs font-medium text-coral-ink">
           <div className="flex items-center gap-2">
@@ -1159,58 +1307,10 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-workout"
           aria-labelledby="fitness-view-tab-workout"
-          className="pb-mobile-fitness-workout space-y-1.5 lg:space-y-2"
+          className="pb-mobile-fitness-workout space-y-1.5"
         >
-          {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
-          <div className="flex flex-wrap items-center gap-2">
-            {recommendedSplit && todayTotalSets === 0 && (
-              <span className="hidden items-center gap-1 rounded-lg border border-amber-accent/35 bg-amber-accent/12 px-2 py-1 text-[11px] font-bold text-amber-ink sm:inline-flex">
-                <span>今日推荐</span>
-                <span>{SPLIT_META[recommendedSplit].label}日</span>
-              </span>
-            )}
-            <div className="grid flex-1 grid-cols-4 gap-1.5 sm:max-w-lg">
-              {activeSchemeSplits.map((splitKey) => {
-                const meta = SPLIT_META[splitKey];
-                const isSelected = selectedSplit === splitKey;
-                const splitSetsToday = todaySetsBySplit[splitKey] ?? 0;
-                const hasSetsToday = splitSetsToday > 0;
-                const isRecommendedToday =
-                  todayTotalSets === 0 && recommendedSplit === splitKey;
-
-                return (
-                  <button
-                    key={splitKey}
-                    type="button"
-                    disabled={savingSplit}
-                    onClick={() => void handleSelectSplit(splitKey)}
-                    aria-pressed={isSelected}
-                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:px-2.5 ${
-                      isSelected
-                        ? hasSetsToday
-                          ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
-                          : 'border border-coral-accent/65 border-b-2 dark:border-b-[#841b24] bg-tint-coral text-ink'
-                        : 'tactile-card text-ink-2 hover:bg-surface-raised hover:text-ink'
-                    }`}
-                  >
-                    <span className="truncate">{meta.label}</span>
-                    {hasSetsToday ? (
-                      <span className="rounded bg-mint-accent/20 px-1 py-0 font-mono text-[10px] font-bold text-mint-ink">
-                        {splitSetsToday}
-                      </span>
-                    ) : isRecommendedToday ? (
-                      <span className="rounded bg-amber-accent/20 px-1 py-0 text-[9.5px] font-extrabold text-amber-ink">
-                        推
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* 2-Column Desktop (Left Sticky RestTimer + Supps, Right Compact LiftPRLogger) */}
-          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-12 lg:items-start">
+          <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-3">
             {/* Right Column on Desktop / First on Mobile */}
             <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
               {loading && !overview ? (
@@ -1327,53 +1427,60 @@ export const FitnessTab = memo(function FitnessTab({
                   </button>
                 </div>
               )}
-
-              <SubViewQuickDock
-                ariaLabel="体能健身其他视图直达"
-                items={[
-                  {
-                    id: 'fitness-dock-lib',
-                    label: '50 动作百科',
-                    detail: '肌群解剖图与要领',
-                    badge: `${EXERCISE_LIBRARY.length}`,
-                    badgeTone: 'default',
-                    icon: <BookOpen className="h-3.5 w-3.5 text-amber-ink" />,
-                    onClick: () => {
-                      setLibraryPanel('encyclopedia');
-                      setSubView('library');
-                    },
-                  },
-                  {
-                    id: 'fitness-dock-pr',
-                    label: 'PR 殿堂 & 体测',
-                    detail: '1RM 排行与体重曲线',
-                    badge:
-                      prHallOfFame.items.length > 0
-                        ? `${prHallOfFame.items.length}PR`
-                        : '体测',
-                    badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'muted',
-                    icon: <Trophy className="h-3.5 w-3.5 text-amber-ink" />,
-                    onClick: () => {
-                      setLibraryPanel('pr_body');
-                      setSubView('library');
-                    },
-                  },
-                  {
-                    id: 'fitness-dock-report',
-                    label: '训练战报 & 热力',
-                    detail: '7 日分化轮换与负荷',
-                    badge:
-                      muscleLoad7d.totalSets7d > 0
-                        ? `${muscleLoad7d.totalSets7d}组`
-                        : '战报',
-                    badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
-                    icon: <Activity className="h-3.5 w-3.5 text-mint-ink" />,
-                    onClick: () => setSubView('report'),
-                  },
-                ]}
-              />
             </div>
           </div>
+
+          {/* V12 Pastel 3D Bento Row (PR Report / 50 Exercise Library / PR Hall & Body) */}
+          <PastelBentoGrid
+            compact
+            sectionLabel={null}
+            ariaLabel="体能健身其他视图直达"
+            columns={3}
+            items={[
+              {
+                id: V12_PAGE_BENTO_BLUEPRINTS.fitness[0].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.fitness[0].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.fitness[0].defaultSubtitle,
+                badge:
+                  muscleLoad7d.totalSets7d > 0
+                    ? `${muscleLoad7d.totalSets7d} 组`
+                    : '战报',
+                badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.fitness[0].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.fitness[0].iconSrc,
+                onClick: () => setSubView('report'),
+              },
+              {
+                id: V12_PAGE_BENTO_BLUEPRINTS.fitness[1].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.fitness[1].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.fitness[1].defaultSubtitle,
+                badge: `${EXERCISE_LIBRARY.length} 动作`,
+                badgeTone: 'default',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.fitness[1].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.fitness[1].iconSrc,
+                onClick: () => {
+                  setLibraryPanel('encyclopedia');
+                  setSubView('library');
+                },
+              },
+              {
+                id: V12_PAGE_BENTO_BLUEPRINTS.fitness[2].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.fitness[2].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.fitness[2].defaultSubtitle,
+                badge:
+                  prHallOfFame.items.length > 0
+                    ? `${prHallOfFame.items.length} PR`
+                    : `补剂 ${supplementsTakenCount}/2`,
+                badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.fitness[2].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.fitness[2].iconSrc,
+                onClick: () => {
+                  setLibraryPanel('pr_body');
+                  setSubView('library');
+                },
+              },
+            ]}
+          />
         </div>
       ) : (
         <div
@@ -1620,27 +1727,29 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
 
               {prHallOfFame.items.length === 0 ? (
-                <div className="tactile-well mt-3 flex flex-col items-center justify-center gap-2.5 rounded-2xl px-4 py-6 text-center">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-accent/35 bg-amber-accent/12 text-amber-ink">
-                    <Trophy className="h-4 w-4" />
-                  </span>
-                  <p className="max-w-sm text-xs leading-relaxed text-ink-2">
-                    在今日开练记下第一组动作后，系统将自动追踪并点亮你的力量 1RM 殿堂
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubView('workout');
-                      if (typeof window !== 'undefined' && window.scrollY > 120) {
-                        window.scrollTo({ top: 0, behavior: 'instant' });
-                      }
-                    }}
-                    className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:h-8 sm:min-h-0"
-                  >
-                    <Dumbbell className="h-3.5 w-3.5" />
-                    <span>前往今日开练</span>
-                  </button>
-                </div>
+                <V12EmptyStateCard
+                  compact
+                  className="mt-3"
+                  iconSrc={V12_ASSETS.iconTrophyPr}
+                  tone="peach"
+                  title="力量 PR 殿堂等待首条纪录"
+                  description="在今日开练记下第一组动作后，系统将自动追踪并点亮你的力量 1RM 殿堂。"
+                  actions={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubView('workout');
+                        if (typeof window !== 'undefined' && window.scrollY > 120) {
+                          window.scrollTo({ top: 0, behavior: 'instant' });
+                        }
+                      }}
+                      className="btn-mango inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                    >
+                      <Dumbbell className="h-3.5 w-3.5" />
+                      <span>前往今日开练</span>
+                    </button>
+                  }
+                />
               ) : (
                 <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {prHallOfFame.items.map(({ log, est1RM }, idx) => {

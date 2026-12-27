@@ -44,7 +44,19 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import {
+  PastelBentoGrid,
+  V12EmptyStateCard,
+  V12IconThumb,
+} from '@/components/v12/PastelBentoGrid';
+import {
+  V12_ASSETS,
+  V12_HERO_THEMES,
+  V12_PAGE_BENTO_BLUEPRINTS,
+  computeEnglishRings,
+} from '@/lib/v12-pages';
 import {
   buildEnglishLabLaunchUrl,
   buildSentenceMiningWarmupPrompt,
@@ -82,7 +94,6 @@ import type {
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
 import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
-import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import {
   copyTextToClipboard,
   getTodaySGT,
@@ -1245,87 +1256,158 @@ export const EnglishTab = memo(function EnglishTab({
     },
   ];
 
+  const englishRings = useMemo(() => {
+    const base = computeEnglishRings({
+      focusedMinutes,
+      targetMinutes,
+      focusCompleted,
+      dueCount: totalDueCount,
+      totalVocabCount,
+      masteredCount: totalMasteredCount,
+      hasLabUrl: hasEnglishLabUrl,
+      hasLocalAuth: Boolean(labLocalAuthCode),
+    });
+    return [
+      {
+        ...base[0],
+        active: subView === 'warmup' && focusCompleted,
+        onClick: () => onStartFocus('english', englishFocusDefault),
+      },
+      {
+        ...base[1],
+        active: subView === 'warmup' && !focusCompleted,
+        onClick: () => {
+          if (totalVocabCount > 0) {
+            handleStartFlashcards('all');
+          } else {
+            setMiningPanel('decks');
+            setSubView('mining');
+          }
+        },
+      },
+      {
+        ...base[2],
+        active: subView === 'mining',
+        onClick: () => {
+          setMiningPanel('decks');
+          setSubView('mining');
+        },
+      },
+      {
+        ...base[3],
+        active: subView === 'lab',
+        onClick: () => setSubView('lab'),
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    englishFocusDefault,
+    focusCompleted,
+    focusedMinutes,
+    hasEnglishLabUrl,
+    labLocalAuthCode,
+    onStartFocus,
+    subView,
+    targetMinutes,
+    totalDueCount,
+    totalMasteredCount,
+    totalVocabCount,
+  ]);
+
   // ==========================================================================
   // Render
   // ==========================================================================
 
   return (
-    <div className="min-w-0 space-y-3.5">
+    <div className="min-w-0 space-y-2.5">
       {/* ==================================================================== */}
-      {/* 1. V9 1-LINE COMPACT HEADER                                          */}
+      {/* 1. V12 EDITORIAL HERO BANNER (hero-english.webp)                     */}
       {/* ==================================================================== */}
-      <header
-        aria-label="英语实战指挥条"
-        className="space-y-2 border-b border-hairline pb-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: 3D Pillar Badge + Title (desktop) + Inline Key Stats */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="hidden shrink-0 lg:inline-flex">
-              <PillarIllustrationBadge pillar="english" size="md" />
-            </span>
-            <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-ink lg:not-sr-only">
-              英语实战
-            </h1>
-            <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-ink-2">
-              今日{' '}
-              <strong className="font-bold text-ink">
-                {focusedMinutes}
-              </strong>
-              /{targetMinutes}m ·{' '}
-              <strong className="font-bold text-ink">
-                {totalVocabCount}
-              </strong>{' '}
-              词 · 待复习{' '}
-              <strong
-                className={`font-bold ${
-                  totalDueCount > 0 ? 'text-coral-ink' : 'text-mint-ink'
-                }`}
-              >
-                {totalDueCount}
-              </strong>
-            </p>
-            {focusCompleted && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[10.5px] font-bold text-mint-ink">
-                <Check className="h-3 w-3 stroke-[2.8]" />
-                <span>达标</span>
+      <PageHeroBanner
+        theme={V12_HERO_THEMES.english}
+        ariaLabel="英语实战主视觉总览"
+        title="英语实战"
+        badge={focusCompleted ? '今日达标' : `目标 ${targetMinutes}m`}
+        extraBadges={
+          <>
+            {totalDueCount > 0 && (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/20 px-2 py-0.5 font-mono text-[11px] font-bold leading-tight tabular-nums text-[#FCE1A6]">
+                {totalDueCount} 词待刷
               </span>
             )}
-          </div>
-
-          {/* Right: 1 Primary CTA + Compact More Menu */}
-          <div className="flex shrink-0 items-center gap-1.5">
+            {focusCompleted && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#74D8B3]/40 bg-[#4B8B73]/30 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#D4F7E8]">
+                <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
+                <span>已完成</span>
+              </span>
+            )}
+          </>
+        }
+        summary={
+          <>
+            <span>
+              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              待复习 <strong className="font-extrabold text-white">{totalDueCount}</strong> 词
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              词库总数 <strong className="font-extrabold text-white">{totalVocabCount}</strong>
+            </span>
+          </>
+        }
+        progressPercent={focusPercent}
+        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
+        warningText={loadError || decksData?.warning || null}
+        actions={
+          <>
             <button
               type="button"
               onClick={() => onStartFocus('english', englishFocusDefault)}
-              className="btn-primary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
+              className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
             >
-              <Play className="h-3 w-3 shrink-0 fill-current" />
+              <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
               <span>{englishFocusDefault}m 专注</span>
             </button>
 
+            {totalDueCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleStartFlashcards('all')}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold tabular-nums text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              >
+                <Zap className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
+                <span>联刷 {totalDueCount} 词</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubView('lab')}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/24 bg-white/14 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] motion-reduce:transition-none sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/22"
+              >
+                <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#DCEEFF]" aria-hidden="true" />
+                <span>CET-4 Lab</span>
+              </button>
+            )}
+
             <MoreMenu
+              variant="hero"
               items={englishMoreItems}
               ariaLabel="英语工作台更多操作"
             />
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Sleek Sky Focus Progress Bar */}
-        <div
-          role="progressbar"
-          aria-label="今日英语专注进度"
-          aria-valuenow={focusPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="tactile-well h-1.5 w-full overflow-hidden rounded-full"
-        >
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff] transition-[width] duration-500"
-            style={{ width: `${focusPercent}%` }}
-          />
-        </div>
-      </header>
+      {/* ==================================================================== */}
+      {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                                 */}
+      {/* ==================================================================== */}
+      <PillarMetricStrip
+        ariaLabel="英语实战四维节奏圆环"
+        items={englishRings}
+      />
 
       {/* V8 Atomic Habits If-Then Trigger Cue */}
       <PillarCueStrip
@@ -1333,13 +1415,6 @@ export const EnglishTab = memo(function EnglishTab({
         onStartFocus={onStartFocus}
         onOpenSettings={onOpenSettings}
       />
-
-      {(loadError || decksData?.warning) && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-accent/28 bg-amber-accent/[0.08] px-3.5 py-2.5 text-xs text-amber-ink">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-ink" />
-          <p className="leading-relaxed">{loadError || decksData?.warning}</p>
-        </div>
-      )}
 
       {/* ==================================================================== */}
       {/* 2. V9 SEGMENTED TABS: 今日热身（默认）｜ 语境挖句 ｜ CET-4 Lab        */}
@@ -1403,7 +1478,7 @@ export const EnglishTab = memo(function EnglishTab({
           role="tabpanel"
           id="english-view-panel-warmup"
           aria-labelledby="english-view-tab-warmup"
-          className="min-w-0 space-y-3.5"
+          className="min-w-0 space-y-2.5"
         >
           {/* Warmup Card + Inline 1-Minute Sprint (side-by-side on xl when cards exist) */}
           <div
@@ -1894,60 +1969,62 @@ export const EnglishTab = memo(function EnglishTab({
             )}
           </div>
 
-          {/* Compact 「本栏还有」 Quick-Jump Dock (All English Capabilities 1-Tap Reachable) */}
-          <SubViewQuickDock
+          {/* V12 Pastel 3D Bento Matrix (Upgrades flat SubViewQuickDock bar) */}
+          <PastelBentoGrid
             ariaLabel="英语工作台其他功能直达"
+            columns={4}
             items={[
               {
-                id: 'english-dock-decks',
-                label: '4 主题词库 & SRS 阶梯',
-                detail:
+                id: V12_PAGE_BENTO_BLUEPRINTS.english[0].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.english[0].title,
+                subtitle:
                   totalVocabCount > 0
-                    ? `掌握 ${totalMasteredCount}/${totalVocabCount} 词`
-                    : '一键载入 36 词精选包',
-                badge:
-                  totalVocabCount > 0
-                    ? `${totalVocabCount}词`
-                    : '36词包',
+                    ? `掌握 ${totalMasteredCount}/${totalVocabCount} 词 · 5 阶遗忘阶梯`
+                    : '一键载入 36 词精选包解锁翻卡',
+                badge: totalVocabCount > 0 ? `${totalVocabCount} 词` : '36 词包',
                 badgeTone: totalDueCount > 0 ? 'alert' : 'default',
-                icon: <BookOpen className="h-3.5 w-3.5 text-sky-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.english[0].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.english[0].iconSrc,
                 onClick: () => {
                   setMiningPanel('decks');
                   setSubView('mining');
                 },
               },
               {
-                id: 'english-dock-builder',
-                label: '跨词库抽词造句机',
-                detail: '4 池混抽生成 AI 语境提示词',
-                badge: `${prefs.english_draw_count}词`,
+                id: V12_PAGE_BENTO_BLUEPRINTS.english[1].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.english[1].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.english[1].defaultSubtitle,
+                badge: labTabBadge.text,
+                badgeTone: labTabBadge.tone,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.english[1].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.english[1].iconSrc,
+                onClick: () => setSubView('lab'),
+              },
+              {
+                id: V12_PAGE_BENTO_BLUEPRINTS.english[2].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.english[2].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.english[2].defaultSubtitle,
+                badge: `抽 ${prefs.english_draw_count} 词`,
                 badgeTone: 'amber',
-                icon: <Sparkles className="h-3.5 w-3.5 text-amber-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.english[2].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.english[2].iconSrc,
                 onClick: () => {
                   setMiningPanel('builder');
                   setSubView('mining');
                 },
               },
               {
-                id: 'english-dock-table',
-                label: '词表管理 & Anki',
-                detail: '搜索、删词、导出 Anki CSV',
-                badge: totalVocabCount > 0 ? `${totalVocabCount}` : null,
-                badgeTone: 'default',
-                icon: <Download className="h-3.5 w-3.5 text-mint-ink" />,
+                id: V12_PAGE_BENTO_BLUEPRINTS.english[3].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.english[3].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.english[3].defaultSubtitle,
+                badge: totalVocabCount > 0 ? `${totalVocabCount} 条` : 'Anki',
+                badgeTone: 'mint',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.english[3].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.english[3].iconSrc,
                 onClick: () => {
                   setMiningPanel('table');
                   setSubView('mining');
                 },
-              },
-              {
-                id: 'english-dock-lab',
-                label: 'CET-4 Lab 精学区',
-                detail: '听读挖词与 JSON/MD 导入',
-                badge: labTabBadge.text,
-                badgeTone: labTabBadge.tone,
-                icon: <FlaskConical className="h-3.5 w-3.5 text-sky-ink" />,
-                onClick: () => setSubView('lab'),
               },
             ]}
           />
@@ -2638,11 +2715,40 @@ export const EnglishTab = memo(function EnglishTab({
                   <span>正在加载词库…</span>
                 </div>
               ) : visibleListCards.length === 0 ? (
-                <div className="tactile-well rounded-xl px-4 py-4 text-xs text-ink-2">
-                  {totalVocabCount === 0
-                    ? '词表为空 — 点击顶部「导入词条」粘贴词表 / CSV 后，即可在此检索、管理与导出 Anki。'
-                    : '当前筛选条件下没有匹配词条，可切换卡包或清除上方记忆阶梯筛选。'}
-                </div>
+                totalVocabCount === 0 ? (
+                  <V12EmptyStateCard
+                    compact
+                    iconSrc={V12_ASSETS.iconLabFlask}
+                    tone="sky"
+                    title="词表还是空的"
+                    description="粘贴词表 / CSV 或一键载入精选四级 12 词，即可在此检索、管理与导出 Anki。"
+                    actions={
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openImportModal('cet4')}
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:h-8 sm:min-h-0"
+                        >
+                          <Upload className="h-3.5 w-3.5 text-sky-ink" />
+                          <span>导入词条</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loadingStarterKey !== null}
+                          onClick={() => void handleLoadStarterPack('cet4')}
+                          className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs font-extrabold disabled:opacity-50 sm:h-8 sm:min-h-0"
+                        >
+                          <PackagePlus className="h-3.5 w-3.5" />
+                          <span>载入四级 12 词</span>
+                        </button>
+                      </>
+                    }
+                  />
+                ) : (
+                  <div className="tactile-well rounded-xl px-4 py-4 text-xs text-ink-2">
+                    当前筛选条件下没有匹配词条，可切换卡包或清除上方记忆阶梯筛选。
+                  </div>
+                )
               ) : (
                 <div className="tactile-well divide-y divide-hairline rounded-xl px-3.5">
                   {visibleListCards.slice(0, vocabListLimit).map((card) => {
@@ -2788,15 +2894,24 @@ export const EnglishTab = memo(function EnglishTab({
         >
           <section
             aria-label="实验精学区 CET-4 Lab 直达卡"
-            className="tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl border-sky-accent/30 p-4"
+            className="flex min-w-0 flex-col justify-between gap-3.5 rounded-[20px] border border-[#5E8BB5]/24 bg-[#EEF4F9] p-4 shadow-[0_4px_20px_rgba(29,62,66,0.05)] dark:border-[#62b3ff]/24 dark:bg-[#192334]"
           >
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FlaskConical className="h-4 w-4 shrink-0 text-sky-ink" />
-                  <h2 className="text-sm font-extrabold text-ink">
-                    实验精学区 · CET-4 Lab
-                  </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                  <V12IconThumb
+                    src={V12_ASSETS.iconLabFlask}
+                    tone="sky"
+                    size="sm"
+                  />
+                  <div>
+                    <h2 className="text-sm font-extrabold text-ink">
+                      实验精学区 · CET-4 Lab
+                    </h2>
+                    <p className="text-[11px] font-medium text-ink-2">
+                      语境听读挖词 · JSON/MD 词卡一键回流本地 SRS
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
