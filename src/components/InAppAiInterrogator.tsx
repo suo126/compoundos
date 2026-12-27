@@ -205,15 +205,15 @@ export function InAppAiInterrogator({
       {/* Top BYOK Status & Config Toggle */}
       <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2 text-xs">
-          <Bot className="h-4 w-4 shrink-0 text-[#4da6ff]" />
-          <span className="font-bold text-[#f7f8fc]">
+          <Bot className="h-4 w-4 shrink-0 text-sky-ink" />
+          <span className="font-bold text-ink">
             站内零剪贴板拷问 · {PILLAR_META[pillar].shortLabel}
           </span>
           <span
             className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
               hasKey
-                ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#3de0b6]'
-                : 'border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffd275]'
+                ? 'border-mint-accent/35 bg-mint-accent/12 text-mint-ink'
+                : 'border-amber-accent/35 bg-amber-accent/12 text-amber-ink'
             }`}
           >
             {hasKey ? (config.apiKey.trim() ? 'BYOK 已就绪' : '服务端 Key 已就绪') : '待配 Key'}
@@ -238,7 +238,7 @@ export function InAppAiInterrogator({
             onClick={() => setShowKeyConfig((v) => !v)}
             className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[34px]"
           >
-            <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />
+            <Settings2 className="h-3.5 w-3.5 text-amber-ink" />
             <span>{showKeyConfig ? '收起 Key 配置' : 'BYOK 配置'}</span>
           </button>
         </div>
@@ -246,8 +246,8 @@ export function InAppAiInterrogator({
 
       {/* Collapsible BYOK Key Form */}
       {(showKeyConfig || !hasKey) && (
-        <div className="tactile-well space-y-2.5 rounded-xl border border-[#ffb627]/25 p-3">
-          <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#ffd275]">
+        <div className="tactile-well space-y-2.5 rounded-xl border border-amber-accent/25 p-3">
+          <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-ink">
             <KeyRound className="h-3.5 w-3.5 shrink-0" />
             <span>API Key 仅保存在本机 localStorage，绝不写入数据库</span>
           </div>
@@ -260,8 +260,8 @@ export function InAppAiInterrogator({
               }
               className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
                 config.provider === 'gemini'
-                  ? 'border-[#4da6ff]/45 bg-[#4da6ff]/15 text-[#f7f8fc]'
-                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                  ? 'border-sky-accent/45 bg-sky-accent/15 text-ink'
+                  : 'border-hairline bg-well text-ink-muted'
               }`}
             >
               Google Gemini
@@ -276,8 +276,8 @@ export function InAppAiInterrogator({
               }
               className={`min-h-[40px] rounded-lg border text-xs font-bold transition sm:min-h-[36px] ${
                 config.provider === 'openai_compat'
-                  ? 'border-[#a78bfa]/45 bg-[#a78bfa]/15 text-[#f7f8fc]'
-                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                  ? 'border-violet-accent/45 bg-violet-accent/15 text-ink'
+                  : 'border-hairline bg-well text-ink-muted'
               }`}
             >
               OpenAI 兼容接口
@@ -327,9 +327,9 @@ export function InAppAiInterrogator({
       {/* Conversation Transcript */}
       <div className="tactile-well max-h-60 min-h-[132px] space-y-2.5 overflow-y-auto rounded-2xl p-3">
         {messages.length === 0 ? (
-          <div className="flex h-24 flex-col items-center justify-center text-center text-xs text-[#98a2be]">
-            <Sparkles className="mb-1.5 h-5 w-5 text-[#ffb627]/80" />
-            <p className="font-medium text-[#c4cbe0]">
+          <div className="flex h-24 flex-col items-center justify-center text-center text-xs text-ink-muted">
+            <Sparkles className="mb-1.5 h-5 w-5 text-amber-ink/80" />
+            <p className="font-medium text-ink-2">
               把刚学到的内容、代码坑或读书笔记直接发给我
             </p>
             <p className="mt-0.5 text-[11px]">
@@ -342,11 +342,11 @@ export function InAppAiInterrogator({
               key={`${m.role}-${idx}`}
               className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap break-words ${
                 m.role === 'user'
-                  ? 'ml-6 border border-[#ffb627]/25 bg-[#ffb627]/10 text-[#f7f8fc]'
-                  : 'mr-4 border border-white/[0.08] bg-[#191d2b] text-[#d5dcf0]'
+                  ? 'ml-6 border border-amber-accent/25 bg-amber-accent/10 text-ink'
+                  : 'mr-4 border border-hairline bg-well text-ink'
               }`}
             >
-              <span className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-wider text-[#98a2be]">
+              <span className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                 {m.role === 'user' ? '你' : 'CompoundOS 审讯官'}
               </span>
               {m.content}
@@ -359,7 +359,7 @@ export function InAppAiInterrogator({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3 py-2 text-xs text-[#ffb3b3]"
+          className="rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2 text-xs text-coral-ink"
         >
           {errorMsg}
         </div>

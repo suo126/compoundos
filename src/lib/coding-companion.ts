@@ -51,26 +51,26 @@ export const CODING_MICRO_NOTE_TAGS: ReadonlyArray<{
   {
     id: 'blocker',
     label: '卡点',
-    badgeClass: 'border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffd275]',
-    activeClass: 'border-[#ffb627]/60 bg-[#3a2d15] text-[#ffd275]',
+    badgeClass: 'border-amber-accent/35 bg-amber-accent/14 text-amber-ink',
+    activeClass: 'border-amber-accent/55 bg-tint-amber text-amber-ink',
   },
   {
     id: 'error',
     label: '报错',
-    badgeClass: 'border-[#ff5c5c]/35 bg-[#ff5c5c]/14 text-[#ff9999]',
-    activeClass: 'border-[#ff5c5c]/60 bg-[#3c1e27] text-[#ffb3b3]',
+    badgeClass: 'border-coral-accent/35 bg-coral-accent/14 text-coral-ink',
+    activeClass: 'border-coral-accent/55 bg-tint-coral text-coral-ink',
   },
   {
     id: 'api',
     label: '新 API',
-    badgeClass: 'border-[#4da6ff]/35 bg-[#4da6ff]/14 text-[#8ac6ff]',
-    activeClass: 'border-[#4da6ff]/60 bg-[#192f4d] text-[#a8d6ff]',
+    badgeClass: 'border-sky-accent/35 bg-sky-accent/14 text-sky-ink',
+    activeClass: 'border-sky-accent/55 bg-tint-sky text-sky-ink',
   },
   {
     id: 'insight',
     label: '关键领悟',
-    badgeClass: 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#74edd0]',
-    activeClass: 'border-[#2dd4a8]/60 bg-[#163830] text-[#8df5d8]',
+    badgeClass: 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink',
+    activeClass: 'border-mint-accent/55 bg-tint-mint text-mint-ink',
   },
 ] as const;
 

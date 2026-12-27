@@ -1,31 +1,273 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-rail: var(--bg-rail);
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-surface-hover);
+  --color-subtle: var(--bg-subtle);
+  --color-well: var(--bg-well);
+  --color-elevated: var(--bg-elevated);
+  --color-surface-raised: var(--bg-elevated-card);
+
+  --color-tint-sky: var(--bg-tint-sky);
+  --color-tint-mint: var(--bg-tint-mint);
+  --color-tint-amber: var(--bg-tint-amber);
+  --color-tint-coral: var(--bg-tint-coral);
+  --color-tint-violet: var(--bg-tint-violet);
+
+  --color-ink: var(--ink-primary);
+  --color-ink-2: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+
+  --color-hairline: var(--border-subtle);
+  --color-hairline-strong: var(--border-strong);
+
+  --color-brand-teal: var(--brand-teal);
+  --color-amber-accent: var(--tone-amber);
+  --color-amber-ink: var(--tone-amber-text);
+  --color-mint-accent: var(--tone-mint);
+  --color-mint-ink: var(--tone-mint-text);
+  --color-sky-accent: var(--tone-sky);
+  --color-sky-ink: var(--tone-sky-text);
+  --color-coral-accent: var(--tone-coral);
+  --color-coral-ink: var(--tone-coral-text);
+  --color-violet-accent: var(--tone-violet);
+  --color-violet-ink: var(--tone-violet-text);
+}
 
 @layer base {
-  :root {
+  /* ========================================================================
+     CompoundOS V11 — Sage Warm (Default Light Theme)
+     Warm sage-tinted off-white canvas + crisp porcelain cards + deep pine hero
+     ======================================================================== */
+  :root,
+  html[data-theme="light"] {
+    color-scheme: light;
+
+    --bg-canvas: #F6F7F4;
+    --bg-rail: #FFFFFF;
+    --bg-rail-tint: #F0F2ED;
+    --bg-card: #FFFFFF;
+    --bg-surface: #FFFFFF;
+    --bg-surface-solid: #FFFFFF;
+    --bg-surface-hover: #F5F7F2;
+    --bg-subtle: #EEF1EC;
+    --bg-subtle-alt: #F3F4F0;
+    --bg-elevated: #FFFFFF;
+    --bg-elevated-card: #EEF1EC;
+    --bg-well: #F2F4EF;
+    --bg-hover: #E9EDE6;
+    --bg-hero: #1D3E42;
+
+    --bg-tint-sky: #EEF4F9;
+    --bg-tint-mint: #EDF4F0;
+    --bg-tint-amber: #FAF4E8;
+    --bg-tint-coral: #F9EFEA;
+    --bg-tint-violet: #EDF4F0;
+
+    /* High-Contrast Deep Pine Charcoal Ink (WCAG AA >= 4.9:1 on #FFFFFF & #F2F4EF) */
+    --text-primary: #1C2A2B;
+    --text-secondary: #435354;
+    --text-muted: #5E6D6E;
+    --ink-primary: #1C2A2B;
+    --ink-secondary: #435354;
+    --ink-muted: #5E6D6E;
+    --ink-subtle: #5E6D6E;
+    --ink-faint: #7B8A8B;
+    --ink-dark: #1C2A2B;
+
+    /* Brand & Pillar Semantic Tokens (Light Sage Warm) */
+    --brand-teal: #1D3E42;
+    --brand-teal-hover: #254E53;
+    --brand-amber: #E6A94D;
+    --brand-coral: #C96045;
+
+    --pillar-english: #5E8BB5;
+    --pillar-english-text: #2F5D87;
+    --pillar-english-bg: #EEF4F9;
+    --pillar-english-art-bg: #EAF0F4;
+    --pillar-english-track: #D7E5F2;
+
+    --pillar-coding: #4B8B73;
+    --pillar-coding-text: #2B6650;
+    --pillar-coding-bg: #EDF4F0;
+    --pillar-coding-art-bg: #DAE3DC;
+    --pillar-coding-track: #D3E6DC;
+
+    --pillar-reading: #C98E2E;
+    --pillar-reading-ring: #E6A94D;
+    --pillar-reading-text: #8C5E12;
+    --pillar-reading-bg: #FAF4E8;
+    --pillar-reading-art-bg: #F9F1E5;
+    --pillar-reading-track: #EFE3C8;
+
+    --pillar-fitness: #C96045;
+    --pillar-fitness-ring: #E07A5F;
+    --pillar-fitness-text: #A54229;
+    --pillar-fitness-bg: #F9EFEA;
+    --pillar-fitness-art-bg: #F3E4DE;
+    --pillar-fitness-track: #EED8CF;
+
+    /* Semantic Tone Variables (Replace Neon Colors Safely in Light Mode) */
+    --tone-amber: #C98E2E;
+    --tone-amber-bright: #E6A94D;
+    --tone-amber-text: #8C5E12;
+
+    --tone-mint: #4B8B73;
+    --tone-mint-text: #2B6650;
+
+    --tone-sky: #5E8BB5;
+    --tone-sky-text: #2F5D87;
+
+    --tone-coral: #C96045;
+    --tone-coral-text: #A54229;
+
+    --tone-violet: #4B8B73;
+    --tone-violet-text: #2B6650;
+
+    /* Legacy accent aliases mapped to calm Sage Warm palette */
+    --mango: #C98E2E;
+    --mango-deep: #A5701B;
+    --mango-lip: #7B5210;
+
+    --coral: #C96045;
+    --coral-text: #A54229;
+    --coral-btn-top: #1D3E42;
+    --coral-btn-bot: #173336;
+    --coral-lip: #102528;
+
+    --mint: #4B8B73;
+    --mint-deep: #3A735E;
+    --mint-lip: #265141;
+
+    --sky: #5E8BB5;
+    --sky-deep: #4A749C;
+    --sky-lip: #315272;
+
+    --violet: #4B8B73;
+    --violet-deep: #3A735E;
+    --violet-lip: #265141;
+
+    --accent: #1D3E42;
+    --accent-bright: #2B575C;
+    --accent-soft: rgba(29, 62, 66, 0.1);
+    --status-success: #3E7F68;
+    --status-error: #C24B3B;
+
+    --border-card: rgba(29, 62, 66, 0.06);
+    --border-subtle: rgba(29, 62, 66, 0.09);
+    --border-strong: rgba(29, 62, 66, 0.16);
+    --hairline: rgba(29, 62, 66, 0.08);
+    --hairline-subtle: rgba(29, 62, 66, 0.06);
+    --lip-shadow: rgba(29, 62, 66, 0.09);
+    --specular: rgba(255, 255, 255, 0.8);
+    --surface-tint-hover: rgba(29, 62, 66, 0.045);
+    --surface-tint-soft: rgba(29, 62, 66, 0.055);
+    --surface-tint-badge: rgba(29, 62, 66, 0.08);
+    --divider-dot: rgba(29, 62, 66, 0.24);
+    --modal-backdrop: rgba(20, 36, 38, 0.44);
+    --selection-bg: rgba(29, 62, 66, 0.18);
+    --selection-ink: #1C2A2B;
+    --scrollbar-thumb: rgba(29, 62, 66, 0.18);
+    --scrollbar-thumb-hover: rgba(29, 62, 66, 0.34);
+
+    --ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* Shell Safe-Area Offsets (84px clears floating capsule + raised + button) */
+    --mobile-tabbar-height: 84px;
+    --floating-capsule-offset: 0px;
+    --desktop-capsule-offset: 0px;
+  }
+
+  /* ========================================================================
+     CompoundOS Dark Theme (Preserved V10 Tactile Midnight Slate)
+     ======================================================================== */
+  html.dark,
+  html[data-theme="dark"] {
     color-scheme: dark;
 
-    /* ========================================================================
-       CompoundOS V4 — 轻立体多巴胺工坊 (Tactile Dopamine Studio)
-       Velvety midnight-indigo slate + sculpted 3D-lip cards & keycaps
-       ======================================================================== */
     --bg-canvas: #14161f;
     --bg-rail: #11131b;
+    --bg-rail-tint: #11131b;
+    --bg-card: #1d202e;
     --bg-surface: #1d202e;
     --bg-surface-solid: #1d202e;
     --bg-surface-hover: #23273a;
-    --bg-elevated: #232739;
+    --bg-subtle: #191d2a;
+    --bg-subtle-alt: #1b1f2e;
+    --bg-elevated: #1f2333;
     --bg-elevated-card: #252a3d;
     --bg-well: #131621;
     --bg-hover: #2c3248;
+    --bg-hero: #1D3E42;
 
-    /* Crisp High-Contrast Neutral Ink (>= 5.2:1 on #1d202e & #14161f) */
+    --bg-tint-sky: #19263c;
+    --bg-tint-mint: #16342e;
+    --bg-tint-amber: #2f2515;
+    --bg-tint-coral: #321f1b;
+    --bg-tint-violet: #231e3d;
+
+    --text-primary: #f7f8fc;
+    --text-secondary: #cad1e6;
+    --text-muted: #9fa9c6;
     --ink-primary: #f7f8fc;
     --ink-secondary: #cad1e6;
     --ink-muted: #9fa9c6;
     --ink-subtle: #9fa9c6;
+    --ink-faint: #7d88a8;
     --ink-dark: #10131d;
 
-    /* Expressive Tactile Dopamine Accents (Amie / Not Boring / Gentler Streak) */
+    --brand-teal: #245157;
+    --brand-teal-hover: #2c6168;
+    --brand-amber: #ffb627;
+    --brand-coral: #ff5c5c;
+
+    --pillar-english: #62b3ff;
+    --pillar-english-text: #8ac6ff;
+    --pillar-english-bg: rgba(77, 166, 255, 0.14);
+    --pillar-english-art-bg: #EAF0F4;
+    --pillar-english-track: rgba(98, 179, 255, 0.2);
+
+    --pillar-coding: #4B8B73;
+    --pillar-coding-text: #74edd0;
+    --pillar-coding-bg: rgba(75, 139, 115, 0.2);
+    --pillar-coding-art-bg: #DAE3DC;
+    --pillar-coding-track: rgba(75, 139, 115, 0.26);
+
+    --pillar-reading: #ffb627;
+    --pillar-reading-ring: #ffb627;
+    --pillar-reading-text: #ffd275;
+    --pillar-reading-bg: rgba(255, 182, 39, 0.14);
+    --pillar-reading-art-bg: #F9F1E5;
+    --pillar-reading-track: rgba(255, 182, 39, 0.2);
+
+    --pillar-fitness: #E07A5F;
+    --pillar-fitness-ring: #E07A5F;
+    --pillar-fitness-text: #f3a18b;
+    --pillar-fitness-bg: rgba(224, 122, 95, 0.16);
+    --pillar-fitness-art-bg: #F3E4DE;
+    --pillar-fitness-track: rgba(224, 122, 95, 0.22);
+
+    --tone-amber: #ffb627;
+    --tone-amber-bright: #ffc857;
+    --tone-amber-text: #ffd275;
+
+    --tone-mint: #2dd4a8;
+    --tone-mint-text: #3de0b6;
+
+    --tone-sky: #4da6ff;
+    --tone-sky-text: #8ac6ff;
+
+    --tone-coral: #ff5c5c;
+    --tone-coral-text: #ff9494;
+
+    --tone-violet: #a78bfa;
+    --tone-violet-text: #c6b2ff;
+
     --mango: #ffb627;
     --mango-deep: #d98e0b;
     --mango-lip: #8c5a06;
@@ -48,25 +290,28 @@
     --violet-deep: #8b6ff5;
     --violet-lip: #553da8;
 
-    /* Semantic aliases */
     --accent: #ffb627;
     --accent-bright: #ffc857;
     --accent-soft: rgba(255, 182, 39, 0.15);
     --status-success: #2dd4a8;
     --status-error: #ff6b6b;
 
+    --border-card: rgba(255, 255, 255, 0.095);
+    --border-subtle: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
     --hairline: rgba(255, 255, 255, 0.09);
     --hairline-subtle: rgba(255, 255, 255, 0.065);
     --lip-shadow: rgba(0, 0, 0, 0.46);
     --specular: rgba(255, 255, 255, 0.08);
-
-    --ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-
-    /* Shell Safe-Area Offsets */
-    --mobile-tabbar-height: 64px;
-    --floating-capsule-offset: 0px;
-    --desktop-capsule-offset: 0px;
+    --surface-tint-hover: rgba(255, 255, 255, 0.055);
+    --surface-tint-soft: rgba(255, 255, 255, 0.05);
+    --surface-tint-badge: rgba(255, 255, 255, 0.09);
+    --divider-dot: rgba(255, 255, 255, 0.25);
+    --modal-backdrop: rgba(9, 11, 18, 0.84);
+    --selection-bg: rgba(255, 182, 39, 0.3);
+    --selection-ink: #ffffff;
+    --scrollbar-thumb: rgba(152, 162, 190, 0.28);
+    --scrollbar-thumb-hover: rgba(152, 162, 190, 0.48);
   }
 
   html {
@@ -94,6 +339,12 @@
   }
 
   select {
+    background-color: var(--bg-surface);
+    color: var(--ink-primary);
+  }
+
+  html.dark select,
+  html[data-theme="dark"] select {
     background-color: #131621;
     color: #f7f8fc;
   }
@@ -102,7 +353,7 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
-    caret-color: var(--mango);
+    caret-color: var(--brand-teal);
     font-family:
       var(--font-inter),
       "SF Pro Rounded",
@@ -120,6 +371,11 @@
     overflow-x: clip;
   }
 
+  html.dark body,
+  html[data-theme="dark"] body {
+    caret-color: var(--mango);
+  }
+
   code,
   pre,
   .font-mono {
@@ -134,13 +390,18 @@
   }
 
   ::selection {
-    background-color: rgba(255, 182, 39, 0.3);
-    color: #ffffff;
+    background-color: var(--selection-bg);
+    color: var(--selection-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--mango);
+    outline: 2px solid var(--brand-teal);
     outline-offset: 2px;
+  }
+
+  html.dark :focus-visible,
+  html[data-theme="dark"] :focus-visible {
+    outline-color: var(--mango);
   }
 }
 
@@ -154,7 +415,7 @@
 }
 
 /* ============================================================================
-   Studio Ambient Background — GPU-Promoted Fixed Layer (Zero Scroll Repaint)
+   Ambient Background — GPU-Promoted Fixed Layer (Zero Scroll Repaint)
    ============================================================================ */
 .cockpit-bg {
   background-color: var(--bg-canvas);
@@ -169,12 +430,22 @@
   transform: translateZ(0);
   background-color: var(--bg-canvas);
   background-image:
+    radial-gradient(680px 300px at 14% -6%, rgba(75, 139, 115, 0.055), transparent 70%),
+    radial-gradient(620px 280px at 88% 0%, rgba(230, 169, 77, 0.05), transparent 70%),
+    radial-gradient(500px 260px at 50% 102%, rgba(94, 139, 181, 0.04), transparent 72%);
+  background-size: 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: no-repeat;
+}
+
+html.dark .cockpit-backdrop,
+html[data-theme="dark"] .cockpit-backdrop {
+  background-image:
     radial-gradient(720px 320px at 14% -4%, rgba(255, 182, 39, 0.085), transparent 68%),
     radial-gradient(640px 280px at 88% 0%, rgba(77, 166, 255, 0.075), transparent 68%),
     radial-gradient(480px 220px at 52% 102%, rgba(45, 212, 168, 0.04), transparent 72%),
     radial-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px;
-  background-position: 0 0, 0 0, 0 0, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 
@@ -184,11 +455,22 @@
 }
 
 /* ============================================================================
-   Tactile Sculpted Surfaces (Micro-3D Lip + Top Specular Sheen)
+   Surfaces — Light Sage Warm Porcelain Cards vs Dark Tactile 3D-Lip Cards
    ============================================================================ */
 .tactile-card,
 .surface-card,
 .surface-glass {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-card);
+  box-shadow: 0 4px 20px rgba(29, 62, 66, 0.05);
+}
+
+html.dark .tactile-card,
+html.dark .surface-card,
+html.dark .surface-glass,
+html[data-theme="dark"] .tactile-card,
+html[data-theme="dark"] .surface-card,
+html[data-theme="dark"] .surface-glass {
   background-color: var(--bg-surface);
   background-image: linear-gradient(
     180deg,
@@ -202,8 +484,15 @@
     0 12px 28px -14px rgba(4, 6, 14, 0.64);
 }
 
-/* Tier-2 Primary Focus Hero Surface (Elevated sheen + subtle precision rim) */
+/* Tier-2 Primary Focus Hero Surface */
 .tactile-hero-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(29, 62, 66, 0.08);
+  box-shadow: 0 8px 28px rgba(29, 62, 66, 0.07);
+}
+
+html.dark .tactile-hero-card,
+html[data-theme="dark"] .tactile-hero-card {
   background-color: #202436;
   background-image: linear-gradient(
     180deg,
@@ -218,7 +507,31 @@
     0 18px 38px -16px rgba(3, 5, 12, 0.76);
 }
 
+/* Signature Deep Pine Teal Hero Card (Consistent editorial centerpiece across Light & Dark) */
+.v11-hero-card {
+  background-color: #1D3E42;
+  border: 1px solid rgba(29, 62, 66, 0.18);
+  box-shadow: 0 12px 32px -12px rgba(29, 62, 66, 0.28);
+}
+
+html.dark .v11-hero-card,
+html[data-theme="dark"] .v11-hero-card {
+  background-color: #1A363A;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 38px -16px rgba(3, 5, 12, 0.78);
+}
+
+/* Elevated Modal / Popover / Floating Surface */
 .surface-elevated {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(29, 62, 66, 0.1);
+  box-shadow: 0 22px 54px -14px rgba(29, 62, 66, 0.22);
+}
+
+html.dark .surface-elevated,
+html[data-theme="dark"] .surface-elevated {
   background-color: #1f2333;
   background-image: linear-gradient(
     180deg,
@@ -232,8 +545,18 @@
     0 24px 64px -16px rgba(4, 6, 14, 0.85);
 }
 
+/* Subtle Recessed Well / Control Container */
 .surface-control,
 .tactile-well {
+  background-color: var(--bg-well);
+  border: 1px solid rgba(29, 62, 66, 0.07);
+  box-shadow: inset 0 1px 2px rgba(29, 62, 66, 0.035);
+}
+
+html.dark .surface-control,
+html.dark .tactile-well,
+html[data-theme="dark"] .surface-control,
+html[data-theme="dark"] .tactile-well {
   background-color: var(--bg-well);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
@@ -248,7 +571,7 @@
 }
 
 /* ============================================================================
-   Tactile Keycap Button System (Springy Physical Press Depth)
+   Button System — Calm Architectural Deep Pine (Light) & Tactile Keycaps (Dark)
    ============================================================================ */
 .btn-primary,
 .btn-secondary,
@@ -256,7 +579,7 @@
 .btn-mint,
 .btn-sky,
 .btn-mango {
-  border-radius: 11px;
+  border-radius: 12px;
   font-weight: 700;
   transition:
     transform 120ms var(--ease-spring),
@@ -266,8 +589,16 @@
     box-shadow 140ms ease;
 }
 
-/* Primary CTA — Juicy Coral 3D-Lip Keycap (High-contrast white text >= 5.2:1) */
+/* Primary CTA — Deep Pine Teal #1D3E42 (11.8:1 white contrast) in Light; V10 Coral Keycap in Dark */
 .btn-primary {
+  background-color: #1D3E42;
+  color: #ffffff;
+  border: 1px solid rgba(29, 62, 66, 0.9);
+  box-shadow: 0 4px 12px -4px rgba(29, 62, 66, 0.32);
+}
+
+html.dark .btn-primary,
+html[data-theme="dark"] .btn-primary {
   background-color: #d2333e;
   background-image: linear-gradient(180deg, #e2434c 0%, #c42c37 100%);
   color: #ffffff;
@@ -280,11 +611,20 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
+    background-color: #244C51;
+  }
+  html.dark .btn-primary:hover:not(:disabled),
+  html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
     filter: brightness(1.07);
   }
 }
 
 .btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.dark .btn-primary:active:not(:disabled),
+html[data-theme="dark"] .btn-primary:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.36),
@@ -293,16 +633,33 @@
 
 .btn-primary:disabled {
   background-image: none;
+  background-color: rgba(29, 62, 66, 0.14);
+  color: rgba(28, 42, 43, 0.45);
+  border-color: rgba(29, 62, 66, 0.1);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+html.dark .btn-primary:disabled,
+html[data-theme="dark"] .btn-primary:disabled {
+  background-image: none;
   background-color: rgba(255, 255, 255, 0.07);
   color: rgba(247, 248, 252, 0.42);
   border-color: rgba(255, 255, 255, 0.08);
   border-bottom-color: rgba(0, 0, 0, 0.35);
   box-shadow: none;
-  cursor: not-allowed;
 }
 
-/* Secondary Keycap — Sculpted Midnight Slate */
+/* Secondary Button — Crisp Porcelain (Light) / Midnight Slate Keycap (Dark) */
 .btn-secondary {
+  background-color: #FFFFFF;
+  color: #1C2A2B;
+  border: 1px solid rgba(29, 62, 66, 0.12);
+  box-shadow: 0 2px 6px -2px rgba(29, 62, 66, 0.07);
+}
+
+html.dark .btn-secondary,
+html[data-theme="dark"] .btn-secondary {
   background-color: #252a3d;
   background-image: linear-gradient(180deg, #2b3148 0%, #22273a 100%);
   color: #f7f8fc;
@@ -315,33 +672,43 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-secondary:hover:not(:disabled) {
+    background-color: #F2F4EF;
+    border-color: rgba(29, 62, 66, 0.2);
+  }
+  html.dark .btn-secondary:hover:not(:disabled),
+  html[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
     filter: brightness(1.08);
     border-color: rgba(255, 255, 255, 0.16);
   }
 }
 
 .btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.dark .btn-secondary:active:not(:disabled),
+html[data-theme="dark"] .btn-secondary:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36);
 }
 
 .btn-secondary:disabled {
-  opacity: 0.42;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
 /* Tertiary — Quiet Ghost Action */
 .btn-tertiary {
   background-color: transparent;
-  color: #aeb6cc;
+  color: var(--ink-muted);
   border: 1px solid transparent;
   font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-tertiary:hover:not(:disabled) {
-    color: #f7f8fc;
-    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--ink-primary);
+    background-color: var(--surface-tint-hover);
   }
 }
 
@@ -349,8 +716,16 @@
   opacity: 0.42;
 }
 
-/* Semantic Dopamine Keycap Variants */
+/* Semantic Sage Mint CTA (Success / Complete / Confirm) */
 .btn-mint {
+  background-color: #3E7F68;
+  color: #FFFFFF;
+  border: 1px solid rgba(43, 102, 80, 0.25);
+  box-shadow: 0 4px 12px -4px rgba(62, 127, 104, 0.3);
+}
+
+html.dark .btn-mint,
+html[data-theme="dark"] .btn-mint {
   background-color: #2dd4a8;
   background-image: linear-gradient(180deg, #3de0b6 0%, #22bd94 100%);
   color: #081e18;
@@ -363,11 +738,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-mint:hover:not(:disabled) {
-    filter: brightness(1.05);
+    filter: brightness(1.06);
   }
 }
 
 .btn-mint:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.dark .btn-mint:active:not(:disabled),
+html[data-theme="dark"] .btn-mint:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
@@ -378,7 +758,16 @@
   cursor: not-allowed;
 }
 
+/* Semantic Slate Sky CTA */
 .btn-sky {
+  background-color: #44729E;
+  color: #FFFFFF;
+  border: 1px solid rgba(47, 93, 135, 0.25);
+  box-shadow: 0 4px 12px -4px rgba(68, 114, 158, 0.3);
+}
+
+html.dark .btn-sky,
+html[data-theme="dark"] .btn-sky {
   background-color: #4da6ff;
   background-image: linear-gradient(180deg, #62b3ff 0%, #3a91eb 100%);
   color: #081626;
@@ -396,6 +785,11 @@
 }
 
 .btn-sky:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.dark .btn-sky:active:not(:disabled),
+html[data-theme="dark"] .btn-sky:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
@@ -406,7 +800,16 @@
   cursor: not-allowed;
 }
 
+/* Semantic Warm Amber CTA — High-Contrast Deep Charcoal Ink #1C2A2B on Warm Ochre #E6A94D (7.7:1) */
 .btn-mango {
+  background-color: #E6A94D;
+  color: #1C2A2B;
+  border: 1px solid rgba(173, 118, 28, 0.28);
+  box-shadow: 0 4px 12px -4px rgba(201, 142, 46, 0.34);
+}
+
+html.dark .btn-mango,
+html[data-theme="dark"] .btn-mango {
   background-color: #ffb627;
   background-image: linear-gradient(180deg, #ffc44d 0%, #eb9f0e 100%);
   color: #181207;
@@ -419,11 +822,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-mango:hover:not(:disabled) {
-    filter: brightness(1.05);
+    filter: brightness(1.04);
   }
 }
 
 .btn-mango:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.dark .btn-mango:active:not(:disabled),
+html[data-theme="dark"] .btn-mango:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
 }
@@ -434,19 +842,39 @@
   cursor: not-allowed;
 }
 
-/* Recessed Tactile Input */
+/* Form Input — Clean Porcelain Input (Light) / Recessed Obsidian Input (Dark) */
 .input-obsidian {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(29, 62, 66, 0.14);
+  box-shadow: inset 0 1px 2px rgba(29, 62, 66, 0.04);
+  color: #1C2A2B;
+}
+
+.input-obsidian::placeholder {
+  color: #647475;
+}
+
+.input-obsidian:focus {
+  outline: none;
+  border-color: #1D3E42;
+  box-shadow: 0 0 0 3px rgba(29, 62, 66, 0.12);
+}
+
+html.dark .input-obsidian,
+html[data-theme="dark"] .input-obsidian {
   background-color: #131621;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.34);
   color: #f7f8fc;
 }
 
-.input-obsidian::placeholder {
+html.dark .input-obsidian::placeholder,
+html[data-theme="dark"] .input-obsidian::placeholder {
   color: #828ca8;
 }
 
-.input-obsidian:focus {
+html.dark .input-obsidian:focus,
+html[data-theme="dark"] .input-obsidian:focus {
   outline: none;
   border-color: rgba(255, 182, 39, 0.62);
   box-shadow:
@@ -454,12 +882,23 @@
     0 0 0 3px rgba(255, 182, 39, 0.16);
 }
 
-/* Tactile Pill Progress Bar Fill */
+/* Progress Bar Fills */
 .progress-fill {
+  background: linear-gradient(90deg, #E6A94D 0%, #E07A5F 100%);
+}
+
+html.dark .progress-fill,
+html[data-theme="dark"] .progress-fill {
   background: linear-gradient(90deg, #ffb627 0%, #ff7357 100%);
 }
 
 .level-progress-fill {
+  background: linear-gradient(90deg, #D99B3B 0%, #E6A94D 60%, #F4CA7E 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.45);
+}
+
+html.dark .level-progress-fill,
+html[data-theme="dark"] .level-progress-fill {
   background: linear-gradient(90deg, #eb9f0e 0%, #ffb627 58%, #ffd275 100%);
   box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.45);
 }
@@ -474,6 +913,23 @@
 
 .hairline-r {
   border-right: 1px solid var(--hairline);
+}
+
+/* SegmentedTabs Active Sliding Indicator */
+.segmented-pill-active {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(29, 62, 66, 0.08);
+  box-shadow: 0 2px 8px rgba(29, 62, 66, 0.08);
+}
+
+html.dark .segmented-pill-active,
+html[data-theme="dark"] .segmented-pill-active {
+  border: 1px solid rgba(255, 182, 39, 0.36);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.6);
+  background-image: linear-gradient(180deg, #2f3652 0%, #23293f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 12px -4px rgba(4, 6, 14, 0.55);
 }
 
 /* Tactile XP Pop & Boss Halo Keyframes */
@@ -616,7 +1072,7 @@
     background: linear-gradient(
         90deg,
         transparent 35%,
-        rgba(255, 198, 77, 0.94) 50%,
+        rgba(230, 169, 77, 0.94) 50%,
         transparent 65%
       )
       100% 0 / 300% 100% no-repeat;
@@ -757,10 +1213,10 @@
   }
 }
 
-/* Tactile scrollbars */
+/* Custom themed scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(152, 162, 190, 0.28) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -773,15 +1229,15 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(152, 162, 190, 0.28);
+  background-color: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(152, 162, 190, 0.48);
+  background-color: var(--scrollbar-thumb-hover);
 }
 
-/* Safe area helpers for iOS PWA top header, bottom nav bar & floating timer capsule */
+/* Safe area helpers for iOS PWA top header, floating bottom dock & floating timer capsule */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -790,12 +1246,12 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
-.mobile-bottom-nav {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+.mobile-floating-dock-offset {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
 }
 
 .mobile-floating-capsule {
-  bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 10px);
+  bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 8px);
 }
 
 .mobile-rest-bar {
@@ -806,13 +1262,13 @@
 
 .pb-mobile-shell {
   padding-bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1rem
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1.25rem
   );
 }
 
-/* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar */
+/* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar & floating dock */
 .pb-mobile-fitness-workout {
-  padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {

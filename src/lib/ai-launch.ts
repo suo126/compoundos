@@ -23,36 +23,36 @@ export const AI_PROVIDER_META: Record<AiProviderId, AiProviderMeta> = {
     name: 'Gemini',
     shortName: 'Gemini',
     url: 'https://gemini.google.com/app',
-    accentDot: 'bg-[#4da6ff]',
+    accentDot: 'bg-sky-accent',
     buttonClass:
-      'border-[#4da6ff]/40 bg-[#4da6ff]/12 text-[#a8d6ff] hover:border-[#4da6ff]/65 hover:bg-[#4da6ff]/20',
+      'border-sky-accent/38 bg-sky-accent/12 text-sky-ink hover:border-sky-accent/60 hover:bg-sky-accent/20',
   },
   chatgpt: {
     id: 'chatgpt',
     name: 'ChatGPT',
     shortName: 'ChatGPT',
     url: 'https://chatgpt.com',
-    accentDot: 'bg-[#2dd4a8]',
+    accentDot: 'bg-mint-accent',
     buttonClass:
-      'border-[#2dd4a8]/40 bg-[#2dd4a8]/12 text-[#8df5d8] hover:border-[#2dd4a8]/65 hover:bg-[#2dd4a8]/20',
+      'border-mint-accent/38 bg-mint-accent/12 text-mint-ink hover:border-mint-accent/60 hover:bg-mint-accent/20',
   },
   claude: {
     id: 'claude',
     name: 'Claude',
     shortName: 'Claude',
     url: 'https://claude.ai/new',
-    accentDot: 'bg-[#ffb627]',
+    accentDot: 'bg-amber-accent',
     buttonClass:
-      'border-[#ffb627]/40 bg-[#ffb627]/12 text-[#ffd884] hover:border-[#ffb627]/65 hover:bg-[#ffb627]/20',
+      'border-amber-accent/38 bg-amber-accent/12 text-amber-ink hover:border-amber-accent/60 hover:bg-amber-accent/20',
   },
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek',
     shortName: 'DeepSeek',
     url: 'https://chat.deepseek.com',
-    accentDot: 'bg-[#a78bfa]',
+    accentDot: 'bg-violet-accent',
     buttonClass:
-      'border-[#a78bfa]/40 bg-[#a78bfa]/12 text-[#d4c4ff] hover:border-[#a78bfa]/65 hover:bg-[#a78bfa]/20',
+      'border-violet-accent/38 bg-violet-accent/12 text-violet-ink hover:border-violet-accent/60 hover:bg-violet-accent/20',
   },
 };
 

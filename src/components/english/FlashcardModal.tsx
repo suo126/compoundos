@@ -336,28 +336,28 @@ export function FlashcardModal({
       role="dialog"
       aria-modal="true"
       aria-label="SRS 闪卡竞技场"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/82 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleRequestClose();
         }
       }}
     >
-      <div className="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-b-[3px] border-b-black/55 sm:rounded-2xl">
+      <div className="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl">
         {/* Header with Live Session Mango Combo Badge */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-sm font-extrabold text-[#f7f8fc]">
+              <h2 className="truncate text-sm font-extrabold text-ink">
                 {deckHeaderName}
               </h2>
               {totalCount > 0 && (
-                <span className="rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                <span className="rounded-full border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ink-2">
                   {Math.min(reviewedCount + (currentCard ? 1 : 0), totalCount)} / {totalCount}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
+            <p className="mt-0.5 truncate text-[11px] text-ink-muted">
               {isPracticeAhead ? '今日到期已清空 · 提前巩固' : 'SRS 闪卡记忆冲刺'}
             </p>
           </div>
@@ -366,16 +366,16 @@ export function FlashcardModal({
             {/* Live Session Mango Combo Badge */}
             <span
               key={`combo-${combo}`}
-              className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/38 bg-[#ffb627]/15 px-2.5 py-1 text-[11.5px] font-extrabold tabular-nums text-[#ffd06b] ${
+              className={`inline-flex items-center gap-1 rounded-full border border-amber-accent/38 bg-amber-accent/15 px-2.5 py-1 text-[11.5px] font-extrabold tabular-nums text-amber-ink ${
                 combo > 0 ? 'animate-xp-pop' : ''
               }`}
             >
-              <Zap className="h-3 w-3 fill-[#ffb627] text-[#ffb627]" />
+              <Zap className="h-3 w-3 fill-[#ffb627] text-amber-ink" />
               <span>Combo ×{combo}</span>
             </span>
 
             {cardXp + bonusXp > 0 && (
-              <span className="hidden font-mono text-xs font-extrabold tabular-nums text-[#2dd4a8] sm:inline">
+              <span className="hidden font-mono text-xs font-extrabold tabular-nums text-mint-ink sm:inline">
                 +{cardXp + bonusXp} XP
               </span>
             )}
@@ -384,7 +384,7 @@ export function FlashcardModal({
               type="button"
               onClick={handleRequestClose}
               aria-label="关闭滑卡弹窗"
-              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
             </button>
@@ -392,7 +392,7 @@ export function FlashcardModal({
         </div>
 
         {/* Rounded Progress Track */}
-        <div className="h-1 w-full shrink-0 bg-[#131621]">
+        <div className="h-1 w-full shrink-0 bg-well">
           <div
             className="h-full bg-gradient-to-r from-[#2dd4a8] to-[#4da6ff] transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -403,10 +403,10 @@ export function FlashcardModal({
         <div className="flex-1 overflow-y-auto px-5 py-5 pb-safe">
           {!currentCard && !isCompleted ? (
             <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
-              <h3 className="text-sm font-extrabold text-[#f7f8fc]">
+              <h3 className="text-sm font-extrabold text-ink">
                 本词库暂无可复习词卡
               </h3>
-              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#aeb6cc]">
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-ink-2">
                 先粘贴导入一批单词，即可随时开启 SRS 闪卡冲刺。
               </p>
               <button
@@ -419,38 +419,38 @@ export function FlashcardModal({
             </div>
           ) : isCompleted ? (
             <div className="flex min-h-[280px] flex-col items-center justify-center py-4 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/15 text-[#2dd4a8]">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-mint-accent/35 bg-mint-accent/15 text-mint-ink">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
-              <h3 className="text-base font-extrabold tracking-tight text-[#f7f8fc]">
+              <h3 className="text-base font-extrabold tracking-tight text-ink">
                 本轮 <span className="tabular-nums">{reviewedCount}</span> 词复习完成
               </h3>
-              <p className="mt-1 text-xs text-[#aeb6cc]">
+              <p className="mt-1 text-xs text-ink-2">
                 遗忘间隔已自动更新{maxCombo > 1 ? ` · 最高连击 Combo ×${maxCombo}` : ''}
               </p>
 
               <div className="mt-5 grid w-full max-w-sm grid-cols-3 gap-2.5">
                 <div className="tactile-well rounded-xl px-3 py-2.5">
-                  <div className="text-lg font-extrabold tabular-nums text-[#2dd4a8]">
+                  <div className="text-lg font-extrabold tabular-nums text-mint-ink">
                     {knowCount}
                   </div>
-                  <div className="text-[11px] font-semibold text-[#aeb6cc]">秒懂</div>
+                  <div className="text-[11px] font-semibold text-ink-2">秒懂</div>
                 </div>
                 <div className="tactile-well rounded-xl px-3 py-2.5">
-                  <div className="text-lg font-extrabold tabular-nums text-[#ffb627]">
+                  <div className="text-lg font-extrabold tabular-nums text-amber-ink">
                     {fuzzyCount}
                   </div>
-                  <div className="text-[11px] font-semibold text-[#aeb6cc]">有点印象</div>
+                  <div className="text-[11px] font-semibold text-ink-2">有点印象</div>
                 </div>
                 <div className="tactile-well rounded-xl px-3 py-2.5">
-                  <div className="text-lg font-extrabold tabular-nums text-[#ff8080]">
+                  <div className="text-lg font-extrabold tabular-nums text-coral-ink">
                     {forgotCount}
                   </div>
-                  <div className="text-[11px] font-semibold text-[#aeb6cc]">重学</div>
+                  <div className="text-[11px] font-semibold text-ink-2">重学</div>
                 </div>
               </div>
 
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#ffb627]/35 bg-[#ffb627]/14 px-3 py-1 text-xs font-extrabold tabular-nums text-[#ffd170]">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-accent/35 bg-amber-accent/14 px-3 py-1 text-xs font-extrabold tabular-nums text-amber-ink">
                 {settlingSession ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -480,13 +480,13 @@ export function FlashcardModal({
                 {queue.length > 2 && (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-4 bottom-0 h-6 rounded-2xl border border-white/[0.06] border-b-2 border-b-black/48 bg-[#161926]"
+                    className="pointer-events-none absolute inset-x-4 bottom-0 h-6 rounded-2xl border border-hairline border-b-2 border-b-black/48 bg-well"
                   />
                 )}
                 {queue.length > 1 && (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-2 bottom-1.5 h-6 rounded-2xl border border-white/[0.09] border-b-[2.5px] border-b-black/50 bg-[#1b2030]"
+                    className="pointer-events-none absolute inset-x-2 bottom-1.5 h-6 rounded-2xl border border-hairline border-b-[2.5px] dark:border-b-black/50 bg-surface"
                   />
                 )}
 
@@ -511,10 +511,10 @@ export function FlashcardModal({
                       }
                     }}
                     aria-label={flipped ? '点击翻回单词正面' : '点击翻转查看释义与例句'}
-                    className={`group relative flex min-h-[256px] w-full cursor-pointer select-none flex-col justify-between rounded-2xl border border-b-[4px] border-b-black/55 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_rgba(5,7,15,0.42)] transition active:translate-y-[1px] sm:min-h-[276px] sm:p-6 ${
+                    className={`group relative flex min-h-[256px] w-full cursor-pointer select-none flex-col justify-between rounded-2xl border border-b-[4px] dark:border-b-black/55 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_rgba(5,7,15,0.42)] transition active:translate-y-[1px] sm:min-h-[276px] sm:p-6 ${
                       flipped
-                        ? 'border-[#2dd4a8]/42 bg-gradient-to-b from-[#223045] to-[#1b2435]'
-                        : 'border-white/[0.14] bg-gradient-to-b from-[#272c42] to-[#1e2234] hover:border-[#4da6ff]/42'
+                        ? 'border-mint-accent/42 bg-tint-sky'
+                        : 'border-hairline-strong bg-surface-raised hover:border-sky-accent/42'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -527,7 +527,7 @@ export function FlashcardModal({
                           />
                           {activeDeckMeta.name}
                         </span>
-                        <span className="rounded-md bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                        <span className="rounded-md bg-[var(--surface-tint-badge)] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ink-2">
                           {getVocabStageLabel(currentCard.stage)}
                         </span>
                       </div>
@@ -540,32 +540,32 @@ export function FlashcardModal({
                         }}
                         title="朗读发音"
                         aria-label="朗读单词发音"
-                        className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9"
+                        className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9"
                       >
-                        <Volume2 className="h-4 w-4 text-[#4da6ff]" />
+                        <Volume2 className="h-4 w-4 text-sky-ink" />
                       </button>
                     </div>
 
                     {!flipped ? (
                       <div className="my-6 flex flex-col items-center justify-center text-center">
-                        <div className="break-words text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                        <div className="break-words text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
                           {currentCard.word}
                         </div>
                         {currentCard.phonetic && (
-                          <div className="mt-2 font-mono text-sm text-[#9ec9ff]">
+                          <div className="mt-2 font-mono text-sm text-sky-ink">
                             {currentCard.phonetic}
                           </div>
                         )}
                       </div>
                     ) : (
                       <div className="my-4 space-y-3.5 text-left">
-                        <div className="border-b border-white/[0.08] pb-2.5">
+                        <div className="border-b border-hairline pb-2.5">
                           <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="text-xl font-extrabold tracking-tight text-white">
+                            <span className="text-xl font-extrabold tracking-tight text-ink">
                               {currentCard.word}
                             </span>
                             {currentCard.phonetic && (
-                              <span className="font-mono text-xs text-[#9ec9ff]">
+                              <span className="font-mono text-xs text-sky-ink">
                                 {currentCard.phonetic}
                               </span>
                             )}
@@ -573,10 +573,10 @@ export function FlashcardModal({
                         </div>
 
                         <div>
-                          <div className="mb-1 text-[11px] font-bold text-[#ffb627]">
+                          <div className="mb-1 text-[11px] font-bold text-amber-ink">
                             核心释义
                           </div>
-                          <p className="text-[15px] font-extrabold leading-relaxed text-[#7df0d0]">
+                          <p className="text-[15px] font-extrabold leading-relaxed text-mint-ink">
                             {currentCard.meaning ||
                               '暂未录入释义（可尝试直接造句回忆）'}
                           </p>
@@ -584,7 +584,7 @@ export function FlashcardModal({
 
                         {currentCard.example && (
                           <div className="tactile-well rounded-xl px-3.5 py-2.5">
-                            <p className="text-xs leading-relaxed text-[#dbe2f4]">
+                            <p className="text-xs leading-relaxed text-ink">
                               {currentCard.example}
                             </p>
                           </div>
@@ -592,8 +592,8 @@ export function FlashcardModal({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11.5px]">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-[#a9cfff]">
+                    <div className="flex items-center justify-between border-t border-hairline pt-2.5 text-[11.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-sky-ink">
                         {flipped ? (
                           <>
                             <RotateCcw className="h-3.5 w-3.5" />
@@ -606,7 +606,7 @@ export function FlashcardModal({
                           </>
                         )}
                       </span>
-                      <span className="font-mono text-[10.5px] font-semibold text-[#98a2be]">
+                      <span className="font-mono text-[10.5px] font-semibold text-ink-muted">
                         {flipped ? '释义面' : '正面'}
                       </span>
                     </div>
@@ -615,7 +615,7 @@ export function FlashcardModal({
               </div>
 
               {error && (
-                <div className="rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/[0.09] px-3 py-2 text-xs text-[#ff9494]">
+                <div className="rounded-xl border border-coral-accent/32 bg-coral-accent/[0.09] px-3 py-2 text-xs text-coral-ink">
                   {error}
                 </div>
               )}
@@ -626,7 +626,7 @@ export function FlashcardModal({
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('forgot')}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-[#ff5c5c]/36 border-b-[3px] border-b-[#1a0c11] bg-gradient-to-b from-[#3c222b] to-[#2e1921] px-2 text-[#ff9c9c] transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-coral-accent/36 dark:border-b-[3px] border-b-[#1a0c11] bg-tint-coral px-2 text-coral-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
                   <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'forgot' ? (
@@ -636,7 +636,7 @@ export function FlashcardModal({
                     )}
                     <span>重学</span>
                   </span>
-                  <span className="text-[10.5px] font-medium text-[#e0b8be]">
+                  <span className="text-[10.5px] font-medium text-coral-ink">
                     明天重置
                   </span>
                 </button>
@@ -645,7 +645,7 @@ export function FlashcardModal({
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('fuzzy')}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-[#ffb627]/36 border-b-[3px] border-b-[#1b1409] bg-gradient-to-b from-[#3d311c] to-[#2e2414] px-2 text-[#ffd273] transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-amber-accent/36 dark:border-b-[3px] border-b-[#1b1409] bg-tint-amber px-2 text-amber-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
                   <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'fuzzy' ? (
@@ -655,7 +655,7 @@ export function FlashcardModal({
                     )}
                     <span>有点印象</span>
                   </span>
-                  <span className="text-[10.5px] font-medium text-[#e0cca5]">
+                  <span className="text-[10.5px] font-medium text-amber-ink">
                     明天巩固
                   </span>
                 </button>
@@ -680,27 +680,27 @@ export function FlashcardModal({
                 </button>
               </div>
 
-              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10.5px] text-[#98a2be] sm:flex">
+              <div className="hidden items-center justify-center gap-4 pt-0.5 font-mono text-[10.5px] text-ink-muted sm:flex">
                 <span>
-                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
+                  <kbd className="rounded border border-hairline bg-well px-1.5 py-0.5 text-ink-2">
                     Space
                   </kbd>{' '}
                   翻面
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
+                  <kbd className="rounded border border-hairline bg-well px-1.5 py-0.5 text-ink-2">
                     1
                   </kbd>{' '}
                   重学
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
+                  <kbd className="rounded border border-hairline bg-well px-1.5 py-0.5 text-ink-2">
                     2
                   </kbd>{' '}
                   有点印象
                 </span>
                 <span>
-                  <kbd className="rounded border border-white/[0.1] bg-[#131621] px-1.5 py-0.5 text-[#c4cbe0]">
+                  <kbd className="rounded border border-hairline bg-well px-1.5 py-0.5 text-ink-2">
                     3
                   </kbd>{' '}
                   秒懂

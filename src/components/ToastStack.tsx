@@ -35,32 +35,32 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               : 3800;
 
         const accentRing = hasXp
-          ? 'border-[#ffb627]/45'
+          ? 'border-amber-accent/45'
           : tone === 'error'
-            ? 'border-[#ff5c5c]/35'
+            ? 'border-coral-accent/35'
             : tone === 'info'
-              ? 'border-[#4da6ff]/35'
-              : 'border-[#2dd4a8]/35';
+              ? 'border-sky-accent/35'
+              : 'border-mint-accent/35';
 
         const surfaceClass = hasXp
-          ? 'bg-[linear-gradient(135deg,#252438_0%,#1f2333_56%,#1f2634_100%)] shadow-[inset_0_1px_0_rgba(255,232,175,0.18),0_18px_40px_-10px_rgba(4,6,14,0.88)]'
-          : 'bg-[#1f2333] shadow-[inset_0_1px_0_rgba(255,255,255,0.11),0_18px_38px_-12px_rgba(4,6,14,0.85)]';
+          ? 'bg-surface shadow-[0_14px_34px_-10px_rgba(29,62,66,0.2)] dark:bg-[linear-gradient(135deg,#252438_0%,#1f2333_56%,#1f2634_100%)] dark:shadow-[inset_0_1px_0_rgba(255,232,175,0.18),0_18px_40px_-10px_rgba(4,6,14,0.88)]'
+          : 'bg-surface shadow-[0_14px_34px_-10px_rgba(29,62,66,0.18)] dark:bg-[#1f2333] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.11),0_18px_38px_-12px_rgba(4,6,14,0.85)]';
 
         const iconBadgeClass = hasXp
-          ? 'h-7 w-7 rounded-xl border border-[#2dd4a8]/38 bg-[#2dd4a8]/18 text-[#3de0b6] shadow-[inset_0_1px_0_rgba(190,255,238,0.22)]'
+          ? 'h-7 w-7 rounded-xl border border-mint-accent/35 bg-mint-accent/16 text-mint-ink'
           : tone === 'error'
-            ? 'h-6 w-6 rounded-lg bg-[#ff5c5c]/16 text-[#ff8080]'
+            ? 'h-6 w-6 rounded-lg bg-coral-accent/16 text-coral-ink'
             : tone === 'info'
-              ? 'h-6 w-6 rounded-lg bg-[#4da6ff]/16 text-[#6eb8ff]'
-              : 'h-6 w-6 rounded-lg bg-[#2dd4a8]/16 text-[#2dd4a8]';
+              ? 'h-6 w-6 rounded-lg bg-sky-accent/16 text-sky-ink'
+              : 'h-6 w-6 rounded-lg bg-mint-accent/16 text-mint-ink';
 
         const timerBarClass = hasXp
-          ? 'bg-gradient-to-r from-[#ffb627] via-[#ffd275] to-[#2dd4a8]'
+          ? 'bg-gradient-to-r from-[#E6A94D] to-[#4B8B73] dark:from-[#ffb627] dark:via-[#ffd275] dark:to-[#2dd4a8]'
           : tone === 'error'
-            ? 'bg-[#ff5c5c]/80'
+            ? 'bg-coral-accent/80'
             : tone === 'info'
-              ? 'bg-[#4da6ff]/80'
-              : 'bg-[#2dd4a8]/80';
+              ? 'bg-sky-accent/80'
+              : 'bg-mint-accent/80';
 
         const timerStyle = {
           '--toast-duration': `${durationMs}ms`,
@@ -70,7 +70,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           <div
             key={toast.id}
             role={tone === 'error' ? 'alert' : 'status'}
-            className={`animate-toast-enter pointer-events-auto relative flex w-full max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border ${accentRing} border-b-[3px] border-b-black/55 ${surfaceClass} py-2.5 pl-3 pr-2 sm:w-auto sm:max-w-md`}
+            className={`animate-toast-enter pointer-events-auto relative flex w-full max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border ${accentRing} dark:border-b-[3px] dark:border-b-black/55 ${surfaceClass} py-2.5 pl-3 pr-2 sm:w-auto sm:max-w-md`}
           >
             <span
               className={`flex shrink-0 items-center justify-center ${iconBadgeClass}`}
@@ -87,12 +87,12 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               )}
             </span>
 
-            <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-[#f7f8fc]">
+            <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-ink">
               {toast.message}
             </span>
 
             {hasXp && (
-              <span className="animate-xp-pop inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#ffe299]/45 border-b-[2px] border-b-[#8c5a06] bg-gradient-to-b from-[#ffc857] to-[#eb9f0e] px-2.5 py-1 font-mono text-xs font-extrabold leading-none tracking-tight tabular-nums text-[#181207] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_-3px_rgba(255,182,39,0.42)]">
+              <span className="animate-xp-pop inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C98E2E]/35 bg-[#E6A94D] px-2.5 py-1 font-mono text-xs font-extrabold leading-none tracking-tight tabular-nums text-[#1C2A2B] dark:border-[#ffe299]/45 dark:bg-gradient-to-b dark:from-[#ffc857] dark:to-[#eb9f0e] dark:text-[#181207]">
                 <Sparkles className="h-3 w-3 shrink-0 stroke-[2.4]" aria-hidden="true" />
                 <span>+{toast.xp} XP</span>
               </span>
@@ -103,7 +103,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               onClick={() => onDismiss(toast.id)}
               title="关闭通知"
               aria-label="关闭通知"
-              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.08] hover:text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -111,7 +111,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             {/* Crisp bottom auto-dismiss progress underline */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-white/[0.06]"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[var(--surface-tint-soft)]"
             >
               <span
                 style={timerStyle}

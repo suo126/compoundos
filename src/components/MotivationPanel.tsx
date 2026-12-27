@@ -39,11 +39,11 @@ interface MotivationPanelProps {
 
 // 5-step Mango -> Coral compounding density ramp on Midnight Slate
 const HEATMAP_LEVEL_CLASSES: Record<HeatmapDay['level'], string> = {
-  0: 'bg-[#252a3d]',
-  1: 'bg-[#ffb627]/28',
-  2: 'bg-[#ffb627]/55',
-  3: 'bg-[#ff7c4d]',
-  4: 'bg-[#ff5c5c]',
+  0: 'bg-surface-raised',
+  1: 'bg-amber-accent/28',
+  2: 'bg-amber-accent/55',
+  3: 'bg-coral-accent',
+  4: 'bg-coral-accent',
 };
 
 const PILLAR_STACK_ORDER: readonly Pillar[] = [
@@ -55,11 +55,11 @@ const PILLAR_STACK_ORDER: readonly Pillar[] = [
 ];
 
 const PILLAR_BAR_COLORS: Record<Pillar, string> = {
-  english: 'bg-[#4da6ff]',
-  coding: 'bg-[#a78bfa]',
-  reading: 'bg-[#ffb627]',
-  fitness: 'bg-[#2dd4a8]',
-  thinking: 'bg-[#ff5c5c]',
+  english: 'bg-sky-accent',
+  coding: 'bg-violet-accent',
+  reading: 'bg-amber-accent',
+  fitness: 'bg-mint-accent',
+  thinking: 'bg-coral-accent',
 };
 
 interface ChartPoint {
@@ -409,10 +409,10 @@ export const MotivationPanel = memo(function MotivationPanel({
     <section aria-label="今日战利品" className="tactile-card min-w-0 rounded-2xl p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+          <h2 className="text-sm font-bold tracking-tight text-ink">
             今日战利品
           </h2>
-          <span className="rounded-lg border border-white/[0.08] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#c4cbe0]">
+          <span className="rounded-lg border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
             {today_loot.length} 条
           </span>
         </div>
@@ -425,7 +425,7 @@ export const MotivationPanel = memo(function MotivationPanel({
               title="前往复利资产库检索全部历史"
               className="btn-tertiary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2"
             >
-              <Library className="h-3.5 w-3.5 text-[#98a2be]" />
+              <Library className="h-3.5 w-3.5 text-ink-muted" />
               <span>全部档案</span>
             </button>
           )}
@@ -435,7 +435,7 @@ export const MotivationPanel = memo(function MotivationPanel({
             title="10 秒极速记录一条复利战果"
             className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5"
           >
-            <Plus className="h-3.5 w-3.5 stroke-[2.4] text-[#ffb627]" />
+            <Plus className="h-3.5 w-3.5 stroke-[2.4] text-amber-ink" />
             <span>快记</span>
           </button>
         </div>
@@ -444,14 +444,14 @@ export const MotivationPanel = memo(function MotivationPanel({
       {groupedLoot.length === 0 ? (
         <div className="tactile-well flex items-center justify-between gap-3 rounded-xl px-4 py-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#c4cbe0]">今日暂无战果记录</p>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+            <p className="text-xs font-semibold text-ink-2">今日暂无战果记录</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
               完成番茄专注或点击「快记」沉淀第一条复利战果
             </p>
           </div>
         </div>
       ) : (
-        <ul className="max-h-[380px] divide-y divide-white/[0.07] overflow-y-auto border-y border-white/[0.08]">
+        <ul className="max-h-[380px] divide-y divide-hairline overflow-y-auto border-y border-hairline">
           {groupedLoot.map((row) => {
             const meta = PILLAR_META[row.pillar] ?? PILLAR_META.thinking;
             const canExpand = row.items.length > 1;
@@ -460,7 +460,7 @@ export const MotivationPanel = memo(function MotivationPanel({
             return (
               <li
                 key={row.key}
-                className="py-3 transition-colors hover:bg-white/[0.025]"
+                className="py-3 transition-colors hover:bg-[var(--surface-tint-hover)]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -475,37 +475,37 @@ export const MotivationPanel = memo(function MotivationPanel({
                           onClick={() => toggleExpandGroup(row.key)}
                           className="flex min-h-[40px] min-w-0 items-center gap-2 text-left sm:min-h-0"
                         >
-                          <span className="truncate text-[13.5px] font-semibold text-[#f7f8fc] hover:text-white">
+                          <span className="truncate text-[13.5px] font-semibold text-ink hover:text-ink">
                             {row.title}
                           </span>
                           {row.countLabel && (
-                            <span className="shrink-0 rounded-md border border-white/[0.09] bg-[#131621] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#c4cbe0]">
+                            <span className="shrink-0 rounded-md border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2">
                               {row.countLabel}
                             </span>
                           )}
                           {row.isPr && (
-                            <span className="shrink-0 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffc44d]">
+                            <span className="shrink-0 rounded-md border border-amber-accent/35 bg-amber-accent/16 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-ink">
                               PR
                             </span>
                           )}
                           <ChevronRight
-                            className={`h-3.5 w-3.5 shrink-0 text-[#98a2be] transition-transform ${
-                              isExpanded ? 'rotate-90 text-[#ffb627]' : ''
+                            className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${
+                              isExpanded ? 'rotate-90 text-amber-ink' : ''
                             }`}
                           />
                         </button>
                       ) : (
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-[13.5px] font-semibold text-[#f7f8fc]">
+                          <span className="truncate text-[13.5px] font-semibold text-ink">
                             {row.title}
                           </span>
                           {row.countLabel && (
-                            <span className="shrink-0 rounded-md border border-white/[0.09] bg-[#131621] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#c4cbe0]">
+                            <span className="shrink-0 rounded-md border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2">
                               {row.countLabel}
                             </span>
                           )}
                           {row.isPr && (
-                            <span className="shrink-0 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffc44d]">
+                            <span className="shrink-0 rounded-md border border-amber-accent/35 bg-amber-accent/16 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-ink">
                               PR
                             </span>
                           )}
@@ -516,7 +516,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                               rel="noopener noreferrer"
                               title="在 Notion 中查看"
                               aria-label={`在 Notion 中查看 ${row.title}`}
-                              className="-my-2.5 inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:text-[#62b3ff] sm:my-0 sm:min-h-0 sm:min-w-0"
+                              className="-my-2.5 inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:text-sky-ink sm:my-0 sm:min-h-0 sm:min-w-0"
                             >
                               <ExternalLink className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             </a>
@@ -526,17 +526,17 @@ export const MotivationPanel = memo(function MotivationPanel({
                     </div>
 
                     {row.subtitle && (
-                      <p className="mt-0.5 truncate pl-5 text-xs text-[#98a2be]">
+                      <p className="mt-0.5 truncate pl-5 text-xs text-ink-muted">
                         {row.subtitle}
                       </p>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-baseline gap-2.5 pt-0.5 font-mono tabular-nums">
-                    <span className="text-[11px] text-[#98a2be]">
+                    <span className="text-[11px] text-ink-muted">
                       {row.latestTime}
                     </span>
-                    <span className="min-w-[44px] text-right text-xs font-bold text-[#ffc44d]">
+                    <span className="min-w-[44px] text-right text-xs font-bold text-amber-ink">
                       +{row.totalXp}
                     </span>
                   </div>
@@ -562,12 +562,12 @@ export const MotivationPanel = memo(function MotivationPanel({
                       return (
                         <li
                           key={sub.id}
-                          className="flex items-center justify-between gap-2 text-xs text-[#c4cbe0]"
+                          className="flex items-center justify-between gap-2 text-xs text-ink-2"
                         >
                           <span className="truncate">{detail}</span>
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#98a2be]">
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
                             {formatTimeHHMM(sub.created_at)} ·{' '}
-                            <span className="font-semibold text-[#ffc44d]">
+                            <span className="font-semibold text-amber-ink">
                               +{sub.xp_earned}
                             </span>
                           </span>
@@ -584,22 +584,22 @@ export const MotivationPanel = memo(function MotivationPanel({
 
       {/* Ledger Summary Footer (Unified Today Total XP) */}
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2 tabular-nums text-[#c4cbe0]">
+        <div className="flex flex-wrap items-center gap-2 tabular-nums text-ink-2">
           <span>专注 {todayFocusedMinutes}m</span>
           {todayXp.focusXp > 0 && (
-            <span className="font-mono text-[11px] text-[#98a2be]">
+            <span className="font-mono text-[11px] text-ink-muted">
               战果 +{todayXp.lootXp} / 专注 +{todayXp.focusXp}
             </span>
           )}
           {isGrandSlam && (
-            <span className="rounded-md border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-1.5 py-0.5 text-[11px] font-semibold text-[#3de0b6]">
+            <span className="rounded-md border border-mint-accent/30 bg-mint-accent/12 px-1.5 py-0.5 text-[11px] font-semibold text-mint-ink">
               今日全满贯
             </span>
           )}
         </div>
         <span
           title="今日总 XP（战果流水 + 番茄专注）"
-          className="font-mono font-bold tabular-nums text-[#ffb627]"
+          className="font-mono font-bold tabular-nums text-amber-ink"
         >
           今日总 +{todayXp.totalTodayXp} XP
         </span>
@@ -617,12 +617,12 @@ export const MotivationPanel = memo(function MotivationPanel({
     includeWeekly && weeklyChartGeometry ? (
     <section aria-label="近 7 日投入" className="tactile-card min-w-0 rounded-2xl p-4 sm:p-5">
       <div className="mb-3.5 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+        <h2 className="text-sm font-bold tracking-tight text-ink">
           近 7 日投入趋势
         </h2>
-        <span className="rounded-lg border border-white/[0.08] bg-[#131621] px-2.5 py-1 font-mono text-xs tabular-nums text-[#c4cbe0]">
+        <span className="rounded-lg border border-hairline bg-well px-2.5 py-1 font-mono text-xs tabular-nums text-ink-2">
           合计{' '}
-          <strong className="font-bold text-[#ffb627]">{total7dMinutes}</strong>
+          <strong className="font-bold text-amber-ink">{total7dMinutes}</strong>
           m
         </span>
       </div>
@@ -663,8 +663,8 @@ export const MotivationPanel = memo(function MotivationPanel({
                   y2={gy}
                   stroke={
                     fraction === 0
-                      ? 'rgba(255,255,255,0.12)'
-                      : 'rgba(255,255,255,0.06)'
+                      ? 'var(--border-strong)'
+                      : 'var(--border-subtle)'
                   }
                   strokeWidth="1"
                   strokeDasharray={fraction === 0 ? undefined : '3 4'}
@@ -673,7 +673,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                   x={weeklyChartGeometry.padL - 7}
                   y={gy + 3}
                   textAnchor="end"
-                  fill="#98a2be"
+                  fill="var(--ink-muted)"
                   fontSize="9.5"
                   className="font-mono tabular-nums"
                 >
@@ -689,7 +689,8 @@ export const MotivationPanel = memo(function MotivationPanel({
             x2={weeklyChartGeometry.width - weeklyChartGeometry.padR}
             y1={weeklyChartGeometry.targetY}
             y2={weeklyChartGeometry.targetY}
-            stroke="rgba(255,182,39,0.34)"
+            stroke="var(--tone-amber)"
+            strokeOpacity="0.45"
             strokeWidth="1.2"
             strokeDasharray="4 4"
           />
@@ -697,8 +698,7 @@ export const MotivationPanel = memo(function MotivationPanel({
             x={weeklyChartGeometry.width - weeklyChartGeometry.padR}
             y={weeklyChartGeometry.targetY - 5}
             textAnchor="end"
-            fill="#ffc44d"
-            fillOpacity="0.82"
+            fill="var(--tone-amber-text)"
             fontSize="9.5"
             className="font-mono tabular-nums"
           >
@@ -777,17 +777,17 @@ export const MotivationPanel = memo(function MotivationPanel({
                   r={isSelected ? '5' : '3.8'}
                   fill={
                     isSelected
-                      ? '#ffb627'
+                      ? 'var(--tone-amber)'
                       : node.mins > 0
-                        ? '#ff7c4d'
-                        : '#1d202e'
+                        ? 'var(--tone-coral)'
+                        : 'var(--bg-surface)'
                   }
                   stroke={
                     isSelected
-                      ? '#f7f8fc'
+                      ? 'var(--ink-primary)'
                       : node.mins > 0
-                        ? '#ffb627'
-                        : '#98a2be'
+                        ? 'var(--tone-amber)'
+                        : 'var(--ink-muted)'
                   }
                   strokeWidth={isSelected ? '2.2' : '1.8'}
                 />
@@ -810,8 +810,8 @@ export const MotivationPanel = memo(function MotivationPanel({
                 aria-label={`${node.day.date}：专注 ${node.mins} 分钟，获得 ${node.xp} XP`}
                 className={`flex min-h-[44px] min-w-[40px] flex-col items-center justify-center gap-0.5 rounded-lg border px-0.5 py-1 transition sm:min-h-[38px] sm:min-w-0 ${
                   isSelected
-                    ? 'border-[#ffb627]/40 bg-[#ffb627]/14 text-[#ffc44d]'
-                    : 'border-transparent bg-transparent text-[#98a2be] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
+                    ? 'border-amber-accent/40 bg-amber-accent/14 text-amber-ink'
+                    : 'border-transparent bg-transparent text-ink-muted hover:bg-[var(--surface-tint-hover)] hover:text-ink'
                 }`}
               >
                 <span className="text-[11px] font-semibold leading-none">
@@ -820,10 +820,10 @@ export const MotivationPanel = memo(function MotivationPanel({
                 <span
                   className={`font-mono text-[10px] leading-none tabular-nums ${
                     isSelected
-                      ? 'font-bold text-[#f7f8fc]'
+                      ? 'font-bold text-ink'
                       : node.mins > 0
-                        ? 'text-[#c4cbe0]'
-                        : 'text-[#98a2be]'
+                        ? 'text-ink-2'
+                        : 'text-ink-muted'
                   }`}
                 >
                   {node.mins > 0 ? `${node.mins}m` : '0m'}
@@ -836,25 +836,25 @@ export const MotivationPanel = memo(function MotivationPanel({
 
       {/* Selected Day Interactive Readout (Minutes + XP + Pillar Breakdown) */}
       {activeWeekDay && (
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-xs">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-            <span className="font-semibold text-[#f7f8fc]">
+            <span className="font-semibold text-ink">
               {activeWeekDay.date.slice(5)}
             </span>
-            <span className="text-[#c4cbe0]">
+            <span className="text-ink-2">
               {activeWeekDay.total_minutes}m
             </span>
-            <span className="rounded-md border border-[#ffb627]/28 bg-[#ffb627]/14 px-1.5 py-0.5 text-[11px] font-bold text-[#ffc44d]">
+            <span className="rounded-md border border-amber-accent/28 bg-amber-accent/14 px-1.5 py-0.5 text-[11px] font-bold text-amber-ink">
               +{activeWeekXp} XP
             </span>
           </div>
 
           {total7dMinutes === 0 ? (
-            <span className="text-[11px] text-[#98a2be]">
+            <span className="text-[11px] text-ink-muted">
               开启任意支柱专注，点亮本周复利曲线
             </span>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-[#c4cbe0]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-ink-2">
               {PILLAR_STACK_ORDER.map((p) => {
                 const mins = activeWeekDay[p] ?? 0;
                 if (mins === 0 && (weekly_pillar_totals[p] ?? 0) === 0) return null;
@@ -864,7 +864,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                       className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[p]}`}
                     />
                     <span>{PILLAR_META[p].shortLabel}</span>
-                    <strong className="font-mono font-semibold text-[#f7f8fc]">
+                    <strong className="font-mono font-semibold text-ink">
                       {mins}m
                     </strong>
                   </span>
@@ -884,33 +884,33 @@ export const MotivationPanel = memo(function MotivationPanel({
     <section aria-label="90 天复利热力图" className="tactile-card rounded-2xl p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+          <h2 className="text-sm font-bold tracking-tight text-ink">
             90 天复利热力图
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-[#98a2be]">
+          <p className="mt-0.5 text-[11.5px] text-ink-muted">
             近 13 周持续复利密度
           </p>
         </div>
 
         <div className="flex items-baseline gap-4 tabular-nums">
           <div className="text-right">
-            <div className="font-mono text-lg font-bold leading-none text-[#f7f8fc]">
+            <div className="font-mono text-lg font-bold leading-none text-ink">
               {activeDays90}
             </div>
-            <div className="mt-1 text-[10.5px] text-[#98a2be]">活跃天</div>
+            <div className="mt-1 text-[10.5px] text-ink-muted">活跃天</div>
           </div>
           <div className="text-right">
-            <div className="font-mono text-lg font-bold leading-none text-[#ffb627]">
+            <div className="font-mono text-lg font-bold leading-none text-amber-ink">
               {perfectDays90}
             </div>
-            <div className="mt-1 text-[10.5px] text-[#98a2be]">满贯天</div>
+            <div className="mt-1 text-[10.5px] text-ink-muted">满贯天</div>
           </div>
         </div>
       </div>
 
       {/* Crisp 13×7 Rounded-Square Matrix (Horizontally scrollable bigger cells on mobile) */}
       <div className="mt-4 flex items-start gap-2">
-        <div className="flex shrink-0 flex-col justify-between self-stretch py-1 text-[10px] font-medium leading-none text-[#98a2be]">
+        <div className="flex shrink-0 flex-col justify-between self-stretch py-1 text-[10px] font-medium leading-none text-ink-muted">
           <span>日</span>
           <span>三</span>
           <span>六</span>
@@ -951,9 +951,9 @@ export const MotivationPanel = memo(function MotivationPanel({
                         HEATMAP_LEVEL_CLASSES[day.level]
                       } ${
                         isToday
-                          ? 'ring-[1.5px] ring-[#ffb627] ring-offset-1 ring-offset-[#1d202e]'
+                          ? 'ring-[1.5px] ring-amber-accent ring-offset-1 ring-offset-[#1d202e]'
                           : isSelected
-                            ? 'ring-[1.5px] ring-[#f7f8fc] ring-offset-1 ring-offset-[#1d202e]'
+                            ? 'ring-[1.5px] ring-ink ring-offset-1 ring-offset-[#1d202e]'
                             : 'hover:brightness-125'
                       }`}
                     />
@@ -964,18 +964,18 @@ export const MotivationPanel = memo(function MotivationPanel({
           </div>
         </div>
       </div>
-      <p className="mt-1 text-right text-[10px] text-[#98a2be] sm:hidden">
+      <p className="mt-1 text-right text-[10px] text-ink-muted sm:hidden">
         ← 左右滑动选择历史日期 →
       </p>
 
       {/* Selected Day Hover/Click Readout + 5-Step Legend */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-[11.5px]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-[11.5px]">
         {activeHeatmapDay ? (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono tabular-nums text-[#c4cbe0]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#f7f8fc]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono tabular-nums text-ink-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
               <span>{activeHeatmapDay.date}</span>
               {activeHeatmapDay.date === dashboard.date && (
-                <span className="rounded bg-[#ffb627]/16 px-1 py-0.5 font-sans text-[10px] font-bold leading-none text-[#ffc44d]">
+                <span className="rounded bg-amber-accent/16 px-1 py-0.5 font-sans text-[10px] font-bold leading-none text-amber-ink">
                   今日
                 </span>
               )}
@@ -984,7 +984,7 @@ export const MotivationPanel = memo(function MotivationPanel({
             <span>{activeHeatmapDay.logs_count}项</span>
             <span
               title="当日总 XP（战果流水 + 番茄专注）"
-              className="font-bold text-[#ffb627]"
+              className="font-bold text-amber-ink"
             >
               +{activeHeatmapDay.xp_earned} XP
             </span>
@@ -992,40 +992,40 @@ export const MotivationPanel = memo(function MotivationPanel({
               <button
                 type="button"
                 onClick={() => onInspectDate(activeHeatmapDay.date)}
-                className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-lg px-2.5 font-sans text-[11px] font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-7 sm:px-2"
+                className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-lg px-2.5 font-sans text-[11px] font-semibold text-ink sm:min-h-0 sm:h-7 sm:px-2"
               >
                 查看当日明细
               </button>
             )}
           </div>
         ) : (
-          <span className="text-[#98a2be]">点击或悬停方格查看当日明细</span>
+          <span className="text-ink-muted">点击或悬停方格查看当日明细</span>
         )}
 
         <div className="flex items-center gap-1" title="活跃强度由低到高">
-          <span className="mr-0.5 text-[10px] text-[#98a2be]">少</span>
+          <span className="mr-0.5 text-[10px] text-ink-muted">少</span>
           {([0, 1, 2, 3, 4] as const).map((lvl) => (
             <span
               key={lvl}
               className={`h-2.5 w-2.5 rounded-[3px] ${HEATMAP_LEVEL_CLASSES[lvl]}`}
             />
           ))}
-          <span className="ml-0.5 text-[10px] text-[#98a2be]">多</span>
+          <span className="ml-0.5 text-[10px] text-ink-muted">多</span>
         </div>
       </div>
 
       {/* Integrated 7-Day 4-Pillar Balance Breakdown (Always Visible & Diagnostic) */}
-      <div className="mt-4 border-t border-white/[0.07] pt-4">
+      <div className="mt-4 border-t border-hairline pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#f7f8fc]">
+          <span className="text-xs font-bold text-ink">
             近 7 日支柱均衡度
           </span>
           {total7dMinutes > 0 ? (
-            <span className="font-mono text-[11px] tabular-nums text-[#c4cbe0]">
-              累计 <strong className="text-[#ffb627]">{total7dMinutes}m</strong>
+            <span className="font-mono text-[11px] tabular-nums text-ink-2">
+              累计 <strong className="text-amber-ink">{total7dMinutes}m</strong>
             </span>
           ) : (
-            <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+            <span className="font-mono text-[11px] tabular-nums text-ink-muted">
               周目标{' '}
               {CORE_PILLAR_ORDER.reduce(
                 (acc, p) => acc + (dashboard.pillars[p]?.target_minutes ?? 60) * 7,
@@ -1038,7 +1038,7 @@ export const MotivationPanel = memo(function MotivationPanel({
 
         {total7dMinutes > 0 ? (
           <>
-            <div className="mt-2.5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] p-[1px]">
+            <div className="mt-2.5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full border border-hairline bg-well p-[1px]">
               {sortedWeeklyTotals.map(({ pillar, minutes }) => {
                 const widthPct = (minutes / total7dMinutes) * 100;
                 return (
@@ -1068,17 +1068,17 @@ export const MotivationPanel = memo(function MotivationPanel({
                 return (
                   <div key={pillar} className="tactile-well rounded-xl p-2.5">
                     <div className="flex items-center justify-between gap-1.5 tabular-nums">
-                      <span className="flex items-center gap-1.5 font-semibold text-[#f7f8fc]">
+                      <span className="flex items-center gap-1.5 font-semibold text-ink">
                         <span
                           className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
                         />
                         <span>{PILLAR_META[pillar].shortLabel}</span>
                       </span>
-                      <span className="font-mono text-[11px] font-bold text-[#c4cbe0]">
+                      <span className="font-mono text-[11px] font-bold text-ink-2">
                         {mins}m · {share}%
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1d202e]">
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface">
                       <div
                         className={`h-full rounded-full ${PILLAR_BAR_COLORS[pillar]}`}
                         style={{ width: `${targetCompletion}%` }}
@@ -1099,13 +1099,13 @@ export const MotivationPanel = memo(function MotivationPanel({
                   key={pillar}
                   className="tactile-well flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 tabular-nums"
                 >
-                  <span className="flex items-center gap-1.5 font-medium text-[#c4cbe0]">
+                  <span className="flex items-center gap-1.5 font-medium text-ink-2">
                     <span
                       className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
                     />
                     <span>{PILLAR_META[pillar].shortLabel}</span>
                   </span>
-                  <span className="font-mono text-[11px] text-[#98a2be]">
+                  <span className="font-mono text-[11px] text-ink-muted">
                     0/{weeklyTarget}m
                   </span>
                 </div>
@@ -1134,18 +1134,18 @@ export const MotivationPanel = memo(function MotivationPanel({
             type="button"
             onClick={() => setMobileAnalyticsOpen((open) => !open)}
             aria-expanded={mobileAnalyticsOpen}
-            className="tactile-card flex min-h-[52px] items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:border-white/[0.14] lg:hidden"
+            className="tactile-card flex min-h-[52px] items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:border-hairline-strong lg:hidden"
           >
             <div className="min-w-0">
-              <p className="text-xs font-bold text-[#f7f8fc]">
+              <p className="text-xs font-bold text-ink">
                 90 天热力图与 7 日趋势
               </p>
-              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#c4cbe0]">
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-2">
                 活跃 {activeDays90}天 · 满贯 {perfectDays90}天 · 近 7 日 {total7dMinutes}m
               </p>
             </div>
             <ChevronDown
-              className={`h-4 w-4 shrink-0 text-[#ffb627] transition-transform duration-200 ${
+              className={`h-4 w-4 shrink-0 text-amber-ink transition-transform duration-200 ${
                 mobileAnalyticsOpen ? 'rotate-180' : ''
               }`}
             />

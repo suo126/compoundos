@@ -9,18 +9,18 @@ import type { Pillar, VocabDeckKey } from '@/types/compound';
 export function CompoundBrandGlyph({ className = 'h-7 w-7' }: { className?: string }) {
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-[10px] border border-white/14 border-b-[3px] border-b-black/60 bg-gradient-to-b from-[#2c324a] to-[#1d2134] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-[11px] border border-[#1D3E42]/20 bg-[#1D3E42] shadow-[0_3px_10px_-3px_rgba(29,62,66,0.35)] dark:border-white/14 dark:border-b-[3px] dark:border-b-black/60 dark:bg-gradient-to-b dark:from-[#2c324a] dark:to-[#1d2134] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[62%] w-[62%]" fill="none">
         <path
           d="M12 2.5L14.7 9.1L21.5 11.8L14.7 14.5L12 21.3L9.3 14.5L2.5 11.8L9.3 9.1L12 2.5Z"
-          fill="#ffb627"
-          stroke="#ffe29e"
+          fill="#E6A94D"
+          stroke="#F8D99B"
           strokeWidth="1.2"
           strokeLinejoin="round"
         />
-        <circle cx="12" cy="11.9" r="2.3" fill="#ff5c5c" />
+        <circle cx="12" cy="11.9" r="2.3" fill="#E07A5F" />
       </svg>
     </span>
   );

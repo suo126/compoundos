@@ -127,9 +127,9 @@ export function AiLaunchBar({
               disabled={!hasPrompt}
               onClick={() => void handleLaunchProvider(provider)}
               title={`复制提示词并打开 ${provider.name}`}
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px] ${
+              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-b-2 dark:border-b-black/45 px-3 text-xs font-bold transition active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px] ${
                 isJustLaunched
-                  ? 'border-[#2dd4a8]/60 bg-[#2dd4a8]/18 text-[#8df5d8]'
+                  ? 'border-mint-accent/60 bg-mint-accent/18 text-mint-ink'
                   : provider.buttonClass
               }`}
             >
@@ -162,9 +162,9 @@ export function AiLaunchBar({
           className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 sm:min-h-[36px]"
         >
           {copiedOnly ? (
-            <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#3de0b6]" />
+            <Check aria-hidden="true" className="h-3.5 w-3.5 text-mint-ink" />
           ) : (
-            <Copy aria-hidden="true" className="h-3.5 w-3.5 text-[#c4cbe0]" />
+            <Copy aria-hidden="true" className="h-3.5 w-3.5 text-ink-2" />
           )}
           <span>{copiedOnly ? '已复制' : '仅复制'}</span>
         </button>
@@ -187,8 +187,8 @@ export function AiLaunchBar({
           role={fallbackNotice.reason === 'copy_failed' ? 'alert' : 'status'}
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
             fallbackNotice.reason === 'copy_failed'
-              ? 'border-[#ff5c5c]/40 bg-[#ff5c5c]/12 text-[#ffb3b3]'
-              : 'border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffe09e]'
+              ? 'border-coral-accent/40 bg-coral-accent/12 text-coral-ink'
+              : 'border-amber-accent/35 bg-amber-accent/12 text-amber-ink'
           }`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -206,7 +206,7 @@ export function AiLaunchBar({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setFallbackNotice(null)}
-              className="btn-secondary inline-flex min-h-[38px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] font-bold text-[#f7f8fc] sm:min-h-[30px]"
+              className="btn-secondary inline-flex min-h-[38px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] font-bold text-ink sm:min-h-[30px]"
             >
               <span>直达 {fallbackNotice.provider.name}</span>
               <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -215,7 +215,7 @@ export function AiLaunchBar({
               type="button"
               onClick={() => setFallbackNotice(null)}
               aria-label="关闭提示"
-              className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-current opacity-75 hover:bg-white/[0.08] hover:opacity-100 sm:min-h-[30px] sm:min-w-[30px]"
+              className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-current opacity-75 hover:bg-[var(--surface-tint-hover)] hover:opacity-100 sm:min-h-[30px] sm:min-w-[30px]"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
@@ -230,7 +230,7 @@ export function AiLaunchBar({
             type="button"
             aria-expanded={previewOpen}
             onClick={() => setPreviewOpen((v) => !v)}
-            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-[#98a2be] transition hover:bg-white/[0.04] hover:text-[#f7f8fc] sm:min-h-[32px] sm:px-2"
+            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:min-h-[32px] sm:px-2"
           >
             <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
             <ChevronDown
@@ -242,7 +242,7 @@ export function AiLaunchBar({
           </button>
 
           {previewOpen && (
-            <pre className="tactile-well mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-[#c4cbe0]">
+            <pre className="tactile-well mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl p-3 font-mono text-[11px] leading-relaxed text-ink-2">
               {prompt}
             </pre>
           )}

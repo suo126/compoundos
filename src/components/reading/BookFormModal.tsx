@@ -43,11 +43,11 @@ const TOTAL_PAGE_PRESETS = [200, 300, 400, 500] as const;
 
 const STATUS_ACTIVE_STYLES: Record<BookStatus, string> = {
   reading:
-    'border-[#ffb627]/50 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]',
+    'border-amber-accent/50 bg-amber-accent/18 text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]',
   wishlist:
-    'border-[#4da6ff]/50 bg-[#4da6ff]/18 text-[#8ec8ff] shadow-[inset_0_1px_0_rgba(194,228,255,0.2)]',
+    'border-sky-accent/50 bg-sky-accent/18 text-sky-ink dark:shadow-[inset_0_1px_0_rgba(194,228,255,0.2)]',
   finished:
-    'border-[#2dd4a8]/50 bg-[#2dd4a8]/18 text-[#5ce8c3] shadow-[inset_0_1px_0_rgba(186,255,236,0.2)]',
+    'border-mint-accent/50 bg-mint-accent/18 text-mint-ink dark:shadow-[inset_0_1px_0_rgba(186,255,236,0.2)]',
 };
 
 export function BookFormModal({
@@ -334,21 +334,21 @@ export function BookFormModal({
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? '编辑书籍与进度' : '添加书籍 / 记章节进度'}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#090b12]/84 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex items-center gap-3">
             <PillarEmblemSvg pillar="reading" className="h-9 w-9" />
             <div>
-              <h2 className="text-sm font-bold text-[#f7f8fc] sm:text-base">
+              <h2 className="text-sm font-bold text-ink sm:text-base">
                 {isEdit ? '编辑书籍 / 记进度' : '添加书籍 / 记进度'}
               </h2>
-              <p className="text-[11px] text-[#98a2be]">
+              <p className="text-[11px] text-ink-muted">
                 章节与核心收获优先，页码完全选填
               </p>
             </div>
@@ -359,7 +359,7 @@ export function BookFormModal({
             onClick={onClose}
             aria-label="关闭弹窗"
             title="关闭弹窗"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -374,9 +374,9 @@ export function BookFormModal({
           <div>
             <label
               htmlFor="book-title-input"
-              className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]"
+              className="mb-1.5 block text-xs font-semibold text-ink"
             >
-              书名 <span className="text-[#ffb627]">*</span>
+              书名 <span className="text-amber-ink">*</span>
             </label>
             <input
               id="book-title-input"
@@ -395,7 +395,7 @@ export function BookFormModal({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="book-chapter-input"
-                className="text-xs font-semibold text-[#f7f8fc]"
+                className="text-xs font-semibold text-ink"
               >
                 当前章节 / 小节（选填）
               </label>
@@ -420,7 +420,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-chapter-summary-input"
-                className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]"
+                className="mb-1.5 block text-xs font-semibold text-ink"
               >
                 本章核心内容 / 收获（1–3 句，填写即自动同步知识库）
               </label>
@@ -440,7 +440,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-author-input"
-                className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]"
+                className="mb-1.5 block text-xs font-semibold text-ink"
               >
                 作者（选填）
               </label>
@@ -457,7 +457,7 @@ export function BookFormModal({
             <div>
               <label
                 htmlFor="book-category-input"
-                className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]"
+                className="mb-1.5 block text-xs font-semibold text-ink"
               >
                 领域分类（选填）
               </label>
@@ -483,8 +483,8 @@ export function BookFormModal({
                   onClick={() => setCategory(active ? '' : preset)}
                   className={`inline-flex min-h-[40px] items-center rounded-lg border px-3 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px] ${
                     active
-                      ? 'border-[#a78bfa]/50 bg-[#a78bfa]/18 text-[#d4c4ff]'
-                      : 'border-white/[0.09] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                      ? 'border-violet-accent/50 bg-violet-accent/18 text-violet-ink'
+                      : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                   }`}
                 >
                   {preset}
@@ -495,7 +495,7 @@ export function BookFormModal({
 
           {/* Shelf Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-[#f7f8fc]">
+            <label className="mb-1.5 block text-xs font-semibold text-ink">
               书架状态
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -509,7 +509,7 @@ export function BookFormModal({
                     className={`flex min-h-[40px] items-center justify-center rounded-xl border text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
                       active
                         ? STATUS_ACTIVE_STYLES[s]
-                        : 'border-white/[0.09] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                        : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                     }`}
                   >
                     {BOOK_STATUS_META[s].label}
@@ -524,7 +524,7 @@ export function BookFormModal({
             <button
               type="button"
               onClick={() => setShowOptionalPages((v) => !v)}
-              className="flex min-h-[40px] w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-[#c4cbe0] transition hover:text-[#f7f8fc] sm:min-h-0"
+              className="flex min-h-[40px] w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-ink-2 transition hover:text-ink sm:min-h-0"
             >
               <span>
                 页码设置（选填 · 留空默认 100，电子书/听书可不填）
@@ -537,11 +537,11 @@ export function BookFormModal({
             </button>
 
             {showOptionalPages && (
-              <div className="grid grid-cols-2 gap-3 border-t border-white/[0.07] px-3.5 py-3">
+              <div className="grid grid-cols-2 gap-3 border-t border-hairline px-3.5 py-3">
                 <div>
                   <label
                     htmlFor="book-total-pages-input"
-                    className="mb-1.5 block text-xs font-medium text-[#c4cbe0]"
+                    className="mb-1.5 block text-xs font-medium text-ink-2"
                   >
                     总页数（选填）
                   </label>
@@ -561,7 +561,7 @@ export function BookFormModal({
                         key={p}
                         type="button"
                         onClick={() => setTotalPages(String(p))}
-                        className="btn-secondary inline-flex min-h-[40px] items-center px-2.5 text-xs tabular-nums text-[#c4cbe0] sm:min-h-0 sm:h-6 sm:px-2 sm:text-[10px]"
+                        className="btn-secondary inline-flex min-h-[40px] items-center px-2.5 text-xs tabular-nums text-ink-2 sm:min-h-0 sm:h-6 sm:px-2 sm:text-[10px]"
                       >
                         {p}页
                       </button>
@@ -572,7 +572,7 @@ export function BookFormModal({
                 <div>
                   <label
                     htmlFor="book-current-page-input"
-                    className="mb-1.5 block text-xs font-medium text-[#c4cbe0]"
+                    className="mb-1.5 block text-xs font-medium text-ink-2"
                   >
                     当前已读页数（选填）
                   </label>
@@ -592,7 +592,7 @@ export function BookFormModal({
           </div>
 
           {error && (
-            <div className="rounded-xl border border-[#ff5c5c]/35 bg-[#ff5c5c]/12 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
+            <div className="rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3.5 py-2.5 text-xs text-coral-ink">
               {error}
             </div>
           )}
@@ -607,7 +607,7 @@ export function BookFormModal({
                 className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition disabled:opacity-50 ${
                   confirmDelete
                     ? 'btn-primary'
-                    : 'btn-secondary text-[#ff9b9b] hover:border-[#ff5c5c]/40'
+                    : 'btn-secondary text-coral-ink hover:border-coral-accent/40'
                 }`}
               >
                 {deleting ? (

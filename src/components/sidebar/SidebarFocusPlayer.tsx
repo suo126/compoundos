@@ -203,7 +203,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               cy="20"
               r={ringRadius}
               fill="none"
-              stroke="rgba(255,255,255,0.1)"
+              className="stroke-[#1D3E42]/12 dark:stroke-white/12"
               strokeWidth="2.4"
             />
             {progressPercent > 0 && (
@@ -212,7 +212,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 cy="20"
                 r={ringRadius}
                 fill="none"
-                stroke={isRunning || isCompleted ? '#2dd4a8' : '#ffb627'}
+                stroke={isRunning || isCompleted ? '#4B8B73' : '#E6A94D'}
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
@@ -231,12 +231,12 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 ? `暂停专注（${pillarMeta.shortLabel} · ${elapsedMetaText}）`
                 : `开始专注（${pillarMeta.shortLabel} ${clockText}）`
             }
-            className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:translate-y-[1px] ${
+            className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:scale-95 ${
               isRunning
-                ? 'border border-[#beffee]/45 border-b-2 border-b-[#12785d] bg-gradient-to-b from-[#3de0b6] to-[#22bd94] text-[#081e18] hover:brightness-105'
+                ? 'bg-[#3E7F68] text-white dark:border dark:border-[#beffee]/45 dark:border-b-2 dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
                 : isCompleted
-                  ? 'border border-[#2dd4a8]/40 border-b-2 border-b-[#0d4a3a] bg-[#173b33] text-[#3de0b6] hover:bg-[#1e4b41]'
-                  : 'border border-[#ffaeb2]/35 border-b-2 border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white hover:brightness-105'
+                  ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
+                  : 'bg-[#1D3E42] text-white dark:border dark:border-[#ffaeb2]/35 dark:border-b-2 dark:border-b-[#841b24] dark:bg-gradient-to-b dark:from-[#e2434c] dark:to-[#c42c37] hover:brightness-105'
             }`}
           >
             {isRunning ? (
@@ -248,14 +248,14 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
 
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute right-0 top-0 h-2 w-2 rounded-full ring-2 ring-[#11131b] ${
+            className={`pointer-events-none absolute right-0 top-0 h-2 w-2 rounded-full ring-2 ring-rail ${
               isRunning
-                ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
+                ? 'live-pulse-dot bg-mint-accent text-mint-accent'
                 : isCompleted
-                  ? 'bg-[#2dd4a8]'
+                  ? 'bg-mint-accent'
                   : isPaused
-                    ? 'bg-[#ffb627]'
-                    : 'bg-[#98a2be]/50'
+                    ? 'bg-amber-accent'
+                    : 'bg-ink-muted/50'
             }`}
           />
         </div>
@@ -265,12 +265,12 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           onClick={onOpenModal}
           aria-label="打开完整番茄钟面板"
           title={`${statusLabel} · ${clockText}（${elapsedMetaText}，点击打开面板）`}
-          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums transition hover:bg-white/[0.07] ${
+          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums transition hover:bg-[var(--surface-tint-hover)] ${
             isRunning || isCompleted
-              ? 'text-[#3de0b6]'
+              ? 'text-mint-ink'
               : isPaused
-                ? 'text-[#ffc44d]'
-                : 'text-[#c4cbe0] hover:text-[#f7f8fc]'
+                ? 'text-amber-ink'
+                : 'text-ink-2 hover:text-ink'
           }`}
         >
           {clockText}
@@ -279,24 +279,24 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
     );
   }
 
-  // Expanded Tactile Sculpted Focus Player Module
+  // Expanded Focus Player Module
   return (
     <div className="px-2.5 py-2">
       <div
-        className={`rounded-xl border border-b-[3px] border-b-black/55 bg-[#1d202e] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] transition-colors ${
+        className={`rounded-2xl border bg-well p-2.5 transition-colors dark:border-b-[3px] dark:border-b-black/55 dark:bg-[#1d202e] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] ${
           hasSyncError
-            ? 'border-[#ff5c5c]/45'
+            ? 'border-coral-accent/45'
             : isRunning
-              ? 'border-[#2dd4a8]/35'
+              ? 'border-mint-accent/40'
               : isCompleted && !hasPendingSettlement
-                ? 'border-[#2dd4a8]/40'
+                ? 'border-mint-accent/45'
                 : isPaused || hasPendingSettlement
-                  ? 'border-[#ffb627]/35'
-                  : 'border-white/[0.1] hover:border-white/[0.15]'
+                  ? 'border-amber-accent/40'
+                  : 'border-hairline hover:border-hairline-strong'
         }`}
       >
         <div className="flex items-center gap-2.5">
-          {/* 3D-Lip Play / Pause Keycap (Coral when idle/paused, Mint when running) */}
+          {/* Play / Pause Button (Deep Pine Teal when idle/paused, Sage Mint when running) */}
           <button
             type="button"
             onClick={handleTogglePlay}
@@ -310,12 +310,12 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                     ? `开始「${pillarMeta.shortLabel}」正计时专注`
                     : `开始 ${state.durationMinutes} 分钟「${pillarMeta.shortLabel}」专注`
             }
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:translate-y-[1.5px] active:border-b ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
               isRunning
-                ? 'border border-[#beffee]/45 border-b-[3px] border-b-[#12785d] bg-gradient-to-b from-[#3de0b6] to-[#22bd94] text-[#081e18] shadow-[inset_0_1px_0_rgba(255,255,255,0.36),0_4px_10px_-3px_rgba(45,212,168,0.38)] hover:brightness-105'
+                ? 'bg-[#3E7F68] text-white shadow-[0_4px_10px_-3px_rgba(62,127,104,0.4)] dark:border dark:border-[#beffee]/45 dark:border-b-[3px] dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
                 : isCompleted
-                  ? 'border border-[#2dd4a8]/40 border-b-[3px] border-b-[#0d4a3a] bg-[#173b33] text-[#3de0b6] hover:bg-[#1e4b41]'
-                  : 'border border-[#ffaeb2]/35 border-b-[3px] border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white shadow-[inset_0_1px_0_rgba(255,218,220,0.28),0_4px_10px_-3px_rgba(215,49,60,0.38)] hover:brightness-107'
+                  ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
+                  : 'bg-[#1D3E42] text-white shadow-[0_4px_10px_-3px_rgba(29,62,66,0.35)] dark:border dark:border-[#ffaeb2]/35 dark:border-b-[3px] dark:border-b-[#841b24] dark:bg-gradient-to-b dark:from-[#e2434c] dark:to-[#c42c37] hover:brightness-107'
             }`}
           >
             {isRunning ? (
@@ -337,21 +337,21 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 aria-hidden="true"
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   isRunning
-                    ? 'live-pulse-dot bg-[#2dd4a8] text-[#2dd4a8]'
+                    ? 'live-pulse-dot bg-mint-accent text-mint-accent'
                     : isCompleted
-                      ? 'bg-[#2dd4a8]'
+                      ? 'bg-mint-accent'
                       : isPaused
-                        ? 'bg-[#ffb627]'
+                        ? 'bg-amber-accent'
                         : pillarMeta.dotColor
                 }`}
               />
               <span
                 className={`truncate transition-colors ${
                   isRunning || isCompleted
-                    ? 'text-[#3de0b6]'
+                    ? 'text-mint-ink'
                     : isPaused
-                      ? 'text-[#ffc44d]'
-                      : 'text-[#c4cbe0] group-hover/body:text-[#f7f8fc]'
+                      ? 'text-amber-ink'
+                      : 'text-ink-2 group-hover/body:text-ink'
                 }`}
               >
                 {statusLabel}
@@ -362,21 +362,21 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               <span
                 className={`shrink-0 font-mono text-[15px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
                   isRunning || isCompleted
-                    ? 'text-[#3de0b6]'
+                    ? 'text-mint-ink'
                     : isPaused
-                      ? 'text-[#ffc44d]'
-                      : 'text-[#f7f8fc]'
+                      ? 'text-amber-ink'
+                      : 'text-ink'
                 }`}
               >
                 {clockText}
               </span>
-              <span className="truncate font-mono text-[10px] leading-none tabular-nums text-[#98a2be]">
+              <span className="truncate font-mono text-[10px] leading-none tabular-nums text-ink-muted">
                 {elapsedMetaText}
               </span>
             </span>
           </button>
 
-          {/* Contextual Right Button: Early Finish (when >=1m), Unsynced Alert, Dismiss (when cleanly completed), or Sound Test */}
+          {/* Contextual Right Button */}
           {canFinishEarly && onFinishEarly ? (
             <button
               type="button"
@@ -391,7 +391,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                   ? '提前完成 2 分钟破冰并解锁续接常规番茄钟'
                   : `按实际已专注的 ${elapsedMinutes} 分钟提前结算入库`
               }
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2dd4a8]/16 text-[#3de0b6] transition hover:bg-[#2dd4a8]/28 active:scale-95"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mint-accent/16 text-mint-ink transition hover:bg-mint-accent/26 active:scale-95"
             >
               <Check className="h-3.5 w-3.5 stroke-[2.5]" />
             </button>
@@ -405,7 +405,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                   ? `同步失败：${state.syncError}（点击打开面板重试）`
                   : '等待同步确认（点击打开面板）'
               }
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#ff5c5c]/16 text-[#ff8080] transition hover:bg-[#ff5c5c]/26 active:scale-95"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-coral-accent/16 text-coral-ink transition hover:bg-coral-accent/26 active:scale-95"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
             </button>
@@ -415,7 +415,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               onClick={onDismiss}
               aria-label="收下并重置番茄钟"
               title="收下并重置番茄钟状态"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.08] hover:text-[#f7f8fc] active:scale-95"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink active:scale-95"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -431,8 +431,8 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               }
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
                 chimeFeedback
-                  ? 'bg-[#ffb627]/18 text-[#ffc44d]'
-                  : 'text-[#98a2be] hover:bg-white/[0.07] hover:text-[#f7f8fc]'
+                  ? 'bg-amber-accent/18 text-amber-ink'
+                  : 'text-ink-muted hover:bg-[var(--surface-tint-hover)] hover:text-ink'
               }`}
             >
               {state.muted ? (
@@ -452,14 +452,14 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           title={`${elapsedMetaText} · 点击打开专注番茄钟面板`}
           className="mt-2 block w-full py-0.5 text-left"
         >
-          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
+          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-hairline bg-[#1D3E42]/[0.08] dark:bg-[#131621]">
             <span
               className={`block h-full rounded-full transition-[width] duration-300 ease-linear ${
                 isRunning || isCompleted
-                  ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                  ? 'bg-mint-accent'
                   : isPaused
                     ? 'progress-fill'
-                    : 'bg-[#98a2be]/50'
+                    : 'bg-ink-muted/45'
               }`}
               style={{ width: `${progressPercent}%` }}
             />

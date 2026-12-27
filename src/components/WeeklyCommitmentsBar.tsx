@@ -224,16 +224,16 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
   return (
     <section
       aria-label="本周 If-Then 行为承诺"
-      className="tactile-card rounded-2xl border-[#2dd4a8]/22 p-4 sm:p-5"
+      className="tactile-card rounded-2xl border-mint-accent/22 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Pin className="h-4 w-4 text-[#2dd4a8]" />
-          <h2 className="text-sm font-bold tracking-tight text-[#f7f8fc]">
+          <Pin className="h-4 w-4 text-mint-ink" />
+          <h2 className="text-sm font-bold tracking-tight text-ink">
             本周 If-Then 行为承诺
           </h2>
           {weekKey && (
-            <span className="rounded-md border border-white/[0.08] bg-[#131621] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#98a2be]">
+            <span className="rounded-md border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-ink-muted">
               {weekKey}
             </span>
           )}
@@ -241,8 +241,8 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
             <span
               className={`rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
                 doneCount > 0
-                  ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#3de0b6]'
-                  : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                  ? 'border-mint-accent/35 bg-mint-accent/12 text-mint-ink'
+                  : 'border-hairline bg-well text-ink-muted'
               }`}
             >
               已履约 {doneCount}/{commitments.length}
@@ -254,7 +254,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
           <button
             type="button"
             onClick={() => setAdding((v) => !v)}
-            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[34px]"
+            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs text-ink-muted hover:text-ink sm:min-h-[34px]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{adding ? '收起' : '新增规则'}</span>
@@ -281,20 +281,20 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                   <span
                     className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                       item.completed
-                        ? 'border-[#2dd4a8] bg-[#2dd4a8] text-[#081e18]'
-                        : 'border-white/20 bg-[#131621]'
+                        ? 'border-mint-accent bg-mint-accent text-[#081e18]'
+                        : 'border-hairline-strong bg-well'
                     }`}
                   >
                     {item.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                   </span>
                   <span className="min-w-0 flex-1 text-xs leading-relaxed">
-                    <span className="font-semibold text-[#ffd275]">如果</span>{' '}
-                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-[#aeb6cc]' : 'text-[#e4e7f0]'}>
+                    <span className="font-semibold text-amber-ink">如果</span>{' '}
+                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-ink-2' : 'text-ink'}>
                       {item.trigger_if.replace(/^(?:如果|若)\s*[：:，,]?\s*/, '')}
                     </span>
-                    <span className="mx-1.5 font-mono text-[#98a2be]">→</span>
-                    <span className="font-semibold text-[#3de0b6]">那么</span>{' '}
-                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-[#aeb6cc]' : 'font-semibold text-[#f7f8fc]'}>
+                    <span className="mx-1.5 font-mono text-ink-muted">→</span>
+                    <span className="font-semibold text-mint-ink">那么</span>{' '}
+                    <span className={item.completed ? 'line-through decoration-[#98a2be]/75 text-ink-2' : 'font-semibold text-ink'}>
                       {item.action_then.replace(/^(?:那么|就|则)\s*[：:，,]?\s*/, '')}
                     </span>
                     {pMeta && (
@@ -313,7 +313,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                   onClick={() => void handleDelete(item)}
                   aria-label="删除该 If-Then 规则"
                   title="删除规则"
-                  className="flex h-10 w-10 min-h-[40px] shrink-0 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/15 hover:text-[#ff9494]"
+                  className="flex h-10 w-10 min-h-[40px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-coral-accent/15 hover:text-coral-ink"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -328,7 +328,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
           onSubmit={handleAdd}
           className="tactile-well mt-3 space-y-2.5 rounded-xl p-3"
         >
-          <p className="text-[11.5px] font-medium text-[#aeb6cc]">
+          <p className="text-[11.5px] font-medium text-ink-2">
             把周复盘提炼出的 1~3 条高杠杆 If-Then 规则钉选到「今日」顶栏，每天打卡复验：
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -365,8 +365,8 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                     onClick={() => setPillar(p)}
                     className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[34px] ${
                       active
-                        ? `${pm.accentBorder} ${pm.accentBgSoft} text-[#f7f8fc]`
-                        : 'border-white/[0.08] bg-[#191d2b] text-[#98a2be] hover:text-white'
+                        ? `${pm.accentBorder} ${pm.accentBgSoft} text-ink`
+                        : 'border-hairline bg-well text-ink-muted hover:text-ink'
                     }`}
                   >
                     {pm.shortLabel}

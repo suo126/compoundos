@@ -213,7 +213,7 @@ export const TodayActionDock = memo(function TodayActionDock({
       ctaLabel: dueVocabCount > 0 ? '去刷闪卡' : '进入英语专栏',
       focusLabel: '10m 破冰',
       completed: englishCompleted,
-      dotClass: 'bg-[#4da6ff]',
+      dotClass: 'bg-sky-accent',
       badgeText:
         dueVocabCount > 0
           ? `${dueVocabCount} 待刷`
@@ -222,10 +222,10 @@ export const TodayActionDock = memo(function TodayActionDock({
             : '待破冰',
       badgeClass:
         dueVocabCount > 0
-          ? 'border-[#ff5c5c]/35 bg-[#ff5c5c]/15 text-[#ff9999]'
+          ? 'border-coral-accent/35 bg-coral-accent/15 text-coral-ink'
           : englishCompleted
-            ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-            : 'border-[#4da6ff]/30 bg-[#4da6ff]/12 text-[#7cc2ff]',
+            ? 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink'
+            : 'border-sky-accent/30 bg-sky-accent/12 text-sky-ink',
       Icon: BookA,
     },
     {
@@ -248,7 +248,7 @@ export const TodayActionDock = memo(function TodayActionDock({
       ctaLabel: context.nextMilestone ? '继续攻坚' : '进入编程专栏',
       focusLabel: '10m 破冰',
       completed: codingCompleted,
-      dotClass: 'bg-[#a78bfa]',
+      dotClass: 'bg-violet-accent',
       badgeText:
         context.nextMilestone?.status === 'in_progress'
           ? '攻坚中'
@@ -257,8 +257,8 @@ export const TodayActionDock = memo(function TodayActionDock({
             : 'Boss 关',
       badgeClass:
         codingCompleted
-          ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-          : 'border-[#a78bfa]/35 bg-[#a78bfa]/14 text-[#c6b2ff]',
+          ? 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink'
+          : 'border-violet-accent/35 bg-violet-accent/14 text-violet-ink',
       Icon: context.nextMilestone ? Compass : Code2,
     },
     {
@@ -281,7 +281,7 @@ export const TodayActionDock = memo(function TodayActionDock({
       ctaLabel: context.activeBook ? '记本章收获' : '进入阅读专栏',
       focusLabel: '10m 破冰',
       completed: readingCompleted,
-      dotClass: 'bg-[#ffb627]',
+      dotClass: 'bg-amber-accent',
       badgeText:
         context.pendingInboxCount > 0
           ? `${context.pendingInboxCount} 闪记`
@@ -290,8 +290,8 @@ export const TodayActionDock = memo(function TodayActionDock({
             : '在读',
       badgeClass:
         readingCompleted
-          ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-          : 'border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffd275]',
+          ? 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink'
+          : 'border-amber-accent/35 bg-amber-accent/14 text-amber-ink',
       Icon: BookMarked,
     },
     {
@@ -310,7 +310,7 @@ export const TodayActionDock = memo(function TodayActionDock({
       ctaLabel: effectiveSets > 0 ? '继续记组' : '进入健身开练',
       focusLabel: '10m 热身',
       completed: fitnessCompleted || effectiveSets > 0,
-      dotClass: 'bg-[#2dd4a8]',
+      dotClass: 'bg-mint-accent',
       badgeText:
         effectiveSets > 0
           ? `${effectiveSets} 组`
@@ -319,8 +319,8 @@ export const TodayActionDock = memo(function TodayActionDock({
             : '轮换推荐',
       badgeClass:
         fitnessCompleted || effectiveSets > 0
-          ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/14 text-[#3de0b6]'
-          : 'border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffd275]',
+          ? 'border-mint-accent/35 bg-mint-accent/14 text-mint-ink'
+          : 'border-amber-accent/35 bg-amber-accent/14 text-amber-ink',
       Icon: Dumbbell,
     },
   ];
@@ -383,12 +383,12 @@ export const TodayActionDock = memo(function TodayActionDock({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]">
-              <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Zap className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
               <span>10 秒随手记一笔</span>
             </span>
             {detectedQuickDuration && (
-              <span className="rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#3de0b6]">
+              <span className="rounded-md border border-mint-accent/35 bg-mint-accent/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-mint-ink">
                 自动计入 {detectedQuickDuration}m
               </span>
             )}
@@ -417,8 +417,8 @@ export const TodayActionDock = memo(function TodayActionDock({
                       }}
                       className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-semibold transition disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
                         selected
-                          ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc]`
-                          : 'border-white/[0.06] bg-[#131621] text-[#98a2be] hover:border-white/[0.14] hover:text-[#f7f8fc]'
+                          ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink`
+                          : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                       }`}
                     >
                       <span
@@ -436,7 +436,7 @@ export const TodayActionDock = memo(function TodayActionDock({
               type="button"
               aria-expanded={showDetailedCards}
               onClick={() => setShowDetailedCards((v) => !v)}
-              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-[30px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-ink-muted hover:text-ink sm:min-h-[30px]"
             >
               <span>
                 {showDetailedCards
@@ -489,9 +489,9 @@ export const TodayActionDock = memo(function TodayActionDock({
         {inlineError && (
           <div
             role="alert"
-            className="flex items-center gap-1.5 text-xs font-medium text-[#ff9999]"
+            className="flex items-center gap-1.5 text-xs font-medium text-coral-ink"
           >
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-coral-ink" />
             <span>{inlineError}</span>
           </div>
         )}
@@ -500,12 +500,12 @@ export const TodayActionDock = memo(function TodayActionDock({
           <div
             role="status"
             className={`flex flex-wrap items-center gap-2 text-xs font-semibold ${
-              lastSavedBanner.queuedOffline ? 'text-[#ffd275]' : 'text-[#3de0b6]'
+              lastSavedBanner.queuedOffline ? 'text-amber-ink' : 'text-mint-ink'
             }`}
           >
             <CheckCircle2
               className={`h-3.5 w-3.5 shrink-0 ${
-                lastSavedBanner.queuedOffline ? 'text-[#ffb627]' : 'text-[#2dd4a8]'
+                lastSavedBanner.queuedOffline ? 'text-amber-ink' : 'text-mint-ink'
               }`}
             />
             <span className="truncate">
@@ -514,7 +514,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                 : `已直接入账「${lastSavedBanner.title}」`}
             </span>
             {!lastSavedBanner.queuedOffline && (
-              <span className="rounded-md border border-[#ffb627]/35 bg-[#ffb627]/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd275]">
+              <span className="rounded-md border border-amber-accent/35 bg-amber-accent/16 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
                 +{lastSavedBanner.xpEarned} XP
               </span>
             )}
@@ -524,23 +524,23 @@ export const TodayActionDock = memo(function TodayActionDock({
 
       {/* Collapsible 4-Pillar Quick Actions (Hidden by default to eliminate duplication) */}
       {showDetailedCards && (
-        <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-white/[0.07] pt-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-hairline pt-3 sm:grid-cols-2 xl:grid-cols-4">
           {actions.map((item) => {
             const Icon = item.Icon;
             const pillarMeta = PILLAR_META[item.id];
             return (
               <div
                 key={item.id}
-                className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3 transition hover:border-white/[0.15]"
+                className="tactile-well flex min-w-0 flex-col justify-between rounded-xl p-3 transition hover:border-hairline-strong"
               >
                 <div className="w-full min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#c4cbe0]">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ink-2">
                       <span
                         aria-hidden="true"
                         className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
                       />
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-[#98a2be]" />
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                       <span className="truncate">{item.title}</span>
                     </span>
 
@@ -554,22 +554,22 @@ export const TodayActionDock = memo(function TodayActionDock({
                     </span>
                   </div>
 
-                  <p className="mt-1.5 truncate text-[13px] font-bold text-[#f7f8fc]">
+                  <p className="mt-1.5 truncate text-[13px] font-bold text-ink">
                     {item.primaryText}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
+                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                     {item.subText}
                   </p>
                 </div>
 
                 {/* 1-Tap Low-Friction Micro-Actions + Pillar Column Jump */}
-                <div className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2">
+                <div className="mt-2.5 space-y-1.5 border-t border-hairline pt-2">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => onStartFocus(item.id, 10)}
                       title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-[#f7f8fc]"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
                     >
                       <Play
                         className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
@@ -581,9 +581,9 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onOpenQuickCapture(item.id)}
                       title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-[#f7f8fc]"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
                     >
-                      <Zap className="h-3 w-3 shrink-0 text-[#ffb627]" />
+                      <Zap className="h-3 w-3 shrink-0 text-amber-ink" />
                       <span className="truncate">3 秒直记</span>
                     </button>
                   </div>
@@ -591,7 +591,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                   <button
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className="group flex min-h-[36px] w-full items-center justify-between rounded-lg px-2 text-[11px] font-semibold text-[#c4cbe0] transition hover:bg-white/[0.05] hover:text-[#ffc44d]"
+                    className="group flex min-h-[36px] w-full items-center justify-between rounded-lg px-2 text-[11px] font-semibold text-ink-2 transition hover:bg-[var(--surface-tint-hover)] hover:text-amber-ink"
                   >
                     <span className="truncate">{item.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />

@@ -288,12 +288,12 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
   return (
     <div className="mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden">
       <div
-        className={`pointer-events-auto relative mx-auto max-w-sm overflow-hidden rounded-2xl border border-b-[3px] border-b-black/55 bg-[#1d202e] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)] ${
+        className={`pointer-events-auto relative mx-auto max-w-sm overflow-hidden rounded-2xl border dark:border-b-[3px] dark:border-b-black/55 bg-surface px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_18px_36px_-12px_rgba(4,6,14,0.85)] ${
           isCompleted && effectiveSyncError
-            ? 'border-[#ff5c5c]/45'
+            ? 'border-coral-accent/45'
             : isStopwatchCapped
-              ? 'border-[#ffb627]/45'
-              : 'border-white/[0.12]'
+              ? 'border-amber-accent/45'
+              : 'border-hairline'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -305,21 +305,21 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
             <span
               className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                 isRunning
-                  ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                  ? 'live-pulse-dot bg-amber-accent text-amber-ink'
                   : isCompleted
                     ? effectiveSyncError
-                      ? 'bg-[#ff5c5c]'
+                      ? 'bg-coral-accent'
                       : settling || hasPendingSettlement
-                        ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
-                        : 'bg-[#2dd4a8]'
+                        ? 'live-pulse-dot bg-amber-accent text-amber-ink'
+                        : 'bg-mint-accent'
                     : isStopwatchCapped
-                      ? 'bg-[#ffb627]'
-                      : 'bg-[#98a2be]'
+                      ? 'bg-amber-accent'
+                      : 'bg-ink-muted'
               }`}
             />
 
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold leading-tight text-[#f7f8fc]">
+              <p className="truncate text-xs font-bold leading-tight text-ink">
                 {meta.shortLabel}
                 {isCompleted
                   ? effectiveSyncError
@@ -340,10 +340,10 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
               <p
                 className={`mt-0.5 truncate font-mono text-[11px] leading-tight tabular-nums ${
                   isCompleted && effectiveSyncError
-                    ? 'text-[#ff9c9c]'
+                    ? 'text-coral-ink'
                     : isStopwatchCapped
-                      ? 'text-[#ffd275]'
-                      : 'text-[#98a2be]'
+                      ? 'text-amber-ink'
+                      : 'text-ink-muted'
                 }`}
               >
                 {subtitleText}
@@ -358,7 +358,7 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
                 onClick={onExpand}
                 title="展开番茄钟面板"
                 aria-label="展开番茄钟面板"
-                className="min-h-[40px] min-w-[44px] px-1 font-mono text-sm font-bold tabular-nums text-[#ffd275]"
+                className="min-h-[40px] min-w-[44px] px-1 font-mono text-sm font-bold tabular-nums text-amber-ink"
               >
                 {isStopwatch
                   ? formatElapsedClockMs(liveElapsedMs)
@@ -408,7 +408,7 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
                   <span>{settling ? '同步中' : '重试同步'}</span>
                 </button>
               ) : settling ? (
-                <span className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/14 px-2.5 text-xs font-semibold text-[#ffd275]">
+                <span className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-amber-accent/35 bg-amber-accent/14 px-2.5 text-xs font-semibold text-amber-ink">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>同步中</span>
                 </span>
@@ -426,7 +426,7 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
                     onClick={handleDismissCapsule}
                     title="收下并关闭"
                     aria-label="收下并关闭"
-                    className="btn-secondary flex h-10 w-10 items-center justify-center rounded-xl text-[#c4cbe0]"
+                    className="btn-secondary flex h-10 w-10 items-center justify-center rounded-xl text-ink-2"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -463,9 +463,9 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
                 }`}
               >
                 {isRunning ? (
-                  <Pause className="h-4 w-4 text-[#ffb627]" />
+                  <Pause className="h-4 w-4 text-amber-ink" />
                 ) : isStopwatchCapped ? (
-                  <AlertTriangle className="h-4 w-4 text-[#ffb627]" />
+                  <AlertTriangle className="h-4 w-4 text-amber-ink" />
                 ) : (
                   <Play className="h-4 w-4 fill-current" />
                 )}
@@ -477,21 +477,21 @@ export const PomodoroFloatingCapsule = memo(function PomodoroFloatingCapsule({
         {/* Honest Bottom Elapsed Progress Hairline */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 block h-[2.5px] bg-white/[0.06]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 block h-[2.5px] bg-[var(--surface-tint-soft)]"
         >
           <span
             className={`block h-full transition-[width] duration-300 ease-linear ${
               isCompleted
                 ? effectiveSyncError
-                  ? 'bg-[#ff5c5c]'
+                  ? 'bg-coral-accent'
                   : settling || hasPendingSettlement
-                    ? 'bg-[#ffb627]'
-                    : 'bg-[#2dd4a8]'
+                    ? 'bg-amber-accent'
+                    : 'bg-mint-accent'
                 : isRunning
                   ? 'progress-fill'
                   : isStopwatchCapped
-                    ? 'bg-[#ffb627]'
-                    : 'bg-[#98a2be]/60'
+                    ? 'bg-amber-accent'
+                    : 'bg-ink-muted/60'
             }`}
             style={{ width: `${progressPercent}%` }}
           />
@@ -772,10 +772,10 @@ export function PomodoroTimer({
           <div className="flex items-center gap-2.5">
             <PillarEmblemSvg pillar={state.pillar} className="h-9 w-9" />
             <div>
-              <h2 className="text-sm font-bold text-[#f7f8fc] sm:text-base">
+              <h2 className="text-sm font-bold text-ink sm:text-base">
                 专注番茄钟
               </h2>
-              <p className="text-[11px] text-[#98a2be]">
+              <p className="text-[11px] text-ink-muted">
                 真实耗时追踪 · 切屏与锁屏零漂移
               </p>
             </div>
@@ -786,9 +786,9 @@ export function PomodoroTimer({
               type="button"
               onClick={() => testTimerChime()}
               title="立即解锁音频并试听计时结束提示音"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs text-[#f7f8fc] sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs text-ink sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
             >
-              <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
+              <BellRing className="h-3.5 w-3.5 text-amber-ink" />
               <span>试听</span>
             </button>
             <button
@@ -796,12 +796,12 @@ export function PomodoroTimer({
               onClick={onToggleMute}
               title={state.muted ? '取消静音' : '静音提示音'}
               aria-label={state.muted ? '取消静音' : '静音提示音'}
-              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               {state.muted ? (
-                <VolumeX className="h-4 w-4 text-[#ff8080]" />
+                <VolumeX className="h-4 w-4 text-coral-ink" />
               ) : (
-                <Volume2 className="h-4 w-4 text-[#2dd4a8]" />
+                <Volume2 className="h-4 w-4 text-mint-ink" />
               )}
             </button>
             <button
@@ -809,7 +809,7 @@ export function PomodoroTimer({
               onClick={handleDismissAndClose}
               title={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
               aria-label={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
-              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
             </button>
@@ -826,8 +826,8 @@ export function PomodoroTimer({
               aria-pressed={!isStopwatch}
               className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition disabled:opacity-50 sm:min-h-0 sm:h-8 ${
                 !isStopwatch
-                  ? 'border border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
-                  : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                  ? 'border border-amber-accent/45 bg-amber-accent/16 text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
+                  : 'border border-transparent text-ink-muted hover:text-ink'
               }`}
             >
               <Timer className="h-3.5 w-3.5" />
@@ -840,8 +840,8 @@ export function PomodoroTimer({
               aria-pressed={isStopwatch}
               className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition disabled:opacity-50 sm:min-h-0 sm:h-8 ${
                 isStopwatch
-                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6] shadow-[inset_0_1px_0_rgba(190,255,238,0.2)]'
-                  : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                  ? 'border border-mint-accent/45 bg-mint-accent/16 text-mint-ink dark:shadow-[inset_0_1px_0_rgba(190,255,238,0.2)]'
+                  : 'border border-transparent text-ink-muted hover:text-ink'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -864,8 +864,8 @@ export function PomodoroTimer({
                   onClick={() => onChangePillar(p)}
                   className={`flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 ${
                     selected
-                      ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                      : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                      ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                      : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
                   }`}
                 >
                   <span
@@ -880,13 +880,13 @@ export function PomodoroTimer({
 
         {/* 2-Minute Icebreaker Concrete Micro-Action Guide (Atomic Habits · Easy) */}
         {isTwoMinuteIcebreaker && !isCompleted && icebreakerSpec && (
-          <div className="mt-3 rounded-2xl border border-[#ffb627]/35 bg-[#ffb627]/[0.09] px-3.5 py-2.5 text-xs">
+          <div className="mt-3 rounded-2xl border border-amber-accent/35 bg-amber-accent/[0.09] px-3.5 py-2.5 text-xs">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-0.5">
-                <p className="font-bold text-[#ffd275]">
+                <p className="font-bold text-amber-ink">
                   2 分钟破冰目标 · {icebreakerSpec.label}
                 </p>
-                <p className="leading-snug text-[#e6ebf8]">
+                <p className="leading-snug text-ink">
                   {icebreakerSpec.microAction}
                 </p>
               </div>
@@ -894,7 +894,7 @@ export function PomodoroTimer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:min-h-[30px]"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-bold text-ink sm:min-h-[30px]"
                 >
                   去实操
                 </button>
@@ -942,7 +942,7 @@ export function PomodoroTimer({
                   y1="7"
                   x2="100"
                   y2={idx % 3 === 0 ? '13' : '10.5'}
-                  stroke="rgba(255,255,255,0.16)"
+                  stroke="var(--border-strong)"
                   strokeWidth={idx % 3 === 0 ? '1.8' : '1.2'}
                   strokeLinecap="round"
                   transform={`rotate(${idx * 30} 100 100)`}
@@ -955,7 +955,7 @@ export function PomodoroTimer({
                 cy="100"
                 r={ringRadius}
                 fill="none"
-                stroke="rgba(255,255,255,0.08)"
+                stroke="var(--border-subtle)"
                 strokeWidth="8"
               />
 
@@ -995,18 +995,18 @@ export function PomodoroTimer({
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     isRunning
-                      ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                      ? 'live-pulse-dot bg-amber-accent text-amber-ink'
                       : meta.dotColor
                   }`}
                 />
                 <span>{meta.shortLabel}</span>
               </span>
 
-              <span className="font-mono text-[40px] font-bold leading-none tracking-tight tabular-nums text-[#f7f8fc] sm:text-[42px]">
+              <span className="font-mono text-[40px] font-bold leading-none tracking-tight tabular-nums text-ink sm:text-[42px]">
                 {mainClockText}
               </span>
 
-              <span className="mt-2 font-mono text-[11.5px] font-medium tabular-nums text-[#c4cbe0]">
+              <span className="mt-2 font-mono text-[11.5px] font-medium tabular-nums text-ink-2">
                 {dialSubtitle}
               </span>
             </div>
@@ -1016,7 +1016,7 @@ export function PomodoroTimer({
         {/* Duration Selector (Countdown Idle) or Stopwatch Hint */}
         {!isLocked && !isCompleted && (
           isStopwatch ? (
-            <div className="tactile-well mb-4 rounded-2xl px-3.5 py-2.5 text-center text-xs text-[#98a2be]">
+            <div className="tactile-well mb-4 rounded-2xl px-3.5 py-2.5 text-center text-xs text-ink-muted">
               自由正计时：专注满 1 分钟后随时可点击「结算」按实际分钟入库
             </div>
           ) : (
@@ -1039,8 +1039,8 @@ export function PomodoroTimer({
                     }
                     className={`min-h-[40px] min-w-[40px] whitespace-nowrap rounded-xl px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-3.5 ${
                       state.durationMinutes === mins
-                        ? 'border border-[#ffb627]/45 bg-[#ffb627]/18 text-[#ffd275] shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
-                        : 'border border-transparent text-[#98a2be] hover:text-[#f7f8fc]'
+                        ? 'border border-amber-accent/45 bg-amber-accent/18 text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,236,184,0.2)]'
+                        : 'border border-transparent text-ink-muted hover:text-ink'
                     }`}
                   >
                     {mins === 2 ? '2m 破冰' : `${mins}m`}
@@ -1081,9 +1081,9 @@ export function PomodoroTimer({
         {isStopwatchCapped && (
           <div
             role="status"
-            className="mb-4 flex items-start gap-2 rounded-2xl border border-[#ffb627]/45 bg-[#ffb627]/12 px-3.5 py-2.5 text-xs text-[#ffd275]"
+            className="mb-4 flex items-start gap-2 rounded-2xl border border-amber-accent/45 bg-amber-accent/12 px-3.5 py-2.5 text-xs text-amber-ink"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb627]" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-ink" />
             <span className="leading-relaxed">
               正计时已达 4 小时上限并自动暂停，请确认结算或重置丢弃
             </span>
@@ -1095,24 +1095,24 @@ export function PomodoroTimer({
           <div
             className={`tactile-card mb-4 rounded-2xl p-3.5 ${
               effectiveSyncError
-                ? 'border-[#ff5c5c]/45'
+                ? 'border-coral-accent/45'
                 : isSynced
-                  ? 'border-[#2dd4a8]/40'
-                  : 'border-[#ffb627]/40'
+                  ? 'border-mint-accent/40'
+                  : 'border-amber-accent/40'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {settling ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#ffb627]" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-ink" />
                 ) : effectiveSyncError ? (
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#ff8080]" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-coral-ink" />
                 ) : isSynced ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2dd4a8]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-mint-ink" />
                 ) : (
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#ffc44d]" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-ink" />
                 )}
-                <span className="truncate text-xs font-semibold text-[#f7f8fc]">
+                <span className="truncate text-xs font-semibold text-ink">
                   {settling
                     ? '正在结算实际专注时长…'
                     : effectiveSyncError
@@ -1126,21 +1126,21 @@ export function PomodoroTimer({
               </div>
 
               {effectiveSyncError ? (
-                <span className="shrink-0 rounded-lg border border-[#ff5c5c]/40 bg-[#ff5c5c]/16 px-2 py-0.5 text-[11px] font-bold text-[#ff8080]">
+                <span className="shrink-0 rounded-lg border border-coral-accent/40 bg-coral-accent/16 px-2 py-0.5 text-[11px] font-bold text-coral-ink">
                   未入库
                 </span>
               ) : isSynced && lastSettled ? (
                 lastSettled.localOnly ? (
-                  <span className="shrink-0 rounded-lg border border-[#4da6ff]/35 bg-[#4da6ff]/14 px-2 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
+                  <span className="shrink-0 rounded-lg border border-sky-accent/35 bg-sky-accent/14 px-2 py-0.5 text-[11px] font-bold text-sky-ink">
                     本地完成
                   </span>
                 ) : (
-                  <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                  <span className="shrink-0 rounded-lg border border-amber-accent/35 bg-amber-accent/16 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-amber-ink">
                     +{lastSettled.xpEarned} XP
                   </span>
                 )
               ) : !settling ? (
-                <span className="shrink-0 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-bold text-[#ffd275]">
+                <span className="shrink-0 rounded-lg border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
                   待同步
                 </span>
               ) : null}
@@ -1171,7 +1171,7 @@ export function PomodoroTimer({
             {(effectiveSyncError || (!settling && !isSynced)) && (
               <div className="mt-2.5 space-y-2.5">
                 {effectiveSyncError && (
-                  <p className="rounded-xl border border-[#ff5c5c]/25 bg-[#ff5c5c]/10 px-3 py-2 text-xs leading-relaxed text-[#ffb3b3]">
+                  <p className="rounded-xl border border-coral-accent/25 bg-coral-accent/10 px-3 py-2 text-xs leading-relaxed text-coral-ink">
                     {effectiveSyncError}
                   </p>
                 )}
@@ -1195,7 +1195,7 @@ export function PomodoroTimer({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="btn-secondary flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#f7f8fc] sm:min-h-0 sm:h-9"
+                    className="btn-secondary flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-ink sm:min-h-0 sm:h-9"
                   >
                     <span>先收起（保留记录）</span>
                   </button>
@@ -1213,7 +1213,7 @@ export function PomodoroTimer({
                     }
                     onClose();
                   }}
-                  className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-xl text-[11.5px] text-[#98a2be] hover:text-[#f7f8fc] sm:min-h-0 sm:h-8"
+                  className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-xl text-[11.5px] text-ink-muted hover:text-ink sm:min-h-0 sm:h-8"
                 >
                   忽略本次同步并关闭
                 </button>
@@ -1236,8 +1236,8 @@ export function PomodoroTimer({
                         }}
                         className={`min-h-[40px] min-w-[40px] rounded-xl border px-2.5 text-xs font-medium transition sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px] ${
                           active
-                            ? `${meta.accentBorder} ${meta.accentBgSoft} text-[#f7f8fc]`
-                            : 'border-white/[0.08] bg-[#131621] text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                            ? `${meta.accentBorder} ${meta.accentBgSoft} text-ink`
+                            : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                         }`}
                       >
                         {chip}
@@ -1266,7 +1266,7 @@ export function PomodoroTimer({
                     className="input-obsidian h-10 w-full rounded-xl px-3 text-xs"
                   />
                   {lootError && (
-                    <p className="mt-1.5 text-[11px] font-medium text-[#ff8080]">
+                    <p className="mt-1.5 text-[11px] font-medium text-coral-ink">
                       {lootError}
                     </p>
                   )}
@@ -1294,7 +1294,7 @@ export function PomodoroTimer({
                     onClick={handleDismissAndClose}
                     className={`${
                       quickNote.trim()
-                        ? 'btn-secondary text-[#f7f8fc]'
+                        ? 'btn-secondary text-ink'
                         : 'btn-mango'
                     } flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9`}
                   >
@@ -1326,9 +1326,9 @@ export function PomodoroTimer({
             <button
               type="button"
               onClick={onPause}
-              className="btn-secondary flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold text-[#f7f8fc]"
+              className="btn-secondary flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold text-ink"
             >
-              <Pause className="h-4 w-4 text-[#ffb627]" />
+              <Pause className="h-4 w-4 text-amber-ink" />
               <span>暂停计时</span>
             </button>
           ) : (
@@ -1338,7 +1338,7 @@ export function PomodoroTimer({
               onClick={handleStartOrResume}
               className={`${
                 isCompleted || isStopwatchCapped
-                  ? 'btn-secondary text-[#f7f8fc]'
+                  ? 'btn-secondary text-ink'
                   : 'btn-primary'
               } flex h-11 flex-1 items-center justify-center gap-2 text-xs font-bold disabled:opacity-45`}
             >
@@ -1371,7 +1371,7 @@ export function PomodoroTimer({
               className={`${
                 canSettleEarly
                   ? 'btn-mint'
-                  : 'btn-secondary text-[#c4cbe0]'
+                  : 'btn-secondary text-ink-2'
               } flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold`}
             >
               {canSettleEarly ? (
@@ -1400,13 +1400,13 @@ export function PomodoroTimer({
             }}
             title="重置计时器"
             aria-label="重置计时器"
-            className="btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[#c4cbe0]"
+            className="btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-ink-2"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-3 text-center text-[11px] text-[#98a2be]">
+        <p className="mt-3 text-center text-[11px] text-ink-muted">
           {!prefs.timer_sound_enabled && !prefs.timer_vibration_enabled
             ? '提示音与震动已在设置中关闭'
             : !prefs.timer_sound_enabled

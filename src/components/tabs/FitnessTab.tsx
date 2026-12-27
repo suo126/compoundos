@@ -52,7 +52,8 @@ import type {
   WorkoutSplitType,
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
-import { FlameStreakSvg, PillarEmblemSvg } from '@/components/TactileIcons';
+import { FlameStreakSvg } from '@/components/TactileIcons';
+import { PillarIllustrationBadge } from '@/components/V11Visuals';
 const MuscleAnatomySvg = dynamic(
   () =>
     import('@/components/fitness/MuscleAnatomySvg').then(
@@ -952,7 +953,7 @@ export const FitnessTab = memo(function FitnessTab({
       id: 'jump-library',
       label: '50 动作百科与解剖图',
       badge: `${EXERCISE_LIBRARY.length}动作`,
-      icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
+      icon: <BookOpen className="h-3.5 w-3.5 text-amber-ink" />,
       onClick: () => {
         setLibraryPanel('encyclopedia');
         setSubView('library');
@@ -963,7 +964,7 @@ export const FitnessTab = memo(function FitnessTab({
       label: '力量 PR 殿堂与体测',
       badge: prHallOfFame.items.length > 0 ? `${prHallOfFame.items.length}PR` : '体测',
       badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
-      icon: <Trophy className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      icon: <Trophy className="h-3.5 w-3.5 text-mint-ink" />,
       onClick: () => {
         setLibraryPanel('pr_body');
         setSubView('library');
@@ -974,7 +975,7 @@ export const FitnessTab = memo(function FitnessTab({
       label: '刷新健身数据',
       icon: (
         <RefreshCw
-          className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#3de0b6]' : ''}`}
+          className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-mint-ink' : ''}`}
         />
       ),
       disabled: refreshing,
@@ -995,17 +996,17 @@ export const FitnessTab = memo(function FitnessTab({
       {/* ================================================================== */}
       <header
         aria-label="体能健身顶栏"
-        className="flex flex-col gap-2 border-b border-white/[0.08] pb-2 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-2 border-b border-hairline pb-2 lg:flex-row lg:items-center lg:justify-between"
       >
-        <div className="hidden min-w-0 flex-wrap items-center gap-2 lg:flex">
+        <div className="hidden min-w-0 flex-wrap items-center gap-2.5 lg:flex">
           <span className="inline-flex shrink-0">
-            <PillarEmblemSvg pillar="fitness" className="h-8 w-8" />
+            <PillarIllustrationBadge pillar="fitness" size="md" />
           </span>
-          <h1 className="text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc]">
+          <h1 className="text-lg font-extrabold tracking-[-0.025em] text-ink">
             体能健身
           </h1>
 
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#3de0b6]">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-mint-accent/35 bg-mint-accent/12 px-2.5 py-0.5 text-xs font-bold tabular-nums text-mint-ink">
             {isFitnessLit && <Check className="h-3 w-3 stroke-[2.8]" />}
             <span>
               今日 {todayTotalSets} 组 ·{' '}
@@ -1014,7 +1015,7 @@ export const FitnessTab = memo(function FitnessTab({
           </span>
 
           {todayPrCount > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#ffb627]/45 bg-[#ffb627]/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffc857]">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-accent/45 bg-amber-accent/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
               <FlameStreakSvg className="h-3 w-3" />
               <span>{todayPrCount} PR</span>
             </span>
@@ -1035,8 +1036,8 @@ export const FitnessTab = memo(function FitnessTab({
               aria-pressed={splitScheme === 'bro4'}
               className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
                 splitScheme === 'bro4'
-                  ? 'border border-white/[0.14] bg-[#252a3d] text-[#f7f8fc]'
-                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                  ? 'border border-hairline-strong bg-surface-raised text-ink'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               四分化
@@ -1047,8 +1048,8 @@ export const FitnessTab = memo(function FitnessTab({
               aria-pressed={splitScheme === 'ppl'}
               className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2.5 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 ${
                 splitScheme === 'ppl'
-                  ? 'border border-white/[0.14] bg-[#252a3d] text-[#f7f8fc]'
-                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                  ? 'border border-hairline-strong bg-surface-raised text-ink'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               推拉腿
@@ -1069,9 +1070,9 @@ export const FitnessTab = memo(function FitnessTab({
             type="button"
             onClick={() => onOpenCheckout('fitness')}
             title="10 秒健身快记（直接记入战利品流水）"
-            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc] sm:h-9 sm:min-h-[36px]"
+            className="btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink sm:h-9 sm:min-h-[36px]"
           >
-            <ReceiptText className="h-3.5 w-3.5 text-[#ffb627]" />
+            <ReceiptText className="h-3.5 w-3.5 text-amber-ink" />
             <span>快记</span>
           </button>
 
@@ -1128,16 +1129,16 @@ export const FitnessTab = memo(function FitnessTab({
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-1.5 text-[11.5px] font-medium text-[#ffe3a3]">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+        <div className="flex items-center gap-2 rounded-xl border border-amber-accent/40 bg-amber-accent/12 px-3 py-1.5 text-[11.5px] font-medium text-amber-ink">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
           <span className="truncate">{overview.warning}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3.5 py-2.5 text-xs font-medium text-[#ffb3b3]">
+        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3.5 py-2.5 text-xs font-medium text-coral-ink">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ff8080]" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-coral-ink" />
             <span>{error}</span>
           </div>
           <button
@@ -1163,7 +1164,7 @@ export const FitnessTab = memo(function FitnessTab({
           {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
           <div className="flex flex-wrap items-center gap-2">
             {recommendedSplit && todayTotalSets === 0 && (
-              <span className="hidden items-center gap-1 rounded-lg border border-[#ffb627]/35 bg-[#ffb627]/12 px-2 py-1 text-[11px] font-bold text-[#ffd170] sm:inline-flex">
+              <span className="hidden items-center gap-1 rounded-lg border border-amber-accent/35 bg-amber-accent/12 px-2 py-1 text-[11px] font-bold text-amber-ink sm:inline-flex">
                 <span>今日推荐</span>
                 <span>{SPLIT_META[recommendedSplit].label}日</span>
               </span>
@@ -1187,18 +1188,18 @@ export const FitnessTab = memo(function FitnessTab({
                     className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-9 sm:min-h-0 sm:px-2.5 ${
                       isSelected
                         ? hasSetsToday
-                          ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
-                          : 'border border-[#ff5c5c]/65 border-b-2 border-b-[#841b24] bg-[#311d27] text-[#f7f8fc]'
-                        : 'tactile-card text-[#c4cbe0] hover:bg-[#23273a] hover:text-[#f7f8fc]'
+                          ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
+                          : 'border border-coral-accent/65 border-b-2 dark:border-b-[#841b24] bg-tint-coral text-ink'
+                        : 'tactile-card text-ink-2 hover:bg-surface-raised hover:text-ink'
                     }`}
                   >
                     <span className="truncate">{meta.label}</span>
                     {hasSetsToday ? (
-                      <span className="rounded bg-[#2dd4a8]/20 px-1 py-0 font-mono text-[10px] font-bold text-[#3de0b6]">
+                      <span className="rounded bg-mint-accent/20 px-1 py-0 font-mono text-[10px] font-bold text-mint-ink">
                         {splitSetsToday}
                       </span>
                     ) : isRecommendedToday ? (
-                      <span className="rounded bg-[#ffb627]/20 px-1 py-0 text-[9.5px] font-extrabold text-[#ffd170]">
+                      <span className="rounded bg-amber-accent/20 px-1 py-0 text-[9.5px] font-extrabold text-amber-ink">
                         推
                       </span>
                     ) : null}
@@ -1270,15 +1271,15 @@ export const FitnessTab = memo(function FitnessTab({
                     onClick={() => void handleToggleSupplement('protein_taken')}
                     className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
                       proteinTaken
-                        ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
-                        : 'btn-secondary text-[#c4cbe0]'
+                        ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
+                        : 'btn-secondary text-ink-2'
                     }`}
                   >
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         proteinTaken
-                          ? 'bg-[#2dd4a8] text-[#081e18]'
-                          : 'border border-white/[0.18] bg-[#131621] text-transparent'
+                          ? 'bg-mint-accent text-[#081e18]'
+                          : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -1294,15 +1295,15 @@ export const FitnessTab = memo(function FitnessTab({
                     onClick={() => void handleToggleSupplement('creatine_taken')}
                     className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
                       creatineTaken
-                        ? 'border border-[#2dd4a8]/65 border-b-2 border-b-[#12785d] bg-[#173932] text-[#f7f8fc]'
-                        : 'btn-secondary text-[#c4cbe0]'
+                        ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
+                        : 'btn-secondary text-ink-2'
                     }`}
                   >
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         creatineTaken
-                          ? 'bg-[#2dd4a8] text-[#081e18]'
-                          : 'border border-white/[0.18] bg-[#131621] text-transparent'
+                          ? 'bg-mint-accent text-[#081e18]'
+                          : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -1319,10 +1320,10 @@ export const FitnessTab = memo(function FitnessTab({
                         window.scrollTo({ top: 0, behavior: 'instant' });
                       }
                     }}
-                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-[#f7f8fc]"
+                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink"
                   >
                     <span className="truncate">动作百科 / PR</span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
                   </button>
                 </div>
               )}
@@ -1336,7 +1337,7 @@ export const FitnessTab = memo(function FitnessTab({
                     detail: '肌群解剖图与要领',
                     badge: `${EXERCISE_LIBRARY.length}`,
                     badgeTone: 'default',
-                    icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
+                    icon: <BookOpen className="h-3.5 w-3.5 text-amber-ink" />,
                     onClick: () => {
                       setLibraryPanel('encyclopedia');
                       setSubView('library');
@@ -1351,7 +1352,7 @@ export const FitnessTab = memo(function FitnessTab({
                         ? `${prHallOfFame.items.length}PR`
                         : '体测',
                     badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'muted',
-                    icon: <Trophy className="h-3.5 w-3.5 text-[#ffb627]" />,
+                    icon: <Trophy className="h-3.5 w-3.5 text-amber-ink" />,
                     onClick: () => {
                       setLibraryPanel('pr_body');
                       setSubView('library');
@@ -1366,7 +1367,7 @@ export const FitnessTab = memo(function FitnessTab({
                         ? `${muscleLoad7d.totalSets7d}组`
                         : '战报',
                     badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
-                    icon: <Activity className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                    icon: <Activity className="h-3.5 w-3.5 text-mint-ink" />,
                     onClick: () => setSubView('report'),
                   },
                 ]}
@@ -1405,12 +1406,12 @@ export const FitnessTab = memo(function FitnessTab({
               onClick={() => setLibraryPanel('encyclopedia')}
               className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
                 libraryPanel === 'encyclopedia'
-                  ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                  : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+                  ? 'border border-amber-accent/40 bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <span>动作百科 &amp; 解剖图</span>
-              <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-[#c4cbe0]">
+              <span className="rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-ink-2">
                 {EXERCISE_LIBRARY.length}
               </span>
             </button>
@@ -1420,12 +1421,12 @@ export const FitnessTab = memo(function FitnessTab({
               onClick={() => setLibraryPanel('pr_body')}
               className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
                 libraryPanel === 'pr_body'
-                  ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                  : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+                  ? 'border border-amber-accent/40 bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <span>PR 殿堂 &amp; 体重补剂</span>
-              <span className="rounded-full bg-[#ffb627]/18 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-[#ffd275]">
+              <span className="rounded-full bg-amber-accent/18 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-amber-ink">
                 {prHallOfFame.items.length}PR
               </span>
             </button>
@@ -1438,7 +1439,7 @@ export const FitnessTab = memo(function FitnessTab({
           >
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold text-ink">
                   动作百科 ({EXERCISE_LIBRARY.length} 动作)
                 </h2>
                 <div className="flex flex-wrap gap-1">
@@ -1450,8 +1451,8 @@ export const FitnessTab = memo(function FitnessTab({
                     }}
                     className={`min-h-[40px] min-w-[44px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                       libraryMuscle === 'all'
-                        ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
-                        : 'border-white/[0.08] bg-[#131621] text-[#9fa9c6]'
+                        ? 'border-amber-accent/50 bg-amber-accent/16 text-amber-ink'
+                        : 'border-hairline bg-well text-ink-muted'
                     }`}
                   >
                     全部
@@ -1466,8 +1467,8 @@ export const FitnessTab = memo(function FitnessTab({
                       }}
                       className={`min-h-[40px] min-w-[40px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                         libraryMuscle === g
-                          ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
-                          : 'border-white/[0.08] bg-[#131621] text-[#9fa9c6]'
+                          ? 'border-amber-accent/50 bg-amber-accent/16 text-amber-ink'
+                          : 'border-hairline bg-well text-ink-muted'
                       }`}
                     >
                       {EXERCISE_MUSCLE_GROUP_META[g].label}
@@ -1477,7 +1478,7 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
 
               <div className="relative w-full sm:w-48">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
                 <input
                   type="search"
                   value={librarySearch}
@@ -1503,19 +1504,19 @@ export const FitnessTab = memo(function FitnessTab({
                   onSelectMuscleGroup={(g) => setLibraryMuscle(g)}
                 />
                 {selectedLibrarySpec && (
-                  <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-[#1d202e] p-2.5 text-xs">
+                  <div className="space-y-1.5 rounded-xl border border-hairline bg-surface p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-extrabold text-[#f7f8fc]">
+                      <span className="truncate font-extrabold text-ink">
                         {selectedLibrarySpec.name}
                       </span>
-                      <span className="shrink-0 font-mono text-[10.5px] text-[#ffc857]">
+                      <span className="shrink-0 font-mono text-[10.5px] text-amber-ink">
                         {selectedLibrarySpec.repRange} · 休{selectedLibrarySpec.restSeconds}s
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#c4cbe0]">
+                    <p className="text-[11px] text-ink-2">
                       主练：{selectedLibrarySpec.primaryMuscle}
                     </p>
-                    <p className="text-[11px] leading-snug text-[#9fa9c6]">
+                    <p className="text-[11px] leading-snug text-ink-muted">
                       {selectedLibrarySpec.cue}
                     </p>
                     <button
@@ -1541,7 +1542,7 @@ export const FitnessTab = memo(function FitnessTab({
                       <div
                         key={spec.name}
                         className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
-                          isActive ? 'border-[#ffb627]/50 bg-[#252432]' : ''
+                          isActive ? 'border-amber-accent/50 bg-surface-raised' : ''
                         }`}
                       >
                         <button
@@ -1549,10 +1550,10 @@ export const FitnessTab = memo(function FitnessTab({
                           onClick={() => setSelectedLibrarySpec(spec)}
                           className="min-h-[40px] min-w-0 flex-1 text-left sm:min-h-0"
                         >
-                          <div className="truncate font-bold text-[#f7f8fc]">
+                          <div className="truncate font-bold text-ink">
                             {spec.name}
                           </div>
-                          <div className="mt-0.5 truncate text-[10.5px] text-[#9fa9c6]">
+                          <div className="mt-0.5 truncate text-[10.5px] text-ink-muted">
                             {spec.primaryMuscle} · {spec.repRange}
                           </div>
                         </button>
@@ -1569,7 +1570,7 @@ export const FitnessTab = memo(function FitnessTab({
                 </div>
                 {filteredLibrary.length > libraryLimit && (
                   <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                    <span className="font-mono text-[11px] tabular-nums text-[#9fa9c6]">
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                       已显示 {Math.min(libraryLimit, filteredLibrary.length)} / {filteredLibrary.length} 个动作
                     </span>
                     <button
@@ -1602,28 +1603,28 @@ export const FitnessTab = memo(function FitnessTab({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                  <h2 className="text-sm font-extrabold tracking-tight text-ink">
                     个人力量 PR 殿堂
                   </h2>
                   {prHallOfFame.items.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ffd170]">
-                      <Trophy className="h-3 w-3 text-[#ffb627]" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-accent/40 bg-amber-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+                      <Trophy className="h-3 w-3 text-amber-ink" />
                       <span>Top {prHallOfFame.items.length}</span>
                     </span>
                   )}
                 </div>
 
-                <span className="text-[11px] font-medium text-[#98a2be]">
+                <span className="text-[11px] font-medium text-ink-muted">
                   按 Epley 估算 1RM 排序
                 </span>
               </div>
 
               {prHallOfFame.items.length === 0 ? (
                 <div className="tactile-well mt-3 flex flex-col items-center justify-center gap-2.5 rounded-2xl px-4 py-6 text-center">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/12 text-[#ffb627]">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-accent/35 bg-amber-accent/12 text-amber-ink">
                     <Trophy className="h-4 w-4" />
                   </span>
-                  <p className="max-w-sm text-xs leading-relaxed text-[#c4cbe0]">
+                  <p className="max-w-sm text-xs leading-relaxed text-ink-2">
                     在今日开练记下第一组动作后，系统将自动追踪并点亮你的力量 1RM 殿堂
                   </p>
                   <button
@@ -1661,26 +1662,26 @@ export const FitnessTab = memo(function FitnessTab({
                               <span
                                 className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums ${
                                   idx === 0
-                                    ? 'bg-[#ffb627]/20 text-[#ffd170]'
+                                    ? 'bg-amber-accent/20 text-amber-ink'
                                     : idx === 1
-                                      ? 'bg-[#4da6ff]/18 text-[#8ac6ff]'
+                                      ? 'bg-sky-accent/18 text-sky-ink'
                                       : idx === 2
-                                        ? 'bg-[#2dd4a8]/18 text-[#74edd0]'
-                                        : 'bg-white/[0.06] text-[#98a2be]'
+                                        ? 'bg-mint-accent/18 text-mint-ink'
+                                        : 'bg-[var(--surface-tint-soft)] text-ink-muted'
                                 }`}
                               >
                                 #{idx + 1}
                               </span>
-                              <h3 className="truncate text-[13px] font-extrabold text-[#f7f8fc]">
+                              <h3 className="truncate text-[13px] font-extrabold text-ink">
                                 {log.exercise_name}
                               </h3>
                             </div>
-                            <p className="mt-1 font-mono text-[11px] font-semibold tabular-nums text-[#aeb6cc]">
+                            <p className="mt-1 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
                               最佳组 {formatLiftDisplay(log.weight_kg, log.reps)}
                             </p>
                           </div>
 
-                          <span className="shrink-0 font-mono text-xs font-extrabold tabular-nums text-[#ffc857]">
+                          <span className="shrink-0 font-mono text-xs font-extrabold tabular-nums text-amber-ink">
                             {est1RM > 0
                               ? `1RM ${formatKg(est1RM)} kg`
                               : `自重 ${log.reps} 次`}
@@ -1688,13 +1689,13 @@ export const FitnessTab = memo(function FitnessTab({
                         </div>
 
                         <div className="flex items-center gap-2.5">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                             <div
                               className="h-full rounded-full bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]"
                               style={{ width: `${barPct}%` }}
                             />
                           </div>
-                          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#98a2be]">
+                          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
                             {log.log_date}
                           </span>
                         </div>
@@ -1748,10 +1749,10 @@ export const FitnessTab = memo(function FitnessTab({
               className="tactile-card rounded-2xl p-3.5 sm:p-4 lg:col-span-7"
             >
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold text-ink">
                   今日训练记录
                 </h2>
-                <span className="font-mono text-xs font-semibold tabular-nums text-[#c4cbe0]">
+                <span className="font-mono text-xs font-semibold tabular-nums text-ink-2">
                   {todayLogs.length > 0
                     ? `${todayLogs.length} 条 · 共 ${todayTotalSets} 组`
                     : '等待第 1 组'}
@@ -1759,7 +1760,7 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
 
               {todayLogs.length === 0 ? (
-                <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-xs text-[#98a2be]">
+                <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-xs text-ink-muted">
                   <span>今日尚未记录训练组</span>
                   <button
                     type="button"
@@ -1769,7 +1770,7 @@ export const FitnessTab = memo(function FitnessTab({
                         window.scrollTo({ top: 0, behavior: 'instant' });
                       }
                     }}
-                    className="btn-secondary min-h-[40px] px-3 text-xs font-bold text-[#f7f8fc] sm:min-h-[34px]"
+                    className="btn-secondary min-h-[40px] px-3 text-xs font-bold text-ink sm:min-h-[34px]"
                   >
                     去开练
                   </button>
@@ -1785,42 +1786,42 @@ export const FitnessTab = memo(function FitnessTab({
                       <li
                         key={log.id}
                         className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${
-                          log.is_pr ? 'border-[#ffb627]/35' : ''
+                          log.is_pr ? 'border-amber-accent/35' : ''
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="truncate text-xs font-bold text-[#f7f8fc]">
+                            <span className="truncate text-xs font-bold text-ink">
                               {log.exercise_name}
                             </span>
                             {log.is_pr && (
-                              <span className="rounded bg-[#ffb627]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffc857]">
+                              <span className="rounded bg-amber-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-ink">
                                 PR
                               </span>
                             )}
-                            <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
+                            <span className="font-mono text-xs font-bold tabular-nums text-ink">
                               {formatLiftDisplay(log.weight_kg, log.reps)}
                             </span>
                             {log.sets > 1 && (
-                              <span className="rounded bg-[#2dd4a8]/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#3de0b6]">
+                              <span className="rounded bg-mint-accent/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-mint-ink">
                                 ×{log.sets}组
                               </span>
                             )}
                             {est1RM > 0 && (
-                              <span className="font-mono text-[10.5px] text-[#98a2be]">
+                              <span className="font-mono text-[10.5px] text-ink-muted">
                                 1RM {est1RM}kg
                               </span>
                             )}
                           </div>
                           {log.notes && (
-                            <p className="mt-0.5 truncate text-[11px] text-[#98a2be]">
+                            <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                               {log.notes}
                             </p>
                           )}
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="font-mono text-[10.5px] text-[#98a2be]">
+                          <span className="font-mono text-[10.5px] text-ink-muted">
                             {formatTimeHHMM(log.created_at)}
                           </span>
                           {isConfirming ? (
@@ -1853,7 +1854,7 @@ export const FitnessTab = memo(function FitnessTab({
                               type="button"
                               onClick={() => setConfirmDeleteLogId(log.id)}
                               aria-label={`删除 ${log.exercise_name} 记录`}
-                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/16 hover:text-[#ff8080] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted hover:bg-coral-accent/16 hover:text-coral-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1869,12 +1870,12 @@ export const FitnessTab = memo(function FitnessTab({
             {/* V8 Post-Workout Summary Battle Report Card */}
             <section
               aria-label="训练结束总结战报卡"
-              className="tactile-card space-y-3 rounded-2xl border-[#2dd4a8]/30 p-3.5 sm:p-4 lg:col-span-5"
+              className="tactile-card space-y-3 rounded-2xl border-mint-accent/30 p-3.5 sm:p-4 lg:col-span-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#2dd4a8]" />
-                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  <Sparkles className="h-4 w-4 text-mint-ink" />
+                  <h2 className="text-sm font-extrabold text-ink">
                     今日训练战报卡
                   </h2>
                 </div>
@@ -1886,9 +1887,9 @@ export const FitnessTab = memo(function FitnessTab({
                     className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-[11px] disabled:opacity-45 sm:min-h-[30px]"
                   >
                     {copiedSummary ? (
-                      <Check className="h-3 w-3 text-[#3de0b6]" />
+                      <Check className="h-3 w-3 text-mint-ink" />
                     ) : (
-                      <Copy className="h-3 w-3 text-[#c4cbe0]" />
+                      <Copy className="h-3 w-3 text-ink-2" />
                     )}
                     <span>{copiedSummary ? '已复制 MD' : '复制 MD'}</span>
                   </button>
@@ -1905,21 +1906,21 @@ export const FitnessTab = memo(function FitnessTab({
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="tactile-well rounded-xl px-2 py-2 text-center">
-                  <div className="text-[10.5px] text-[#98a2be]">总容量</div>
-                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#f7f8fc]">
+                  <div className="text-[10.5px] text-ink-muted">总容量</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-ink">
                     {workoutSummary.totalVolumeKg.toLocaleString()}
-                    <span className="ml-0.5 text-[10px] text-[#98a2be]">kg</span>
+                    <span className="ml-0.5 text-[10px] text-ink-muted">kg</span>
                   </div>
                 </div>
                 <div className="tactile-well rounded-xl px-2 py-2 text-center">
-                  <div className="text-[10.5px] text-[#98a2be]">总组数</div>
-                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#3de0b6]">
+                  <div className="text-[10.5px] text-ink-muted">总组数</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-mint-ink">
                     {workoutSummary.totalSets} 组
                   </div>
                 </div>
                 <div className="tactile-well rounded-xl px-2 py-2 text-center">
-                  <div className="text-[10.5px] text-[#98a2be]">PR 突破</div>
-                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-[#ffc44d]">
+                  <div className="text-[10.5px] text-ink-muted">PR 突破</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-amber-ink">
                     {workoutSummary.prCount} 项
                   </div>
                 </div>
@@ -1927,11 +1928,11 @@ export const FitnessTab = memo(function FitnessTab({
 
               {workoutSummary.muscleGroups.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="text-[#98a2be]">覆盖肌群：</span>
+                  <span className="text-ink-muted">覆盖肌群：</span>
                   {workoutSummary.muscleGroups.map((m) => (
                     <span
                       key={m}
-                      className="rounded-md border border-[#2dd4a8]/30 bg-[#2dd4a8]/12 px-2 py-0.5 font-semibold text-[#8df5d8]"
+                      className="rounded-md border border-mint-accent/30 bg-mint-accent/12 px-2 py-0.5 font-semibold text-mint-ink"
                     >
                       {m}
                     </span>
@@ -1940,7 +1941,7 @@ export const FitnessTab = memo(function FitnessTab({
               )}
 
               {summaryExpanded && todayLogs.length > 0 && (
-                <div className="border-t border-white/[0.08] pt-2.5">
+                <div className="border-t border-hairline pt-2.5">
                   <AiLaunchBar
                     prompt={workoutSummary.aiReviewPrompt}
                     pillar="fitness"
@@ -1962,10 +1963,10 @@ export const FitnessTab = memo(function FitnessTab({
               className="tactile-card space-y-2.5 rounded-2xl p-3.5 sm:p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <h2 className="font-extrabold text-[#f7f8fc]">
+                <h2 className="font-extrabold text-ink">
                   近 7 天分化轮换
                 </h2>
-                <span className="text-[11px] text-[#98a2be]">
+                <span className="text-[11px] text-ink-muted">
                   按实际总组数统计 · 避免连练同肌群
                 </span>
               </div>
@@ -1991,23 +1992,23 @@ export const FitnessTab = memo(function FitnessTab({
                             ? `已练 ${daySets} 组`
                             : '休息日'
                       }${day.has_pr ? ' · 当日破 PR' : ''}`}
-                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-b-[3px] px-1 pt-4 pb-2 text-center transition sm:py-2 ${
+                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl border dark:border-b-[3px] px-1 pt-4 pb-2 text-center transition sm:py-2 ${
                         hasWork
                           ? isToday
-                            ? 'border-[#ffb627] border-b-[#12785d] bg-gradient-to-b from-[#1a3e36] to-[#152d28] ring-1 ring-[#ffb627]/75'
-                            : 'border-[#2dd4a8]/50 border-b-[#12785d] bg-gradient-to-b from-[#1a3a33] to-[#162a27]'
+                            ? 'border-amber-accent dark:border-b-[#12785d] bg-tint-mint ring-1 ring-amber-accent/75'
+                            : 'border-mint-accent/50 dark:border-b-[#12785d] bg-tint-mint'
                           : isToday
-                            ? 'border-[#ffb627]/85 border-b-[#8c5a06] bg-[#1d202e] ring-1 ring-[#ffb627]/55'
-                            : 'border-white/[0.08] border-b-black/45 bg-[#1d202e]'
+                            ? 'border-amber-accent/85 dark:border-b-[#8c5a06] bg-surface ring-1 ring-amber-accent/55'
+                            : 'border-hairline dark:border-b-black/45 bg-surface'
                       }`}
                     >
                       <span
                         className={`text-[10px] font-semibold ${
                           isToday
-                            ? 'text-[#ffc44d]'
+                            ? 'text-amber-ink'
                             : hasWork
-                              ? 'text-[#c4cbe0]'
-                              : 'text-[#98a2be]'
+                              ? 'text-ink-2'
+                              : 'text-ink-muted'
                         }`}
                       >
                         {isToday ? '今' : formatShortWeekday(day.date)}
@@ -2015,15 +2016,15 @@ export const FitnessTab = memo(function FitnessTab({
                       <span
                         className={`mt-0.5 max-w-full truncate text-xs font-bold ${
                           hasSplit || hasWork
-                            ? 'text-[#f7f8fc]'
-                            : 'text-[#98a2be]'
+                            ? 'text-ink'
+                            : 'text-ink-muted'
                         }`}
                       >
                         {splitLabel}
                       </span>
                       <span
                         className={`mt-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
-                          hasWork ? 'text-[#3de0b6]' : 'text-[#98a2be]'
+                          hasWork ? 'text-mint-ink' : 'text-ink-muted'
                         }`}
                       >
                         {hasWork ? `${daySets}组` : '—'}
@@ -2031,9 +2032,9 @@ export const FitnessTab = memo(function FitnessTab({
                       {day.has_pr && (
                         <span
                           aria-label="当日破 PR"
-                          className="absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full bg-[#ffb627]/20 sm:h-3.5 sm:w-3.5"
+                          className="absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full bg-amber-accent/20 sm:h-3.5 sm:w-3.5"
                         >
-                          <Star className="h-2 w-2 fill-[#ffb627] text-[#ffb627] sm:h-2.5 sm:w-2.5" />
+                          <Star className="h-2 w-2 fill-[#ffb627] text-amber-ink sm:h-2.5 sm:w-2.5" />
                         </span>
                       )}
                     </div>
@@ -2050,15 +2051,15 @@ export const FitnessTab = memo(function FitnessTab({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold tracking-tight text-ink">
                   近 7 天全身肌群负荷热力舱
                 </h2>
-                <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#3de0b6]">
+                <span className="rounded-full border border-mint-accent/35 bg-mint-accent/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                   合计 {muscleLoad7d.totalSets7d} 组
                 </span>
               </div>
 
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-muted">
                 单部位周目标 {weeklyMuscleTargetSets} 组
               </span>
             </div>
@@ -2071,11 +2072,11 @@ export const FitnessTab = memo(function FitnessTab({
                   onSelectMuscleGroup={handleSelectInspectedMuscle}
                 />
 
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#1d202e] px-3 py-2 text-xs">
-                  <span className="font-bold text-[#f7f8fc]">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs">
+                  <span className="font-bold text-ink">
                     检视：{EXERCISE_MUSCLE_GROUP_META[inspectedMuscle].label}部
                   </span>
-                  <span className="font-mono font-bold tabular-nums text-[#ffc857]">
+                  <span className="font-mono font-bold tabular-nums text-amber-ink">
                     {muscleLoad7d.setsMap[inspectedMuscle]}/{weeklyMuscleTargetSets} 组
                   </span>
                 </div>
@@ -2097,8 +2098,8 @@ export const FitnessTab = memo(function FitnessTab({
                       onClick={() => setManualInspectedMuscle(item.group)}
                       className={`tactile-well flex min-w-0 cursor-pointer flex-col justify-between gap-2 rounded-xl p-3 transition ${
                         isInspected
-                          ? 'ring-1 ring-[#ff5c5c]/60'
-                          : 'hover:border-white/[0.15]'
+                          ? 'ring-1 ring-coral-accent/60'
+                          : 'hover:border-hairline-strong'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -2111,16 +2112,16 @@ export const FitnessTab = memo(function FitnessTab({
                           }}
                           className="inline-flex min-h-[40px] items-center gap-2 text-left sm:min-h-0"
                         >
-                          <span className="text-sm font-extrabold text-[#f7f8fc]">
+                          <span className="text-sm font-extrabold text-ink">
                             {item.label}
                           </span>
                           <span
                             className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
                               item.status === 'cleared'
-                                ? 'border-[#2dd4a8]/40 bg-[#2dd4a8]/15 text-[#3de0b6]'
+                                ? 'border-mint-accent/40 bg-mint-accent/15 text-mint-ink'
                                 : item.status === 'active'
-                                  ? 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffd170]'
-                                  : 'border-white/[0.1] bg-white/[0.04] text-[#98a2be]'
+                                  ? 'border-amber-accent/40 bg-amber-accent/15 text-amber-ink'
+                                  : 'border-hairline bg-[var(--surface-tint-soft)] text-ink-muted'
                             }`}
                           >
                             {statusLabel}
@@ -2133,14 +2134,14 @@ export const FitnessTab = memo(function FitnessTab({
                             e.stopPropagation();
                             handleTrainMuscleGroup(item.group);
                           }}
-                          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:h-7 sm:min-h-0"
+                          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-[11px] font-bold text-ink sm:h-7 sm:min-h-0"
                         >
                           去练该部位
                         </button>
                       </div>
 
                       <div className="flex items-center gap-2.5">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                           <div
                             className={`h-full rounded-full transition-[width] duration-300 ${
                               item.status === 'cleared'
@@ -2157,7 +2158,7 @@ export const FitnessTab = memo(function FitnessTab({
                             }}
                           />
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink-2">
                           {item.sets}/{weeklyMuscleTargetSets}组
                         </span>
                       </div>

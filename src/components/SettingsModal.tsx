@@ -182,10 +182,10 @@ const WEEKLY_MUSCLE_SETS_PRESETS = [8, 12, 16] as const;
 const DRAW_COUNT_PRESETS: ReadonlyArray<4 | 6 | 8> = [4, 6, 8];
 
 const PILLAR_BAR_COLORS: Record<DailyCorePillar, string> = {
-  english: 'bg-[#4da6ff]',
-  coding: 'bg-[#a78bfa]',
-  reading: 'bg-[#ffb627]',
-  fitness: 'bg-[#2dd4a8]',
+  english: 'bg-sky-accent',
+  coding: 'bg-violet-accent',
+  reading: 'bg-amber-accent',
+  fitness: 'bg-mint-accent',
 };
 
 interface IntegrationChannelMeta {
@@ -1135,24 +1135,24 @@ export function SettingsModal({
         {/* ================================================================ */}
         {/* Modal Header                                                     */}
         {/* ================================================================ */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ffb627]/35 border-b-[3px] border-b-[#6e4605] bg-gradient-to-b from-[#3d2d14] to-[#281e0e] text-[#ffc44d] shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-accent/35 dark:border-b-[3px] border-b-[#6e4605] bg-tint-amber text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
               aria-hidden="true"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-[#f7f8fc]">
+                <h2 className="text-base font-bold text-ink">
                   系统设置与控制中心
                 </h2>
                 {loading && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffb627]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-ink" />
                 )}
               </div>
-              <p className="truncate text-xs text-[#98a2be]">
+              <p className="truncate text-xs text-ink-muted">
                 管理四支柱目标规则、专注音效外链、外部同步诊断与数据备份
               </p>
             </div>
@@ -1163,7 +1163,7 @@ export function SettingsModal({
             onClick={onClose}
             title="关闭设置"
             aria-label="关闭设置"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1174,7 +1174,7 @@ export function SettingsModal({
         {/* ================================================================ */}
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {/* Section Switcher */}
-          <div className="shrink-0 border-b border-white/[0.08] bg-[#161925] px-3 py-2.5 md:w-[204px] md:border-b-0 md:border-r md:p-3">
+          <div className="shrink-0 border-b border-hairline bg-well px-3 py-2.5 md:w-[204px] md:border-b-0 md:border-r md:p-3">
             <div
               role="tablist"
               aria-label="设置分区"
@@ -1192,13 +1192,13 @@ export function SettingsModal({
                     onClick={() => setActiveSection(sec.id)}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center transition md:min-h-[44px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:py-2.5 md:text-left ${
                       active
-                        ? 'border border-white/[0.12] border-b-2 border-b-black/50 bg-[#23283b] font-bold text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                        : 'border border-transparent font-medium text-[#98a2be] hover:bg-white/[0.04] hover:text-[#f7f8fc]'
+                        ? 'border border-hairline border-b-2 dark:border-b-black/50 bg-surface-raised font-bold text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                        : 'border border-transparent font-medium text-ink-muted hover:bg-[var(--surface-tint-hover)] hover:text-ink'
                     }`}
                   >
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        active ? 'text-[#ffb627]' : 'text-[#98a2be]'
+                        active ? 'text-amber-ink' : 'text-ink-muted'
                       }`}
                     />
                     <span className="truncate text-[11px] md:hidden">
@@ -1215,22 +1215,22 @@ export function SettingsModal({
             {diagnostics && (
               <div className="tactile-well mt-4 hidden rounded-xl p-3 md:block">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-[#c4cbe0]">已接入通道</span>
+                  <span className="font-semibold text-ink-2">已接入通道</span>
                   <span
                     className={`font-mono font-bold tabular-nums ${
-                      configuredChannelsCount > 0 ? 'text-[#3de0b6]' : 'text-[#98a2be]'
+                      configuredChannelsCount > 0 ? 'text-mint-ink' : 'text-ink-muted'
                     }`}
                   >
                     {configuredChannelsCount}/5
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1d202e]">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface">
                   <div
-                    className="h-full rounded-full bg-[#2dd4a8] transition-[width] duration-300"
+                    className="h-full rounded-full bg-mint-accent transition-[width] duration-300"
                     style={{ width: `${(configuredChannelsCount / 5) * 100}%` }}
                   />
                 </div>
-                <p className="mt-2 font-mono text-[10.5px] text-[#98a2be]">
+                <p className="mt-2 font-mono text-[10.5px] text-ink-muted">
                   时区 {diagnostics.display_timezone}
                 </p>
               </div>
@@ -1240,8 +1240,8 @@ export function SettingsModal({
           {/* Right Scrollable Content Pane */}
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             {error && (
-              <div className="flex items-center gap-2 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3.5 py-2.5 text-xs text-[#ffb3b3]">
-                <AlertCircle className="h-4 w-4 shrink-0 text-[#ff5c5c]" />
+              <div className="flex items-center gap-2 rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3.5 py-2.5 text-xs text-coral-ink">
+                <AlertCircle className="h-4 w-4 shrink-0 text-coral-ink" />
                 <span>{error}</span>
               </div>
             )}
@@ -1255,14 +1255,14 @@ export function SettingsModal({
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold text-[#f7f8fc]">
+                      <h3 className="text-sm font-bold text-ink">
                         每日四大支柱目标时长
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                      <p className="mt-0.5 text-xs text-ink-muted">
                         决定首页四环满贯阈值与 90 天热力图的完美日判定
                       </p>
                     </div>
-                    <span className="rounded-lg border border-[#ffb627]/30 bg-[#ffb627]/14 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#ffd275]">
+                    <span className="rounded-lg border border-amber-accent/30 bg-amber-accent/14 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-amber-ink">
                       日总计 {totalDailyMinutes}m（
                       {(totalDailyMinutes / 60).toFixed(1)}h）
                     </span>
@@ -1278,7 +1278,7 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
                       >
                         <span>{tpl.label}</span>
-                        <span className="font-mono text-[10.5px] text-[#98a2be]">
+                        <span className="font-mono text-[10.5px] text-ink-muted">
                           {tpl.subtitle}
                         </span>
                       </button>
@@ -1296,7 +1296,7 @@ export function SettingsModal({
                         >
                           <label
                             htmlFor={`target-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
                           >
                             <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
                             <span>{meta.shortLabel}</span>
@@ -1341,13 +1341,13 @@ export function SettingsModal({
                   {/* Live Time-Allocation Stacked Bar Visualization */}
                   {totalDailyMinutes > 0 && (
                     <div className="tactile-well mt-3 rounded-xl p-3">
-                      <div className="flex items-center justify-between text-[11px] text-[#98a2be]">
+                      <div className="flex items-center justify-between text-[11px] text-ink-muted">
                         <span>每日投入结构配比预览</span>
                         <span className="font-mono tabular-nums">
                           周基准 {Math.round((totalDailyMinutes * 7) / 60)}h
                         </span>
                       </div>
-                      <div className="mt-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-[#1d202e] p-[1px]">
+                      <div className="mt-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface p-[1px]">
                         {CORE_PILLAR_ORDER.map((pillar) => {
                           const pct =
                             (liveTargets[pillar] / totalDailyMinutes) * 100;
@@ -1361,7 +1361,7 @@ export function SettingsModal({
                           );
                         })}
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-[#c4cbe0]">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-ink-2">
                         {CORE_PILLAR_ORDER.map((pillar) => (
                           <span
                             key={pillar}
@@ -1371,7 +1371,7 @@ export function SettingsModal({
                               className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
                             />
                             <span>{PILLAR_META[pillar].shortLabel}</span>
-                            <span className="font-mono text-[#98a2be]">
+                            <span className="font-mono text-ink-muted">
                               {Math.round(
                                 (liveTargets[pillar] / totalDailyMinutes) * 100,
                               )}
@@ -1385,17 +1385,17 @@ export function SettingsModal({
                 </div>
 
                 {/* 1B. Fitness Rules */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="text-sm font-bold text-ink">
                     体能健身默认规则
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     驱动今日智能分化推荐、组间倒计时默认秒数与近 7 天肌群容量目标
                   </p>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                      <span className="block text-xs font-semibold text-ink-2">
                         默认训练分化体系
                       </span>
                       <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -1419,8 +1419,8 @@ export function SettingsModal({
                               }
                               className={`min-h-[40px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:min-h-0 sm:h-8 ${
                                 active
-                                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6]'
-                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                                  ? 'border border-mint-accent/45 bg-mint-accent/16 text-mint-ink'
+                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
                               }`}
                             >
                               {opt.label}
@@ -1431,7 +1431,7 @@ export function SettingsModal({
                     </div>
 
                     <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                      <span className="block text-xs font-semibold text-ink-2">
                         默认组间休息时长
                       </span>
                       <div className="mt-2 grid grid-cols-4 gap-1.5">
@@ -1450,8 +1450,8 @@ export function SettingsModal({
                               }
                               className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
                                 active
-                                  ? 'border border-[#ffb627]/45 bg-[#ffb627]/16 text-[#ffc44d]'
-                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                                  ? 'border border-amber-accent/45 bg-amber-accent/16 text-amber-ink'
+                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
                               }`}
                             >
                               {sec}s
@@ -1464,7 +1464,7 @@ export function SettingsModal({
 
                   <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                      <span className="block text-xs font-semibold text-ink-2">
                         单肌群近 7 天目标有效组数
                       </span>
                       <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -1483,8 +1483,8 @@ export function SettingsModal({
                               }
                               className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
                                 active
-                                  ? 'border border-[#2dd4a8]/45 bg-[#2dd4a8]/16 text-[#3de0b6]'
-                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                                  ? 'border border-mint-accent/45 bg-mint-accent/16 text-mint-ink'
+                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
                               }`}
                             >
                               {sets} 组/周
@@ -1504,21 +1504,21 @@ export function SettingsModal({
                           fitness_auto_rest: !p.fitness_auto_rest,
                         }))
                       }
-                      className="tactile-well flex min-h-[56px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                      className="tactile-well flex min-h-[56px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
                     >
                       <div>
-                        <span className="block text-xs font-bold text-[#f7f8fc]">
+                        <span className="block text-xs font-bold text-ink">
                           记完一组自动开启组休
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-[#98a2be]">
+                        <span className="mt-0.5 block text-[11px] text-ink-muted">
                           保存顶组后无缝启动环形计时器
                         </span>
                       </div>
                       <span
                         className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
                           prefsDraft.fitness_auto_rest
-                            ? 'bg-[#2dd4a8]'
-                            : 'bg-[#252a3d]'
+                            ? 'bg-mint-accent'
+                            : 'bg-surface-raised'
                         }`}
                       >
                         <span
@@ -1534,15 +1534,15 @@ export function SettingsModal({
                 </div>
 
                 {/* 1C. English Practice Defaults */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="text-sm font-bold text-ink">
                     英语实战默认参数
                   </h3>
                   <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="tactile-well rounded-xl p-3">
                       <label
                         htmlFor="pref-en-words"
-                        className="block text-xs font-semibold text-[#c4cbe0]"
+                        className="block text-xs font-semibold text-ink-2"
                       >
                         速记默认词数
                       </label>
@@ -1570,14 +1570,14 @@ export function SettingsModal({
                           }}
                           className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
                         />
-                        <span className="text-xs text-[#98a2be]">词</span>
+                        <span className="text-xs text-ink-muted">词</span>
                       </div>
                     </div>
 
                     <div className="tactile-well rounded-xl p-3">
                       <label
                         htmlFor="pref-en-mins"
-                        className="block text-xs font-semibold text-[#c4cbe0]"
+                        className="block text-xs font-semibold text-ink-2"
                       >
                         速记默认时长
                       </label>
@@ -1605,12 +1605,12 @@ export function SettingsModal({
                           }}
                           className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
                         />
-                        <span className="text-xs text-[#98a2be]">分</span>
+                        <span className="text-xs text-ink-muted">分</span>
                       </div>
                     </div>
 
                     <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-[#c4cbe0]">
+                      <span className="block text-xs font-semibold text-ink-2">
                         造句机默认抽词量
                       </span>
                       <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -1628,8 +1628,8 @@ export function SettingsModal({
                               }
                               className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
                                 active
-                                  ? 'border border-[#4da6ff]/45 bg-[#4da6ff]/16 text-[#7cc2ff]'
-                                  : 'border border-white/[0.08] bg-[#1d202e] text-[#98a2be] hover:text-[#f7f8fc]'
+                                  ? 'border border-sky-accent/45 bg-sky-accent/16 text-sky-ink'
+                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
                               }`}
                             >
                               {cnt}词
@@ -1642,11 +1642,11 @@ export function SettingsModal({
                 </div>
 
                 {/* 1D. V8 Atomic Habits If-Then Implementation Intentions */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="text-sm font-bold text-ink">
                     四大支柱 If-Then 实施意图（原子习惯·显而易见）
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     为每项支柱绑定明确触发情境，例如「吃完晚饭坐回桌前 → 先开编程伴学 2 分钟」
                   </p>
                   <div className="mt-3 grid grid-cols-1 gap-2">
@@ -1656,7 +1656,7 @@ export function SettingsModal({
                         <div key={pillar} className="tactile-well rounded-xl p-3">
                           <label
                             htmlFor={`atomic-cue-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
                           >
                             <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
                             <span>{meta.shortLabel} 触发线索</span>
@@ -1693,10 +1693,10 @@ export function SettingsModal({
               <div className="space-y-5">
                 {/* 2A. Per-Pillar Pomodoro Default Durations */}
                 <div>
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                  <h3 className="text-sm font-bold text-ink">
                     各支柱默认番茄钟时长（分钟）
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     在首页或各专栏点击「专注」时自动匹配该领域的最佳心流时长
                   </p>
 
@@ -1710,7 +1710,7 @@ export function SettingsModal({
                         >
                           <label
                             htmlFor={`focus-def-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
                           >
                             <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
                             <span>{meta.shortLabel}</span>
@@ -1743,7 +1743,7 @@ export function SettingsModal({
                               }
                               className="input-obsidian min-h-[40px] w-full rounded-lg px-2 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-8"
                             />
-                            <span className="font-mono text-[11px] text-[#98a2be]">
+                            <span className="font-mono text-[11px] text-ink-muted">
                               m
                             </span>
                           </div>
@@ -1754,13 +1754,13 @@ export function SettingsModal({
                 </div>
 
                 {/* 2B. Sound & Vibration Switches */}
-                <div className="border-t border-white/[0.08] pt-4">
+                <div className="border-t border-hairline pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold text-[#f7f8fc]">
+                      <h3 className="text-sm font-bold text-ink">
                         计时音效与触感反馈
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                      <p className="mt-0.5 text-xs text-ink-muted">
                         同时作用于全局番茄钟与健身组间休息环形计时器
                       </p>
                     </div>
@@ -1770,7 +1770,7 @@ export function SettingsModal({
                       onClick={() => testTimerChime()}
                       className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
                     >
-                      <BellRing className="h-3.5 w-3.5 text-[#ffb627]" />
+                      <BellRing className="h-3.5 w-3.5 text-amber-ink" />
                       <span>试听和弦提示音</span>
                     </button>
                   </div>
@@ -1786,19 +1786,19 @@ export function SettingsModal({
                           timer_sound_enabled: !p.timer_sound_enabled,
                         }))
                       }
-                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
                     >
                       <div className="flex items-center gap-2.5">
                         {prefsDraft.timer_sound_enabled ? (
-                          <Volume2 className="h-4 w-4 text-[#2dd4a8]" />
+                          <Volume2 className="h-4 w-4 text-mint-ink" />
                         ) : (
-                          <VolumeX className="h-4 w-4 text-[#98a2be]" />
+                          <VolumeX className="h-4 w-4 text-ink-muted" />
                         )}
                         <div>
-                          <span className="block text-xs font-bold text-[#f7f8fc]">
+                          <span className="block text-xs font-bold text-ink">
                             到点播放和弦铃声
                           </span>
-                          <span className="block text-[11px] text-[#98a2be]">
+                          <span className="block text-[11px] text-ink-muted">
                             Web Audio 合成，兼容 iOS 后台唤醒
                           </span>
                         </div>
@@ -1806,8 +1806,8 @@ export function SettingsModal({
                       <span
                         className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
                           prefsDraft.timer_sound_enabled
-                            ? 'bg-[#2dd4a8]'
-                            : 'bg-[#252a3d]'
+                            ? 'bg-mint-accent'
+                            : 'bg-surface-raised'
                         }`}
                       >
                         <span
@@ -1830,21 +1830,21 @@ export function SettingsModal({
                           timer_vibration_enabled: !p.timer_vibration_enabled,
                         }))
                       }
-                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-white/[0.15]"
+                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
                     >
                       <div>
-                        <span className="block text-xs font-bold text-[#f7f8fc]">
+                        <span className="block text-xs font-bold text-ink">
                           移动端震动提醒
                         </span>
-                        <span className="block text-[11px] text-[#98a2be]">
+                        <span className="block text-[11px] text-ink-muted">
                           专注结束或破健身 PR 时触发触觉脉冲
                         </span>
                       </div>
                       <span
                         className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
                           prefsDraft.timer_vibration_enabled
-                            ? 'bg-[#2dd4a8]'
-                            : 'bg-[#252a3d]'
+                            ? 'bg-mint-accent'
+                            : 'bg-surface-raised'
                         }`}
                       >
                         <span
@@ -1860,12 +1860,12 @@ export function SettingsModal({
                 </div>
 
                 {/* 2C. Pillar Quick-Launch External URLs */}
-                <div className="border-t border-white/[0.08] pt-4 space-y-3">
+                <div className="border-t border-hairline pt-4 space-y-3">
                   <div>
-                    <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    <h3 className="text-sm font-bold text-ink">
                       各栏目快捷工作台外链
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#98a2be]">
+                    <p className="mt-0.5 text-xs text-ink-muted">
                       配置后将在对应栏目顶部展示一键直达按钮
                     </p>
                   </div>
@@ -1874,9 +1874,9 @@ export function SettingsModal({
                   <div className="tactile-well rounded-xl p-3">
                     <label
                       htmlFor="english-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
                     >
-                      <span className="h-2 w-2 rounded-full bg-[#4da6ff]" />
+                      <span className="h-2 w-2 rounded-full bg-sky-accent" />
                       <span>英语刷词 / 外刊精读网站</span>
                     </label>
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -1901,7 +1901,7 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
                       >
                         <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                        <ExternalLink className="h-3.5 w-3.5 text-sky-ink" />
                       </button>
                     </div>
                   </div>
@@ -1910,9 +1910,9 @@ export function SettingsModal({
                   <div className="tactile-well rounded-xl p-3">
                     <label
                       htmlFor="coding-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
                     >
-                      <span className="h-2 w-2 rounded-full bg-[#a78bfa]" />
+                      <span className="h-2 w-2 rounded-full bg-violet-accent" />
                       <span>编程刷题 / 靶场外链（选填）</span>
                     </label>
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -1942,7 +1942,7 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
                       >
                         <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#a78bfa]" />
+                        <ExternalLink className="h-3.5 w-3.5 text-violet-ink" />
                       </button>
                     </div>
                   </div>
@@ -1951,9 +1951,9 @@ export function SettingsModal({
                   <div className="tactile-well rounded-xl p-3">
                     <label
                       htmlFor="reading-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
                     >
-                      <span className="h-2 w-2 rounded-full bg-[#ffb627]" />
+                      <span className="h-2 w-2 rounded-full bg-amber-accent" />
                       <span>阅读书库 / 笔记源外链（选填）</span>
                     </label>
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -1983,7 +1983,7 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
                       >
                         <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#ffb627]" />
+                        <ExternalLink className="h-3.5 w-3.5 text-amber-ink" />
                       </button>
                     </div>
                   </div>
@@ -1992,9 +1992,9 @@ export function SettingsModal({
                   <div className="tactile-well space-y-2.5 rounded-xl p-3">
                     <label
                       htmlFor="english-lab-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-[#f7f8fc]"
+                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
                     >
-                      <FlaskConical className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      <FlaskConical className="h-3.5 w-3.5 text-sky-ink" />
                       <span>英语实验精学区（CET-4 Lab）直达网址（选填）</span>
                     </label>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -2027,12 +2027,12 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
                       >
                         <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#4da6ff]" />
+                        <ExternalLink className="h-3.5 w-3.5 text-sky-ink" />
                       </button>
                     </div>
-                    <p className="font-mono text-[11px] leading-relaxed text-[#98a2be]">
+                    <p className="font-mono text-[11px] leading-relaxed text-ink-muted">
                       回退规则：留空时自动派生为{' '}
-                      <span className="text-[#8ac6ff]">
+                      <span className="text-sky-ink">
                         {resolveEnglishLabUrl(
                           englishUrl || 'https://cet4.suobai.dpdns.org',
                           prefsDraft.english_lab_url,
@@ -2058,12 +2058,12 @@ export function SettingsModal({
                 </div>
 
                 {/* 2C-bis. V8 Multi-AI Launcher Order & Selection */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
-                    <Sparkles className="h-4 w-4 text-[#ffb627]" />
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    <Sparkles className="h-4 w-4 text-amber-ink" />
                     <span>常用 AI 一键直达配置（勾选与排序）</span>
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     控制阅读、编程、英语、健身中「复制提示词并打开 AI」按钮的展示与先后顺序
                   </p>
 
@@ -2099,8 +2099,8 @@ export function SettingsModal({
                             <span
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                 enabled
-                                  ? 'border-[#2dd4a8] bg-[#2dd4a8] text-[#081e18]'
-                                  : 'border-white/20 bg-[#131621]'
+                                  ? 'border-mint-accent bg-mint-accent text-[#081e18]'
+                                  : 'border-hairline-strong bg-well'
                               }`}
                             >
                               {enabled && <Check className="h-3 w-3 stroke-[3]" />}
@@ -2109,10 +2109,10 @@ export function SettingsModal({
                               aria-hidden="true"
                               className={`h-2 w-2 shrink-0 rounded-full ${meta.accentDot}`}
                             />
-                            <span className="text-xs font-bold text-[#f7f8fc]">
+                            <span className="text-xs font-bold text-ink">
                               {meta.name}
                             </span>
-                            <span className="hidden truncate font-mono text-[10.5px] text-[#98a2be] sm:inline">
+                            <span className="hidden truncate font-mono text-[10.5px] text-ink-muted sm:inline">
                               {meta.url}
                             </span>
                           </button>
@@ -2162,35 +2162,35 @@ export function SettingsModal({
                 </div>
 
                 {/* 2D. iPhone Background Web Push */}
-                <div className="border-t border-white/[0.08] pt-4">
+                <div className="border-t border-hairline pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#f7f8fc]">
-                        <Smartphone className="h-4 w-4 text-[#2dd4a8]" />
+                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                        <Smartphone className="h-4 w-4 text-mint-ink" />
                         <span>iPhone 后台推送提醒</span>
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#98a2be]">
+                      <p className="mt-0.5 text-xs text-ink-muted">
                         番茄钟或组间休息结束时，即使锁屏或切到后台，也由云端精准触发系统通知（iOS 16.4+ 主屏幕 PWA）
                       </p>
                     </div>
 
                     {pushBadgeTone === 'ok' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
-                        <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[11px] font-semibold text-mint-ink">
+                        <CheckCircle2 className="h-3 w-3 text-mint-ink" />
                         <span>{pushBadgeLabel}</span>
                       </span>
                     ) : pushBadgeTone === 'warn' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ffd275]">
-                        <AlertCircle className="h-3 w-3 text-[#ffb627]" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-semibold text-amber-ink">
+                        <AlertCircle className="h-3 w-3 text-amber-ink" />
                         <span>{pushBadgeLabel}</span>
                       </span>
                     ) : pushBadgeTone === 'err' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]">
-                        <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-coral-accent/35 bg-coral-accent/14 px-2 py-0.5 text-[11px] font-semibold text-coral-ink">
+                        <AlertCircle className="h-3 w-3 text-coral-ink" />
                         <span>{pushBadgeLabel}</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-ink-muted">
                         <MinusCircle className="h-3 w-3" />
                         <span>{pushBadgeLabel}</span>
                       </span>
@@ -2198,7 +2198,7 @@ export function SettingsModal({
                   </div>
 
                   <div className="tactile-well mt-3 space-y-3 rounded-2xl p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98a2be]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span>
                         能力检测：Service Worker{' '}
                         {pushCaps ? (pushCaps.serviceWorker ? '✓' : '✕') : '…'} ·
@@ -2220,21 +2220,21 @@ export function SettingsModal({
                     </div>
 
                     {pushError && (
-                      <div className="flex items-start gap-2 rounded-xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/14 px-3 py-2 text-xs text-[#ffb3b3]">
-                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff5c5c]" />
+                      <div className="flex items-start gap-2 rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3 py-2 text-xs text-coral-ink">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral-ink" />
                         <span className="break-words">{pushError}</span>
                       </div>
                     )}
 
                     {pushInfo && (
-                      <div className="flex items-start gap-2 rounded-xl border border-[#2dd4a8]/35 bg-[#2dd4a8]/12 px-3 py-2 text-xs text-[#8af0d4]">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                      <div className="flex items-start gap-2 rounded-xl border border-mint-accent/35 bg-mint-accent/12 px-3 py-2 text-xs text-mint-ink">
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-ink" />
                         <span>{pushInfo}</span>
                       </div>
                     )}
 
                     {pushHint && (
-                      <p className="rounded-xl border border-[#ffb627]/30 bg-[#ffb627]/10 px-3 py-2 text-[11.5px] leading-relaxed text-[#ffd275]">
+                      <p className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3 py-2 text-[11.5px] leading-relaxed text-amber-ink">
                         {pushHint}
                       </p>
                     )}
@@ -2289,7 +2289,7 @@ export function SettingsModal({
                         className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
                       >
                         <RefreshCw
-                          className={`h-3.5 w-3.5 text-[#2dd4a8] ${
+                          className={`h-3.5 w-3.5 text-mint-ink ${
                             pushLoading ? 'animate-spin' : ''
                           }`}
                         />
@@ -2298,13 +2298,13 @@ export function SettingsModal({
                     </div>
 
                     {/* Daily Fixed-Time Blind-Box Review Push Scheduler */}
-                    <div className="rounded-xl border border-white/[0.08] bg-[#131621]/75 p-3">
+                    <div className="rounded-xl border border-hairline bg-well/75 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="text-xs font-bold text-[#f7f8fc]">
+                          <span className="text-xs font-bold text-ink">
                             每日固定时段 · 旧知盲盒复习推送
                           </span>
-                          <p className="mt-0.5 text-[11px] text-[#98a2be]">
+                          <p className="mt-0.5 text-[11px] text-ink-muted">
                             复用 Companion Durable Object 定时唤醒，点通知直达盲盒抽检
                           </p>
                         </div>
@@ -2367,7 +2367,7 @@ export function SettingsModal({
                       </div>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                    <p className="text-[11px] leading-relaxed text-ink-muted">
                       诚实提示：iOS 系统推送在开启侧边静音拨片时仍可能被静音，建议同时保留横幅/锁屏显示；前台运行时会继续播放网页和弦提示音，后台推送作为兜底闭环。首次使用请先在
                       Safari「分享 → 添加到主屏幕」，再从主屏幕图标打开本页（需 iOS
                       16.4+）。
@@ -2384,10 +2384,10 @@ export function SettingsModal({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-[#f7f8fc]">
+                    <h3 className="text-sm font-bold text-ink">
                       数据底座与四路同步健康诊断
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#98a2be]">
+                    <p className="mt-0.5 text-xs text-ink-muted">
                       实时检测服务端环境变量配置与最近一次结账多写状态
                     </p>
                   </div>
@@ -2402,7 +2402,7 @@ export function SettingsModal({
                     className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-8"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 text-[#2dd4a8] ${
+                      className={`h-3.5 w-3.5 text-mint-ink ${
                         probing ? 'animate-spin' : ''
                       }`}
                     />
@@ -2410,7 +2410,7 @@ export function SettingsModal({
                   </button>
                 </div>
 
-                <div className="tactile-well divide-y divide-white/[0.07] rounded-2xl px-4">
+                <div className="tactile-well divide-y divide-hairline rounded-2xl px-4">
                   {INTEGRATION_CHANNELS.map((ch) => {
                     const badge = resolveChannelBadge(ch.id);
                     const isCopied = copiedEnvKey === ch.envKeys;
@@ -2418,45 +2418,45 @@ export function SettingsModal({
                     return (
                       <div key={ch.id} className="py-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#f7f8fc]">
+                          <span className="text-xs font-bold text-ink">
                             {ch.name}
                           </span>
 
                           {badge.tone === 'ok' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#5ce8c3]">
-                              <CheckCircle2 className="h-3 w-3 text-[#2dd4a8]" />
+                            <span className="inline-flex items-center gap-1 rounded-md border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[11px] font-semibold text-mint-ink">
+                              <CheckCircle2 className="h-3 w-3 text-mint-ink" />
                               <span>{badge.label}</span>
                             </span>
                           ) : badge.tone === 'warn' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#ffb627]/35 bg-[#ffb627]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ffd275]">
-                              <AlertCircle className="h-3 w-3 text-[#ffb627]" />
+                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-semibold text-amber-ink">
+                              <AlertCircle className="h-3 w-3 text-amber-ink" />
                               <span>{badge.label}</span>
                             </span>
                           ) : badge.tone === 'err' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#ff5c5c]/35 bg-[#ff5c5c]/14 px-2 py-0.5 text-[11px] font-semibold text-[#ff9b9b]">
-                              <AlertCircle className="h-3 w-3 text-[#ff5c5c]" />
+                            <span className="inline-flex items-center gap-1 rounded-md border border-coral-accent/35 bg-coral-accent/14 px-2 py-0.5 text-[11px] font-semibold text-coral-ink">
+                              <AlertCircle className="h-3 w-3 text-coral-ink" />
                               <span>{badge.label}</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[#1d202e] px-2 py-0.5 text-[11px] text-[#98a2be]">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-ink-muted">
                               <MinusCircle className="h-3 w-3" />
                               <span>{badge.label}</span>
                             </span>
                           )}
                         </div>
 
-                        <p className="mt-1 text-xs leading-relaxed text-[#c4cbe0]">
+                        <p className="mt-1 text-xs leading-relaxed text-ink-2">
                           {ch.desc}
                         </p>
 
                         {badge.detail && (
-                          <p className="mt-1 break-all text-[11px] text-[#ffc44d]">
+                          <p className="mt-1 break-all text-[11px] text-amber-ink">
                             {badge.detail}
                           </p>
                         )}
 
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          <code className="break-all rounded bg-[#1d202e] px-2 py-1 font-mono text-[10.5px] text-[#98a2be]">
+                          <code className="break-all rounded bg-surface px-2 py-1 font-mono text-[10.5px] text-ink-muted">
                             {ch.envKeys}
                           </code>
                           <button
@@ -2466,8 +2466,8 @@ export function SettingsModal({
                           >
                             {isCopied ? (
                               <>
-                                <Check className="h-3 w-3 text-[#2dd4a8]" />
-                                <span className="text-[#3de0b6]">已复制</span>
+                                <Check className="h-3 w-3 text-mint-ink" />
+                                <span className="text-mint-ink">已复制</span>
                               </>
                             ) : (
                               <>
@@ -2483,9 +2483,9 @@ export function SettingsModal({
                 </div>
 
                 {diagnostics && (
-                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-[#c4cbe0]">
+                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-ink-2">
                     <span>时间与日历结算口径</span>
-                    <span className="font-mono text-[11px] text-[#98a2be]">
+                    <span className="font-mono text-[11px] text-ink-muted">
                       展示 {diagnostics.display_timezone} · 服务端{' '}
                       {diagnostics.server_timezone}
                     </span>
@@ -2501,20 +2501,20 @@ export function SettingsModal({
               <div className="space-y-5">
                 {/* 4A. Data Export & Snapshot */}
                 <div>
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                  <h3 className="text-sm font-bold text-ink">
                     个人数据资产导出与快照备份
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#98a2be]">
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     你的所有复利流水、词卡、路线图、书架与力量训练数据均可随时无损迁出
                   </p>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
                       <div>
-                        <span className="text-xs font-bold text-[#f7f8fc]">
+                        <span className="text-xs font-bold text-ink">
                           全站 JSON 数据快照
                         </span>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
                           打包导出战利品、专注记录、词库、编程课题、书架、健身日志与工作台偏好。
                         </p>
                       </div>
@@ -2527,12 +2527,12 @@ export function SettingsModal({
                         {exportingJson ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Download className="h-3.5 w-3.5 text-[#ffb627]" />
+                          <Download className="h-3.5 w-3.5 text-amber-ink" />
                         )}
                         <span>下载 JSON 完整备份</span>
                       </button>
 
-                      <div className="border-t border-white/[0.06] pt-2.5">
+                      <div className="border-t border-hairline pt-2.5">
                         <input
                           ref={restoreInputRef}
                           type="file"
@@ -2544,14 +2544,14 @@ export function SettingsModal({
                           <button
                             type="button"
                             onClick={() => restoreInputRef.current?.click()}
-                            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] px-3 text-[11.5px] font-medium text-[#b9c1d6] transition-colors hover:border-[#2dd4a8]/45 hover:text-[#f7f8fc]"
+                            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-hairline-strong bg-[var(--surface-tint-soft)] px-3 text-[11.5px] font-medium text-ink transition-colors hover:border-mint-accent/45 hover:text-ink"
                           >
-                            <Upload className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                            <Upload className="h-3.5 w-3.5 text-mint-ink" />
                             <span>导入 JSON 快照并预览恢复</span>
                           </button>
                         ) : (
-                          <div className="space-y-2 rounded-lg border border-[#2dd4a8]/35 bg-[#2dd4a8]/[0.07] p-2.5">
-                            <p className="text-[11px] font-semibold text-[#d9f9ef]">
+                          <div className="space-y-2 rounded-lg border border-mint-accent/35 bg-mint-accent/[0.07] p-2.5">
+                            <p className="text-[11px] font-semibold text-mint-ink">
                               已校验「{restorePreview.fileName}」· 共 {restorePreview.totalRows} 条记录
                             </p>
                             <div className="flex gap-2">
@@ -2559,7 +2559,7 @@ export function SettingsModal({
                                 type="button"
                                 disabled={restoringJson}
                                 onClick={() => void handleConfirmRestoreBackup()}
-                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2dd4a8] px-2.5 text-[11.5px] font-bold text-[#0e1718] hover:brightness-105 disabled:opacity-60"
+                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-mint-accent px-2.5 text-[11.5px] font-bold text-[#0e1718] hover:brightness-105 disabled:opacity-60"
                               >
                                 {restoringJson ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                                 <span>确认幂等恢复</span>
@@ -2568,7 +2568,7 @@ export function SettingsModal({
                                 type="button"
                                 disabled={restoringJson}
                                 onClick={() => setRestorePreview(null)}
-                                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-white/15 px-2.5 text-[11.5px] text-[#b9c1d6] hover:text-white"
+                                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-hairline-strong px-2.5 text-[11.5px] text-ink hover:text-ink"
                               >
                                 取消
                               </button>
@@ -2580,10 +2580,10 @@ export function SettingsModal({
 
                     <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
                       <div>
-                        <span className="text-xs font-bold text-[#f7f8fc]">
+                        <span className="text-xs font-bold text-ink">
                           英语全库 Anki 记忆卡包
                         </span>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
                           导出包含四级、技术、推文与日常全部分池的 UTF-8 BOM 标准 CSV 文件。
                         </p>
                       </div>
@@ -2596,7 +2596,7 @@ export function SettingsModal({
                         {exportingAnki ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Download className="h-3.5 w-3.5 text-[#4da6ff]" />
+                          <Download className="h-3.5 w-3.5 text-sky-ink" />
                         )}
                         <span>导出全库 Anki CSV</span>
                       </button>
@@ -2605,8 +2605,8 @@ export function SettingsModal({
                 </div>
 
                 {/* 4B. Local Maintenance */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="text-sm font-bold text-ink">
                     本地缓存维护与恢复默认
                   </h3>
                   <div className="mt-2.5 flex flex-wrap gap-2.5">
@@ -2615,7 +2615,7 @@ export function SettingsModal({
                       onClick={handleResetTimers}
                       className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-[#4da6ff]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-sky-ink" />
                       <span>重置本地计时器状态</span>
                     </button>
 
@@ -2624,15 +2624,15 @@ export function SettingsModal({
                       onClick={handleResetDefaults}
                       className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-[#ffb627]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-amber-ink" />
                       <span>恢复推荐默认参数</span>
                     </button>
                   </div>
                 </div>
 
                 {/* 4C. PIN Security & Session Lock */}
-                <div className="border-t border-white/[0.08] pt-4">
-                  <h3 className="text-sm font-bold text-[#f7f8fc]">
+                <div className="border-t border-hairline pt-4">
+                  <h3 className="text-sm font-bold text-ink">
                     访问安全与 PIN 会话锁
                   </h3>
                   <div className="tactile-well mt-2.5 flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -2641,17 +2641,17 @@ export function SettingsModal({
                         <ShieldCheck
                           className={`h-4 w-4 shrink-0 ${
                             authInfo?.pinRequired || diagnostics?.pin_enabled
-                              ? 'text-[#2dd4a8]'
-                              : 'text-[#ffb627]'
+                              ? 'text-mint-ink'
+                              : 'text-amber-ink'
                           }`}
                         />
-                        <span className="text-xs font-bold text-[#f7f8fc]">
+                        <span className="text-xs font-bold text-ink">
                           {authInfo?.pinRequired || diagnostics?.pin_enabled
                             ? 'PIN 访问保护已启用（HttpOnly 会话）'
                             : '当前为免密本地模式（未配置 APP_ACCESS_PIN）'}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11.5px] leading-relaxed text-[#98a2be]">
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
                         {authInfo?.pinRequired || diagnostics?.pin_enabled
                           ? '在公共设备上使用完毕后，可随时锁定工作台并清除当前登录凭证。'
                           : '公网部署时建议在服务端环境变量设置 APP_ACCESS_PIN 开启个人锁屏保护。'}
@@ -2663,12 +2663,12 @@ export function SettingsModal({
                         type="button"
                         disabled={lockingSession}
                         onClick={() => void handleLockWorkbench()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs text-[#ff9b9b] sm:min-h-0 sm:h-9"
+                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs text-coral-ink sm:min-h-0 sm:h-9"
                       >
                         {lockingSession ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Lock className="h-3.5 w-3.5 text-[#ff5c5c]" />
+                          <Lock className="h-3.5 w-3.5 text-coral-ink" />
                         )}
                         <span>立即锁定工作台</span>
                       </button>
@@ -2678,7 +2678,7 @@ export function SettingsModal({
                         onClick={() => void handleCopyEnvKeys('APP_ACCESS_PIN')}
                         className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
                       >
-                        <Copy className="h-3.5 w-3.5 text-[#ffb627]" />
+                        <Copy className="h-3.5 w-3.5 text-amber-ink" />
                         <span>复制 APP_ACCESS_PIN</span>
                       </button>
                     )}
@@ -2692,8 +2692,8 @@ export function SettingsModal({
         {/* ================================================================ */}
         {/* Persistent Save Footer                                           */}
         {/* ================================================================ */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[#161925] px-5 py-3.5 pb-safe">
-          <span className="hidden text-xs text-[#98a2be] sm:inline">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-hairline bg-well px-5 py-3.5 pb-safe">
+          <span className="hidden text-xs text-ink-muted sm:inline">
             保存后实时同步各专栏默认时长、分化规则与外链入口
           </span>
 

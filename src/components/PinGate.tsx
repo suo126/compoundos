@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   Delete,
@@ -10,7 +10,9 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { ApiErrorResponse, AuthRequest, AuthResponse } from '@/types/compound';
+import { applyThemeToDocument, readStoredTheme } from '@/lib/theme-core';
 import { CompoundBrandGlyph } from './TactileIcons';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface PinGateProps {
   onUnlocked: () => void;
@@ -24,6 +26,10 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+
+  useEffect(() => {
+    applyThemeToDocument(readStoredTheme(window.localStorage), document);
+  }, []);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -86,21 +92,25 @@ export function PinGate({ onUnlocked }: PinGateProps) {
 
   return (
     <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-6">
+      <div className="fixed right-4 top-4 z-10 pt-safe">
+        <ThemeToggleButton variant="compact" />
+      </div>
+
       <div
         role="dialog"
         aria-modal="true"
         aria-label="解锁 CompoundOS"
         data-shake-seq={shakeKey}
-        className={`surface-elevated relative w-full max-w-sm rounded-3xl p-6 sm:p-7 ${
-          error ? 'animate-pin-shake border-[#ff5c5c]/50' : ''
+        className={`surface-elevated relative w-full max-w-sm rounded-[24px] p-6 sm:p-7 ${
+          error ? 'animate-pin-shake border-coral-accent/55' : ''
         }`}
       >
         <div className="mb-5 flex flex-col items-center text-center">
           <CompoundBrandGlyph className="mb-3.5 h-12 w-12" />
-          <h1 className="text-lg font-bold tracking-tight text-[#f7f8fc]">
+          <h1 className="text-lg font-extrabold tracking-tight text-ink">
             解锁 CompoundOS
           </h1>
-          <p className="mt-1 text-xs leading-relaxed text-[#98a2be]">
+          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
             输入个人访问口令进入工作台
           </p>
         </div>
@@ -124,7 +134,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                 }}
                 placeholder="输入访问口令"
                 className={`input-obsidian h-12 w-full rounded-xl pl-4 pr-12 font-mono text-sm tracking-[0.22em] placeholder:font-sans placeholder:tracking-normal ${
-                  error ? 'border-[#ff5c5c]/55' : ''
+                  error ? 'border-coral-accent/55' : ''
                 }`}
               />
               <button
@@ -132,7 +142,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                 onClick={() => setShowPin((s) => !s)}
                 title={showPin ? '隐藏口令' : '显示口令'}
                 aria-label={showPin ? '隐藏口令' : '显示口令'}
-                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-white/[0.06] hover:text-[#f7f8fc]"
+                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink"
               >
                 {showPin ? (
                   <EyeOff className="h-4 w-4" />
@@ -145,14 +155,14 @@ export function PinGate({ onUnlocked }: PinGateProps) {
             {error && (
               <p
                 role="alert"
-                className="mt-2 rounded-lg border border-[#ff5c5c]/30 bg-[#ff5c5c]/12 px-3 py-1.5 text-xs font-medium text-[#ffb3b3]"
+                className="mt-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-1.5 text-xs font-medium text-coral-ink"
               >
                 {error}
               </p>
             )}
           </div>
 
-          {/* Tactile 3D-Lip Quick PIN Keypad (optional alongside direct keyboard input) */}
+          {/* Tactile Soft Keypad (optional alongside direct keyboard input) */}
           <div
             aria-label="快捷数字键盘"
             className="tactile-well grid grid-cols-3 gap-2 rounded-2xl p-2.5"
@@ -163,7 +173,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
                 type="button"
                 disabled={submitting}
                 onClick={() => appendDigit(digit)}
-                className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-[#f7f8fc]"
+                className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-ink"
               >
                 {digit}
               </button>
@@ -175,7 +185,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
               onClick={handleClear}
               aria-label="清空口令"
               title="清空口令"
-              className="btn-secondary flex h-11 items-center justify-center text-[#98a2be]"
+              className="btn-secondary flex h-11 items-center justify-center text-ink-muted"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -184,7 +194,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
               type="button"
               disabled={submitting}
               onClick={() => appendDigit('0')}
-              className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-[#f7f8fc]"
+              className="btn-secondary flex h-11 items-center justify-center font-mono text-base font-bold tabular-nums text-ink"
             >
               0
             </button>
@@ -195,7 +205,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
               onClick={handleBackspace}
               aria-label="退格"
               title="退格"
-              className="btn-secondary flex h-11 items-center justify-center text-[#ffb627]"
+              className="btn-secondary flex h-11 items-center justify-center text-amber-ink"
             >
               <Delete className="h-4 w-4" />
             </button>

@@ -81,7 +81,8 @@ import type {
   VocabDeckKey,
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { PillarEmblemSvg, VocabDeckEmblemSvg } from '@/components/TactileIcons';
+import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
+import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import {
   copyTextToClipboard,
   getTodaySGT,
@@ -140,13 +141,13 @@ const SRS_STAGE_BUCKETS: readonly SrsStageBucketMeta[] = [
     intervalLabel: 'D+1',
     label: '新录入 S0',
     mobileLabel: '新词',
-    segmentClass: 'bg-[#4da6ff]',
+    segmentClass: 'bg-sky-accent',
     verticalBarClass: 'bg-gradient-to-t from-[#2a7bd6] to-[#6ec0ff]',
-    dotClass: 'bg-[#4da6ff]',
-    textClass: 'text-[#8ac6ff]',
-    chipClass: 'border-[#4da6ff]/40 bg-[#4da6ff]/15 text-[#9bd0ff]',
+    dotClass: 'bg-sky-accent',
+    textClass: 'text-sky-ink',
+    chipClass: 'border-sky-accent/40 bg-sky-accent/15 text-sky-ink',
     activeColumnClass:
-      'border-[#4da6ff]/60 bg-[#19263c] shadow-[inset_0_1px_0_rgba(140,205,255,0.22)]',
+      'border-sky-accent/60 bg-tint-sky dark:shadow-[inset_0_1px_0_rgba(140,205,255,0.22)]',
   },
   {
     id: 1,
@@ -154,13 +155,13 @@ const SRS_STAGE_BUCKETS: readonly SrsStageBucketMeta[] = [
     intervalLabel: 'D+3',
     label: '初识 S1',
     mobileLabel: '初识',
-    segmentClass: 'bg-[#a78bfa]',
+    segmentClass: 'bg-violet-accent',
     verticalBarClass: 'bg-gradient-to-t from-[#7557d9] to-[#c4b0ff]',
-    dotClass: 'bg-[#a78bfa]',
-    textClass: 'text-[#cbbaff]',
-    chipClass: 'border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#d4c6ff]',
+    dotClass: 'bg-violet-accent',
+    textClass: 'text-violet-ink',
+    chipClass: 'border-violet-accent/40 bg-violet-accent/15 text-violet-ink',
     activeColumnClass:
-      'border-[#a78bfa]/60 bg-[#231e3d] shadow-[inset_0_1px_0_rgba(200,182,255,0.22)]',
+      'border-violet-accent/60 bg-tint-violet dark:shadow-[inset_0_1px_0_rgba(200,182,255,0.22)]',
   },
   {
     id: 2,
@@ -168,13 +169,13 @@ const SRS_STAGE_BUCKETS: readonly SrsStageBucketMeta[] = [
     intervalLabel: 'D+7',
     label: '巩固 S2',
     mobileLabel: '巩固',
-    segmentClass: 'bg-[#ffb627]',
+    segmentClass: 'bg-amber-accent',
     verticalBarClass: 'bg-gradient-to-t from-[#d98e0b] to-[#ffd269]',
-    dotClass: 'bg-[#ffb627]',
-    textClass: 'text-[#ffd479]',
-    chipClass: 'border-[#ffb627]/40 bg-[#ffb627]/15 text-[#ffe09e]',
+    dotClass: 'bg-amber-accent',
+    textClass: 'text-amber-ink',
+    chipClass: 'border-amber-accent/40 bg-amber-accent/15 text-amber-ink',
     activeColumnClass:
-      'border-[#ffb627]/60 bg-[#2f2515] shadow-[inset_0_1px_0_rgba(255,220,145,0.22)]',
+      'border-amber-accent/60 bg-tint-amber dark:shadow-[inset_0_1px_0_rgba(255,220,145,0.22)]',
   },
   {
     id: 3,
@@ -182,13 +183,13 @@ const SRS_STAGE_BUCKETS: readonly SrsStageBucketMeta[] = [
     intervalLabel: 'D+14',
     label: '沉淀 S3',
     mobileLabel: '沉淀',
-    segmentClass: 'bg-[#ff7c4d]',
+    segmentClass: 'bg-coral-accent',
     verticalBarClass: 'bg-gradient-to-t from-[#d8582a] to-[#ffa17d]',
-    dotClass: 'bg-[#ff7c4d]',
-    textClass: 'text-[#ffb196]',
-    chipClass: 'border-[#ff7c4d]/40 bg-[#ff7c4d]/15 text-[#ffc1ab]',
+    dotClass: 'bg-coral-accent',
+    textClass: 'text-coral-ink',
+    chipClass: 'border-coral-accent/40 bg-coral-accent/15 text-coral-ink',
     activeColumnClass:
-      'border-[#ff7c4d]/60 bg-[#321f1b] shadow-[inset_0_1px_0_rgba(255,186,160,0.22)]',
+      'border-coral-accent/60 bg-tint-coral dark:shadow-[inset_0_1px_0_rgba(255,186,160,0.22)]',
   },
   {
     id: 4,
@@ -196,13 +197,13 @@ const SRS_STAGE_BUCKETS: readonly SrsStageBucketMeta[] = [
     intervalLabel: 'D+30+',
     label: '已掌握 S4+',
     mobileLabel: '掌握',
-    segmentClass: 'bg-[#2dd4a8]',
+    segmentClass: 'bg-mint-accent',
     verticalBarClass: 'bg-gradient-to-t from-[#199f7c] to-[#5ef0c8]',
-    dotClass: 'bg-[#2dd4a8]',
-    textClass: 'text-[#7df0d0]',
-    chipClass: 'border-[#2dd4a8]/40 bg-[#2dd4a8]/15 text-[#8cf4d7]',
+    dotClass: 'bg-mint-accent',
+    textClass: 'text-mint-ink',
+    chipClass: 'border-mint-accent/40 bg-mint-accent/15 text-mint-ink',
     activeColumnClass:
-      'border-[#2dd4a8]/60 bg-[#152e29] shadow-[inset_0_1px_0_rgba(140,245,215,0.22)]',
+      'border-mint-accent/60 bg-tint-mint dark:shadow-[inset_0_1px_0_rgba(140,245,215,0.22)]',
   },
 ] as const;
 
@@ -224,10 +225,10 @@ function extractHostname(rawUrl: string): string | null {
 }
 
 const DECK_SELECTED_BORDER: Record<VocabDeckKey, string> = {
-  cet4: 'border-[#ffb627]/55',
-  coding: 'border-[#4da6ff]/55',
-  tweet: 'border-[#ff5c5c]/55',
-  daily: 'border-[#2dd4a8]/55',
+  cet4: 'border-amber-accent/55',
+  coding: 'border-sky-accent/55',
+  tweet: 'border-coral-accent/55',
+  daily: 'border-mint-accent/55',
 };
 
 interface StarterVocabPackMeta {
@@ -246,7 +247,7 @@ const STARTER_VOCAB_PACK_META: Record<VocabDeckKey, StarterVocabPackMeta> = {
     shortLabel: '四级高频',
     preview: 'ubiquitous · inevitable · incentive',
     btnClass: 'btn-mango',
-    accentDot: 'bg-[#ffb627]',
+    accentDot: 'bg-amber-accent',
   },
   coding: {
     deck: 'coding',
@@ -254,7 +255,7 @@ const STARTER_VOCAB_PACK_META: Record<VocabDeckKey, StarterVocabPackMeta> = {
     shortLabel: '程序员技术',
     preview: 'idempotent · latency · hydration',
     btnClass: 'btn-sky',
-    accentDot: 'bg-[#4da6ff]',
+    accentDot: 'bg-sky-accent',
   },
   tweet: {
     deck: 'tweet',
@@ -262,7 +263,7 @@ const STARTER_VOCAB_PACK_META: Record<VocabDeckKey, StarterVocabPackMeta> = {
     shortLabel: '地道表达',
     preview: 'ship fast · skin in the game · rule of thumb',
     btnClass: 'btn-primary',
-    accentDot: 'bg-[#ff5c5c]',
+    accentDot: 'bg-coral-accent',
   },
   daily: {
     deck: 'daily',
@@ -270,7 +271,7 @@ const STARTER_VOCAB_PACK_META: Record<VocabDeckKey, StarterVocabPackMeta> = {
     shortLabel: '日常高频',
     preview: 'resilient · momentum · straightforward',
     btnClass: 'btn-mint',
-    accentDot: 'bg-[#2dd4a8]',
+    accentDot: 'bg-mint-accent',
   },
 };
 
@@ -1199,7 +1200,7 @@ export const EnglishTab = memo(function EnglishTab({
         : '去四级网站刷词',
       badge: hasEnglishUrl ? '外链' : '待配',
       badgeTone: hasEnglishUrl ? 'default' : 'amber',
-      icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#4da6ff]" />,
+      icon: <ArrowUpRight className="h-3.5 w-3.5 text-sky-ink" />,
       onClick: handleOpenEnglishSite,
     },
     {
@@ -1207,7 +1208,7 @@ export const EnglishTab = memo(function EnglishTab({
       label: '导入词条 / 词表',
       badge: totalVocabCount > 0 ? `${totalVocabCount}词` : '导入',
       badgeTone: 'default',
-      icon: <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />,
+      icon: <Upload className="h-3.5 w-3.5 text-sky-ink" />,
       onClick: () =>
         openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck),
     },
@@ -1216,7 +1217,7 @@ export const EnglishTab = memo(function EnglishTab({
       label: '粘贴 AI 结账 JSON',
       badge: 'AI',
       badgeTone: 'mint',
-      icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      icon: <ClipboardPaste className="h-3.5 w-3.5 text-mint-ink" />,
       onClick: () => onOpenCheckout('english', undefined, 'gemini_json'),
     },
     ...(!hasEnglishUrl && onOpenSettings
@@ -1224,7 +1225,7 @@ export const EnglishTab = memo(function EnglishTab({
           {
             id: 'settings-url',
             label: '配置四级网站外链',
-            icon: <Settings2 className="h-3.5 w-3.5 text-[#ffb627]" />,
+            icon: <Settings2 className="h-3.5 w-3.5 text-amber-ink" />,
             tone: 'amber' as const,
             onClick: () => onOpenSettings('focus', true),
           },
@@ -1255,37 +1256,37 @@ export const EnglishTab = memo(function EnglishTab({
       {/* ==================================================================== */}
       <header
         aria-label="英语实战指挥条"
-        className="space-y-2 border-b border-white/[0.08] pb-3"
+        className="space-y-2 border-b border-hairline pb-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Emblem + Title (desktop) + Inline Key Stats */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {/* Left: 3D Pillar Badge + Title (desktop) + Inline Key Stats */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span className="hidden shrink-0 lg:inline-flex">
-              <PillarEmblemSvg pillar="english" className="h-8 w-8" />
+              <PillarIllustrationBadge pillar="english" size="md" />
             </span>
-            <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+            <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-ink lg:not-sr-only">
               英语实战
             </h1>
-            <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-[#aeb6cc]">
+            <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-ink-2">
               今日{' '}
-              <strong className="font-bold text-[#f7f8fc]">
+              <strong className="font-bold text-ink">
                 {focusedMinutes}
               </strong>
               /{targetMinutes}m ·{' '}
-              <strong className="font-bold text-[#f7f8fc]">
+              <strong className="font-bold text-ink">
                 {totalVocabCount}
               </strong>{' '}
               词 · 待复习{' '}
               <strong
                 className={`font-bold ${
-                  totalDueCount > 0 ? 'text-[#ff9494]' : 'text-[#2dd4a8]'
+                  totalDueCount > 0 ? 'text-coral-ink' : 'text-mint-ink'
                 }`}
               >
                 {totalDueCount}
               </strong>
             </p>
             {focusCompleted && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#74edd0]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[10.5px] font-bold text-mint-ink">
                 <Check className="h-3 w-3 stroke-[2.8]" />
                 <span>达标</span>
               </span>
@@ -1334,8 +1335,8 @@ export const EnglishTab = memo(function EnglishTab({
       />
 
       {(loadError || decksData?.warning) && (
-        <div className="flex items-start gap-2 rounded-xl border border-[#ffb627]/28 bg-[#ffb627]/[0.08] px-3.5 py-2.5 text-xs text-[#ffe09e]">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+        <div className="flex items-start gap-2 rounded-xl border border-amber-accent/28 bg-amber-accent/[0.08] px-3.5 py-2.5 text-xs text-amber-ink">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-ink" />
           <p className="leading-relaxed">{loadError || decksData?.warning}</p>
         </div>
       )}
@@ -1415,13 +1416,13 @@ export const EnglishTab = memo(function EnglishTab({
             {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
             <section
               aria-label="今日 2 分钟语境热身"
-              className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-[#ffb627]/32 p-3.5 sm:p-4"
+              className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-amber-accent/32 p-3.5 sm:p-4"
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 shrink-0 text-[#ffb627]" />
-                    <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                    <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
+                    <h2 className="text-sm font-extrabold text-ink">
                       今日 2 分钟语境热身
                     </h2>
                   </div>
@@ -1434,7 +1435,7 @@ export const EnglishTab = memo(function EnglishTab({
                     <span>2m 破冰</span>
                   </button>
                 </div>
-                <p className="text-xs text-[#aeb6cc]">
+                <p className="text-xs text-ink-2">
                   从原句/听力挖 3–5 个高价值表达并开口造句，直接发给 AI 纠偏结账。
                 </p>
                 {sentenceWarmupCards.length > 0 && (
@@ -1445,13 +1446,13 @@ export const EnglishTab = memo(function EnglishTab({
                         title={c.example || c.meaning || c.word}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
                           c.example
-                            ? 'border-[#2dd4a8]/35 bg-[#2dd4a8]/12 text-[#8df5d8]'
-                            : 'border-white/[0.1] bg-[#131621] text-[#c4cbe0]'
+                            ? 'border-mint-accent/35 bg-mint-accent/12 text-mint-ink'
+                            : 'border-hairline bg-well text-ink-2'
                         }`}
                       >
                         <span>{c.word}</span>
                         {c.example && (
-                          <span className="text-[9.5px] font-normal text-[#3de0b6]">
+                          <span className="text-[9.5px] font-normal text-mint-ink">
                             含原句
                           </span>
                         )}
@@ -1481,27 +1482,27 @@ export const EnglishTab = memo(function EnglishTab({
                 {/* Widget Header: Title + Live Combo Badge + Session XP + Fullscreen Trigger */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                    <h2 className="text-sm font-extrabold tracking-tight text-ink">
                       1 分钟即时翻卡
                     </h2>
                     <span
                       key={`inline-combo-${sprintCombo}`}
-                      className={`inline-flex items-center gap-1 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#ffd06b] ${
+                      className={`inline-flex items-center gap-1 rounded-full border border-amber-accent/40 bg-amber-accent/15 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-amber-ink ${
                         sprintCombo > 0 ? 'animate-xp-pop' : ''
                       }`}
                     >
-                      <Flame className="h-3 w-3 text-[#ffb627]" />
+                      <Flame className="h-3 w-3 text-amber-ink" />
                       <span>×{sprintCombo}</span>
                     </span>
 
                     {sprintSessionXp > 0 && (
-                      <span className="rounded-full border border-[#2dd4a8]/35 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#7df0d0]">
+                      <span className="rounded-full border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-mint-ink">
                         +{sprintSessionXp} XP
                       </span>
                     )}
 
                     {sprintQueueInfo.remainingCount > 0 && (
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[#98a2be]">
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-muted">
                         余 {sprintQueueInfo.remainingCount} 词
                       </span>
                     )}
@@ -1553,9 +1554,9 @@ export const EnglishTab = memo(function EnglishTab({
                 {sprintSettleError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-[#ffb627]/40 bg-[#ffb627]/12 px-3 py-2 text-xs text-[#ffd275]"
+                    className="flex items-start gap-2 rounded-xl border border-amber-accent/40 bg-amber-accent/12 px-3 py-2 text-xs text-amber-ink"
                   >
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-ink" />
                     <span>{sprintSettleError}</span>
                   </div>
                 )}
@@ -1580,8 +1581,8 @@ export const EnglishTab = memo(function EnglishTab({
                       }
                       className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-xl border p-3.5 transition active:translate-y-[1px] ${
                         sprintFlipped
-                          ? 'border-[#2dd4a8]/45 bg-[#172334]'
-                          : 'border-white/[0.1] hover:border-[#4da6ff]/45'
+                          ? 'border-mint-accent/45 bg-tint-sky'
+                          : 'border-hairline hover:border-sky-accent/45'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1596,7 +1597,7 @@ export const EnglishTab = memo(function EnglishTab({
                               {VOCAB_DECK_META[currentSprintCard.deck].name}
                             </span>
                           </span>
-                          <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#c4cbe0]">
+                          <span className="rounded-md bg-[var(--surface-tint-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2">
                             {getVocabStageLabel(currentSprintCard.stage)}
                           </span>
                         </div>
@@ -1609,7 +1610,7 @@ export const EnglishTab = memo(function EnglishTab({
                           }}
                           aria-label={`朗读 ${currentSprintCard.word}`}
                           title="朗读发音"
-                          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#4da6ff] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-sky-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
@@ -1617,18 +1618,18 @@ export const EnglishTab = memo(function EnglishTab({
 
                       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                          <div className="break-words text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
                             {currentSprintCard.word}
                           </div>
                           {currentSprintCard.phonetic && (
-                            <div className="mt-0.5 font-mono text-xs text-[#8ac6ff]">
+                            <div className="mt-0.5 font-mono text-xs text-sky-ink">
                               {currentSprintCard.phonetic}
                             </div>
                           )}
                         </div>
 
                         {!sprintFlipped && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#4da6ff]/30 bg-[#4da6ff]/12 px-2 py-0.5 text-[11px] font-bold text-[#9bd0ff]">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-accent/30 bg-sky-accent/12 px-2 py-0.5 text-[11px] font-bold text-sky-ink">
                             <Eye className="h-3 w-3" />
                             <span>点开释义</span>
                           </span>
@@ -1636,14 +1637,14 @@ export const EnglishTab = memo(function EnglishTab({
                       </div>
 
                       {sprintFlipped && (
-                        <div className="mt-2.5 space-y-1.5 border-t border-white/[0.08] pt-2.5">
-                          <p className="text-sm font-extrabold leading-relaxed text-[#7df0d0]">
+                        <div className="mt-2.5 space-y-1.5 border-t border-hairline pt-2.5">
+                          <p className="text-sm font-extrabold leading-relaxed text-mint-ink">
                             {currentSprintCard.meaning ||
                               '暂未录入中文释义（可直接造句回忆）'}
                           </p>
                           {currentSprintCard.example ? (
-                            <div className="flex items-start justify-between gap-2 rounded-lg border border-[#4da6ff]/28 bg-[#101624] px-2.5 py-1.5">
-                              <p className="min-w-0 flex-1 text-xs leading-relaxed text-[#e6eeff]">
+                            <div className="flex items-start justify-between gap-2 rounded-lg border border-sky-accent/28 bg-well px-2.5 py-1.5">
+                              <p className="min-w-0 flex-1 text-xs leading-relaxed text-ink">
                                 {currentSprintCard.example}
                               </p>
                               <button
@@ -1653,14 +1654,14 @@ export const EnglishTab = memo(function EnglishTab({
                                   speakSprintWord(currentSprintCard.example!);
                                 }}
                                 aria-label="跟读原句发音"
-                                className="btn-secondary inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-[#8ac6ff]"
+                                className="btn-secondary inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] text-sky-ink"
                               >
                                 <Volume2 className="h-3 w-3" />
                                 <span>跟读</span>
                               </button>
                             </div>
                           ) : (
-                            <p className="text-[11px] text-[#98a2be]">
+                            <p className="text-[11px] text-ink-muted">
                               暂无原句 — 可用左侧语境造句拷问补充真实语境。
                             </p>
                           )}
@@ -1673,12 +1674,12 @@ export const EnglishTab = memo(function EnglishTab({
                         type="button"
                         disabled={sprintSubmitting !== null || sprintSettling}
                         onClick={() => void handleInlineSprintRate('forgot')}
-                        className="btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs text-[#ffb0b0] disabled:opacity-50 sm:h-9"
+                        className="btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs text-coral-ink disabled:opacity-50 sm:h-9"
                       >
                         {sprintSubmitting === 'forgot' ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <RotateCcw className="h-3.5 w-3.5 text-[#ff8080]" />
+                          <RotateCcw className="h-3.5 w-3.5 text-coral-ink" />
                         )}
                         <span>再记一次</span>
                       </button>
@@ -1702,7 +1703,7 @@ export const EnglishTab = memo(function EnglishTab({
                   </div>
                 ) : (
                   <div className="tactile-well flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-3">
-                    <p className="text-xs font-extrabold text-[#7df0d0]">
+                    <p className="text-xs font-extrabold text-mint-ink">
                       本轮 {sprintSessionReviewed} 词完成 · 最高连击 ×
                       {sprintMaxCombo}
                     </p>
@@ -1730,15 +1731,15 @@ export const EnglishTab = memo(function EnglishTab({
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[#ffb627]/30 bg-[#281f38]"
+                  className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-amber-accent/30 bg-tint-violet"
                 >
-                  <Clock3 className="h-4 w-4 text-[#ffb627]" />
+                  <Clock3 className="h-4 w-4 text-amber-ink" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-xs font-extrabold text-[#f7f8fc] sm:text-sm">
+                  <h2 className="text-xs font-extrabold text-ink sm:text-sm">
                     不背单词 · 3 秒速记打卡
                   </h2>
-                  <p className="truncate text-[11px] text-[#98a2be]">
+                  <p className="truncate text-[11px] text-ink-muted">
                     外部刷词完赛后一键入账英语支柱
                   </p>
                 </div>
@@ -1766,7 +1767,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -1779,9 +1780,9 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcWords}
                         onChange={(e) => setBbdcWordsDraft(e.target.value)}
                         aria-label="不背单词今日背词数"
-                        className="min-h-[40px] w-11 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:w-10"
+                        className="min-h-[40px] w-11 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-ink focus:outline-none sm:min-h-0 sm:h-7 sm:w-10"
                       />
-                      <span className="text-[11px] font-semibold text-[#aeb6cc]">
+                      <span className="text-[11px] font-semibold text-ink-2">
                         词
                       </span>
                     </label>
@@ -1799,7 +1800,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1825,7 +1826,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -1838,9 +1839,9 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcMinutes}
                         onChange={(e) => setBbdcMinutesDraft(e.target.value)}
                         aria-label="不背单词学习分钟数"
-                        className="min-h-[40px] w-10 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:w-9"
+                        className="min-h-[40px] w-10 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-ink focus:outline-none sm:min-h-0 sm:h-7 sm:w-9"
                       />
-                      <span className="text-[11px] font-semibold text-[#aeb6cc]">
+                      <span className="text-[11px] font-semibold text-ink-2">
                         分
                       </span>
                     </label>
@@ -1858,7 +1859,7 @@ export const EnglishTab = memo(function EnglishTab({
                           ),
                         )
                       }
-                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#282e44] text-[#f7f8fc] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                      className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1873,7 +1874,7 @@ export const EnglishTab = memo(function EnglishTab({
                   {submittingBbdc ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
+                    <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-amber-ink" />
                   )}
                   <span>打卡入账</span>
                 </button>
@@ -1882,7 +1883,7 @@ export const EnglishTab = memo(function EnglishTab({
 
             {bbdcSyncStatus && (
               <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
-                <span className="text-[11px] font-semibold text-[#aeb6cc]">
+                <span className="text-[11px] font-semibold text-ink-2">
                   「不背单词」同步回执
                 </span>
                 <SyncStatusBadges
@@ -1909,7 +1910,7 @@ export const EnglishTab = memo(function EnglishTab({
                     ? `${totalVocabCount}词`
                     : '36词包',
                 badgeTone: totalDueCount > 0 ? 'alert' : 'default',
-                icon: <BookOpen className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                icon: <BookOpen className="h-3.5 w-3.5 text-sky-ink" />,
                 onClick: () => {
                   setMiningPanel('decks');
                   setSubView('mining');
@@ -1921,7 +1922,7 @@ export const EnglishTab = memo(function EnglishTab({
                 detail: '4 池混抽生成 AI 语境提示词',
                 badge: `${prefs.english_draw_count}词`,
                 badgeTone: 'amber',
-                icon: <Sparkles className="h-3.5 w-3.5 text-[#ffb627]" />,
+                icon: <Sparkles className="h-3.5 w-3.5 text-amber-ink" />,
                 onClick: () => {
                   setMiningPanel('builder');
                   setSubView('mining');
@@ -1933,7 +1934,7 @@ export const EnglishTab = memo(function EnglishTab({
                 detail: '搜索、删词、导出 Anki CSV',
                 badge: totalVocabCount > 0 ? `${totalVocabCount}` : null,
                 badgeTone: 'default',
-                icon: <Download className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                icon: <Download className="h-3.5 w-3.5 text-mint-ink" />,
                 onClick: () => {
                   setMiningPanel('table');
                   setSubView('mining');
@@ -1945,7 +1946,7 @@ export const EnglishTab = memo(function EnglishTab({
                 detail: '听读挖词与 JSON/MD 导入',
                 badge: labTabBadge.text,
                 badgeTone: labTabBadge.tone,
-                icon: <FlaskConical className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                icon: <FlaskConical className="h-3.5 w-3.5 text-sky-ink" />,
                 onClick: () => setSubView('lab'),
               },
             ]}
@@ -2007,13 +2008,13 @@ export const EnglishTab = memo(function EnglishTab({
                   onClick={() => setMiningPanel(item.id)}
                   className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 sm:px-3 sm:text-xs ${
                     active
-                      ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                      : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+                      ? 'border border-amber-accent/40 bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   <span className="sm:hidden">{item.shortLabel}</span>
                   <span className="hidden sm:inline">{item.label}</span>
-                  <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold leading-none tabular-nums text-[#c4cbe0]">
+                  <span className="rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold leading-none tabular-nums text-ink-2">
                     {item.badge}
                   </span>
                 </button>
@@ -2031,10 +2032,10 @@ export const EnglishTab = memo(function EnglishTab({
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                  <h2 className="text-sm font-extrabold tracking-tight text-ink">
                     1 秒载入精选词包 (36 词)
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                  <p className="mt-0.5 text-xs text-ink-2">
                     内置音标、释义与地道例句，零整理即刻解锁翻卡与跨词库造句
                   </p>
                 </div>
@@ -2069,11 +2070,11 @@ export const EnglishTab = memo(function EnglishTab({
                             aria-hidden="true"
                             className={`h-2 w-2 shrink-0 rounded-full ${pack.accentDot}`}
                           />
-                          <h3 className="truncate text-xs font-extrabold text-[#f7f8fc]">
+                          <h3 className="truncate text-xs font-extrabold text-ink">
                             {pack.label}
                           </h3>
                         </div>
-                        <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#98a2be]">
+                        <p className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">
                           {pack.preview}
                         </p>
                       </div>
@@ -2102,16 +2103,16 @@ export const EnglishTab = memo(function EnglishTab({
           <section aria-label="4 主题卡包词库" className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold tracking-tight text-ink">
                   4 主题卡包词库
                 </h2>
-                <span className="font-mono text-xs tabular-nums text-[#aeb6cc]">
+                <span className="font-mono text-xs tabular-nums text-ink-2">
                   总词量{' '}
-                  <strong className="font-bold text-[#f7f8fc]">
+                  <strong className="font-bold text-ink">
                     {totalVocabCount}
                   </strong>{' '}
                   · 掌握{' '}
-                  <strong className="font-bold text-[#2dd4a8]">
+                  <strong className="font-bold text-mint-ink">
                     {totalMasteredCount}
                   </strong>
                 </span>
@@ -2148,8 +2149,8 @@ export const EnglishTab = memo(function EnglishTab({
                     key={deck.key}
                     className={`tactile-card flex min-w-0 flex-col justify-between gap-3 rounded-2xl p-3.5 transition-colors sm:p-4 ${
                       isFiltered
-                        ? `${DECK_SELECTED_BORDER[deck.key]} bg-[#222638]`
-                        : 'hover:border-white/[0.16]'
+                        ? `${DECK_SELECTED_BORDER[deck.key]} bg-surface-raised`
+                        : 'hover:border-hairline-strong'
                     }`}
                   >
                     <button
@@ -2177,33 +2178,33 @@ export const EnglishTab = memo(function EnglishTab({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate text-[13.5px] font-extrabold text-[#f7f8fc] group-hover:text-white">
+                          <h3 className="truncate text-[13.5px] font-extrabold text-ink group-hover:text-ink">
                             {deck.name}
                           </h3>
 
                           {hasDue ? (
-                            <span className="shrink-0 rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[10.5px] font-extrabold tabular-nums text-[#ff9999]">
+                            <span className="shrink-0 rounded-full border border-coral-accent/32 bg-coral-accent/16 px-2 py-0.5 font-mono text-[10.5px] font-extrabold tabular-nums text-coral-ink">
                               {deck.due} 待刷
                             </span>
                           ) : deck.total > 0 ? (
-                            <span className="shrink-0 rounded-full border border-[#2dd4a8]/32 bg-[#2dd4a8]/15 px-2 py-0.5 text-[10.5px] font-extrabold text-[#7df0d0]">
+                            <span className="shrink-0 rounded-full border border-mint-accent/32 bg-mint-accent/15 px-2 py-0.5 text-[10.5px] font-extrabold text-mint-ink">
                               已清空
                             </span>
                           ) : (
-                            <span className="shrink-0 rounded-full border border-white/[0.09] bg-[#131621] px-2 py-0.5 text-[10.5px] font-semibold text-[#98a2be]">
+                            <span className="shrink-0 rounded-full border border-hairline bg-well px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">
                               空卡包
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums text-[#aeb6cc]">
+                        <div className="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums text-ink-2">
                           <span>
-                            <strong className="font-extrabold text-[#f7f8fc]">
+                            <strong className="font-extrabold text-ink">
                               {deck.total}
                             </strong>{' '}
                             词 · 掌握 {deck.mastered}
                           </span>
-                          <span className="font-mono text-[11px] font-bold text-[#c4cbe0]">
+                          <span className="font-mono text-[11px] font-bold text-ink-2">
                             {deck.mastery_percent}%
                           </span>
                         </div>
@@ -2256,7 +2257,7 @@ export const EnglishTab = memo(function EnglishTab({
                           onClick={() => openImportModal(deck.key)}
                           className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:h-8 sm:min-h-0"
                         >
-                          <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />
+                          <Upload className="h-3.5 w-3.5 text-sky-ink" />
                           <span>导入</span>
                         </button>
                       </div>
@@ -2280,7 +2281,7 @@ export const EnglishTab = memo(function EnglishTab({
                           onClick={() => openImportModal(deck.key)}
                           className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 px-3 text-xs sm:h-8 sm:min-h-0"
                         >
-                          <Upload className="h-3.5 w-3.5 text-[#aeb6cc]" />
+                          <Upload className="h-3.5 w-3.5 text-ink-2" />
                           <span>导入</span>
                         </button>
 
@@ -2313,17 +2314,17 @@ export const EnglishTab = memo(function EnglishTab({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="text-sm font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-sm font-extrabold tracking-tight text-ink">
                   SRS 记忆阶梯
                 </h2>
-                <span className="rounded-full border border-[#2dd4a8]/30 bg-[#2dd4a8]/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#7df0d0]">
+                <span className="rounded-full border border-mint-accent/30 bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                   掌握率 {srsTelemetry.masteryPercent}%
                 </span>
-                <span className="hidden rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#aeb6cc] sm:inline">
+                <span className="hidden rounded-full border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-2 sm:inline">
                   留存指数 {srsTelemetry.retentionIndexPercent}%
                 </span>
                 {totalDueCount > 0 && (
-                  <span className="rounded-full border border-[#ff5c5c]/32 bg-[#ff5c5c]/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#ff9999]">
+                  <span className="rounded-full border border-coral-accent/32 bg-coral-accent/16 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-coral-ink">
                     {totalDueCount} 待复习
                   </span>
                 )}
@@ -2336,7 +2337,7 @@ export const EnglishTab = memo(function EnglishTab({
                     onClick={() => setActiveStageBucket(null)}
                     className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:h-7 sm:min-h-0"
                   >
-                    <X className="h-3 w-3 text-[#ffb627]" />
+                    <X className="h-3 w-3 text-amber-ink" />
                     <span>清除筛选</span>
                   </button>
                 )}
@@ -2429,14 +2430,14 @@ export const EnglishTab = memo(function EnglishTab({
                       hasCards ? 'active:translate-y-[1px]' : 'opacity-85'
                     } ${
                       isSelected
-                        ? `${bucket.activeColumnClass} border-b-black/60`
-                        : 'border-white/[0.08] border-b-black/45 bg-[#151824] hover:border-white/[0.16] hover:bg-[#1a1e2d] disabled:hover:border-white/[0.08] disabled:hover:bg-[#151824]'
+                        ? `${bucket.activeColumnClass} dark:border-b-black/60`
+                        : 'border-hairline dark:border-b-black/45 bg-well hover:border-hairline-strong hover:bg-well disabled:hover:border-hairline disabled:hover:bg-well'
                     }`}
                   >
                     <div className="flex items-center justify-center gap-1">
                       <span
                         className={`font-mono text-xs font-extrabold tabular-nums sm:text-sm ${
-                          count > 0 ? bucket.textClass : 'text-[#98a2be]'
+                          count > 0 ? bucket.textClass : 'text-ink-muted'
                         }`}
                       >
                         {count}
@@ -2444,30 +2445,30 @@ export const EnglishTab = memo(function EnglishTab({
                       {dueInBucket > 0 && (
                         <span
                           title={`${dueInBucket} 词今日待复习`}
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5c5c]"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-coral-accent"
                         />
                       )}
                     </div>
 
-                    <div className="my-1 flex h-8 w-3 items-end overflow-hidden rounded-full border border-white/[0.07] bg-[#0e1018] p-0.5 sm:h-9 sm:w-4">
+                    <div className="my-1 flex h-8 w-3 items-end overflow-hidden rounded-full border border-hairline bg-well p-0.5 sm:h-9 sm:w-4">
                       {barHeightPct > 0 ? (
                         <div
                           className={`w-full rounded-full transition-[height] duration-500 ${bucket.verticalBarClass}`}
                           style={{ height: `${barHeightPct}%` }}
                         />
                       ) : (
-                        <div className="h-1 w-full rounded-full bg-white/[0.06]" />
+                        <div className="h-1 w-full rounded-full bg-[var(--surface-tint-soft)]" />
                       )}
                     </div>
 
                     <div className="w-full min-w-0 space-y-0.5">
-                      <div className="truncate text-[10.5px] font-bold text-[#f7f8fc] sm:hidden">
+                      <div className="truncate text-[10.5px] font-bold text-ink sm:hidden">
                         {bucket.mobileLabel}
                       </div>
-                      <div className="hidden truncate text-[11.5px] font-bold text-[#f7f8fc] sm:block">
+                      <div className="hidden truncate text-[11.5px] font-bold text-ink sm:block">
                         {bucket.label}
                       </div>
-                      <div className="truncate font-mono text-[10px] font-medium tabular-nums text-[#98a2be]">
+                      <div className="truncate font-mono text-[10px] font-medium tabular-nums text-ink-muted">
                         {hasCards
                           ? dueInBucket > 0
                             ? `${dueInBucket}待`
@@ -2481,7 +2482,7 @@ export const EnglishTab = memo(function EnglishTab({
             </div>
 
             {totalVocabCount === 0 && (
-              <p className="text-center text-[11.5px] text-[#aeb6cc] sm:text-left">
+              <p className="text-center text-[11.5px] text-ink-2 sm:text-left">
                 一键载入精选词包或导入词条后自动点亮 5 阶艾宾浩斯遗忘分布，点击任意阶梯可联动筛选词表。
               </p>
             )}
@@ -2511,17 +2512,17 @@ export const EnglishTab = memo(function EnglishTab({
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[15px] font-extrabold text-[#f7f8fc]">
+                  <h2 className="text-[15px] font-extrabold text-ink">
                     词表管理
                   </h2>
                   {totalVocabCount > 0 && (
-                    <span className="rounded-full border border-white/[0.1] bg-[#131621] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#aeb6cc]">
+                    <span className="rounded-full border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ink-2">
                       {visibleListCards.length}/{totalVocabCount}
                     </span>
                   )}
                 </div>
                 {totalVocabCount > 0 && (
-                  <p className="mt-0.5 text-xs text-[#aeb6cc]">
+                  <p className="mt-0.5 text-xs text-ink-2">
                     按卡包、记忆阶梯或到期状态秒查词条，清理误录词或一键导出 Anki CSV
                   </p>
                 )}
@@ -2538,7 +2539,7 @@ export const EnglishTab = memo(function EnglishTab({
                   {exportingDeck === 'all' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Download className="h-3.5 w-3.5 text-[#4da6ff]" />
+                    <Download className="h-3.5 w-3.5 text-sky-ink" />
                   )}
                   <span>导出全库 Anki</span>
                 </button>
@@ -2554,8 +2555,8 @@ export const EnglishTab = memo(function EnglishTab({
                     onClick={() => setActiveListDeck('all')}
                     className={`min-h-[40px] min-w-[40px] rounded-full border border-b-[2.5px] px-3 text-xs font-bold tabular-nums transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
                       activeListDeck === 'all'
-                        ? 'border-[#ffe6a8]/45 border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[#16120a]'
-                        : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:text-[#f7f8fc]'
+                        ? 'border-[#ffe6a8]/45 dark:border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[#16120a]'
+                        : 'border-hairline dark:border-b-black/45 bg-surface-raised text-ink-2 hover:text-ink'
                     }`}
                   >
                     全部 ({totalVocabCount})
@@ -2572,8 +2573,8 @@ export const EnglishTab = memo(function EnglishTab({
                           onClick={() => setActiveListDeck(d.key)}
                           className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border border-b-[2.5px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-8 ${
                             isActive
-                              ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText} border-b-black/50`
-                              : 'border-white/[0.1] border-b-black/45 bg-[#212536] text-[#aeb6cc] hover:text-[#f7f8fc]'
+                              ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText} dark:border-b-black/50`
+                              : 'border-hairline dark:border-b-black/45 bg-surface-raised text-ink-2 hover:text-ink'
                           }`}
                         >
                           <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
@@ -2590,7 +2591,7 @@ export const EnglishTab = memo(function EnglishTab({
                       type="button"
                       onClick={() => setActiveStageBucket(null)}
                       title="点击移除记忆阶梯筛选"
-                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border border-b-[2.5px] border-b-black/50 px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-8 ${activeStageMeta.chipClass}`}
+                      className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border border-b-[2.5px] dark:border-b-black/50 px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-8 ${activeStageMeta.chipClass}`}
                     >
                       <span
                         className={`h-2 w-2 shrink-0 rounded-full ${activeStageMeta.dotClass}`}
@@ -2606,7 +2607,7 @@ export const EnglishTab = memo(function EnglishTab({
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98a2be]" />
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
                     <input
                       type="search"
                       value={searchQuery}
@@ -2620,7 +2621,7 @@ export const EnglishTab = memo(function EnglishTab({
                     type="button"
                     onClick={() => setListDueOnly((v) => !v)}
                     className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-[11px] px-3.5 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
-                      listDueOnly ? 'btn-mango' : 'btn-secondary text-[#c4cbe0]'
+                      listDueOnly ? 'btn-mango' : 'btn-secondary text-ink-2'
                     }`}
                   >
                     仅看今日待复习
@@ -2632,18 +2633,18 @@ export const EnglishTab = memo(function EnglishTab({
             {/* Word Rows inside Tactile Well */}
             <div className="mt-3.5">
               {loading && !decksData ? (
-                <div className="tactile-well flex min-h-[76px] items-center justify-center gap-2 rounded-xl text-xs text-[#98a2be]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#ffb627]" />
+                <div className="tactile-well flex min-h-[76px] items-center justify-center gap-2 rounded-xl text-xs text-ink-muted">
+                  <Loader2 className="h-4 w-4 animate-spin text-amber-ink" />
                   <span>正在加载词库…</span>
                 </div>
               ) : visibleListCards.length === 0 ? (
-                <div className="tactile-well rounded-xl px-4 py-4 text-xs text-[#aeb6cc]">
+                <div className="tactile-well rounded-xl px-4 py-4 text-xs text-ink-2">
                   {totalVocabCount === 0
                     ? '词表为空 — 点击顶部「导入词条」粘贴词表 / CSV 后，即可在此检索、管理与导出 Anki。'
                     : '当前筛选条件下没有匹配词条，可切换卡包或清除上方记忆阶梯筛选。'}
                 </div>
               ) : (
-                <div className="tactile-well divide-y divide-white/[0.06] rounded-xl px-3.5">
+                <div className="tactile-well divide-y divide-hairline rounded-xl px-3.5">
                   {visibleListCards.slice(0, vocabListLimit).map((card) => {
                     const meta = VOCAB_DECK_META[card.deck];
                     const isDue =
@@ -2662,36 +2663,36 @@ export const EnglishTab = memo(function EnglishTab({
                               <span
                                 className={`h-2 w-2 rounded-full ${meta.dotColor}`}
                               />
-                              <span className="break-words text-[13.5px] font-extrabold text-[#f7f8fc]">
+                              <span className="break-words text-[13.5px] font-extrabold text-ink">
                                 {card.word}
                               </span>
                             </span>
                             {card.phonetic && (
-                              <span className="font-mono text-[11px] text-[#8ac6ff]">
+                              <span className="font-mono text-[11px] text-sky-ink">
                                 {card.phonetic}
                               </span>
                             )}
-                            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#aeb6cc]">
+                            <span className="rounded-md bg-[var(--surface-tint-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-2">
                               {getVocabStageLabel(card.stage)}
                             </span>
                             {isDue ? (
-                              <span className="rounded-full bg-[#ff5c5c]/16 px-2 py-0.5 text-[10.5px] font-bold text-[#ff9999]">
+                              <span className="rounded-full bg-coral-accent/16 px-2 py-0.5 text-[10.5px] font-bold text-coral-ink">
                                 待复习
                               </span>
                             ) : (
-                              <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                                 {card.next_review_date}
                               </span>
                             )}
                           </div>
 
                           {card.meaning && (
-                            <p className="break-words pl-4 text-xs text-[#c4cbe0]">
+                            <p className="break-words pl-4 text-xs text-ink-2">
                               {card.meaning}
                             </p>
                           )}
                           {card.example && (
-                            <p className="break-words pl-4 text-[11px] text-[#98a2be]">
+                            <p className="break-words pl-4 text-[11px] text-ink-muted">
                               {card.example}
                             </p>
                           )}
@@ -2727,7 +2728,7 @@ export const EnglishTab = memo(function EnglishTab({
                               onClick={() => setConfirmDeleteId(card.id)}
                               aria-label={`删除 ${card.word}`}
                               title="删除误录词条"
-                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] transition hover:bg-[#ff5c5c]/15 hover:text-[#ff9494] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-muted transition hover:bg-coral-accent/15 hover:text-coral-ink sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -2739,7 +2740,7 @@ export const EnglishTab = memo(function EnglishTab({
 
                   {visibleListCards.length > vocabListLimit && (
                     <div className="flex flex-wrap items-center justify-center gap-2 py-3 text-center">
-                      <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                      <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                         已展示 {vocabListLimit} / {visibleListCards.length} 词
                       </span>
                       <button
@@ -2787,13 +2788,13 @@ export const EnglishTab = memo(function EnglishTab({
         >
           <section
             aria-label="实验精学区 CET-4 Lab 直达卡"
-            className="tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl border-[#4da6ff]/30 p-4"
+            className="tactile-card flex min-w-0 flex-col justify-between gap-3.5 rounded-2xl border-sky-accent/30 p-4"
           >
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FlaskConical className="h-4 w-4 shrink-0 text-[#4da6ff]" />
-                  <h2 className="text-sm font-extrabold text-[#f7f8fc]">
+                  <FlaskConical className="h-4 w-4 shrink-0 text-sky-ink" />
+                  <h2 className="text-sm font-extrabold text-ink">
                     实验精学区 · CET-4 Lab
                   </h2>
                 </div>
@@ -2802,13 +2803,13 @@ export const EnglishTab = memo(function EnglishTab({
                   onClick={() => setShowLabAuthInput((v) => !v)}
                   className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[32px] ${
                     labLocalAuthCode
-                      ? 'border border-[#2dd4a8]/40 bg-[#2dd4a8]/14 text-[#7df0d0]'
-                      : 'btn-secondary text-[#c4cbe0]'
+                      ? 'border border-mint-accent/40 bg-mint-accent/14 text-mint-ink'
+                      : 'btn-secondary text-ink-2'
                   }`}
                 >
                   <KeyRound
                     className={`h-3 w-3 shrink-0 ${
-                      labLocalAuthCode ? 'text-[#2dd4a8]' : 'text-[#ffb627]'
+                      labLocalAuthCode ? 'text-mint-ink' : 'text-amber-ink'
                     }`}
                   />
                   <span>
@@ -2819,14 +2820,14 @@ export const EnglishTab = memo(function EnglishTab({
                 </button>
               </div>
 
-              <p className="text-xs leading-relaxed text-[#c4cbe0]">
+              <p className="text-xs leading-relaxed text-ink-2">
                 {prefs.english_lab_note ||
                   '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
               </p>
 
               {labLocalAuthCode && (
-                <p className="flex items-center gap-1.5 rounded-xl border border-[#2dd4a8]/28 bg-[#2dd4a8]/[0.08] px-3 py-1.5 text-[11px] font-medium text-[#8ef5d8]">
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                <p className="flex items-center gap-1.5 rounded-xl border border-mint-accent/28 bg-mint-accent/[0.08] px-3 py-1.5 text-[11px] font-medium text-mint-ink">
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
                   <span>
                     已开启认证码直达：点击「进入实验精学区」将通过浏览器本地 Hash 自动解锁（不经过服务端）。
                   </span>
@@ -2850,7 +2851,7 @@ export const EnglishTab = memo(function EnglishTab({
                       type="button"
                       onClick={() => setRevealLabAuth((v) => !v)}
                       aria-label={revealLabAuth ? '隐藏认证码' : '显示认证码'}
-                      className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-[#c4cbe0] sm:min-h-[36px] sm:min-w-[36px]"
+                      className="btn-secondary flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-lg text-ink-2 sm:min-h-[36px] sm:min-w-[36px]"
                     >
                       {revealLabAuth ? (
                         <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
@@ -2879,7 +2880,7 @@ export const EnglishTab = memo(function EnglishTab({
                         {copiedLabAuth ? (
                           <Check
                             aria-hidden="true"
-                            className="h-3 w-3 text-[#3de0b6]"
+                            className="h-3 w-3 text-mint-ink"
                           />
                         ) : (
                           <Copy aria-hidden="true" className="h-3 w-3" />
@@ -2889,7 +2890,7 @@ export const EnglishTab = memo(function EnglishTab({
                     )}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[10.5px] leading-snug text-[#98a2be]">
+                    <p className="text-[10.5px] leading-snug text-ink-muted">
                       认证码仅存于当前标签页 sessionStorage，PIN 锁定或关闭即清除，绝不上传服务端。
                     </p>
                     {labLocalAuthCode && (
@@ -2900,7 +2901,7 @@ export const EnglishTab = memo(function EnglishTab({
                           setRevealLabAuth(false);
                           onToast('已清除本机实验区认证码');
                         }}
-                        className="btn-tertiary inline-flex min-h-[38px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[30px]"
+                        className="btn-tertiary inline-flex min-h-[38px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-coral-ink hover:bg-coral-accent/14 sm:min-h-[30px]"
                       >
                         <Trash2 aria-hidden="true" className="h-3 w-3" />
                         <span>清除本机认证码</span>
@@ -2934,7 +2935,7 @@ export const EnglishTab = memo(function EnglishTab({
                 >
                   <Settings2
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 text-[#ffb627]"
+                    className="h-3.5 w-3.5 text-amber-ink"
                   />
                   <span>配置实验区网址</span>
                 </button>
@@ -2947,7 +2948,7 @@ export const EnglishTab = memo(function EnglishTab({
               >
                 <Upload
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-[#2dd4a8]"
+                  className="h-3.5 w-3.5 text-mint-ink"
                 />
                 <span>导入实验区 JSON / MD 词卡</span>
               </button>
@@ -2958,7 +2959,7 @@ export const EnglishTab = memo(function EnglishTab({
                 className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-[36px]"
               >
                 <span>去四级刷词站</span>
-                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 text-[#4da6ff]" />
+                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 text-sky-ink" />
               </button>
 
               {labLocalAuthCode && !showLabAuthInput && (
@@ -2969,7 +2970,7 @@ export const EnglishTab = memo(function EnglishTab({
                     setRevealLabAuth(false);
                     onToast('已清除本机实验区认证码');
                   }}
-                  className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-[#ff9494] hover:bg-[#ff5c5c]/14 sm:min-h-[36px]"
+                  className="btn-tertiary inline-flex min-h-[40px] touch-manipulation items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold text-coral-ink hover:bg-coral-accent/14 sm:min-h-[36px]"
                 >
                   <Trash2 aria-hidden="true" className="h-3 w-3" />
                   <span>清除本机认证码</span>

@@ -153,17 +153,17 @@ export function VocabImportModal({
       onClose={onClose}
       closeDisabled={submitting}
       ariaLabel="批量粘贴导入词汇"
-      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border-b-[3px] border-b-black/55 sm:rounded-2xl"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-5 py-3.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <VocabDeckEmblemSvg deckKey={deck} className="h-9 w-9" />
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-extrabold text-[#f7f8fc] sm:text-[15px]">
+            <h2 className="truncate text-sm font-extrabold text-ink sm:text-[15px]">
               导入词库卡片
             </h2>
-            <p className="truncate text-[11px] text-[#aeb6cc]">
+            <p className="truncate text-[11px] text-ink-2">
               支持实验区 JSON / Markdown 表格 / word - 释义 | 例句 / CSV，自动去重
             </p>
           </div>
@@ -173,7 +173,7 @@ export function VocabImportModal({
           type="button"
           onClick={onClose}
           aria-label="关闭导入抽屉"
-          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
@@ -188,7 +188,7 @@ export function VocabImportModal({
           <div className="space-y-4">
             {/* Target Deck Picker */}
             <div>
-              <span className="mb-1.5 block text-xs font-bold text-[#c4cbe0]">
+              <span className="mb-1.5 block text-xs font-bold text-ink-2">
                 目标卡包
               </span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -202,8 +202,8 @@ export function VocabImportModal({
                       onClick={() => setDeck(key)}
                       className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-2.5 text-xs font-bold transition active:translate-y-[1px] sm:h-9 ${
                         active
-                          ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText} border-b-black/50`
-                          : 'border-white/[0.08] border-b-black/40 bg-[#252a3d] text-[#aeb6cc] hover:text-[#f7f8fc]'
+                          ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText} dark:border-b-black/50`
+                          : 'border-hairline dark:border-b-black/40 bg-surface-raised text-ink-2 hover:text-ink'
                       }`}
                     >
                       <span
@@ -226,11 +226,11 @@ export function VocabImportModal({
                 }}
                 className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition sm:min-h-0 sm:h-8 ${
                   mode === 'bulk'
-                    ? 'border border-white/[0.13] border-b-2 border-b-black/45 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white'
-                    : 'text-[#aeb6cc] hover:text-[#f7f8fc]'
+                    ? 'border border-hairline border-b-2 dark:border-b-black/45 bg-surface-raised text-ink'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
-                <FileText className="h-3.5 w-3.5 text-[#4da6ff]" />
+                <FileText className="h-3.5 w-3.5 text-sky-ink" />
                 <span>批量粘贴</span>
               </button>
               <button
@@ -241,11 +241,11 @@ export function VocabImportModal({
                 }}
                 className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition sm:min-h-0 sm:h-8 ${
                   mode === 'single'
-                    ? 'border border-white/[0.13] border-b-2 border-b-black/45 bg-gradient-to-b from-[#2e344e] to-[#24293f] text-white'
-                    : 'text-[#aeb6cc] hover:text-[#f7f8fc]'
+                    ? 'border border-hairline border-b-2 dark:border-b-black/45 bg-surface-raised text-ink'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
-                <Plus className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                <Plus className="h-3.5 w-3.5 text-mint-ink" />
                 <span>单条添加</span>
               </button>
             </div>
@@ -256,7 +256,7 @@ export function VocabImportModal({
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label
                       htmlFor="vocab-bulk-textarea"
-                      className="text-xs font-bold text-[#c4cbe0]"
+                      className="text-xs font-bold text-ink-2"
                     >
                       词表文本
                     </label>
@@ -272,7 +272,7 @@ export function VocabImportModal({
                         <button
                           type="button"
                           onClick={() => setRawText('')}
-                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-0 sm:h-7"
+                          className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[11px] text-ink-2 sm:min-h-0 sm:h-7"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>清空</span>
@@ -302,45 +302,45 @@ export function VocabImportModal({
                 {/* Live Parse Preview */}
                 <div className="tactile-well rounded-xl p-3">
                   <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#aeb6cc]">实时解析预览</span>
-                    <span className="font-mono font-bold tabular-nums text-[#ffb627]">
+                    <span className="font-semibold text-ink-2">实时解析预览</span>
+                    <span className="font-mono font-bold tabular-nums text-amber-ink">
                       已解析 {parsedPreview.length} 词
                     </span>
                   </div>
 
                   {parsedPreview.length === 0 ? (
-                    <p className="py-2 text-center text-[11px] text-[#98a2be]">
+                    <p className="py-2 text-center text-[11px] text-ink-muted">
                       粘贴词表后在此展示结构化预览
                     </p>
                   ) : (
-                    <div className="max-h-40 divide-y divide-white/[0.06] overflow-y-auto pr-1">
+                    <div className="max-h-40 divide-y divide-hairline overflow-y-auto pr-1">
                       {parsedPreview.slice(0, 40).map((item, idx) => (
                         <div
                           key={`${item.word.toLowerCase()}-${idx}`}
                           className="flex flex-col gap-0.5 py-1.5 text-xs sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
                         >
                           <div className="flex min-w-0 flex-wrap items-baseline gap-1.5">
-                            <span className="font-bold text-[#f7f8fc]">
+                            <span className="font-bold text-ink">
                               {item.word}
                             </span>
                             {item.phonetic && (
-                              <span className="font-mono text-[11px] text-[#8ac6ff]">
+                              <span className="font-mono text-[11px] text-sky-ink">
                                 {item.phonetic}
                               </span>
                             )}
                           </div>
-                          <div className="min-w-0 text-[11px] text-[#c4cbe0] sm:text-right">
+                          <div className="min-w-0 text-[11px] text-ink-2 sm:text-right">
                             <span className="break-words">
                               {item.meaning || '纯词条'}
                             </span>
                             {item.example && (
-                              <span className="ml-1.5 text-[#2dd4a8]">· 含例句</span>
+                              <span className="ml-1.5 text-mint-ink">· 含例句</span>
                             )}
                           </div>
                         </div>
                       ))}
                       {parsedPreview.length > 40 && (
-                        <div className="py-2 text-center text-[11px] tabular-nums text-[#98a2be]">
+                        <div className="py-2 text-center text-[11px] tabular-nums text-ink-muted">
                           还有 {parsedPreview.length - 40} 个词条待入库…
                         </div>
                       )}
@@ -354,9 +354,9 @@ export function VocabImportModal({
                   <div>
                     <label
                       htmlFor="single-word"
-                      className="mb-1 block text-xs font-bold text-[#c4cbe0]"
+                      className="mb-1 block text-xs font-bold text-ink-2"
                     >
-                      单词 / 表达 <span className="text-[#ffb627]">*</span>
+                      单词 / 表达 <span className="text-amber-ink">*</span>
                     </label>
                     <input
                       id="single-word"
@@ -373,7 +373,7 @@ export function VocabImportModal({
                   <div>
                     <label
                       htmlFor="single-phonetic"
-                      className="mb-1 block text-xs font-bold text-[#c4cbe0]"
+                      className="mb-1 block text-xs font-bold text-ink-2"
                     >
                       音标（选填）
                     </label>
@@ -391,7 +391,7 @@ export function VocabImportModal({
                 <div>
                   <label
                     htmlFor="single-meaning"
-                    className="mb-1 block text-xs font-bold text-[#c4cbe0]"
+                    className="mb-1 block text-xs font-bold text-ink-2"
                   >
                     中文释义（选填）
                   </label>
@@ -408,7 +408,7 @@ export function VocabImportModal({
                 <div>
                   <label
                     htmlFor="single-example"
-                    className="mb-1 block text-xs font-bold text-[#c4cbe0]"
+                    className="mb-1 block text-xs font-bold text-ink-2"
                   >
                     语境例句（选填）
                   </label>
@@ -425,7 +425,7 @@ export function VocabImportModal({
             )}
 
             {error && (
-              <div className="rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/[0.09] px-3 py-2 text-xs text-[#ff9494]">
+              <div className="rounded-xl border border-coral-accent/32 bg-coral-accent/[0.09] px-3 py-2 text-xs text-coral-ink">
                 {error}
               </div>
             )}
@@ -433,7 +433,7 @@ export function VocabImportModal({
         </div>
 
         {/* Pinned Submit Bar (always visible above bottom fold on mobile) */}
-        <div className="flex shrink-0 flex-row items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3 pb-safe">
+        <div className="flex shrink-0 flex-row items-center justify-end gap-2 border-t border-hairline px-5 py-3 pb-safe">
           <button
             type="button"
             onClick={onClose}

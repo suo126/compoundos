@@ -81,16 +81,16 @@ export function BookTocModal({
       panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#ffb627]/35 bg-[#ffb627]/14 text-[#ffb627]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-accent/35 bg-amber-accent/14 text-amber-ink">
             <BookOpenCheck className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-extrabold text-[#f7f8fc] sm:text-[15px]">
+            <h2 className="truncate text-sm font-extrabold text-ink sm:text-[15px]">
               《{book.title}》章节目录地图
             </h2>
-            <p className="truncate text-[11px] text-[#98a2be]">
+            <p className="truncate text-[11px] text-ink-muted">
               记页码（如 80 到 120 页）或章节时自动命中标题与核心概念
             </p>
           </div>
@@ -99,7 +99,7 @@ export function BookTocModal({
           type="button"
           onClick={onClose}
           aria-label="关闭目录地图弹窗"
-          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-[#c4cbe0] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
@@ -110,10 +110,10 @@ export function BookTocModal({
         {/* Step 1: AI Warmup Prompt */}
         <div className="tactile-well space-y-2.5 rounded-2xl p-3.5">
           <div className="space-y-0.5">
-            <p className="text-xs font-bold text-[#f7f8fc]">
+            <p className="text-xs font-bold text-ink">
               1. 让 AI 先帮我梳理这本书目录
             </p>
-            <p className="text-[11px] text-[#98a2be]">
+            <p className="text-[11px] text-ink-muted">
               一键复制预热提示词去任意 AI，把返回的 JSON 数组或纯文本目录粘回下方自动解析
             </p>
           </div>
@@ -131,7 +131,7 @@ export function BookTocModal({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="book-toc-raw-input"
-              className="text-xs font-bold text-[#f7f8fc]"
+              className="text-xs font-bold text-ink"
             >
               2. 粘贴目录 JSON 或章节文本
             </label>
@@ -139,7 +139,7 @@ export function BookTocModal({
               <button
                 type="button"
                 onClick={() => setRawInput('')}
-                className="btn-tertiary inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] text-[#98a2be] sm:min-h-[32px] sm:px-2"
+                className="btn-tertiary inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] text-ink-muted sm:min-h-[32px] sm:px-2"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>清空</span>
@@ -164,14 +164,14 @@ export function BookTocModal({
         {/* Step 3: Live Parsed Preview */}
         <div className="tactile-well rounded-2xl p-3.5">
           <div className="mb-2 flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-[#c4cbe0]">解析预览</span>
-            <span className="font-mono font-bold tabular-nums text-[#ffc44d]">
+            <span className="font-semibold text-ink-2">解析预览</span>
+            <span className="font-mono font-bold tabular-nums text-amber-ink">
               {parsedChapters.length} 章
             </span>
           </div>
 
           {parsedChapters.length === 0 ? (
-            <p className="py-2 text-center text-[11px] text-[#98a2be]">
+            <p className="py-2 text-center text-[11px] text-ink-muted">
               粘贴目录后自动解析出章节号、起止页码与关键词
             </p>
           ) : (
@@ -179,15 +179,15 @@ export function BookTocModal({
               {parsedChapters.map((ch, idx) => (
                 <li
                   key={`${ch.chapter}-${idx}`}
-                  className="rounded-xl border border-white/[0.07] bg-[#1d202e] px-3 py-2 text-xs"
+                  className="rounded-xl border border-hairline bg-surface px-3 py-2 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 font-bold text-[#f7f8fc]">
-                      <span className="mr-1.5 text-[#ffb627]">{ch.chapter}</span>
+                    <span className="min-w-0 font-bold text-ink">
+                      <span className="mr-1.5 text-amber-ink">{ch.chapter}</span>
                       {ch.title}
                     </span>
                     {ch.startPage !== null && (
-                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#98a2be]">
+                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
                         p.{ch.startPage}
                         {ch.endPage !== null && ch.endPage !== ch.startPage
                           ? `–${ch.endPage}`
@@ -200,7 +200,7 @@ export function BookTocModal({
                       {ch.keywords.map((kw) => (
                         <span
                           key={kw}
-                          className="rounded-md border border-[#ffb627]/25 bg-[#ffb627]/10 px-1.5 py-0.5 text-[10.5px] text-[#ffd884]"
+                          className="rounded-md border border-amber-accent/25 bg-amber-accent/10 px-1.5 py-0.5 text-[10.5px] text-amber-ink"
                         >
                           {kw}
                         </span>
@@ -215,7 +215,7 @@ export function BookTocModal({
       </div>
 
       {/* Footer */}
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3 pb-safe">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline px-5 py-3 pb-safe">
         <button
           type="button"
           onClick={onClose}

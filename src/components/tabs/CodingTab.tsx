@@ -66,7 +66,7 @@ import type {
   TabCommonProps,
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { PillarEmblemSvg } from '@/components/TactileIcons';
+import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
 import { RoadmapTimeline } from '@/components/coding/RoadmapTimeline';
@@ -115,8 +115,8 @@ const CODING_QUICK_LOG_TYPES: ReadonlyArray<{
     tags: ['报错排查', 'Bug 排雷'],
     icon: Bug,
     activeClass:
-      'border-[#ff5c5c]/60 border-b-[#841b24] bg-gradient-to-b from-[#3d1e27] to-[#2b151c] text-[#ffc0c0]',
-    dotClass: 'bg-[#ff5c5c]',
+      'border-coral-accent/60 dark:border-b-[#841b24] bg-tint-coral text-coral-ink',
+    dotClass: 'bg-coral-accent',
   },
   {
     id: 'feature',
@@ -124,8 +124,8 @@ const CODING_QUICK_LOG_TYPES: ReadonlyArray<{
     tags: ['新功能'],
     icon: Rocket,
     activeClass:
-      'border-[#2dd4a8]/60 border-b-[#12785d] bg-gradient-to-b from-[#173b32] to-[#122b25] text-[#8ef5d8]',
-    dotClass: 'bg-[#2dd4a8]',
+      'border-mint-accent/60 dark:border-b-[#12785d] bg-tint-mint text-mint-ink',
+    dotClass: 'bg-mint-accent',
   },
   {
     id: 'refactor',
@@ -133,8 +133,8 @@ const CODING_QUICK_LOG_TYPES: ReadonlyArray<{
     tags: ['重构优化'],
     icon: Wrench,
     activeClass:
-      'border-[#4da6ff]/60 border-b-[#1c5ba1] bg-gradient-to-b from-[#192f4d] to-[#13233a] text-[#a3d4ff]',
-    dotClass: 'bg-[#4da6ff]',
+      'border-sky-accent/60 dark:border-b-[#1c5ba1] bg-tint-sky text-sky-ink',
+    dotClass: 'bg-sky-accent',
   },
   {
     id: 'source',
@@ -142,8 +142,8 @@ const CODING_QUICK_LOG_TYPES: ReadonlyArray<{
     tags: ['源码笔记'],
     icon: BookOpen,
     activeClass:
-      'border-[#a78bfa]/60 border-b-[#553da8] bg-gradient-to-b from-[#2c224c] to-[#201938] text-[#dcd0ff]',
-    dotClass: 'bg-[#a78bfa]',
+      'border-violet-accent/60 dark:border-b-[#553da8] bg-tint-violet text-violet-ink',
+    dotClass: 'bg-violet-accent',
   },
 ] as const;
 
@@ -184,40 +184,40 @@ const EMPTY_SUMMARY: CodingMilestonesSummary = {
 
 const TAG_HEAT_PALETTE = [
   {
-    bar: 'bg-[#a78bfa]',
-    dot: 'bg-[#a78bfa]',
-    activeBorder: 'border-[#a78bfa]/55 bg-[#a78bfa]/16 text-[#e9e0ff]',
-    text: 'text-[#d0c0ff]',
+    bar: 'bg-violet-accent',
+    dot: 'bg-violet-accent',
+    activeBorder: 'border-violet-accent/55 bg-violet-accent/16 text-violet-ink',
+    text: 'text-violet-ink',
   },
   {
-    bar: 'bg-[#4da6ff]',
-    dot: 'bg-[#4da6ff]',
-    activeBorder: 'border-[#4da6ff]/55 bg-[#4da6ff]/16 text-[#d6ecff]',
-    text: 'text-[#8ac6ff]',
+    bar: 'bg-sky-accent',
+    dot: 'bg-sky-accent',
+    activeBorder: 'border-sky-accent/55 bg-sky-accent/16 text-sky-ink',
+    text: 'text-sky-ink',
   },
   {
-    bar: 'bg-[#2dd4a8]',
-    dot: 'bg-[#2dd4a8]',
-    activeBorder: 'border-[#2dd4a8]/55 bg-[#2dd4a8]/16 text-[#c5faea]',
-    text: 'text-[#74edd0]',
+    bar: 'bg-mint-accent',
+    dot: 'bg-mint-accent',
+    activeBorder: 'border-mint-accent/55 bg-mint-accent/16 text-mint-ink',
+    text: 'text-mint-ink',
   },
   {
-    bar: 'bg-[#ffb627]',
-    dot: 'bg-[#ffb627]',
-    activeBorder: 'border-[#ffb627]/55 bg-[#ffb627]/16 text-[#ffebb8]',
-    text: 'text-[#ffd170]',
+    bar: 'bg-amber-accent',
+    dot: 'bg-amber-accent',
+    activeBorder: 'border-amber-accent/55 bg-amber-accent/16 text-amber-ink',
+    text: 'text-amber-ink',
   },
   {
-    bar: 'bg-[#ff5c5c]',
-    dot: 'bg-[#ff5c5c]',
-    activeBorder: 'border-[#ff5c5c]/55 bg-[#ff5c5c]/16 text-[#ffd6d6]',
-    text: 'text-[#ff9494]',
+    bar: 'bg-coral-accent',
+    dot: 'bg-coral-accent',
+    activeBorder: 'border-coral-accent/55 bg-coral-accent/16 text-coral-ink',
+    text: 'text-coral-ink',
   },
   {
-    bar: 'bg-[#38bdf8]',
-    dot: 'bg-[#38bdf8]',
-    activeBorder: 'border-[#38bdf8]/55 bg-[#38bdf8]/16 text-[#d0f2fe]',
-    text: 'text-[#7dd3fc]',
+    bar: 'bg-sky-accent',
+    dot: 'bg-sky-accent',
+    activeBorder: 'border-sky-accent/55 bg-sky-accent/16 text-sky-ink',
+    text: 'text-sky-ink',
   },
 ] as const;
 
@@ -950,7 +950,7 @@ export const CodingTab = memo(function CodingTab({
       label: '粘贴结账 JSON 入库',
       badge: 'AI',
       badgeTone: 'amber',
-      icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#ffb627]" />,
+      icon: <ClipboardPaste className="h-3.5 w-3.5 text-amber-ink" />,
       onClick: () => onOpenCheckout('coding', undefined, 'gemini_json'),
     },
     {
@@ -958,14 +958,14 @@ export const CodingTab = memo(function CodingTab({
       label: '新增路线图课题',
       badge: summary.total > 0 ? `${summary.done}/${summary.total}` : null,
       badgeTone: 'mint',
-      icon: <Plus className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      icon: <Plus className="h-3.5 w-3.5 text-mint-ink" />,
       onClick: () => setCreateModalOpen(true),
     },
     {
       id: 'import-history',
       label: '导入历史编程记录',
       badge: totalCardsCount > 0 ? `${totalCardsCount}条` : null,
-      icon: <History className="h-3.5 w-3.5 text-[#aeb6cc]" />,
+      icon: <History className="h-3.5 w-3.5 text-ink-2" />,
       onClick: () => setImportModalOpen(true),
     },
     ...(hasCodingSiteUrl
@@ -973,7 +973,7 @@ export const CodingTab = memo(function CodingTab({
           {
             id: 'coding-site',
             label: '打开编程外链站',
-            icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#a78bfa]" />,
+            icon: <ArrowUpRight className="h-3.5 w-3.5 text-violet-ink" />,
             href: prefs.coding_site_url,
           },
         ]
@@ -1000,21 +1000,21 @@ export const CodingTab = memo(function CodingTab({
       {/* ================================================================== */}
       {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-        {/* Left: Emblem + Title (desktop) + Inline Key Stats */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+        {/* Left: 3D Pillar Badge + Title (desktop) + Inline Key Stats */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className="hidden shrink-0 lg:inline-flex">
-            <PillarEmblemSvg pillar="coding" className="h-8 w-8" />
+            <PillarIllustrationBadge pillar="coding" size="md" />
           </span>
-          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-[#f7f8fc] lg:not-sr-only">
+          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-ink lg:not-sr-only">
             硬核编程
           </h1>
 
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#2dd4a8]/28 bg-[#2dd4a8]/12 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#82f0d0]">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-mint-accent/28 bg-mint-accent/12 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-mint-ink">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
             <span>
               今日{' '}
-              <strong className="font-extrabold text-white">
+              <strong className="font-extrabold text-ink">
                 {focusedMinutes}
               </strong>
               /{targetMinutes}m
@@ -1023,7 +1023,7 @@ export const CodingTab = memo(function CodingTab({
           </span>
 
           {isAllCleared && (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#ffb627]/35 bg-[#ffb627]/15 px-2 py-0.5 text-[10.5px] font-extrabold text-[#ffd170]">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-accent/35 bg-amber-accent/15 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-ink">
               <Crown className="h-3 w-3" />
               <span>满星</span>
             </span>
@@ -1052,7 +1052,7 @@ export const CodingTab = memo(function CodingTab({
             {copiedMentorPrompt ? (
               <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
             )}
             <span>{copiedMentorPrompt ? '已复制' : 'Gemini 拷问'}</span>
           </button>
@@ -1083,7 +1083,7 @@ export const CodingTab = memo(function CodingTab({
 
       {/* Fetch Error Banner */}
       {fetchError && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#ff5c5c]/32 bg-[#ff5c5c]/10 px-3.5 py-2.5 text-xs text-[#ff9494]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-coral-accent/32 bg-coral-accent/10 px-3.5 py-2.5 text-xs text-coral-ink">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{fetchError}</span>
@@ -1190,7 +1190,7 @@ export const CodingTab = memo(function CodingTab({
                 detail: activeBoss ? `当前：${activeBoss.title}` : '新增或规划学习路线',
                 badge: summary.total > 0 ? `${summary.done}/${summary.total}` : '规划',
                 badgeTone: summary.total > 0 ? 'mint' : 'muted',
-                icon: <Code2 className="h-3.5 w-3.5 text-[#a78bfa]" />,
+                icon: <Code2 className="h-3.5 w-3.5 text-violet-ink" />,
                 onClick: () => setSectionView('roadmap'),
               },
               {
@@ -1199,7 +1199,7 @@ export const CodingTab = memo(function CodingTab({
                 detail: '报错排雷与源码笔记检索',
                 badge: totalCardsCount > 0 ? `${totalCardsCount}条` : '图鉴',
                 badgeTone: totalCardsCount > 0 ? 'default' : 'muted',
-                icon: <TerminalSquare className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                icon: <TerminalSquare className="h-3.5 w-3.5 text-sky-ink" />,
                 onClick: () => setSectionView('museum'),
               },
               {
@@ -1208,14 +1208,14 @@ export const CodingTab = memo(function CodingTab({
                 detail: '打包卡点一键给 AI 复盘',
                 badge: companion.notes.length > 0 ? `${companion.notes.length}条` : '0条',
                 badgeTone: companion.notes.length > 0 ? 'amber' : 'muted',
-                icon: <NotebookPen className="h-3.5 w-3.5 text-[#ffb627]" />,
+                icon: <NotebookPen className="h-3.5 w-3.5 text-amber-ink" />,
                 onClick: () => setSectionView('notes'),
               },
               {
                 id: 'coding-dock-history',
                 label: '导入历史记录',
                 detail: '批量补录过往 AI 编程对话',
-                icon: <History className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                icon: <History className="h-3.5 w-3.5 text-mint-ink" />,
                 onClick: () => setImportModalOpen(true),
               },
             ]}
@@ -1268,15 +1268,15 @@ export const CodingTab = memo(function CodingTab({
                 type="button"
                 aria-expanded={directQuickLogOpen}
                 onClick={() => setDirectQuickLogOpen((v) => !v)}
-                className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#c4cbe0] transition hover:text-[#f7f8fc]"
+                className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-ink-2 transition hover:text-ink"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <Zap className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                  <Zap className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
                   <span className="truncate">
                     免 AI 复盘 · 直接速记入踩坑图鉴 (+30 XP)
                   </span>
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#98a2be]">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-ink-muted">
                   <span className="hidden sm:inline">
                     {directQuickLogOpen ? '收起直记通道' : '展开直记通道'}
                   </span>
@@ -1292,9 +1292,9 @@ export const CodingTab = memo(function CodingTab({
                 <form
                   onSubmit={(e) => void handleQuickLogSubmit(e)}
                   aria-label="免 AI 复盘直接速记入踩坑图鉴"
-                  className="mt-2.5 space-y-3 border-t border-white/[0.08] pt-3 pb-1.5"
+                  className="mt-2.5 space-y-3 border-t border-hairline pt-3 pb-1.5"
                 >
-                  <p className="text-[11px] leading-relaxed text-[#98a2be]">
+                  <p className="text-[11px] leading-relaxed text-ink-muted">
                     若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。
                   </p>
 
@@ -1316,7 +1316,7 @@ export const CodingTab = memo(function CodingTab({
                           className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-b-[2.5px] px-3 text-xs font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:min-w-0 ${
                             active
                               ? item.activeClass
-                              : 'border-white/[0.1] border-b-black/45 bg-[#151824] text-[#aeb6cc] hover:border-white/[0.18] hover:text-[#f7f8fc]'
+                              : 'border-hairline dark:border-b-black/45 bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                           }`}
                         >
                           <span
@@ -1357,8 +1357,8 @@ export const CodingTab = memo(function CodingTab({
                               onClick={() => setQuickLogMinutes(opt.value)}
                               className={`min-h-[40px] min-w-[40px] rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition sm:h-8 sm:min-h-0 sm:min-w-0 ${
                                 active
-                                  ? 'border border-white/[0.14] border-b-2 border-b-black/50 bg-[#252a3d] text-[#f7f8fc]'
-                                  : 'text-[#98a2be] hover:text-[#f7f8fc]'
+                                  ? 'border border-hairline-strong border-b-2 dark:border-b-black/50 bg-surface-raised text-ink'
+                                  : 'text-ink-muted hover:text-ink'
                               }`}
                             >
                               {opt.label}
@@ -1375,7 +1375,7 @@ export const CodingTab = memo(function CodingTab({
                         {submittingQuickLog ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-[#ffe17d]" />
+                          <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-amber-ink" />
                         )}
                         <span>直记图鉴 (+30 XP)</span>
                       </button>
@@ -1387,7 +1387,7 @@ export const CodingTab = memo(function CodingTab({
 
             {quickLogSyncStatus && (
               <div className="tactile-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2">
-                <span className="text-[11px] font-semibold text-[#aeb6cc]">
+                <span className="text-[11px] font-semibold text-ink-2">
                   速记同步回执
                 </span>
                 <SyncStatusBadges
@@ -1422,29 +1422,29 @@ export const CodingTab = memo(function CodingTab({
             <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                  <h2 className="text-[15px] font-extrabold tracking-tight text-ink">
                     当前攻坚课题
                   </h2>
 
                   {activeBoss ? (
                     <>
-                      <span className="rounded-full border border-[#a78bfa]/35 bg-[#a78bfa]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#d0c0ff]">
+                      <span className="rounded-full border border-violet-accent/35 bg-violet-accent/14 px-2.5 py-0.5 text-[11px] font-bold text-violet-ink">
                         {activeBoss.phase}
                       </span>
                       {activeBoss.status === 'in_progress' ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb627]/40 bg-[#ffb627]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#ffd170]">
-                          <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-[#ffb627] text-[#ffb627]" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-accent/40 bg-amber-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-ink">
+                          <span className="live-pulse-dot h-1.5 w-1.5 rounded-full bg-amber-accent text-amber-ink" />
                           <span>攻坚中</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#4da6ff]/35 bg-[#4da6ff]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#8ac6ff]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-accent/35 bg-sky-accent/14 px-2.5 py-0.5 text-[11px] font-bold text-sky-ink">
                           <span>待开启</span>
                         </span>
                       )}
                     </>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2dd4a8]/40 bg-[#2dd4a8]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#74edd0]">
-                      <Crown className="h-3 w-3 text-[#ffb627]" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-mint-accent/40 bg-mint-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-mint-ink">
+                      <Crown className="h-3 w-3 text-amber-ink" />
                       <span>100% 满星通关</span>
                     </span>
                   )}
@@ -1452,17 +1452,17 @@ export const CodingTab = memo(function CodingTab({
 
                 {activeBoss ? (
                   <div className="mt-1.5 min-w-0">
-                    <p className="break-words text-base font-extrabold leading-snug text-white">
+                    <p className="break-words text-base font-extrabold leading-snug text-ink">
                       {activeBoss.title}
                     </p>
                     {activeBoss.description && (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-[#aeb6cc]">
+                      <p className="mt-0.5 line-clamp-1 text-xs text-ink-2">
                         {activeBoss.description}
                       </p>
                     )}
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-sm font-bold text-[#e6ebf8]">
+                  <p className="mt-1.5 text-sm font-bold text-ink">
                     全部课题已通关 · 共点亮 {summary.done} 个里程碑节点
                   </p>
                 )}
@@ -1492,7 +1492,7 @@ export const CodingTab = memo(function CodingTab({
                         {copiedBossPrompt ? (
                           <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
                         ) : (
-                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
                         )}
                         <span>{copiedBossPrompt ? '已复制' : '拷问本课'}</span>
                       </button>
@@ -1553,7 +1553,7 @@ export const CodingTab = memo(function CodingTab({
                     onClick={() => setCreateModalOpen(true)}
                     className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:min-h-0 sm:min-w-0 sm:h-8"
                   >
-                    <Plus className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
                     <span>新增下一课题</span>
                   </button>
                 )}
@@ -1562,7 +1562,7 @@ export const CodingTab = memo(function CodingTab({
 
             {/* Phase Completion Matrix */}
             {phases.length > 0 && (
-              <div className="mt-3.5 border-t border-white/[0.07] pt-3.5">
+              <div className="mt-3.5 border-t border-hairline pt-3.5">
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                   {phases.map((p) => {
                     const phaseCleared = p.total > 0 && p.done === p.total;
@@ -1580,29 +1580,29 @@ export const CodingTab = memo(function CodingTab({
                         <div className="flex items-center justify-between gap-1.5">
                           <span
                             title={p.phase}
-                            className="min-w-0 truncate text-xs font-bold text-[#f7f8fc]"
+                            className="min-w-0 truncate text-xs font-bold text-ink"
                           >
                             {p.phase}
                           </span>
                           <span
                             className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
                               phaseCleared
-                                ? 'text-[#3de0b6]'
-                                : 'text-[#c4cbe0]'
+                                ? 'text-mint-ink'
+                                : 'text-ink-2'
                             }`}
                           >
                             {p.done}/{p.total}
                           </span>
                         </div>
 
-                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                           <div
                             className={`h-full rounded-full transition-[width] duration-300 ${
                               phaseCleared
                                 ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
                                 : p.done > 0
                                   ? 'bg-gradient-to-r from-[#8b6ff5] to-[#2dd4a8]'
-                                  : 'bg-[#a78bfa]/75'
+                                  : 'bg-violet-accent/75'
                             }`}
                             style={{ width: barWidth }}
                           />
@@ -1670,10 +1670,10 @@ export const CodingTab = memo(function CodingTab({
             <div className="tactile-card rounded-2xl p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-[#f7f8fc]">
+                <h2 className="text-[15px] font-extrabold tracking-tight text-ink">
                   踩坑热力标签分布
                 </h2>
-                <span className="rounded-full border border-white/[0.1] bg-[#131621] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#c4cbe0]">
+                <span className="rounded-full border border-hairline bg-well px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ink-2">
                   Top {topTagStats.items.length} 技术栈
                 </span>
               </div>
@@ -1684,7 +1684,7 @@ export const CodingTab = memo(function CodingTab({
                   onClick={() => handleSelectTag('')}
                   className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:min-w-0 sm:h-7 sm:text-[11px]"
                 >
-                  <RotateCcw className="h-3 w-3 text-[#ffb627]" />
+                  <RotateCcw className="h-3 w-3 text-amber-ink" />
                   <span>已筛 #{selectedTag} · 重置</span>
                 </button>
               )}
@@ -1725,7 +1725,7 @@ export const CodingTab = memo(function CodingTab({
                     className={`flex min-h-[42px] min-w-[40px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition active:translate-y-[1px] sm:min-h-0 sm:py-2 ${
                       isSelected
                         ? item.palette.activeBorder
-                        : 'tactile-well text-[#c4cbe0] hover:border-white/[0.16] hover:text-[#f7f8fc]'
+                        : 'tactile-well text-ink-2 hover:border-hairline-strong hover:text-ink'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -1739,7 +1739,7 @@ export const CodingTab = memo(function CodingTab({
                     </span>
                     <span
                       className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${
-                        isSelected ? 'text-white' : item.palette.text
+                        isSelected ? 'text-ink' : item.palette.text
                       }`}
                     >
                       {item.count} · {item.shareOfAllPercent}%
