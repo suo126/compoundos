@@ -530,3 +530,34 @@ test('V13 R2: Metric ring SVG badges are enlarged (19-21px, stroke 2.05) with WC
     );
   }
 });
+
+test('V13 R2: Closing completed Pomodoro modal preserves completed Dynamic Island for auto-return while keeping explicit dismiss paths', () => {
+  const pomoSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/PomodoroTimer.tsx'),
+    'utf8',
+  );
+  const islandSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/v13/DynamicIsland.tsx'),
+    'utf8',
+  );
+
+  // ModalShell close (Esc/backdrop) must use handleCloseModal without dismissing completed state
+  const closeFn = pomoSrc.match(/const handleCloseModal = useCallback\([\s\S]*?\}, \[onClose\]\);/);
+  assert.ok(closeFn, 'PomodoroTimer must define handleCloseModal');
+  assert.equal(
+    /onDismissCompleted|onReset/.test(closeFn[0]),
+    false,
+    'handleCloseModal must NOT dismiss completed state so DynamicIsland stays visible after modal close',
+  );
+  assert.match(pomoSrc, /<ModalShell[\s\S]*?onClose=\{handleCloseModal\}/);
+  // Top-right X button & claim-and-close button must both close via handleCloseModal
+  assert.match(pomoSrc, /onClick=\{handleCloseModal\}[\s\S]{0,220}收起完成弹窗/);
+  assert.match(pomoSrc, /onClick=\{handleCloseModal\}[\s\S]{0,600}收下并关闭/);
+  // Explicit quick-loot save, full checkout, and ignore-sync must still dismiss completed state
+  assert.match(pomoSrc, /onLootSaved\?\.\(\);\s*handleDismissCompletedAndClose\(\);/);
+  assert.match(pomoSrc, /handleOpenFullCheckout[\s\S]{0,120}handleDismissCompletedAndClose\(\);/);
+  assert.match(pomoSrc, /onClick=\{handleDismissCompletedAndClose\}[\s\S]{0,280}忽略本次同步并关闭/);
+  // DynamicIsland pauses auto-return while modalOpen is true and auto-returns after modal closes
+  assert.match(islandSrc, /!isCompleted \|\|\s*modalOpen \|\|/);
+  assert.match(islandSrc, /isMobileViewport \? 8_000 : 5_500/);
+});

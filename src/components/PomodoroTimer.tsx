@@ -197,10 +197,16 @@ export function PomodoroTimer({
     isCompleted &&
     (settling || Boolean(effectiveSyncError) || hasPendingSettlement);
 
-  const handleDismissAndClose = useCallback(() => {
+  const handleCloseModal = useCallback(() => {
     setQuickNote('');
     setLootError(null);
-    if (isCompleted && !preservePendingOnClose) {
+    onClose();
+  }, [onClose]);
+
+  const handleDismissCompletedAndClose = useCallback(() => {
+    setQuickNote('');
+    setLootError(null);
+    if (isCompleted) {
       if (onDismissCompleted) {
         onDismissCompleted();
       } else {
@@ -208,13 +214,7 @@ export function PomodoroTimer({
       }
     }
     onClose();
-  }, [
-    isCompleted,
-    preservePendingOnClose,
-    onClose,
-    onDismissCompleted,
-    onReset,
-  ]);
+  }, [isCompleted, onClose, onDismissCompleted, onReset]);
 
   if (!open) return null;
 
@@ -348,7 +348,7 @@ export function PomodoroTimer({
         tone: 'success',
       });
       onLootSaved?.();
-      handleDismissAndClose();
+      handleDismissCompletedAndClose();
     } catch {
       setLootError('网络异常，速记暂未保存');
     } finally {
@@ -358,16 +358,7 @@ export function PomodoroTimer({
 
   function handleOpenFullCheckout() {
     const targetPillar = state.pillar;
-    setQuickNote('');
-    setLootError(null);
-    if (isCompleted) {
-      if (onDismissCompleted) {
-        onDismissCompleted();
-      } else {
-        onReset();
-      }
-    }
-    onClose();
+    handleDismissCompletedAndClose();
     onGoToCheckout(targetPillar);
   }
 
@@ -380,7 +371,7 @@ export function PomodoroTimer({
   return (
     <ModalShell
       open={open}
-      onClose={handleDismissAndClose}
+      onClose={handleCloseModal}
       ariaLabel="专注番茄钟"
       panelClassName="surface-elevated relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-safe sm:rounded-2xl sm:p-6"
     >
@@ -423,9 +414,9 @@ export function PomodoroTimer({
             </button>
             <button
               type="button"
-              onClick={handleDismissAndClose}
-              title={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
-              aria-label={isCompleted ? '收下并关闭番茄钟' : '收起番茄钟'}
+              onClick={handleCloseModal}
+              title={isCompleted ? '收起完成弹窗' : '收起番茄钟'}
+              aria-label={isCompleted ? '收起完成弹窗' : '收起番茄钟'}
               className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
@@ -820,16 +811,7 @@ export function PomodoroTimer({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setQuickNote('');
-                    setLootError(null);
-                    if (onDismissCompleted) {
-                      onDismissCompleted();
-                    } else {
-                      onReset();
-                    }
-                    onClose();
-                  }}
+                  onClick={handleDismissCompletedAndClose}
                   className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-xl text-[11.5px] text-ink-muted hover:text-ink sm:min-h-0 sm:h-8"
                 >
                   忽略本次同步并关闭
@@ -908,7 +890,7 @@ export function PomodoroTimer({
                   <button
                     type="button"
                     disabled={savingLoot}
-                    onClick={handleDismissAndClose}
+                    onClick={handleCloseModal}
                     className={`${
                       quickNote.trim()
                         ? 'btn-secondary text-ink'
