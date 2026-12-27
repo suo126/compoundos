@@ -228,3 +228,62 @@ test('computePillarRingPercent clamps values cleanly and honors completed status
     100,
   );
 });
+
+test('V11 Round 2 contrast & dual-theme tokens meet WCAG AA on pastel cards and subtle chips', () => {
+  const relLum = (hex) => {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrastRatio = (fgHex, bgHex) => {
+    const l1 = relLum(fgHex);
+    const l2 = relLum(bgHex);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  const globalsCss = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/globals.css'),
+    'utf8',
+  );
+  const extractLightToken = (name) => {
+    const lightBlock = globalsCss.split('html.dark')[0];
+    const match = lightBlock.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`));
+    assert.ok(match, `Missing light CSS token ${name}`);
+    return match[1];
+  };
+
+  const inkMuted = extractLightToken('--ink-muted');
+  const amberText = extractLightToken('--tone-amber-text');
+
+  // Worst-case light pastel coding card (#DCE4DE) and subtle chip (#E6EAE5)
+  assert.ok(
+    contrastRatio(inkMuted, '#DCE4DE') >= 4.5,
+    `Expected --ink-muted (${inkMuted}) on #DCE4DE >= 4.5`,
+  );
+  assert.ok(
+    contrastRatio(inkMuted, '#E6EAE5') >= 4.5,
+    `Expected --ink-muted (${inkMuted}) on #E6EAE5 >= 4.5`,
+  );
+  assert.ok(
+    contrastRatio(amberText, '#DCE4DE') >= 4.5,
+    `Expected --tone-amber-text (${amberText}) on #DCE4DE >= 4.5`,
+  );
+
+  // Dark primary CTA uses V11 warm terracotta instead of V10 neon red (#ff5c5c)
+  const darkBlock = globalsCss.split('html.dark')[1] ?? '';
+  assert.match(darkBlock, /--coral:\s*#E07A5F/i);
+  assert.doesNotMatch(darkBlock, /#ff5c5c/i);
+
+  // Mobile floating dock places opaque charcoal background directly on <nav>
+  const appShellSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AppShell.tsx'),
+    'utf8',
+  );
+  assert.match(
+    appShellSrc,
+    /aria-label="底部栏目导航"[\s\S]{0,400}bg-\[rgba\(28,42,43,0\.95\)\]/,
+  );
+});

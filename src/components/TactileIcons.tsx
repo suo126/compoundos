@@ -199,6 +199,8 @@ export function VocabDeckEmblemSvg({
 
 /**
  * Collectible Bug / Shield / Bolt / Node Badges for Pitfall Museum
+ * Light mode: soft sage/pastel ceramic tile + deep pine/semantic icon (zero dark ghost blocks)
+ * Dark mode: preserved sculpted dark jewel badge
  */
 export function PitfallBadgeSvg({
   tag,
@@ -212,12 +214,12 @@ export function PitfallBadgeSvg({
   if (normalized.includes('sql') || normalized.includes('rls') || normalized.includes('db')) {
     return (
       <span
-        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#2dd4a8]/30 border-b-[2px] border-b-[#0e4a3b] bg-[#163630] ${className}`}
+        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/30 bg-[#EDF4F0] text-[#1D3E42] dark:border-[#2dd4a8]/30 dark:border-b-[2px] dark:border-b-[#0e4a3b] dark:bg-[#163630] dark:text-[#3de0b6] ${className}`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
-          <path d="M12 3.5L19 6.5V12C19 16.3 15.9 19.5 12 20.8C8.1 19.5 5 16.3 5 12V6.5L12 3.5Z" fill="#2dd4a8" fillOpacity="0.24" stroke="#3de0b6" strokeWidth="1.7" strokeLinejoin="round" />
-          <circle cx="12" cy="11.5" r="2" fill="#3de0b6" />
+          <path d="M12 3.5L19 6.5V12C19 16.3 15.9 19.5 12 20.8C8.1 19.5 5 16.3 5 12V6.5L12 3.5Z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="12" cy="11.5" r="2" fill="currentColor" />
         </svg>
       </span>
     );
@@ -226,11 +228,11 @@ export function PitfallBadgeSvg({
   if (normalized.includes('python') || normalized.includes('async')) {
     return (
       <span
-        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#ffb627]/32 border-b-[2px] border-b-[#573806] bg-[#362913] ${className}`}
+        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#C98E2E]/32 bg-[#FAF4E8] text-[#734B0B] dark:border-[#ffb627]/32 dark:border-b-[2px] dark:border-b-[#573806] dark:bg-[#362913] dark:text-[#ffb627] ${className}`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
-          <path d="M13.2 3.2L6.5 13H12L10.8 20.8L17.5 11H12L13.2 3.2Z" fill="#ffb627" stroke="#ffe199" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M13.2 3.2L6.5 13H12L10.8 20.8L17.5 11H12L13.2 3.2Z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
         </svg>
       </span>
     );
@@ -239,14 +241,14 @@ export function PitfallBadgeSvg({
   if (normalized.includes('n8n') || normalized.includes('webhook') || normalized.includes('json')) {
     return (
       <span
-        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#ff5c5c]/32 border-b-[2px] border-b-[#59151d] bg-[#3b1b22] ${className}`}
+        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#C96045]/30 bg-[#F9EFEA] text-[#983921] dark:border-[#E07A5F]/32 dark:border-b-[2px] dark:border-b-[#59151d] dark:bg-[#3b1b22] dark:text-[#F2A08A] ${className}`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
-          <circle cx="7" cy="12" r="2.4" fill="#ff5c5c" />
-          <circle cx="17" cy="7" r="2.4" fill="#ffb627" />
-          <circle cx="17" cy="17" r="2.4" fill="#ff8080" />
-          <path d="M9.2 11L14.8 8M9.2 13L14.8 16" stroke="#ffc6c6" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="7" cy="12" r="2.4" fill="currentColor" />
+          <circle cx="17" cy="7" r="2.4" fill="#C98E2E" />
+          <circle cx="17" cy="17" r="2.4" fill="currentColor" fillOpacity="0.72" />
+          <path d="M9.2 11L14.8 8M9.2 13L14.8 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       </span>
     );
@@ -254,13 +256,13 @@ export function PitfallBadgeSvg({
 
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4da6ff]/30 border-b-[2px] border-b-[#143157] bg-[#1a2e4a] ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/28 bg-[#EDF4F0] text-[#1D3E42] dark:border-[#4da6ff]/30 dark:border-b-[2px] dark:border-b-[#143157] dark:bg-[#1a2e4a] dark:text-[#62b3ff] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
-        <ellipse cx="12" cy="13.2" rx="4.5" ry="5.5" fill="#4da6ff" fillOpacity="0.28" stroke="#62b3ff" strokeWidth="1.6" />
-        <path d="M9.5 7.5C9.5 6 10.6 5 12 5C13.4 5 14.5 6 14.5 7.5" stroke="#62b3ff" strokeWidth="1.6" />
-        <path d="M5.5 11H7.6M16.4 11H18.5M5 14.5H7.5M16.5 14.5H19M7 18L8.8 16.6M17 18L15.2 16.6" stroke="#9fd0ff" strokeWidth="1.5" strokeLinecap="round" />
+        <ellipse cx="12" cy="13.2" rx="4.5" ry="5.5" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M9.5 7.5C9.5 6 10.6 5 12 5C13.4 5 14.5 6 14.5 7.5" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M5.5 11H7.6M16.4 11H18.5M5 14.5H7.5M16.5 14.5H19M7 18L8.8 16.6M17 18L15.2 16.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     </span>
   );

@@ -1813,20 +1813,20 @@ export function AppShell() {
                                 statusBadge = {
                                   label: '已完成',
                                   className:
-                                    'border-[#4B8B73]/30 bg-white/80 text-[#2B6650] dark:border-[#2dd4a8]/35 dark:bg-[#2dd4a8]/14 dark:text-[#3de0b6]',
+                                    'border-[#4B8B73]/30 bg-white/85 text-[#235A45] dark:border-[#2dd4a8]/35 dark:bg-[#2dd4a8]/14 dark:text-[#3de0b6]',
                                   kind: 'done',
                                 };
                               } else if (isThisTimerActive) {
                                 statusBadge = {
                                   label: '专注中',
                                   className:
-                                    'border-[#C98E2E]/40 bg-white/85 text-[#8C5E12] dark:border-[#ffb627]/35 dark:bg-[#ffb627]/15 dark:text-[#ffc44d]',
+                                    'border-[#C98E2E]/40 bg-white/90 text-[#734B0B] dark:border-[#ffb627]/35 dark:bg-[#ffb627]/15 dark:text-[#ffc44d]',
                                   kind: 'live',
                                 };
                               } else if (focused > 0 && remainingMins > 0) {
                                 statusBadge = {
                                   label: `差 ${remainingMins}m`,
-                                  className: `bg-white/75 dark:bg-[#131621] ${meta.accentBorder} ${meta.accentText}`,
+                                  className: `bg-white/80 dark:bg-[#131621] ${meta.accentBorder} ${meta.accentText}`,
                                   kind: 'progress',
                                 };
                               } else {
@@ -1836,7 +1836,7 @@ export function AppShell() {
                                       ? '待开练'
                                       : '未开始',
                                   className:
-                                    'border-[#1D3E42]/10 bg-white/75 text-ink-muted dark:border-white/[0.08] dark:bg-[#131621] dark:text-[#c4cbe0]',
+                                    'border-[#1D3E42]/12 bg-white/80 text-ink-muted dark:border-white/[0.08] dark:bg-[#131621] dark:text-[#c4cbe0]',
                                   kind: 'idle',
                                 };
                               }
@@ -1926,11 +1926,11 @@ export function AppShell() {
                                         <span
                                           className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums ${
                                             pillarPreviews[pillarKey].hiddenCountTone === 'alert'
-                                              ? 'bg-[#C96045]/14 text-[#A54229] dark:bg-[#ff5c5c]/18 dark:text-[#ff9999]'
+                                              ? 'bg-[#C96045]/14 text-[#983921] dark:bg-[#E07A5F]/18 dark:text-[#F5B5A3]'
                                               : pillarPreviews[pillarKey].hiddenCountTone === 'amber'
-                                                ? 'bg-[#C98E2E]/15 text-[#8C5E12] dark:bg-[#ffb627]/16 dark:text-[#ffd275]'
+                                                ? 'bg-[#C98E2E]/16 text-[#734B0B] dark:bg-[#ffb627]/16 dark:text-[#ffd275]'
                                                 : pillarPreviews[pillarKey].hiddenCountTone === 'mint'
-                                                  ? 'bg-[#4B8B73]/15 text-[#2B6650] dark:bg-[#2dd4a8]/16 dark:text-[#74edd0]'
+                                                  ? 'bg-[#4B8B73]/15 text-[#235A45] dark:bg-[#2dd4a8]/16 dark:text-[#74edd0]'
                                                   : 'bg-[#1D3E42]/[0.08] text-ink-muted dark:bg-white/[0.06] dark:text-[#9fa9c6]'
                                           }`}
                                         >
@@ -2212,117 +2212,115 @@ export function AppShell() {
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-floating-dock-offset pointer-events-none fixed inset-x-3 z-40 mx-auto max-w-md lg:hidden"
+            className="mobile-floating-dock-offset fixed inset-x-3 z-40 mx-auto grid h-[62px] max-w-md grid-cols-6 items-center rounded-[26px] border border-white/[0.12] bg-[rgba(28,42,43,0.95)] px-1 shadow-[0_14px_34px_-8px_rgba(28,42,43,0.44)] backdrop-blur-xl dark:border-white/[0.14] dark:bg-[rgba(21,25,38,0.95)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.68)] lg:hidden"
           >
-            <div className="pointer-events-auto relative grid h-[62px] grid-cols-6 items-center rounded-[26px] border border-white/[0.12] bg-[#1C2A2B]/[0.93] px-1 shadow-[0_14px_34px_-8px_rgba(28,42,43,0.44)] backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#151926]/[0.94] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.68)]">
-              {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                const isDone = item.pillar
-                  ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
-                  : isPerfect;
+            {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const isDone = item.pillar
+                ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
+                : isPerfect;
 
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onMouseEnter={() => prefetchTabChunk(item.id)}
-                    onTouchStart={() => prefetchTabChunk(item.id)}
-                    onClick={() => handleSelectTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
-                      isActive ? 'text-white' : 'text-white/62 hover:text-white/85'
-                    }`}
-                  >
-                    <span
-                      className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
-                        isActive ? 'bg-white/[0.14]' : 'bg-transparent'
-                      }`}
-                    >
-                      <Icon
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={isActive ? 2.2 : 1.8}
-                      />
-                      {isDone && (
-                        <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
-                      )}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] leading-none">
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
-                        />
-                      )}
-                      <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
-                        {item.label}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Center Raised Warm Amber (+) Quick Capture Button */}
-              <div className="flex items-center justify-center">
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => openCheckoutModal(defaultCheckoutPillar)}
-                  aria-label="结账 / 快记"
-                  title="结账 / 快记"
-                  data-testid="mobile-dock-add-btn"
-                  className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-[#F6F7F4] bg-[#E6A94D] text-[#1C2A2B] shadow-[0_8px_20px_-4px_rgba(230,169,77,0.58)] transition active:scale-95 dark:border-[#14161f] dark:bg-[#ffb627] dark:text-[#181207]"
+                  onMouseEnter={() => prefetchTabChunk(item.id)}
+                  onTouchStart={() => prefetchTabChunk(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
+                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  }`}
                 >
-                  <Plus className="h-6 w-6 stroke-[2.6]" aria-hidden="true" />
-                </button>
-              </div>
-
-              {MOBILE_NAV_ITEMS.slice(2).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                const isDone = item.pillar
-                  ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
-                  : isPerfect;
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onMouseEnter={() => prefetchTabChunk(item.id)}
-                    onTouchStart={() => prefetchTabChunk(item.id)}
-                    onClick={() => handleSelectTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
-                      isActive ? 'text-white' : 'text-white/62 hover:text-white/85'
+                  <span
+                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
                     }`}
                   >
-                    <span
-                      className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
-                        isActive ? 'bg-white/[0.14]' : 'bg-transparent'
-                      }`}
-                    >
-                      <Icon
-                        className="h-[18px] w-[18px]"
-                        strokeWidth={isActive ? 2.2 : 1.8}
+                    <Icon
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={isActive ? 2.2 : 1.8}
+                    />
+                    {isDone && (
+                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
                       />
-                      {isDone && (
-                        <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
-                      )}
+                    )}
+                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
+                      {item.label}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] leading-none">
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
-                        />
-                      )}
-                      <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
-                        {item.label}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Center Raised Warm Amber (+) Quick Capture Button */}
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => openCheckoutModal(defaultCheckoutPillar)}
+                aria-label="结账 / 快记"
+                title="结账 / 快记"
+                data-testid="mobile-dock-add-btn"
+                className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-[#F6F7F4] bg-[#E6A94D] text-[#1C2A2B] shadow-[0_8px_20px_-4px_rgba(230,169,77,0.58)] transition active:scale-95 dark:border-[#14161f] dark:bg-[#ffb627] dark:text-[#181207]"
+              >
+                <Plus className="h-6 w-6 stroke-[2.6]" aria-hidden="true" />
+              </button>
             </div>
+
+            {MOBILE_NAV_ITEMS.slice(2).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const isDone = item.pillar
+                ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
+                : isPerfect;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseEnter={() => prefetchTabChunk(item.id)}
+                  onTouchStart={() => prefetchTabChunk(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
+                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={isActive ? 2.2 : 1.8}
+                    />
+                    {isDone && (
+                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
+                      />
+                    )}
+                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
+                      {item.label}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </nav>
 
           {/* ============================================================== */}

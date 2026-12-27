@@ -919,8 +919,8 @@ export function PomodoroTimer({
                   x2="100%"
                   y2="100%"
                 >
-                  <stop offset="0%" stopColor="#ffb627" />
-                  <stop offset="100%" stopColor="#ff5c5c" />
+                  <stop offset="0%" stopColor="#E6A94D" />
+                  <stop offset="100%" stopColor="#E07A5F" />
                 </linearGradient>
                 <linearGradient
                   id="pomo-ring-done"

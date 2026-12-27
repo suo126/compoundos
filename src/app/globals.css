@@ -68,15 +68,15 @@
     --bg-tint-coral: #F9EFEA;
     --bg-tint-violet: #EDF4F0;
 
-    /* High-Contrast Deep Pine Charcoal Ink (WCAG AA >= 4.9:1 on #FFFFFF & #F2F4EF) */
+    /* High-Contrast Deep Pine Charcoal Ink (WCAG AA >= 5.6:1 even on pastel cards & chips) */
     --text-primary: #1C2A2B;
-    --text-secondary: #435354;
-    --text-muted: #5E6D6E;
+    --text-secondary: #374748;
+    --text-muted: #475859;
     --ink-primary: #1C2A2B;
-    --ink-secondary: #435354;
-    --ink-muted: #5E6D6E;
-    --ink-subtle: #5E6D6E;
-    --ink-faint: #7B8A8B;
+    --ink-secondary: #374748;
+    --ink-muted: #475859;
+    --ink-subtle: #475859;
+    --ink-faint: #556667;
     --ink-dark: #1C2A2B;
 
     /* Brand & Pillar Semantic Tokens (Light Sage Warm) */
@@ -86,47 +86,47 @@
     --brand-coral: #C96045;
 
     --pillar-english: #5E8BB5;
-    --pillar-english-text: #2F5D87;
+    --pillar-english-text: #28547D;
     --pillar-english-bg: #EEF4F9;
     --pillar-english-art-bg: #EAF0F4;
     --pillar-english-track: #D7E5F2;
 
     --pillar-coding: #4B8B73;
-    --pillar-coding-text: #2B6650;
+    --pillar-coding-text: #235A45;
     --pillar-coding-bg: #EDF4F0;
     --pillar-coding-art-bg: #DAE3DC;
     --pillar-coding-track: #D3E6DC;
 
     --pillar-reading: #C98E2E;
     --pillar-reading-ring: #E6A94D;
-    --pillar-reading-text: #8C5E12;
+    --pillar-reading-text: #734B0B;
     --pillar-reading-bg: #FAF4E8;
     --pillar-reading-art-bg: #F9F1E5;
     --pillar-reading-track: #EFE3C8;
 
     --pillar-fitness: #C96045;
     --pillar-fitness-ring: #E07A5F;
-    --pillar-fitness-text: #A54229;
+    --pillar-fitness-text: #983921;
     --pillar-fitness-bg: #F9EFEA;
     --pillar-fitness-art-bg: #F3E4DE;
     --pillar-fitness-track: #EED8CF;
 
-    /* Semantic Tone Variables (Replace Neon Colors Safely in Light Mode) */
+    /* Semantic Tone Variables (WCAG AA >= 5.8:1 on white, well, chips & pastel cards) */
     --tone-amber: #C98E2E;
     --tone-amber-bright: #E6A94D;
-    --tone-amber-text: #8C5E12;
+    --tone-amber-text: #734B0B;
 
     --tone-mint: #4B8B73;
-    --tone-mint-text: #2B6650;
+    --tone-mint-text: #235A45;
 
     --tone-sky: #5E8BB5;
-    --tone-sky-text: #2F5D87;
+    --tone-sky-text: #28547D;
 
     --tone-coral: #C96045;
-    --tone-coral-text: #A54229;
+    --tone-coral-text: #983921;
 
     --tone-violet: #4B8B73;
-    --tone-violet-text: #2B6650;
+    --tone-violet-text: #235A45;
 
     /* Legacy accent aliases mapped to calm Sage Warm palette */
     --mango: #C98E2E;
@@ -166,8 +166,8 @@
     --specular: rgba(255, 255, 255, 0.8);
     --surface-tint-hover: rgba(29, 62, 66, 0.045);
     --surface-tint-soft: rgba(29, 62, 66, 0.055);
-    --surface-tint-badge: rgba(29, 62, 66, 0.08);
-    --divider-dot: rgba(29, 62, 66, 0.24);
+    --surface-tint-badge: rgba(29, 62, 66, 0.075);
+    --divider-dot: rgba(28, 42, 43, 0.68);
     --modal-backdrop: rgba(20, 36, 38, 0.44);
     --selection-bg: rgba(29, 62, 66, 0.18);
     --selection-ink: #1C2A2B;
@@ -223,8 +223,8 @@
 
     --brand-teal: #245157;
     --brand-teal-hover: #2c6168;
-    --brand-amber: #ffb627;
-    --brand-coral: #ff5c5c;
+    --brand-amber: #E6A94D;
+    --brand-coral: #E07A5F;
 
     --pillar-english: #62b3ff;
     --pillar-english-text: #8ac6ff;
@@ -262,8 +262,8 @@
     --tone-sky: #4da6ff;
     --tone-sky-text: #8ac6ff;
 
-    --tone-coral: #ff5c5c;
-    --tone-coral-text: #ff9494;
+    --tone-coral: #E07A5F;
+    --tone-coral-text: #F2A08A;
 
     --tone-violet: #a78bfa;
     --tone-violet-text: #c6b2ff;
@@ -272,11 +272,11 @@
     --mango-deep: #d98e0b;
     --mango-lip: #8c5a06;
 
-    --coral: #ff5c5c;
-    --coral-text: #ff8080;
-    --coral-btn-top: #e2434c;
-    --coral-btn-bot: #c42c37;
-    --coral-lip: #841b24;
+    --coral: #E07A5F;
+    --coral-text: #F2A08A;
+    --coral-btn-top: #C4573B;
+    --coral-btn-bot: #AD472E;
+    --coral-lip: #7A2F1D;
 
     --mint: #2dd4a8;
     --mint-deep: #1eb88f;
@@ -294,7 +294,7 @@
     --accent-bright: #ffc857;
     --accent-soft: rgba(255, 182, 39, 0.15);
     --status-success: #2dd4a8;
-    --status-error: #ff6b6b;
+    --status-error: #E07A5F;
 
     --border-card: rgba(255, 255, 255, 0.095);
     --border-subtle: rgba(255, 255, 255, 0.09);
@@ -306,7 +306,7 @@
     --surface-tint-hover: rgba(255, 255, 255, 0.055);
     --surface-tint-soft: rgba(255, 255, 255, 0.05);
     --surface-tint-badge: rgba(255, 255, 255, 0.09);
-    --divider-dot: rgba(255, 255, 255, 0.25);
+    --divider-dot: rgba(226, 232, 245, 0.55);
     --modal-backdrop: rgba(9, 11, 18, 0.84);
     --selection-bg: rgba(255, 182, 39, 0.3);
     --selection-ink: #ffffff;
@@ -589,7 +589,7 @@ html[data-theme="dark"] .tactile-well {
     box-shadow 140ms ease;
 }
 
-/* Primary CTA — Deep Pine Teal #1D3E42 (11.8:1 white contrast) in Light; V10 Coral Keycap in Dark */
+/* Primary CTA — Deep Pine Teal #1D3E42 (Light) / V11 Warm Terracotta #C4573B -> #AD472E (Dark, white text >= 4.7:1) */
 .btn-primary {
   background-color: #1D3E42;
   color: #ffffff;
@@ -599,14 +599,14 @@ html[data-theme="dark"] .tactile-well {
 
 html.dark .btn-primary,
 html[data-theme="dark"] .btn-primary {
-  background-color: #d2333e;
-  background-image: linear-gradient(180deg, #e2434c 0%, #c42c37 100%);
+  background-color: #B84D33;
+  background-image: linear-gradient(180deg, #C4573B 0%, #AD472E 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 174, 178, 0.34);
+  border: 1px solid rgba(242, 160, 138, 0.36);
   border-bottom: 3px solid var(--coral-lip);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 218, 220, 0.28),
-    0 5px 14px -4px rgba(215, 49, 60, 0.36);
+    inset 0 1px 0 0 rgba(255, 218, 206, 0.24),
+    0 5px 14px -4px rgba(196, 87, 59, 0.36);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -628,7 +628,7 @@ html[data-theme="dark"] .btn-primary:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.36),
-    0 1px 2px rgba(215, 49, 60, 0.25);
+    0 1px 2px rgba(196, 87, 59, 0.25);
 }
 
 .btn-primary:disabled {
@@ -1264,6 +1264,12 @@ html[data-theme="dark"] .segmented-pill-active {
   padding-bottom: calc(
     var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1.25rem
   );
+}
+
+@media (min-width: 1024px) {
+  .pb-mobile-shell {
+    padding-bottom: 1.25rem;
+  }
 }
 
 /* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar & floating dock */

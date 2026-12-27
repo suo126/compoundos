@@ -85,7 +85,7 @@ const TONE_ACTIVE_PILL_CLASS: Record<PitfallTone, string> = {
   sky: 'border-[#c4e5ff]/45 dark:border-b-[#1c5ba1] bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524]',
   mint: 'border-[#b9ffec]/45 dark:border-b-[#12785d] bg-gradient-to-b from-[#39dfb4] to-[#24be95] text-[#091d17]',
   coral:
-    'border-[#ffb2b4]/40 dark:border-b-[#841b24] bg-gradient-to-b from-[#e2434c] to-[#c42c37] text-white',
+    'border-[#E07A5F]/45 dark:border-b-[#7A2F1D] bg-[#C4573B] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] text-white',
 };
 
 const TONE_CHIP_CLASS: Record<PitfallTone, string> = {

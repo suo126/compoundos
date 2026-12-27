@@ -46,7 +46,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '主动造句纠偏 · 生词注入 · 反向精读',
     promptTemplateId: 'english',
     promptActionLabel: '复制英语提示词',
-    accentText: 'text-[#2F5D87] dark:text-[#62b3ff]',
+    accentText: 'text-[#28547D] dark:text-[#62b3ff]',
     accentBgSoft: 'bg-[#EEF4F9] dark:bg-[#4da6ff]/14',
     accentBorder: 'border-[#5E8BB5]/32 dark:border-[#4da6ff]/30',
     barColor:
@@ -63,7 +63,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '脏代码排雷 · 最小复现 · 口述根因',
     promptTemplateId: 'coding',
     promptActionLabel: '复制编程提示词',
-    accentText: 'text-[#2B6650] dark:text-[#b79dff]',
+    accentText: 'text-[#235A45] dark:text-[#b79dff]',
     accentBgSoft: 'bg-[#EDF4F0] dark:bg-[#a78bfa]/14',
     accentBorder: 'border-[#4B8B73]/32 dark:border-[#a78bfa]/30',
     barColor:
@@ -80,7 +80,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '因果机制提炼 · 反例边界 · 7 日迁移',
     promptTemplateId: 'reading',
     promptActionLabel: '复制阅读提示词',
-    accentText: 'text-[#8C5E12] dark:text-[#ffc44d]',
+    accentText: 'text-[#734B0B] dark:text-[#ffc44d]',
     accentBgSoft: 'bg-[#FAF4E8] dark:bg-[#ffb627]/14',
     accentBorder: 'border-[#C98E2E]/34 dark:border-[#ffb627]/30',
     barColor:
@@ -97,7 +97,7 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '力量与有氧 · 精力底座 · 10 秒快记',
     promptTemplateId: 'tweet',
     promptActionLabel: '复制灵感提纯词',
-    accentText: 'text-[#A54229] dark:text-[#f3a18b]',
+    accentText: 'text-[#983921] dark:text-[#f3a18b]',
     accentBgSoft: 'bg-[#F9EFEA] dark:bg-[#E07A5F]/16',
     accentBorder: 'border-[#C96045]/32 dark:border-[#E07A5F]/34',
     barColor:
@@ -114,13 +114,13 @@ export const PILLAR_META: Record<Pillar, PillarMeta> = {
     description: '推文降噪 · 第一性原理 · 碎片提纯',
     promptTemplateId: 'tweet',
     promptActionLabel: '复制推文提纯词',
-    accentText: 'text-[#A54229] dark:text-[#ff8080]',
-    accentBgSoft: 'bg-[#F9EFEA] dark:bg-[#ff5c5c]/14',
-    accentBorder: 'border-[#C96045]/30 dark:border-[#ff5c5c]/30',
+    accentText: 'text-[#983921] dark:text-[#F2A08A]',
+    accentBgSoft: 'bg-[#F9EFEA] dark:bg-[#E07A5F]/14',
+    accentBorder: 'border-[#C96045]/30 dark:border-[#E07A5F]/30',
     barColor:
-      'bg-[#C96045] dark:bg-gradient-to-r dark:from-[#e2434c] dark:to-[#ff8080]',
-    dotColor: 'bg-[#C96045] dark:bg-[#ff5c5c]',
-    ringColor: 'ring-[#C96045]/40 dark:ring-[#ff5c5c]/40',
+      'bg-[#C96045] dark:bg-gradient-to-r dark:from-[#C4573B] dark:to-[#E07A5F]',
+    dotColor: 'bg-[#C96045] dark:bg-[#E07A5F]',
+    ringColor: 'ring-[#C96045]/40 dark:ring-[#E07A5F]/40',
   },
 };
 

@@ -782,7 +782,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* Bespoke 60-Tick Circular Chronograph Dial (Click dial to Start / Pause) */}
-      <div className={compact && !inModal ? 'mt-2 flex justify-center' : 'mt-3 flex justify-center'}>
+      <div className={compact && !inModal ? 'mt-1.5 flex justify-center' : 'mt-3 flex justify-center'}>
         <button
           type="button"
           onClick={handlePauseOrResume}
@@ -794,9 +794,9 @@ export const RestTimerCard = memo(function RestTimerCard({
                 : `开始 ${state.presetSeconds} 秒组间休息倒计时`
           }
           title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
-          className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-well p-1 shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/[0.08] transition hover:ring-white/[0.16] active:scale-[0.985] ${
+          className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-well p-1 shadow-[inset_0_2px_6px_rgba(29,62,66,0.08)] ring-1 ring-hairline transition hover:ring-hairline-strong active:scale-[0.985] dark:shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] dark:ring-white/[0.08] ${
             compact && !inModal
-              ? 'h-[124px] w-[124px]'
+              ? 'h-[112px] w-[112px]'
               : inModal
                 ? 'h-[172px] w-[172px]'
                 : 'h-[196px] w-[196px]'
@@ -806,7 +806,7 @@ export const RestTimerCard = memo(function RestTimerCard({
             viewBox="0 0 200 200"
             className={`select-none ${
               compact && !inModal
-                ? 'h-[116px] w-[116px]'
+                ? 'h-[104px] w-[104px]'
                 : inModal
                   ? 'h-[164px] w-[164px]'
                   : 'h-[188px] w-[188px]'
@@ -815,16 +815,16 @@ export const RestTimerCard = memo(function RestTimerCard({
           >
             <defs>
               <linearGradient id={coralGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#ff7373" />
-                <stop offset="100%" stopColor="#ff5c5c" />
+                <stop offset="0%" stopColor="#E07A5F" />
+                <stop offset="100%" stopColor="#C96045" />
               </linearGradient>
               <linearGradient id={mintGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#3de0b6" />
-                <stop offset="100%" stopColor="#2dd4a8" />
+                <stop offset="0%" stopColor="#4B8B73" />
+                <stop offset="100%" stopColor="#3E7F68" />
               </linearGradient>
               <linearGradient id={mangoGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#ffd166" />
-                <stop offset="100%" stopColor="#ffb627" />
+                <stop offset="0%" stopColor="#F0BC68" />
+                <stop offset="100%" stopColor="#E6A94D" />
               </linearGradient>
             </defs>
 
@@ -968,7 +968,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* Tactile 4-Preset Row */}
-      <div className={compact ? 'mt-2.5 grid grid-cols-4 gap-1.5' : 'mt-3.5 grid grid-cols-4 gap-2'}>
+      <div className={compact ? 'mt-2 grid grid-cols-4 gap-1.5' : 'mt-3.5 grid grid-cols-4 gap-2'}>
         {REST_PRESETS_SECONDS.map((sec) => {
           const isSelectedPreset = state.presetSeconds === sec;
           const isRecommended = recommendedSeconds === sec;
@@ -1002,7 +1002,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* 3D-Lip Playback & Fine-Tune Keycaps (-15s / Start-Pause / +15s / Reset) */}
-      <div className="mt-2.5 flex items-center gap-1.5">
+      <div className={compact ? 'mt-2 flex items-center gap-1.5' : 'mt-2.5 flex items-center gap-1.5'}>
         <button
           type="button"
           onClick={() => handleAdjustSeconds(-15)}

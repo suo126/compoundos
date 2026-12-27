@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CodingMilestone, CodingMilestoneStatus } from '@/types/compound';
+import { useAppTheme } from '@/lib/theme';
 import { isValidHttpUrl } from '@/components/ui-meta';
 import { formatMilestoneDate } from './coding-utils';
 
@@ -263,7 +264,122 @@ export function RoadmapTimeline({
   onOpenHistoryImport,
   onOpenCreateModal,
 }: RoadmapTimelineProps) {
+  const { isDark } = useAppTheme();
   const svgUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+
+  // Dual-theme palette for Serpentine SVG Maps:
+  // Light = Sage Warm Topographic Map; Dark = Preserved Midnight Star Map
+  const mapTheme = isDark
+    ? {
+        bg: '#131621',
+        gridDot: 'rgba(174,182,204,0.16)',
+        contour1: 'rgba(77,166,255,0.08)',
+        contour2: 'rgba(45,212,168,0.08)',
+        roadOuter: '#0c0e17',
+        roadInner: '#262c42',
+        roadDash: 'rgba(174,182,204,0.22)',
+        emptyRoad: '#22283d',
+        emptyTrailStops: ['#2dd4a8', '#4da6ff', '#E07A5F'] as const,
+        litTrailStops: ['#2dd4a8', '#35d9bd', '#4da6ff'] as const,
+        litDash: 'rgba(255,255,255,0.34)',
+        bossSegment: '#E07A5F',
+        doneCoinTop: '#49ebb9',
+        doneCoinBot: '#1eb88f',
+        doneLip: '#12785d',
+        doneStroke: 'rgba(216,255,244,0.68)',
+        doneCheck: '#071d16',
+        bossCoinTop: '#E88B72',
+        bossCoinBot: '#C4573B',
+        bossLip: '#7A2F1D',
+        bossStroke: 'rgba(255,218,206,0.72)',
+        bossHalo: '#E07A5F',
+        bossOuterHalo: '#E6A94D',
+        todoCoinTop: '#353c57',
+        todoCoinBot: '#23283c',
+        todoLip: '#121521',
+        todoStroke: 'rgba(255,255,255,0.18)',
+        todoNum: '#dce2f5',
+        bossPillBg: '#ffb627',
+        bossPillInk: '#16120a',
+        flagStroke: '#ffb627',
+        flagFill: 'rgba(255,182,39,0.28)',
+        emptyStartLabel: '#82f0d0',
+        emptyFlagLabel: '#ffd170',
+        emptyGhostLip: '#111420',
+        emptyGhostBg: '#23283c',
+        emptyGhostStroke: 'rgba(255,255,255,0.22)',
+        emptyGhostNum: '#aeb6cc',
+        propFill: '#1f2538',
+        propStroke: '#4da6ff',
+        propDot: '#2dd4a8',
+        propArrow: '#aeb6cc',
+        capsuleBossBg: 'rgba(224,122,95,0.18)',
+        capsuleBossStroke: 'rgba(224,122,95,0.48)',
+        capsuleBossText: '#F5B5A3',
+        capsuleDoneBg: 'rgba(45,212,168,0.13)',
+        capsuleDoneStroke: 'rgba(45,212,168,0.3)',
+        capsuleDoneText: '#b9f7e5',
+        capsuleTodoBg: 'rgba(29,32,46,0.92)',
+        capsuleTodoStroke: 'rgba(255,255,255,0.12)',
+        capsuleTodoText: '#cbd3e8',
+        glowDone: '#2dd4a8',
+        glowBoss: '#E07A5F',
+      }
+    : {
+        bg: '#F3F6F1',
+        gridDot: 'rgba(29,62,66,0.12)',
+        contour1: 'rgba(75,139,115,0.20)',
+        contour2: 'rgba(201,142,46,0.18)',
+        roadOuter: '#D8E3DC',
+        roadInner: '#E7EFEA',
+        roadDash: 'rgba(29,62,66,0.24)',
+        emptyRoad: '#DCE6DF',
+        emptyTrailStops: ['#4B8B73', '#8FA96B', '#E6A94D'] as const,
+        litTrailStops: ['#4B8B73', '#7DA46B', '#E6A94D'] as const,
+        litDash: 'rgba(255,255,255,0.58)',
+        bossSegment: '#E07A5F',
+        doneCoinTop: '#569B81',
+        doneCoinBot: '#3E7F68',
+        doneLip: '#275746',
+        doneStroke: 'rgba(255,255,255,0.75)',
+        doneCheck: '#FFFFFF',
+        bossCoinTop: '#E88A71',
+        bossCoinBot: '#C96045',
+        bossLip: '#8F3C26',
+        bossStroke: 'rgba(255,244,238,0.8)',
+        bossHalo: '#E07A5F',
+        bossOuterHalo: '#E6A94D',
+        todoCoinTop: '#264F54',
+        todoCoinBot: '#1D3E42',
+        todoLip: '#11272A',
+        todoStroke: 'rgba(255,255,255,0.34)',
+        todoNum: '#FFFFFF',
+        bossPillBg: '#E6A94D',
+        bossPillInk: '#1C2A2B',
+        flagStroke: '#C98E2E',
+        flagFill: 'rgba(230,169,77,0.30)',
+        emptyStartLabel: '#235A45',
+        emptyFlagLabel: '#734B0B',
+        emptyGhostLip: '#12282B',
+        emptyGhostBg: '#1D3E42',
+        emptyGhostStroke: 'rgba(255,255,255,0.45)',
+        emptyGhostNum: '#FFFFFF',
+        propFill: '#E6EFEA',
+        propStroke: '#4B8B73',
+        propDot: '#C98E2E',
+        propArrow: '#475859',
+        capsuleBossBg: '#FAEEE9',
+        capsuleBossStroke: 'rgba(201,96,69,0.45)',
+        capsuleBossText: '#983921',
+        capsuleDoneBg: '#E8F3EC',
+        capsuleDoneStroke: 'rgba(75,139,115,0.42)',
+        capsuleDoneText: '#235A45',
+        capsuleTodoBg: '#FFFFFF',
+        capsuleTodoStroke: 'rgba(29,62,66,0.16)',
+        capsuleTodoText: '#1C2A2B',
+        glowDone: '#4B8B73',
+        glowBoss: '#C96045',
+      };
 
   const [backfillMode, setBackfillMode] = useState(false);
   const [listOpen, setListOpen] = useState(true);
@@ -509,7 +625,7 @@ export function RoadmapTimeline({
                   height="22"
                   patternUnits="userSpaceOnUse"
                 >
-                  <circle cx="11" cy="11" r="1" fill="rgba(174,182,204,0.16)" />
+                  <circle cx="11" cy="11" r="1" fill={mapTheme.gridDot} />
                 </pattern>
                 <linearGradient
                   id={`emptyTrail-${svgUid}`}
@@ -519,18 +635,24 @@ export function RoadmapTimeline({
                   y2="68"
                   gradientUnits="userSpaceOnUse"
                 >
-                  <stop stopColor="#2dd4a8" stopOpacity="0.85" />
-                  <stop offset="0.52" stopColor="#4da6ff" stopOpacity="0.65" />
-                  <stop offset="1" stopColor="#ff5c5c" stopOpacity="0.8" />
+                  <stop stopColor={mapTheme.emptyTrailStops[0]} stopOpacity="0.92" />
+                  <stop offset="0.52" stopColor={mapTheme.emptyTrailStops[1]} stopOpacity="0.88" />
+                  <stop offset="1" stopColor={mapTheme.emptyTrailStops[2]} stopOpacity="0.95" />
                 </linearGradient>
               </defs>
 
-              <rect width="664" height="134" fill="#131621" />
+              <rect width="664" height="134" fill={mapTheme.bg} />
               <rect width="664" height="134" fill={`url(#emptyGrid-${svgUid})`} />
               <path
                 d="M-10 104 C120 72, 230 124, 360 92 C480 62, 560 112, 676 80"
                 fill="none"
-                stroke="rgba(77,166,255,0.08)"
+                stroke={mapTheme.contour1}
+                strokeWidth="1.2"
+              />
+              <path
+                d="M-10 34 C140 58, 280 14, 420 42 C530 64, 600 26, 676 38"
+                fill="none"
+                stroke={mapTheme.contour2}
                 strokeWidth="1.2"
               />
 
@@ -538,7 +660,7 @@ export function RoadmapTimeline({
               <path
                 d="M 86 72 C 160 72, 198 44, 276 48 C 354 52, 396 86, 474 82 C 524 79, 550 56, 586 58"
                 fill="none"
-                stroke="#22283d"
+                stroke={mapTheme.emptyRoad}
                 strokeWidth="9"
                 strokeLinecap="round"
               />
@@ -546,35 +668,35 @@ export function RoadmapTimeline({
                 d="M 86 72 C 160 72, 198 44, 276 48 C 354 52, 396 86, 474 82 C 524 79, 550 56, 586 58"
                 fill="none"
                 stroke={`url(#emptyTrail-${svgUid})`}
-                strokeWidth="2.4"
+                strokeWidth="2.6"
                 strokeDasharray="6 8"
                 strokeLinecap="round"
               />
 
-              {/* Mint Start Beacon */}
+              {/* Start Beacon */}
               <g>
                 <circle
                   cx="86"
                   cy="72"
                   r="17"
                   fill="none"
-                  stroke="#2dd4a8"
+                  stroke={mapTheme.doneCoinTop}
                   strokeWidth="1.8"
                   className="animate-boss-pulse"
                 />
-                <circle cx="86" cy="75" r="14" fill="#12785d" />
+                <circle cx="86" cy="75" r="14" fill={mapTheme.doneLip} />
                 <circle
                   cx="86"
                   cy="72"
                   r="14"
-                  fill="#2dd4a8"
-                  stroke="rgba(216,255,244,0.65)"
+                  fill={mapTheme.doneCoinBot}
+                  stroke={mapTheme.doneStroke}
                   strokeWidth="1.4"
                 />
                 <path
                   d="M 80.5 72.5 L 84.5 76.2 L 92 68.5"
                   fill="none"
-                  stroke="#071d16"
+                  stroke={mapTheme.doneCheck}
                   strokeWidth="2.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -583,7 +705,7 @@ export function RoadmapTimeline({
                   x="86"
                   y="104"
                   textAnchor="middle"
-                  fill="#82f0d0"
+                  fill={mapTheme.emptyStartLabel}
                   fontSize="10.5"
                   fontWeight="700"
                 >
@@ -591,48 +713,48 @@ export function RoadmapTimeline({
                 </text>
               </g>
 
-              {/* Middle ghost node */}
-              <g opacity="0.72">
-                <circle cx="276" cy="51" r="13" fill="#111420" />
+              {/* Middle node */}
+              <g>
+                <circle cx="276" cy="51" r="13" fill={mapTheme.emptyGhostLip} />
                 <circle
                   cx="276"
                   cy="48"
                   r="13"
-                  fill="#23283c"
-                  stroke="rgba(255,255,255,0.22)"
+                  fill={mapTheme.emptyGhostBg}
+                  stroke={mapTheme.emptyGhostStroke}
                   strokeWidth="1.3"
-                  strokeDasharray="3 3"
+                  strokeDasharray={isDark ? '3 3' : undefined}
                 />
                 <text
                   x="276"
                   y="52"
                   textAnchor="middle"
-                  fill="#aeb6cc"
+                  fill={mapTheme.emptyGhostNum}
                   fontSize="11"
-                  fontWeight="700"
+                  fontWeight="800"
                 >
                   2
                 </text>
               </g>
 
-              {/* Coral Target Boss Beacon */}
+              {/* Warm Terracotta Target Boss Beacon */}
               <g>
                 <circle
                   cx="474"
                   cy="82"
                   r="19"
                   fill="none"
-                  stroke="#ff5c5c"
+                  stroke={mapTheme.bossHalo}
                   strokeWidth="1.8"
                   className="animate-boss-pulse"
                 />
-                <circle cx="474" cy="85" r="15" fill="#841b24" />
+                <circle cx="474" cy="85" r="15" fill={mapTheme.bossLip} />
                 <circle
                   cx="474"
                   cy="82"
                   r="15"
-                  fill="#e2434c"
-                  stroke="rgba(255,204,204,0.65)"
+                  fill={mapTheme.bossCoinBot}
+                  stroke={mapTheme.bossStroke}
                   strokeWidth="1.4"
                 />
                 <text
@@ -645,12 +767,12 @@ export function RoadmapTimeline({
                 >
                   3
                 </text>
-                <rect x="454" y="51" width="40" height="14" rx="7" fill="#ffb627" />
+                <rect x="454" y="51" width="40" height="14" rx="7" fill={mapTheme.bossPillBg} />
                 <text
                   x="474"
                   y="61"
                   textAnchor="middle"
-                  fill="#16120a"
+                  fill={mapTheme.bossPillInk}
                   fontSize="9"
                   fontWeight="800"
                 >
@@ -659,27 +781,27 @@ export function RoadmapTimeline({
               </g>
 
               {/* Summit Flag */}
-              <g opacity="0.88">
+              <g>
                 <path
                   d="M 586 68 V 36 M 586 36 L 608 44 L 586 52"
-                  stroke="#ffb627"
+                  stroke={mapTheme.flagStroke}
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  fill="rgba(255,182,39,0.28)"
+                  fill={mapTheme.flagFill}
                 />
                 <ellipse
                   cx="586"
                   cy="70"
                   rx="11"
                   ry="3"
-                  fill="rgba(255,182,39,0.28)"
+                  fill={mapTheme.flagFill}
                 />
                 <text
                   x="586"
                   y="92"
                   textAnchor="middle"
-                  fill="#ffd170"
+                  fill={mapTheme.emptyFlagLabel}
                   fontSize="10"
                   fontWeight="700"
                 >
@@ -758,7 +880,7 @@ export function RoadmapTimeline({
                     height="22"
                     patternUnits="userSpaceOnUse"
                   >
-                    <circle cx="11" cy="11" r="1" fill="rgba(174,182,204,0.16)" />
+                    <circle cx="11" cy="11" r="1" fill={mapTheme.gridDot} />
                   </pattern>
 
                   <linearGradient
@@ -769,24 +891,24 @@ export function RoadmapTimeline({
                     y2="136"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop stopColor="#2dd4a8" />
-                    <stop offset="0.55" stopColor="#35d9bd" />
-                    <stop offset="1" stopColor="#4da6ff" />
+                    <stop stopColor={mapTheme.litTrailStops[0]} />
+                    <stop offset="0.55" stopColor={mapTheme.litTrailStops[1]} />
+                    <stop offset="1" stopColor={mapTheme.litTrailStops[2]} />
                   </linearGradient>
 
                   <linearGradient id={`mintCoin-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop stopColor="#49ebb9" />
-                    <stop offset="1" stopColor="#1eb88f" />
+                    <stop stopColor={mapTheme.doneCoinTop} />
+                    <stop offset="1" stopColor={mapTheme.doneCoinBot} />
                   </linearGradient>
 
                   <linearGradient id={`coralCoin-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop stopColor="#ff7474" />
-                    <stop offset="1" stopColor="#dc3542" />
+                    <stop stopColor={mapTheme.bossCoinTop} />
+                    <stop offset="1" stopColor={mapTheme.bossCoinBot} />
                   </linearGradient>
 
                   <linearGradient id={`lockedCoin-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop stopColor="#353c57" />
-                    <stop offset="1" stopColor="#23283c" />
+                    <stop stopColor={mapTheme.todoCoinTop} />
+                    <stop offset="1" stopColor={mapTheme.todoCoinBot} />
                   </linearGradient>
 
                   <filter
@@ -800,8 +922,8 @@ export function RoadmapTimeline({
                       dx="0"
                       dy="3"
                       stdDeviation="4"
-                      floodColor="#2dd4a8"
-                      floodOpacity="0.34"
+                      floodColor={mapTheme.glowDone}
+                      floodOpacity={isDark ? '0.34' : '0.24'}
                     />
                   </filter>
 
@@ -816,14 +938,14 @@ export function RoadmapTimeline({
                       dx="0"
                       dy="3"
                       stdDeviation="5"
-                      floodColor="#ff5c5c"
-                      floodOpacity="0.48"
+                      floodColor={mapTheme.glowBoss}
+                      floodOpacity={isDark ? '0.44' : '0.3'}
                     />
                   </filter>
                 </defs>
 
                 {/* Terrain backdrop + dot grid + subtle contour lines */}
-                <rect width="664" height={svgLayout.height} fill="#131621" />
+                <rect width="664" height={svgLayout.height} fill={mapTheme.bg} />
                 <rect
                   width="664"
                   height={svgLayout.height}
@@ -832,49 +954,49 @@ export function RoadmapTimeline({
                 <path
                   d={`M-10 ${svgLayout.height - 38} C110 ${svgLayout.height - 76}, 210 ${svgLayout.height - 10}, 340 ${svgLayout.height - 50} C470 ${svgLayout.height - 92}, 560 ${svgLayout.height - 24}, 676 ${svgLayout.height - 62}`}
                   fill="none"
-                  stroke="rgba(77,166,255,0.075)"
+                  stroke={mapTheme.contour1}
                   strokeWidth="1.2"
                 />
                 <path
                   d="M-10 26 C130 62, 260 6, 410 38 C530 64, 600 18, 676 34"
                   fill="none"
-                  stroke="rgba(45,212,168,0.075)"
+                  stroke={mapTheme.contour2}
                   strokeWidth="1.2"
                 />
 
                 {/* Miniature Scenic Props */}
-                <g opacity="0.6" aria-hidden="true">
+                <g opacity="0.72" aria-hidden="true">
                   <rect
                     x="18"
                     y="38"
                     width="15"
                     height="15"
                     rx="4.5"
-                    fill="#1f2538"
-                    stroke="#4da6ff"
+                    fill={mapTheme.propFill}
+                    stroke={mapTheme.propStroke}
                     strokeWidth="1.2"
                   />
-                  <circle cx="25.5" cy="45.5" r="2.4" fill="#2dd4a8" />
+                  <circle cx="25.5" cy="45.5" r="2.4" fill={mapTheme.propDot} />
                   {svgLayout.isTwoRow && (
                     <>
                       <path
                         d="M36 146V120M36 120L52 126L36 132"
-                        stroke="#ffb627"
+                        stroke={mapTheme.flagStroke}
                         strokeWidth="1.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        fill="rgba(255,182,39,0.28)"
+                        fill={mapTheme.flagFill}
                       />
                       <ellipse
                         cx="36"
                         cy="148"
                         rx="8.5"
                         ry="2.6"
-                        fill="rgba(255,182,39,0.25)"
+                        fill={mapTheme.flagFill}
                       />
                       <path
                         d="M624 82L630 88L624 94"
-                        stroke="#aeb6cc"
+                        stroke={mapTheme.propArrow}
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -889,7 +1011,7 @@ export function RoadmapTimeline({
                     <path
                       d={fullTrackD}
                       fill="none"
-                      stroke="#0c0e17"
+                      stroke={mapTheme.roadOuter}
                       strokeWidth="15"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -897,7 +1019,7 @@ export function RoadmapTimeline({
                     <path
                       d={fullTrackD}
                       fill="none"
-                      stroke="#262c42"
+                      stroke={mapTheme.roadInner}
                       strokeWidth="8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -905,7 +1027,7 @@ export function RoadmapTimeline({
                     <path
                       d={fullTrackD}
                       fill="none"
-                      stroke="rgba(174,182,204,0.22)"
+                      stroke={mapTheme.roadDash}
                       strokeWidth="1.5"
                       strokeDasharray="4 8"
                       strokeLinecap="round"
@@ -943,7 +1065,7 @@ export function RoadmapTimeline({
                           <path
                             d={d}
                             fill="none"
-                            stroke="rgba(255,255,255,0.34)"
+                            stroke={mapTheme.litDash}
                             strokeWidth="1.8"
                             strokeLinecap="round"
                             strokeDasharray="2 10"
@@ -958,11 +1080,11 @@ export function RoadmapTimeline({
                           key={`seg-${fromEntry.milestone.id}`}
                           d={d}
                           fill="none"
-                          stroke="#ff5c5c"
+                          stroke={mapTheme.bossSegment}
                           strokeWidth="5.5"
                           strokeLinecap="round"
                           strokeDasharray="7 8"
-                          opacity="0.85"
+                          opacity="0.88"
                         />
                       );
                     }
@@ -996,20 +1118,20 @@ export function RoadmapTimeline({
                           : '未开始，点击设为进行中';
 
                     const lipFill = isDone
-                      ? '#12785d'
+                      ? mapTheme.doneLip
                       : isBoss
-                        ? '#8e1e28'
-                        : '#121521';
+                        ? mapTheme.bossLip
+                        : mapTheme.todoLip;
                     const faceFill = isDone
                       ? `url(#mintCoin-${svgUid})`
                       : isBoss
                         ? `url(#coralCoin-${svgUid})`
                         : `url(#lockedCoin-${svgUid})`;
                     const faceStroke = isDone
-                      ? 'rgba(216,255,244,0.68)'
+                      ? mapTheme.doneStroke
                       : isBoss
-                        ? 'rgba(255,204,204,0.72)'
-                        : 'rgba(255,255,255,0.18)';
+                        ? mapTheme.bossStroke
+                        : mapTheme.todoStroke;
 
                     return (
                       <g
@@ -1039,7 +1161,7 @@ export function RoadmapTimeline({
                               cy={pt.y}
                               r={r + 3}
                               fill="none"
-                              stroke="#ff5c5c"
+                              stroke={mapTheme.bossHalo}
                               strokeWidth="2.4"
                               className="animate-boss-pulse"
                             />
@@ -1048,9 +1170,9 @@ export function RoadmapTimeline({
                               cy={pt.y}
                               r={r + 7}
                               fill="none"
-                              stroke="#ffb627"
+                              stroke={mapTheme.bossOuterHalo}
                               strokeWidth="1.4"
-                              opacity="0.45"
+                              opacity="0.48"
                               className="animate-boss-pulse"
                             />
                           </>
@@ -1090,7 +1212,7 @@ export function RoadmapTimeline({
                           <path
                             d={`M ${pt.x - 6.5} ${pt.y + 0.5} L ${pt.x - 1.8} ${pt.y + 5.2} L ${pt.x + 7.2} ${pt.y - 4.6}`}
                             fill="none"
-                            stroke="#071d16"
+                            stroke={mapTheme.doneCheck}
                             strokeWidth="2.8"
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -1100,7 +1222,7 @@ export function RoadmapTimeline({
                             x={pt.x}
                             y={pt.y + 5}
                             textAnchor="middle"
-                            fill={isBoss ? '#ffffff' : '#dce2f5'}
+                            fill={isBoss ? '#ffffff' : mapTheme.todoNum}
                             fontSize={isBoss ? '14' : '13'}
                             fontWeight="800"
                           >
@@ -1117,13 +1239,13 @@ export function RoadmapTimeline({
                               width="44"
                               height="15"
                               rx="7.5"
-                              fill="#ffb627"
+                              fill={mapTheme.bossPillBg}
                             />
                             <text
                               x={pt.x}
                               y={pt.y - 25.3}
                               textAnchor="middle"
-                              fill="#16120a"
+                              fill={mapTheme.bossPillInk}
                               fontSize="9.5"
                               fontWeight="800"
                             >
@@ -1141,17 +1263,17 @@ export function RoadmapTimeline({
                           rx="9"
                           fill={
                             isBoss
-                              ? 'rgba(255,92,92,0.18)'
+                              ? mapTheme.capsuleBossBg
                               : isDone
-                                ? 'rgba(45,212,168,0.13)'
-                                : 'rgba(29,32,46,0.92)'
+                                ? mapTheme.capsuleDoneBg
+                                : mapTheme.capsuleTodoBg
                           }
                           stroke={
                             isBoss
-                              ? 'rgba(255,92,92,0.48)'
+                              ? mapTheme.capsuleBossStroke
                               : isDone
-                                ? 'rgba(45,212,168,0.3)'
-                                : 'rgba(255,255,255,0.11)'
+                                ? mapTheme.capsuleDoneStroke
+                                : mapTheme.capsuleTodoStroke
                           }
                           strokeWidth="1"
                         />
@@ -1161,10 +1283,10 @@ export function RoadmapTimeline({
                           textAnchor="middle"
                           fill={
                             isBoss
-                              ? '#ffadad'
+                              ? mapTheme.capsuleBossText
                               : isDone
-                                ? '#b9f7e5'
-                                : '#cbd3e8'
+                                ? mapTheme.capsuleDoneText
+                                : mapTheme.capsuleTodoText
                           }
                           fontSize="10.5"
                           fontWeight="700"

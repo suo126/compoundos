@@ -990,17 +990,17 @@ export const FitnessTab = memo(function FitnessTab({
   ];
 
   return (
-    <div className="min-w-0 space-y-2 lg:space-y-2.5">
+    <div className="min-w-0 space-y-1.5 lg:space-y-2">
       {/* ================================================================== */}
       {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
       <header
         aria-label="体能健身顶栏"
-        className="flex flex-col gap-2 border-b border-hairline pb-2 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-1.5 border-b border-hairline pb-1.5 lg:flex-row lg:items-center lg:justify-between"
       >
-        <div className="hidden min-w-0 flex-wrap items-center gap-2.5 lg:flex">
+        <div className="hidden min-w-0 flex-wrap items-center gap-2 lg:flex">
           <span className="inline-flex shrink-0">
-            <PillarIllustrationBadge pillar="fitness" size="md" />
+            <PillarIllustrationBadge pillar="fitness" size="sm" className="h-9 w-9 rounded-[11px]" />
           </span>
           <h1 className="text-lg font-extrabold tracking-[-0.025em] text-ink">
             体能健身
@@ -1129,7 +1129,7 @@ export const FitnessTab = memo(function FitnessTab({
 
       {/* Warning / Error Banners */}
       {overview?.warning && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-accent/40 bg-amber-accent/12 px-3 py-1.5 text-[11.5px] font-medium text-amber-ink">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-accent/40 bg-amber-accent/12 px-3 py-1 text-[11px] font-medium text-amber-ink">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
           <span className="truncate">{overview.warning}</span>
         </div>
@@ -1159,7 +1159,7 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-workout"
           aria-labelledby="fitness-view-tab-workout"
-          className="pb-mobile-fitness-workout space-y-2 lg:space-y-2.5"
+          className="pb-mobile-fitness-workout space-y-1.5 lg:space-y-2"
         >
           {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1185,7 +1185,7 @@ export const FitnessTab = memo(function FitnessTab({
                     disabled={savingSplit}
                     onClick={() => void handleSelectSplit(splitKey)}
                     aria-pressed={isSelected}
-                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-9 sm:min-h-0 sm:px-2.5 ${
+                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 sm:px-2.5 ${
                       isSelected
                         ? hasSetsToday
                           ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
@@ -1236,7 +1236,7 @@ export const FitnessTab = memo(function FitnessTab({
             </div>
 
             {/* Left Sticky Column on Desktop: RestTimerCard (First-Screen Visible) + Compact Supps Strip */}
-            <div className="order-2 min-w-0 space-y-2.5 lg:order-1 lg:col-span-5 lg:sticky lg:top-5">
+            <div className="order-2 min-w-0 space-y-2 lg:order-1 lg:col-span-5 lg:sticky lg:top-4">
               <div ref={restSectionRef}>
                 <RestTimerCard
                   compact
@@ -1261,7 +1261,7 @@ export const FitnessTab = memo(function FitnessTab({
               {!(loading && !overview) && (
                 <div
                   aria-label="快捷补剂打卡与身体数据入口"
-                  className="tactile-card flex items-center gap-1.5 rounded-2xl p-2 sm:p-2.5"
+                  className="tactile-card flex items-center gap-1.5 rounded-2xl p-1.5 sm:p-2"
                 >
                   <button
                     type="button"
@@ -1269,7 +1269,7 @@ export const FitnessTab = memo(function FitnessTab({
                     aria-checked={proteinTaken}
                     disabled={savingSupps}
                     onClick={() => void handleToggleSupplement('protein_taken')}
-                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 lg:h-9 lg:min-h-0 ${
                       proteinTaken
                         ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
                         : 'btn-secondary text-ink-2'
@@ -1293,7 +1293,7 @@ export const FitnessTab = memo(function FitnessTab({
                     aria-checked={creatineTaken}
                     disabled={savingSupps}
                     onClick={() => void handleToggleSupplement('creatine_taken')}
-                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition active:translate-y-[1px] disabled:opacity-60 lg:h-9 lg:min-h-0 ${
                       creatineTaken
                         ? 'border border-mint-accent/65 border-b-2 dark:border-b-[#12785d] bg-tint-mint text-ink'
                         : 'btn-secondary text-ink-2'
@@ -1320,7 +1320,7 @@ export const FitnessTab = memo(function FitnessTab({
                         window.scrollTo({ top: 0, behavior: 'instant' });
                       }
                     }}
-                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink"
+                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-bold text-ink lg:h-9 lg:min-h-0"
                   >
                     <span className="truncate">动作百科 / PR</span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-ink" />

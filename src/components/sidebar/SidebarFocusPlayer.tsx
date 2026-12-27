@@ -236,7 +236,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 ? 'bg-[#3E7F68] text-white dark:border dark:border-[#beffee]/45 dark:border-b-2 dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
                 : isCompleted
                   ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
-                  : 'bg-[#1D3E42] text-white dark:border dark:border-[#ffaeb2]/35 dark:border-b-2 dark:border-b-[#841b24] dark:bg-gradient-to-b dark:from-[#e2434c] dark:to-[#c42c37] hover:brightness-105'
+                  : 'bg-[#1D3E42] text-white dark:border dark:border-[#E07A5F]/40 dark:border-b-2 dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-105'
             }`}
           >
             {isRunning ? (
@@ -315,7 +315,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
                 ? 'bg-[#3E7F68] text-white shadow-[0_4px_10px_-3px_rgba(62,127,104,0.4)] dark:border dark:border-[#beffee]/45 dark:border-b-[3px] dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
                 : isCompleted
                   ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
-                  : 'bg-[#1D3E42] text-white shadow-[0_4px_10px_-3px_rgba(29,62,66,0.35)] dark:border dark:border-[#ffaeb2]/35 dark:border-b-[3px] dark:border-b-[#841b24] dark:bg-gradient-to-b dark:from-[#e2434c] dark:to-[#c42c37] hover:brightness-107'
+                  : 'bg-[#1D3E42] text-white shadow-[0_4px_10px_-3px_rgba(29,62,66,0.35)] dark:border dark:border-[#E07A5F]/40 dark:border-b-[3px] dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-107'
             }`}
           >
             {isRunning ? (
