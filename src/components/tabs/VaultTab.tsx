@@ -760,14 +760,20 @@ export function VaultTab({
                 getKey={(it) => it.id}
                 slidingOut={dueDeckSliding}
                 ariaLabel="今日待复习叠卡队列"
-                renderBackPreview={(backItem) => (
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                    <span className="truncate font-semibold">{backItem.title}</span>
-                    <span className="shrink-0 font-mono text-[10px]">
-                      {getReviewStageLabel(backItem.srs.stage)}
-                    </span>
-                  </div>
-                )}
+                renderBackPreview={(backItem) => {
+                  const backMeta = PILLAR_META[backItem.pillar] ?? PILLAR_META.thinking;
+                  return (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full opacity-75 ${backMeta.dotColor}`}
+                        />
+                        <span className="h-1.5 w-24 rounded-full bg-[var(--surface-tint-badge)]" />
+                      </div>
+                      <span className="h-1.5 w-10 rounded-full bg-[var(--surface-tint-soft)]" />
+                    </div>
+                  );
+                }}
                 renderFront={(topItem) => {
                   const topMeta = PILLAR_META[topItem.pillar] ?? PILLAR_META.thinking;
                   const activePos =
@@ -1003,9 +1009,9 @@ export function VaultTab({
                         key={opt.id}
                         type="button"
                         onClick={() => setRange(opt.id)}
-                        className={`min-h-[40px] rounded-lg px-2 text-[11px] font-semibold transition sm:h-7 sm:min-h-0 ${
+                        className={`v13-jelly min-h-[40px] rounded-lg px-2 text-[11px] font-semibold sm:h-7 sm:min-h-0 ${
                           range === opt.id
-                            ? 'bg-surface-raised text-ink'
+                            ? 'segmented-pill-active text-ink'
                             : 'text-ink-muted hover:text-ink'
                         }`}
                       >
@@ -1019,10 +1025,10 @@ export function VaultTab({
                   type="button"
                   aria-pressed={includeMicro}
                   onClick={() => setIncludeMicro((v) => !v)}
-                  className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-semibold transition sm:h-9 sm:min-h-0 ${
+                  className={`v13-jelly inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl px-2.5 text-[11px] font-semibold sm:h-9 sm:min-h-0 ${
                     includeMicro
-                      ? 'border-amber-accent/40 bg-amber-accent/15 text-amber-ink'
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   含微打卡
@@ -1052,10 +1058,10 @@ export function VaultTab({
               <button
                 type="button"
                 onClick={() => setPillarFilter('all')}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
+                className={`v13-jelly inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11.5px] font-semibold sm:h-8 sm:min-h-0 ${
                   pillarFilter === 'all'
-                    ? 'border-amber-accent/45 bg-amber-accent/16 text-amber-ink'
-                    : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong'
+                    ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                    : 'v13-tonal-chip'
                 }`}
               >
                 <span>全部</span>
@@ -1072,10 +1078,10 @@ export function VaultTab({
                     key={p}
                     type="button"
                     onClick={() => setPillarFilter(p)}
-                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11.5px] font-semibold transition sm:h-8 sm:min-h-0 ${
+                    className={`v13-jelly inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11.5px] font-semibold sm:h-8 sm:min-h-0 ${
                       active
-                        ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink`
-                        : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong'
+                        ? `${pMeta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                        : 'v13-tonal-chip'
                     }`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
@@ -1102,10 +1108,10 @@ export function VaultTab({
                       key={t.tag}
                       type="button"
                       onClick={() => setSelectedTag(active ? '' : t.tag)}
-                      className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition sm:h-7 sm:min-h-0 ${
+                      className={`v13-jelly inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium sm:h-7 sm:min-h-0 ${
                         active
-                          ? 'border-mint-accent/45 bg-mint-accent/16 text-mint-ink'
-                          : 'border-hairline bg-well text-ink-2 hover:border-hairline-strong'
+                          ? 'bg-mint-accent/18 text-mint-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          : 'v13-tonal-chip'
                       }`}
                     >
                       <span>#{t.tag}</span>

@@ -641,18 +641,24 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
         getKey={(c) => c.id}
         slidingOut={slidingOut}
         ariaLabel="旧知盲盒叠卡队列"
-        renderBackPreview={(backCard) => (
-          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span className="truncate font-semibold">{backCard.title}</span>
-            <span className="shrink-0 font-mono text-[10px]">
-              {getReviewStageLabel(backCard.review_stage)}
-            </span>
-          </div>
-        )}
+        renderBackPreview={(backCard) => {
+          const backMeta = PILLAR_META[backCard.pillar] ?? pMeta;
+          return (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full opacity-75 ${backMeta.dotColor}`}
+                />
+                <span className="h-1.5 w-24 rounded-full bg-[var(--surface-tint-badge)]" />
+              </div>
+              <span className="h-1.5 w-10 rounded-full bg-[var(--surface-tint-soft)]" />
+            </div>
+          );
+        }}
         renderFront={(activeCard) => {
           const cardMeta = PILLAR_META[activeCard.pillar] ?? pMeta;
           return (
-            <div className="tactile-well rounded-xl p-4 shadow-[0_6px_18px_-10px_rgba(29,62,66,0.16)] dark:shadow-[0_12px_26px_-12px_rgba(0,0,0,0.62)]">
+            <div className="tactile-well rounded-2xl p-4 shadow-[0_6px_18px_-10px_rgba(29,62,66,0.16)] dark:shadow-[0_12px_26px_-12px_rgba(0,0,0,0.62)]">
               {/* Card Title First (No Eyebrow Kicker Above Heading) */}
               <h3 className="text-[15px] font-bold leading-snug text-ink">
                 {activeCard.title}

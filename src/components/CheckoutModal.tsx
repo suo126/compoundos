@@ -895,10 +895,10 @@ export function CheckoutModal({
                     setTab('quick_loot');
                     setSubmitError(null);
                   }}
-                  className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
+                  className={`v13-jelly flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'quick_loot'
-                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-ink-muted hover:text-ink'
+                      ? 'segmented-pill-active text-ink'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   <Zap className="hidden h-3.5 w-3.5 shrink-0 text-mint-ink sm:inline" />
@@ -914,10 +914,10 @@ export function CheckoutModal({
                     setTab('gemini_json');
                     setSubmitError(null);
                   }}
-                  className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
+                  className={`v13-jelly flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'gemini_json'
-                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-ink-muted hover:text-ink'
+                      ? 'segmented-pill-active text-ink'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   <ClipboardPaste className="hidden h-3.5 w-3.5 shrink-0 text-sky-ink sm:inline" />
@@ -934,10 +934,10 @@ export function CheckoutModal({
                     setTab('gemini_prompt');
                     setSubmitError(null);
                   }}
-                  className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
+                  className={`v13-jelly flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-9 sm:px-2.5 sm:text-xs ${
                     tab === 'gemini_prompt'
-                      ? 'border border-hairline bg-surface-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.35)]'
-                      : 'border border-transparent text-ink-muted hover:text-ink'
+                      ? 'segmented-pill-active text-ink'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-amber-ink sm:inline" />
@@ -972,10 +972,10 @@ export function CheckoutModal({
                               setQuickPillar(p);
                               setActiveChipId(null);
                             }}
-                            className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
+                            className={`v13-jelly flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-xs font-semibold sm:min-h-0 sm:h-9 ${
                               active
-                                ? `${meta.accentBorder} ${meta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
+                                ? `${meta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'v13-tonal-chip'
                             }`}
                           >
                             <span
@@ -1511,10 +1511,10 @@ export function CheckoutModal({
                                     key={v.id}
                                     type="button"
                                     onClick={() => toggleVocabId(v.id)}
-                                    className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
+                                    className={`v13-jelly inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:min-h-0 sm:h-7 sm:px-2 sm:text-[11px] ${
                                       checked
-                                        ? 'border-sky-accent/50 bg-sky-accent/18 text-sky-ink'
-                                        : 'border-hairline bg-surface text-ink-2 hover:text-ink'
+                                        ? 'bg-sky-accent/18 text-sky-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                                        : 'v13-tonal-chip'
                                     }`}
                                   >
                                     {checked && (
@@ -1588,10 +1588,10 @@ export function CheckoutModal({
                             key={item.id}
                             type="button"
                             onClick={() => setPromptPillar(item.id)}
-                            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition sm:min-h-0 sm:h-9 ${
+                            className={`v13-jelly flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold sm:min-h-0 sm:h-9 ${
                               active
-                                ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                                : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
+                                ? `${pMeta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                                : 'v13-tonal-chip'
                             }`}
                           >
                             <span
@@ -1612,9 +1612,9 @@ export function CheckoutModal({
                     <button
                       type="button"
                       onClick={() => setPromptSubMode('external')}
-                      className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
+                      className={`v13-jelly min-h-[40px] rounded-lg px-2 text-xs font-bold sm:min-h-[34px] ${
                         promptSubMode === 'external'
-                          ? 'border border-hairline bg-surface-raised text-ink'
+                          ? 'segmented-pill-active text-ink'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -1623,9 +1623,9 @@ export function CheckoutModal({
                     <button
                       type="button"
                       onClick={() => setPromptSubMode('byok')}
-                      className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition sm:min-h-[34px] ${
+                      className={`v13-jelly min-h-[40px] rounded-lg px-2 text-xs font-bold sm:min-h-[34px] ${
                         promptSubMode === 'byok'
-                          ? 'border border-sky-accent/40 bg-sky-accent/15 text-ink'
+                          ? 'segmented-pill-active text-ink'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >

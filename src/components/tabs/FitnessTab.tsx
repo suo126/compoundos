@@ -1265,9 +1265,9 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               onClick={() => setManualScheme('bro4')}
               aria-pressed={splitScheme === 'bro4'}
-              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold transition sm:h-8 sm:min-h-0 sm:px-2.5 ${
+              className={`v13-jelly min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold sm:h-8 sm:min-h-0 sm:px-2.5 ${
                 splitScheme === 'bro4'
-                  ? 'border border-hairline-strong bg-surface-raised text-ink'
+                  ? 'segmented-pill-active text-ink'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -1277,9 +1277,9 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               onClick={() => setManualScheme('ppl')}
               aria-pressed={splitScheme === 'ppl'}
-              className={`min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold transition sm:h-8 sm:min-h-0 sm:px-2.5 ${
+              className={`v13-jelly min-h-[40px] whitespace-nowrap rounded-[9px] px-2 text-[11px] font-bold sm:h-8 sm:min-h-0 sm:px-2.5 ${
                 splitScheme === 'ppl'
-                  ? 'border border-hairline-strong bg-surface-raised text-ink'
+                  ? 'segmented-pill-active text-ink'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -1506,9 +1506,9 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-library"
           aria-labelledby="fitness-view-tab-library"
-          className="min-w-0 space-y-3.5"
+          className="min-w-0 space-y-2 wide:space-y-3"
         >
-          {/* Compact 2-Section Inner Switcher (Keeps 375px <= 2 screens) */}
+          {/* Compact 2-Section Inner Switcher (Keeps 375px <= 2 screens & 1280x800 <= 1 screen) */}
           <div
             role="group"
             aria-label="动作与 PR 分区切换"
@@ -1518,9 +1518,9 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               aria-pressed={libraryPanel === 'encyclopedia'}
               onClick={() => setLibraryPanel('encyclopedia')}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
+              className={`v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold sm:h-7 sm:min-h-0 wide:h-8 ${
                 libraryPanel === 'encyclopedia'
-                  ? 'border border-amber-accent/40 bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  ? 'segmented-pill-active text-ink'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -1533,9 +1533,9 @@ export const FitnessTab = memo(function FitnessTab({
               type="button"
               aria-pressed={libraryPanel === 'pr_body'}
               onClick={() => setLibraryPanel('pr_body')}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
+              className={`v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold sm:h-7 sm:min-h-0 wide:h-8 ${
                 libraryPanel === 'pr_body'
-                  ? 'border border-amber-accent/40 bg-surface-raised text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  ? 'segmented-pill-active text-ink'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -1549,9 +1549,9 @@ export const FitnessTab = memo(function FitnessTab({
           {libraryPanel === 'encyclopedia' && (
           <section
             aria-label="50 动作百科与解剖图"
-            className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
+            className="tactile-card space-y-2.5 rounded-2xl p-3 sm:space-y-2 sm:p-3 wide:space-y-3.5 wide:p-4"
           >
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-extrabold text-ink">
                   动作百科 ({EXERCISE_LIBRARY.length} 动作)
@@ -1563,10 +1563,10 @@ export const FitnessTab = memo(function FitnessTab({
                       setLibraryMuscle('all');
                       setLibraryLimit(6);
                     }}
-                    className={`min-h-[40px] min-w-[44px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
+                    className={`v13-jelly min-h-[40px] min-w-[44px] rounded-lg px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                       libraryMuscle === 'all'
-                        ? 'border-amber-accent/50 bg-amber-accent/16 text-amber-ink'
-                        : 'border-hairline bg-well text-ink-muted'
+                        ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                        : 'v13-tonal-chip'
                     }`}
                   >
                     全部
@@ -1579,10 +1579,10 @@ export const FitnessTab = memo(function FitnessTab({
                         setLibraryMuscle(g);
                         setLibraryLimit(6);
                       }}
-                      className={`min-h-[40px] min-w-[40px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
+                      className={`v13-jelly min-h-[40px] min-w-[40px] rounded-lg px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                         libraryMuscle === g
-                          ? 'border-amber-accent/50 bg-amber-accent/16 text-amber-ink'
-                          : 'border-hairline bg-well text-ink-muted'
+                          ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          : 'v13-tonal-chip'
                       }`}
                     >
                       {EXERCISE_MUSCLE_GROUP_META[g].label}
@@ -1607,9 +1607,9 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start wide:gap-3.5">
               {/* Left Anatomy Spotlight */}
-              <div className="tactile-well flex flex-col justify-between gap-2.5 rounded-2xl p-3 lg:col-span-4">
+              <div className="tactile-well flex flex-col justify-between gap-1.5 rounded-2xl p-2.5 lg:col-span-4 wide:gap-2.5 wide:p-3">
                 <MuscleAnatomySvg
                   exerciseSpec={selectedLibrarySpec}
                   fallbackGroup={
@@ -1618,7 +1618,7 @@ export const FitnessTab = memo(function FitnessTab({
                   onSelectMuscleGroup={(g) => setLibraryMuscle(g)}
                 />
                 {selectedLibrarySpec && (
-                  <div className="space-y-1.5 rounded-xl border border-hairline bg-surface p-2.5 text-xs">
+                  <div className="space-y-1 rounded-xl bg-surface p-2 text-xs shadow-[0_2px_10px_-4px_rgba(29,62,66,0.12),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] wide:space-y-1.5 wide:p-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-extrabold text-ink">
                         {selectedLibrarySpec.name}
@@ -1630,7 +1630,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <p className="text-[11px] text-ink-2">
                       主练：{selectedLibrarySpec.primaryMuscle}
                     </p>
-                    <p className="text-[11px] leading-snug text-ink-muted">
+                    <p className="line-clamp-2 text-[11px] leading-snug text-ink-muted">
                       {selectedLibrarySpec.cue}
                     </p>
                     <button
@@ -1638,7 +1638,7 @@ export const FitnessTab = memo(function FitnessTab({
                       onClick={() =>
                         handleUseLibraryExercise(selectedLibrarySpec)
                       }
-                      className="btn-mango mt-1 flex min-h-[40px] w-full items-center justify-center gap-1 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                      className="btn-mango v13-jelly mt-0.5 flex min-h-[40px] w-full items-center justify-center gap-1 text-xs font-extrabold sm:h-7 sm:min-h-0 wide:h-8"
                     >
                       <Dumbbell className="h-3.5 w-3.5" />
                       <span>在今日开练中使用</span>
@@ -1648,15 +1648,15 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
 
               {/* Right Exercise Cards List (progressive pagination, zero scroll trap) */}
-              <div className="space-y-2.5 lg:col-span-8">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="space-y-2 lg:col-span-8 wide:space-y-2.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 wide:gap-2">
                   {filteredLibrary.slice(0, libraryLimit).map((spec) => {
                     const isActive = selectedLibrarySpec?.name === spec.name;
                     return (
                       <div
                         key={spec.name}
-                        className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
-                          isActive ? 'border-amber-accent/50 bg-surface-raised' : ''
+                        className={`tactile-well flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs transition wide:px-3 wide:py-2 ${
+                          isActive ? 'ring-1 ring-amber-accent/50 bg-surface-raised' : ''
                         }`}
                       >
                         <button
@@ -1674,7 +1674,7 @@ export const FitnessTab = memo(function FitnessTab({
                         <button
                           type="button"
                           onClick={() => handleUseLibraryExercise(spec)}
-                          className="btn-secondary inline-flex min-h-[40px] min-w-[48px] shrink-0 items-center justify-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0"
+                          className="btn-secondary v13-jelly inline-flex min-h-[40px] min-w-[48px] shrink-0 items-center justify-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0"
                         >
                           开练
                         </button>
@@ -1683,21 +1683,21 @@ export const FitnessTab = memo(function FitnessTab({
                   })}
                 </div>
                 {filteredLibrary.length > libraryLimit && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-0">
                     <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                       已显示 {Math.min(libraryLimit, filteredLibrary.length)} / {filteredLibrary.length} 个动作
                     </span>
                     <button
                       type="button"
                       onClick={() => setLibraryLimit((n) => n + 12)}
-                      className="btn-secondary min-h-[40px] rounded-lg px-3 text-[11px] font-bold sm:h-8 sm:min-h-0"
+                      className="btn-secondary v13-jelly min-h-[40px] rounded-lg px-3 text-[11px] font-bold sm:h-7 sm:min-h-0 wide:h-8"
                     >
                       展开更多 +12
                     </button>
                     <button
                       type="button"
                       onClick={() => setLibraryLimit(filteredLibrary.length)}
-                      className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] sm:h-8 sm:min-h-0"
+                      className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] sm:h-7 sm:min-h-0 wide:h-8"
                     >
                       查看全部
                     </button>

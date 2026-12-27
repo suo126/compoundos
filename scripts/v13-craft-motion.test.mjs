@@ -395,3 +395,138 @@ test('V13 Tonal AI brand chips meet WCAG AA (>= 4.5:1) contrast in Light & Dark 
     );
   }
 });
+
+test('V13 R2: StackedCardDeck guarantees opaque front card surface and height-capped non-text back depth layers', () => {
+  const deckSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/v13/StackedCardDeck.tsx'),
+    'utf8',
+  );
+  const globalsCss = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/globals.css'),
+    'utf8',
+  );
+  const blindBoxSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ReviewBlindBox.tsx'),
+    'utf8',
+  );
+  const vaultSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/tabs/VaultTab.tsx'),
+    'utf8',
+  );
+
+  // Back layers must be height-capped + overflow-hidden so nothing peeks below the front card
+  assert.match(deckSrc, /max-h-11\s+overflow-hidden/);
+  // Front card container must carry solid opaque backing surface
+  assert.match(deckSrc, /bg-\[var\(--bg-surface-solid\)\]/);
+  assert.match(
+    globalsCss,
+    /\.v13-deck-front\s*\{[\s\S]*?background-color:\s*var\(--bg-surface-solid\)/,
+  );
+  // Neither ReviewBlindBox nor VaultTab should render overlapping raw title text inside renderBackPreview
+  const blindPreview = blindBoxSrc.match(/renderBackPreview=\{[\s\S]*?\}\s*renderFront=/);
+  assert.ok(blindPreview, 'Expected renderBackPreview in ReviewBlindBox.tsx');
+  assert.equal(
+    /\.title\b/.test(blindPreview[0]),
+    false,
+    'ReviewBlindBox renderBackPreview must not render raw text titles that could bleed through',
+  );
+
+  const vaultPreview = vaultSrc.match(/renderBackPreview=\{[\s\S]*?\}\s*renderFront=/);
+  assert.ok(vaultPreview, 'Expected renderBackPreview in VaultTab.tsx');
+  assert.equal(
+    /\.title\b/.test(vaultPreview[0]),
+    false,
+    'VaultTab renderBackPreview must not render raw text titles that could bleed through',
+  );
+});
+
+test('V13 R2: DynamicIsland idle mini-capsule is visible by default and suppresses only mobile idle on Fitness tab', () => {
+  const islandSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/v13/DynamicIsland.tsx'),
+    'utf8',
+  );
+  const appShellSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AppShell.tsx'),
+    'utf8',
+  );
+
+  assert.match(islandSrc, /suppressIdle\?: boolean/);
+  // Idle must NOT be permanently hidden on desktop (lg:opacity-0 must be gone)
+  assert.equal(
+    islandSrc.includes('lg:opacity-0'),
+    false,
+    'DynamicIsland idle capsule must remain visible on desktop (no lg:opacity-0)',
+  );
+  assert.match(islandSrc, /lg:opacity-100 lg:pointer-events-auto/);
+  assert.match(islandSrc, /aria-label="打开专注番茄钟"/);
+  assert.match(
+    appShellSrc,
+    /<DynamicIsland[\s\S]*?suppressIdle=\{activeTab === 'fitness'\}/,
+    'AppShell must pass suppressIdle={activeTab === "fitness"} to DynamicIsland',
+  );
+  const globalsCss = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/globals.css'),
+    'utf8',
+  );
+  assert.match(
+    globalsCss,
+    /@media \(min-width:\s*1024px\)\s*\{\s*\.mobile-floating-capsule\s*\{/,
+    'globals.css must override .mobile-floating-capsule bottom offset at >=1024px so desktop island anchors at bottom safe zone',
+  );
+});
+
+test('V13 R2: Metric ring SVG badges are enlarged (19-21px, stroke 2.05) with WCAG AA (>= 4.5:1) semantic tones', () => {
+  const iconsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/v13/MetricIcons.tsx'),
+    'utf8',
+  );
+  const stripSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/v12/PillarMetricStrip.tsx'),
+    'utf8',
+  );
+
+  const strokeMatch = iconsSrc.match(/strokeWidth:\s*([0-9.]+)/);
+  assert.ok(strokeMatch, 'MetricIcons.tsx must specify numeric strokeWidth');
+  const strokeVal = Number(strokeMatch[1]);
+  assert.ok(
+    strokeVal >= 1.9 && strokeVal <= 2.15,
+    `MetricIcons strokeWidth ${strokeVal} should be within [1.9, 2.15]`,
+  );
+
+  assert.match(stripSrc, /h-\[19px\] w-\[19px\][\s\S]*?sm:h-\[21px\] sm:w-\[21px\]/);
+  assert.match(stripSrc, /data-v13-ring-icon=\{item\.icon\}/);
+
+  const relLum = (hex) => {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrastRatio = (fgHex, bgHex) => {
+    const l1 = relLum(fgHex);
+    const l2 = relLum(bgHex);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  // All 4 semantic ring icon badge pairs (Light & Dark composited over #1d202e)
+  const pairs = [
+    ['light-sky', '#234E78', '#E3EEF8'],
+    ['light-sage', '#1E5540', '#E2F0EA'],
+    ['light-amber', '#7D4D05', '#FAF0DC'],
+    ['light-coral', '#96351C', '#FBEAE5'],
+    ['dark-sky', '#9BD0FF', '#2C3B50'],
+    ['dark-sage', '#7BF2D5', '#293D40'],
+    ['dark-amber', '#FFD67A', '#493F35'],
+    ['dark-coral', '#FFB09B', '#4B353A'],
+  ];
+
+  for (const [label, fg, bg] of pairs) {
+    const ratio = contrastRatio(fg, bg);
+    assert.ok(
+      ratio >= 4.5,
+      `Metric ring icon badge ${label} (${fg} on ${bg}) contrast ${ratio.toFixed(2)} < 4.5`,
+    );
+  }
+});

@@ -30,6 +30,17 @@ const TODAY_RING_ICONS: Record<DailyCorePillar, MetricIconKey> = {
   fitness: 'dumbbell',
 };
 
+const TODAY_RING_ICON_CLASS: Record<DailyCorePillar, string> = {
+  english:
+    'bg-[#E3EEF8] text-[#234E78] ring-[#28547D]/15 dark:bg-[#5E8BB5]/24 dark:text-[#9BD0FF] dark:ring-[#9BD0FF]/22',
+  coding:
+    'bg-[#E2F0EA] text-[#1E5540] ring-[#235A45]/15 dark:bg-[#4B8B73]/26 dark:text-[#7BF2D5] dark:ring-[#7BF2D5]/22',
+  reading:
+    'bg-[#FAF0DC] text-[#7D4D05] ring-[#7D4D05]/18 dark:bg-[#E6A94D]/22 dark:text-[#FFD67A] dark:ring-[#FFD67A]/24',
+  fitness:
+    'bg-[#FBEAE5] text-[#96351C] ring-[#96351C]/16 dark:bg-[#E07A5F]/24 dark:text-[#FFB09B] dark:ring-[#FFB09B]/22',
+};
+
 // ============================================================================
 // Seamless 3D Clay Pillar Illustration Badge (Cards & Column Headers)
 // ============================================================================
@@ -367,18 +378,15 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               </span>
 
               <span className="flex min-w-0 flex-col items-center text-center sm:items-start sm:text-left">
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-0.5 sm:gap-1.5">
                   <span
                     aria-hidden="true"
-                    style={{
-                      color: spec.ringStrokeHex,
-                      backgroundColor: `${spec.ringStrokeHex}1A`,
-                    }}
-                    className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md sm:h-5 sm:w-5"
+                    data-v13-ring-icon={TODAY_RING_ICONS[pillarKey]}
+                    className={`inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[6px] ring-1 ring-inset sm:h-[21px] sm:w-[21px] sm:rounded-[7px] ${TODAY_RING_ICON_CLASS[pillarKey]}`}
                   >
                     <MetricIcon
                       name={TODAY_RING_ICONS[pillarKey]}
-                      className="h-[13px] w-[13px] sm:h-[15px] sm:w-[15px]"
+                      className="h-[13.5px] w-[13.5px] sm:h-[15.5px] sm:w-[15.5px]"
                     />
                   </span>
                   <span className="truncate text-[10.5px] font-bold leading-tight text-ink sm:text-[11.5px]">

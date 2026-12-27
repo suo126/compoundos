@@ -33,9 +33,66 @@ const RING_SIZE = 44;
 const RING_RADIUS = 17.5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
+interface RingIconTone {
+  lightFg: string;
+  darkFg: string;
+  lightBg: string;
+  darkBg: string;
+  lightRing: string;
+  darkRing: string;
+}
+
+const RING_ICON_TONES: Record<string, RingIconTone> = {
+  '#5E8BB5': {
+    lightFg: '#234E78',
+    darkFg: '#9BD0FF',
+    lightBg: '#E3EEF8',
+    darkBg: 'rgba(94, 139, 181, 0.24)',
+    lightRing: 'rgba(40, 84, 125, 0.16)',
+    darkRing: 'rgba(155, 208, 255, 0.22)',
+  },
+  '#4B8B73': {
+    lightFg: '#1E5540',
+    darkFg: '#7BF2D5',
+    lightBg: '#E2F0EA',
+    darkBg: 'rgba(75, 139, 115, 0.26)',
+    lightRing: 'rgba(35, 90, 69, 0.16)',
+    darkRing: 'rgba(123, 242, 213, 0.22)',
+  },
+  '#E6A94D': {
+    lightFg: '#7D4D05',
+    darkFg: '#FFD67A',
+    lightBg: '#FAF0DC',
+    darkBg: 'rgba(230, 169, 77, 0.22)',
+    lightRing: 'rgba(125, 77, 5, 0.18)',
+    darkRing: 'rgba(255, 214, 122, 0.24)',
+  },
+  '#E07A5F': {
+    lightFg: '#96351C',
+    darkFg: '#FFB09B',
+    lightBg: '#FBEAE5',
+    darkBg: 'rgba(224, 122, 95, 0.24)',
+    lightRing: 'rgba(150, 53, 28, 0.16)',
+    darkRing: 'rgba(255, 176, 155, 0.22)',
+  },
+};
+
+function resolveRingIconTone(strokeHex: string): RingIconTone {
+  return (
+    RING_ICON_TONES[strokeHex.toUpperCase()] ?? {
+      lightFg: strokeHex,
+      darkFg: strokeHex,
+      lightBg: `${strokeHex}22`,
+      darkBg: `${strokeHex}2C`,
+      lightRing: `${strokeHex}33`,
+      darkRing: `${strokeHex}40`,
+    }
+  );
+}
+
 /**
  * CompoundOS V13 4-Ring Interactive Metric Rhythm Strip
- * - Compact numeric readout inside each ring + dedicated 15–16px handcrafted inline SVG icon
+ * - Compact numeric readout inside each ring + crisp 19–21px dedicated handcrafted SVG badge (AA >= 6:1)
  * - Always 4-across even at 375px (zero wrap, zero horizontal overflow)
  * - Sub-readout text hides cleanly at <=1280px (shown on wide >1360px & via tooltip/aria-label)
  * - Every ring is a >=44px touch-target button/link with elastic jelly spring & AA contrast
@@ -59,9 +116,14 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
       {items.map((item) => {
         const clampedPct = Math.max(0, Math.min(100, Math.round(item.percent)));
         const dashOffset = RING_CIRCUMFERENCE * (1 - clampedPct / 100);
+        const iconTone = resolveRingIconTone(item.strokeHex);
         const iconPillStyle = {
-          color: item.strokeHex,
-          backgroundColor: `${item.strokeHex}1A`,
+          '--metric-icon-fg-light': iconTone.lightFg,
+          '--metric-icon-fg-dark': iconTone.darkFg,
+          '--metric-icon-bg-light': iconTone.lightBg,
+          '--metric-icon-bg-dark': iconTone.darkBg,
+          '--metric-icon-ring-light': iconTone.lightRing,
+          '--metric-icon-ring-dark': iconTone.darkRing,
         } as CSSProperties;
 
         const ringInner = (
@@ -115,15 +177,16 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
 
             {/* Dedicated Semantic SVG Icon + Minimal Label */}
             <span className="flex min-w-0 flex-col items-center text-center sm:items-start sm:text-left">
-              <span className="flex max-w-full items-center gap-1">
+              <span className="flex max-w-full items-center gap-0.5 sm:gap-1.5">
                 <span
                   aria-hidden="true"
+                  data-v13-ring-icon={item.icon}
                   style={iconPillStyle}
-                  className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md sm:h-5 sm:w-5"
+                  className="inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[6px] bg-[var(--metric-icon-bg-light)] text-[var(--metric-icon-fg-light)] ring-1 ring-inset ring-[var(--metric-icon-ring-light)] dark:bg-[var(--metric-icon-bg-dark)] dark:text-[var(--metric-icon-fg-dark)] dark:ring-[var(--metric-icon-ring-dark)] sm:h-[21px] sm:w-[21px] sm:rounded-[7px]"
                 >
                   <MetricIcon
                     name={item.icon}
-                    className="h-[13px] w-[13px] sm:h-[15px] sm:w-[15px]"
+                    className="h-[13.5px] w-[13.5px] sm:h-[15.5px] sm:w-[15.5px]"
                   />
                 </span>
                 <span className="truncate text-[10px] font-bold leading-tight text-ink sm:hidden">

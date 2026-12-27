@@ -172,7 +172,7 @@ export function MoreMenu({
           <span
             className={
               variant === 'hero'
-                ? 'rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-white'
+                ? 'rounded-full bg-black/25 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-white'
                 : 'rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-ink-2'
             }
           >

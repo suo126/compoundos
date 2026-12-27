@@ -196,7 +196,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
         className={
           compact
             ? 'h-[116px] w-[58px] select-none sm:h-[124px] sm:w-[62px]'
-            : 'h-[158px] w-[79px] select-none sm:h-[168px] sm:w-[84px]'
+            : 'h-[144px] w-[72px] select-none sm:h-[142px] sm:w-[71px] wide:h-[164px] wide:w-[82px]'
         }
         aria-label={label === 'FRONT' ? '人体正面肌群解剖图' : '人体背面肌群解剖图'}
       >
@@ -241,7 +241,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   );
 
   return (
-    <div className="flex flex-col items-center justify-between gap-2">
+    <div className="flex flex-col items-center justify-between gap-1.5 wide:gap-2">
       {/* Shared SVG gradients for cross-browser (Safari/iOS/Chromium) safety */}
       <svg
         width="0"

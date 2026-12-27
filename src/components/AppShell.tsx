@@ -2218,6 +2218,8 @@ export function AppShell() {
             onDismiss={pomodoro.dismissCompleted}
             onFinishEarly={pomodoro.finishEarly}
             modalOpen={pomodoroOpen}
+            suppressIdle={activeTab === 'fitness'}
+            sidebarCollapsed={sidebarCollapsed}
           />
 
           {/* ============================================================== */}

@@ -226,10 +226,10 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-bold sm:min-h-[30px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label}
@@ -265,10 +265,10 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => setNoteFilterTag('all')}
-              className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+              className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[28px] ${
                 noteFilterTag === 'all'
-                  ? 'border-amber-accent/45 bg-amber-accent/15 text-amber-ink'
-                  : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                  ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                  : 'v13-tonal-chip'
               }`}
             >
               全部 ({notes.length})
@@ -281,10 +281,10 @@ export function CodingCompanionCard({
                   key={t.id}
                   type="button"
                   onClick={() => setNoteFilterTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[28px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label} ({count})
@@ -442,9 +442,9 @@ export function CodingCompanionCard({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onUpdateCompanion({ activeMode: m.id })}
-                  className={`min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold transition sm:min-h-[30px] sm:px-2.5 ${
+                  className={`v13-jelly min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold sm:min-h-[30px] sm:px-2.5 ${
                     active
-                      ? 'border border-violet-accent/55 bg-tint-violet text-ink'
+                      ? 'segmented-pill-active text-ink'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -542,10 +542,10 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2 text-[11px] font-bold transition sm:min-h-[28px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2 text-[11px] font-bold sm:min-h-[28px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label}
