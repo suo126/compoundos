@@ -46,9 +46,9 @@ export function SubViewQuickDock({
   return (
     <nav
       aria-label={ariaLabel}
-      className={`tactile-well flex flex-wrap items-center gap-1.5 rounded-2xl px-3 py-2 sm:gap-2 sm:px-3.5 ${className}`}
+      className={`tactile-well flex flex-wrap items-center gap-1.5 rounded-2xl px-3 py-2 sm:gap-1.5 sm:px-3 sm:py-1.5 ${className}`}
     >
-      <span className="mr-0.5 shrink-0 text-[11px] font-bold text-[#98a2be]">
+      <span className="mr-0.5 shrink-0 text-[11px] font-bold text-[#9fa9c6]">
         {prefixLabel}
       </span>
 
@@ -67,7 +67,7 @@ export function SubViewQuickDock({
               type="button"
               onClick={item.onClick}
               title={item.detail ? `${item.label} · ${item.detail}` : item.label}
-              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border border-white/[0.09] border-b-2 border-b-black/45 bg-[#1d2131] px-2.5 text-xs font-semibold text-[#e4e8f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[background-color,border-color,transform] duration-150 ease-out active:translate-y-[1px] sm:min-h-[32px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/[0.18] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#24293d]"
+              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border border-white/[0.09] border-b-2 border-b-black/45 bg-[#1d2131] px-2.5 text-xs font-semibold text-[#e4e8f5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[background-color,border-color,transform] duration-150 ease-out active:translate-y-[1px] sm:min-h-[28px] sm:rounded-lg sm:px-2 sm:text-[11.5px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/[0.18] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#24293d]"
             >
               {item.icon && (
                 <span aria-hidden="true" className="shrink-0">
@@ -78,7 +78,7 @@ export function SubViewQuickDock({
                 {item.label}
               </span>
               {item.detail && (
-                <span className="hidden max-w-[160px] truncate text-[11px] font-medium text-[#98a2be] xl:inline">
+                <span className="hidden max-w-[160px] truncate text-[11px] font-medium text-[#9fa9c6] min-[1420px]:inline">
                   {item.detail}
                 </span>
               )}

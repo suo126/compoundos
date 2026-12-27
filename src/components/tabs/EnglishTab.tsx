@@ -46,6 +46,7 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
 import {
+  buildEnglishLabLaunchUrl,
   buildSentenceMiningWarmupPrompt,
   resolveEnglishLabUrl,
 } from '@/lib/english-lab';
@@ -469,6 +470,10 @@ export const EnglishTab = memo(function EnglishTab({
   const englishLabUrl = useMemo(
     () => resolveEnglishLabUrl(englishSiteUrl, prefs.english_lab_url),
     [englishSiteUrl, prefs.english_lab_url],
+  );
+  const englishLabLaunchUrl = useMemo(
+    () => buildEnglishLabLaunchUrl(englishLabUrl, labLocalAuthCode),
+    [englishLabUrl, labLocalAuthCode],
   );
   const hasEnglishLabUrl = isValidHttpUrl(englishLabUrl);
 
@@ -1369,6 +1374,7 @@ export const EnglishTab = memo(function EnglishTab({
             {
               id: 'lab',
               label: 'CET-4 Lab',
+              shortLabel: 'Lab',
               icon: <FlaskConical className="h-3.5 w-3.5" />,
               badge: labTabBadge.text,
               badgeTone: labTabBadge.tone,
@@ -2794,11 +2800,21 @@ export const EnglishTab = memo(function EnglishTab({
                 <button
                   type="button"
                   onClick={() => setShowLabAuthInput((v) => !v)}
-                  className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-[32px]"
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[32px] ${
+                    labLocalAuthCode
+                      ? 'border border-[#2dd4a8]/40 bg-[#2dd4a8]/14 text-[#7df0d0]'
+                      : 'btn-secondary text-[#c4cbe0]'
+                  }`}
                 >
-                  <KeyRound className="h-3 w-3 text-[#ffb627]" />
+                  <KeyRound
+                    className={`h-3 w-3 shrink-0 ${
+                      labLocalAuthCode ? 'text-[#2dd4a8]' : 'text-[#ffb627]'
+                    }`}
+                  />
                   <span>
-                    {labLocalAuthCode ? '本机认证码已存' : '本机认证码'}
+                    {labLocalAuthCode
+                      ? '本机认证码已存 · 打开自动解锁'
+                      : '本机认证码'}
                   </span>
                 </button>
               </div>
@@ -2807,6 +2823,15 @@ export const EnglishTab = memo(function EnglishTab({
                 {prefs.english_lab_note ||
                   '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
               </p>
+
+              {labLocalAuthCode && (
+                <p className="flex items-center gap-1.5 rounded-xl border border-[#2dd4a8]/28 bg-[#2dd4a8]/[0.08] px-3 py-1.5 text-[11px] font-medium text-[#8ef5d8]">
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                  <span>
+                    已开启认证码直达：点击「进入实验精学区」将通过浏览器本地 Hash 自动解锁（不经过服务端）。
+                  </span>
+                </p>
+              )}
 
               {showLabAuthInput && (
                 <div className="tactile-well space-y-2 rounded-xl p-3">
@@ -2889,12 +2914,16 @@ export const EnglishTab = memo(function EnglishTab({
             <div className="flex flex-wrap items-center gap-2">
               {hasEnglishLabUrl ? (
                 <a
-                  href={englishLabUrl}
+                  href={englishLabLaunchUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
                 >
-                  <span>进入实验精学区</span>
+                  <span>
+                    {labLocalAuthCode
+                      ? '进入实验精学区 · 自动解锁'
+                      : '进入实验精学区'}
+                  </span>
                   <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
                 </a>
               ) : (

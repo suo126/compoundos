@@ -989,13 +989,13 @@ export const FitnessTab = memo(function FitnessTab({
   ];
 
   return (
-    <div className="min-w-0 space-y-2 lg:space-y-3">
+    <div className="min-w-0 space-y-2 lg:space-y-2.5">
       {/* ================================================================== */}
       {/* 1. V9 1-LINE COMPACT HEADER                                        */}
       {/* ================================================================== */}
       <header
         aria-label="体能健身顶栏"
-        className="flex flex-col gap-2 border-b border-white/[0.08] pb-2 lg:flex-row lg:items-center lg:justify-between lg:pb-2.5"
+        className="flex flex-col gap-2 border-b border-white/[0.08] pb-2 lg:flex-row lg:items-center lg:justify-between"
       >
         <div className="hidden min-w-0 flex-wrap items-center gap-2 lg:flex">
           <span className="inline-flex shrink-0">
@@ -1326,53 +1326,53 @@ export const FitnessTab = memo(function FitnessTab({
                   </button>
                 </div>
               )}
+
+              <SubViewQuickDock
+                ariaLabel="体能健身其他视图直达"
+                items={[
+                  {
+                    id: 'fitness-dock-lib',
+                    label: '50 动作百科',
+                    detail: '肌群解剖图与要领',
+                    badge: `${EXERCISE_LIBRARY.length}`,
+                    badgeTone: 'default',
+                    icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
+                    onClick: () => {
+                      setLibraryPanel('encyclopedia');
+                      setSubView('library');
+                    },
+                  },
+                  {
+                    id: 'fitness-dock-pr',
+                    label: 'PR 殿堂 & 体测',
+                    detail: '1RM 排行与体重曲线',
+                    badge:
+                      prHallOfFame.items.length > 0
+                        ? `${prHallOfFame.items.length}PR`
+                        : '体测',
+                    badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'muted',
+                    icon: <Trophy className="h-3.5 w-3.5 text-[#ffb627]" />,
+                    onClick: () => {
+                      setLibraryPanel('pr_body');
+                      setSubView('library');
+                    },
+                  },
+                  {
+                    id: 'fitness-dock-report',
+                    label: '训练战报 & 热力',
+                    detail: '7 日分化轮换与负荷',
+                    badge:
+                      muscleLoad7d.totalSets7d > 0
+                        ? `${muscleLoad7d.totalSets7d}组`
+                        : '战报',
+                    badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
+                    icon: <Activity className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                    onClick: () => setSubView('report'),
+                  },
+                ]}
+              />
             </div>
           </div>
-
-          <SubViewQuickDock
-            ariaLabel="体能健身其他视图直达"
-            items={[
-              {
-                id: 'fitness-dock-lib',
-                label: '50 动作百科',
-                detail: '肌群解剖图与动作要领',
-                badge: `${EXERCISE_LIBRARY.length}`,
-                badgeTone: 'default',
-                icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
-                onClick: () => {
-                  setLibraryPanel('encyclopedia');
-                  setSubView('library');
-                },
-              },
-              {
-                id: 'fitness-dock-pr',
-                label: 'PR 殿堂 & 体重趋势',
-                detail: '1RM 排行与 30 天体重曲线',
-                badge:
-                  prHallOfFame.items.length > 0
-                    ? `${prHallOfFame.items.length}PR`
-                    : '体测',
-                badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'muted',
-                icon: <Trophy className="h-3.5 w-3.5 text-[#ffb627]" />,
-                onClick: () => {
-                  setLibraryPanel('pr_body');
-                  setSubView('library');
-                },
-              },
-              {
-                id: 'fitness-dock-report',
-                label: '训练战报 & 肌群热力',
-                detail: '7 日分化轮换与肌群负荷',
-                badge:
-                  muscleLoad7d.totalSets7d > 0
-                    ? `${muscleLoad7d.totalSets7d}组`
-                    : '战报',
-                badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
-                icon: <Activity className="h-3.5 w-3.5 text-[#2dd4a8]" />,
-                onClick: () => setSubView('report'),
-              },
-            ]}
-          />
         </div>
       ) : (
         <div

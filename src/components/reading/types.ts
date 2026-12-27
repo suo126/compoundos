@@ -336,18 +336,24 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
     return true;
   }
 
+  const takeaways = Array.isArray(card.takeaways) ? card.takeaways : [];
+  const fullNotes = typeof card.full_notes === 'string' ? card.full_notes : '';
+  const tags = Array.isArray(card.tags) ? card.tags : [];
+  const title = typeof card.title === 'string' ? card.title : '';
+  const essence = typeof card.essence === 'string' ? card.essence : '';
+
   const hasRichStructure =
-    card.takeaways.length >= 2 ||
+    takeaways.length >= 2 ||
     Boolean(card.counterexample) ||
-    card.full_notes.trim().length >= 160;
+    fullNotes.trim().length >= 160;
 
   if (hasRichStructure) {
     return false;
   }
 
-  const combined = `${card.title} ${card.essence}`;
+  const combined = `${title} ${essence}`;
   const looksLikePageProgress =
-    /^(?:推进|完读)《.+》/.test(card.title) ||
+    /^(?:推进|完读)《.+》/.test(title) ||
     /(?:读到|看到|进度|第)\s*\d+\s*[页pP%]/.test(combined) ||
     /\+\d+\s*页/.test(combined) ||
     /\b[pP]\.?\s*\d+(?:\s*[-~至到]\s*[pP]?\.?\s*\d+)?\b/.test(combined);
@@ -356,8 +362,8 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
     return true;
   }
 
-  const hasChapterTag = card.tags.some(
-    (t) => t.toLowerCase().startsWith('chapter:') || t === '阅读进度',
+  const hasChapterTag = tags.some(
+    (t) => typeof t === 'string' && (t.toLowerCase().startsWith('chapter:') || t === '阅读进度'),
   );
   if (hasChapterTag && !hasRichStructure) {
     return true;
@@ -367,9 +373,9 @@ export function isQuickReadingLogCard(card: MentalModelCard): boolean {
     !card.action_scenario ||
     card.action_scenario.includes('快速回想本次极速记录');
   const essenceDuplicatesTitle =
-    getNonRedundantEssence(card.title, card.essence) === null;
+    getNonRedundantEssence(title, essence) === null;
 
-  if (card.takeaways.length <= 1 && hasGenericQuickAction && essenceDuplicatesTitle) {
+  if (takeaways.length <= 1 && hasGenericQuickAction && essenceDuplicatesTitle) {
     return true;
   }
 

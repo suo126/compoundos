@@ -25,6 +25,11 @@ const {
   computeVaultWeeklyBadge,
 } = await import('../src/lib/v10-discoverability.ts');
 
+const {
+  buildEnglishLabLaunchUrl,
+  parseLabVocabJsonOrMarkdown,
+} = await import('../src/lib/english-lab.ts');
+
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
   return {
@@ -202,4 +207,128 @@ test('computeTodayPillarPreviews surfaces next-action & hidden item counts acros
 
   assert.match(previews.fitness.nextAction, /胸日已练 12 组/);
   assert.equal(previews.fitness.hiddenCountText, '补剂 1/2');
+});
+
+test('buildEnglishLabLaunchUrl safely attaches #invite hash without double-# and encodes special/Chinese chars', () => {
+  // No invite code -> unchanged clean URL
+  assert.equal(
+    buildEnglishLabLaunchUrl('https://cet4.example.com/lab', ''),
+    'https://cet4.example.com/lab',
+  );
+  assert.equal(
+    buildEnglishLabLaunchUrl('https://cet4.example.com/lab', '   '),
+    'https://cet4.example.com/lab',
+  );
+  assert.equal(
+    buildEnglishLabLaunchUrl('https://cet4.example.com/lab', null),
+    'https://cet4.example.com/lab',
+  );
+
+  // Plain ASCII code
+  assert.equal(
+    buildEnglishLabLaunchUrl('https://cet4.example.com/lab', 'lab-demo-01'),
+    'https://cet4.example.com/lab#invite=lab-demo-01',
+  );
+
+  // Existing hash & trailing # replaced cleanly (never produces ##)
+  const replacedExisting = buildEnglishLabLaunchUrl(
+    'https://cet4.example.com/lab?mode=strict#old-section',
+    'demo-code',
+  );
+  assert.equal(
+    replacedExisting,
+    'https://cet4.example.com/lab?mode=strict#invite=demo-code',
+  );
+  assert.equal(replacedExisting.includes('##'), false);
+
+  const replacedTrailingHash = buildEnglishLabLaunchUrl(
+    'https://cet4.example.com/lab#',
+    'abc',
+  );
+  assert.equal(replacedTrailingHash, 'https://cet4.example.com/lab#invite=abc');
+  assert.equal(replacedTrailingHash.includes('##'), false);
+
+  // Chinese + special URI chars encoded via encodeURIComponent
+  const specialCode = '四级 冲刺+a&b=c#d/e';
+  const encodedUrl = buildEnglishLabLaunchUrl(
+    'https://cet4.example.com/lab',
+    specialCode,
+  );
+  assert.equal(
+    encodedUrl,
+    `https://cet4.example.com/lab#invite=${encodeURIComponent(specialCode)}`,
+  );
+  assert.equal(
+    decodeURIComponent(encodedUrl.split('#invite=')[1]),
+    specialCode,
+  );
+
+  // Invalid / unsafe protocols rejected
+  assert.equal(buildEnglishLabLaunchUrl('javascript:alert(1)', 'abc'), '');
+  assert.equal(buildEnglishLabLaunchUrl('', 'abc'), '');
+});
+
+test('ELW compoundos.vocab.import.v1 export contract parses word/meaning/example/phonetic/collocation', () => {
+  const elwExport = {
+    schema: 'compoundos.vocab.import.v1',
+    source: 'cet4-english-lab',
+    exportedAt: '2026-12-27T04:00:00.000Z',
+    deck: 'cet4',
+    cards: [
+      {
+        deck: 'cet4',
+        word: 'ubiquitous',
+        phonetic: '/juːˈbɪkwɪtəs/',
+        meaning: '无处不在的；普遍存在的',
+        collocation: 'become ubiquitous in daily life',
+        example: 'Smartphones have become ubiquitous in modern classrooms.',
+        sourceUnit: 'Unit 3 · Listening',
+      },
+      {
+        deck: 'cet4',
+        word: 'mitigate',
+        meaning: '缓解，减轻',
+        example: 'Early testing helps mitigate deployment risks.',
+      },
+      {
+        deck: 'cet4',
+        word: 'leverage',
+        phonetic: '/ˈlevərɪdʒ/',
+        meaning: '充分利用；杠杆作用',
+        collocation: 'leverage existing systems',
+        example: 'We can leverage spaced repetition to retain vocabulary.',
+      },
+    ],
+  };
+
+  const parsed = parseLabVocabJsonOrMarkdown(JSON.stringify(elwExport));
+  assert.ok(Array.isArray(parsed));
+  assert.equal(parsed.length, 3);
+
+  assert.deepEqual(parsed[0], {
+    word: 'ubiquitous',
+    phonetic: '/juːˈbɪkwɪtəs/',
+    meaning: '无处不在的；普遍存在的（搭配：become ubiquitous in daily life）',
+    example: 'Smartphones have become ubiquitous in modern classrooms.',
+  });
+  assert.deepEqual(parsed[1], {
+    word: 'mitigate',
+    phonetic: null,
+    meaning: '缓解，减轻',
+    example: 'Early testing helps mitigate deployment risks.',
+  });
+  assert.equal(parsed[2].word, 'leverage');
+  assert.equal(parsed[2].phonetic, '/ˈlevərɪdʒ/');
+  assert.match(parsed[2].meaning ?? '', /搭配：leverage existing systems/);
+  assert.equal(
+    parsed[2].example,
+    'We can leverage spaced repetition to retain vocabulary.',
+  );
+
+  // Also verify fenced JSON variant from copy/paste
+  const fenced = parseLabVocabJsonOrMarkdown(
+    `\`\`\`json\n${JSON.stringify(elwExport, null, 2)}\n\`\`\``,
+  );
+  assert.equal(fenced?.length, 3);
+  assert.equal(fenced?.[1]?.word, 'mitigate');
 });

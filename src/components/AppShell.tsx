@@ -1706,11 +1706,11 @@ export function AppShell() {
                     {/* ====================================================== */}
                     <section
                       aria-label="今日状态概览"
-                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4 sm:py-2.5"
+                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4"
                     >
-                      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                         {/* Left: Date · Lv · XP Progress Bar · Pillar % · Shield · Weekly Review */}
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs min-[1420px]:gap-x-2">
                           <h1 className="sr-only">今日复利工作台</h1>
                           <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
                             {dateHeader.monthDay} {dateHeader.weekday}
@@ -1734,7 +1734,7 @@ export function AppShell() {
                               aria-valuenow={xpPercent}
                               aria-valuemin={0}
                               aria-valuemax={100}
-                              className="h-2 w-16 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-24"
+                              className="h-2 w-14 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-16 min-[1420px]:w-24"
                             >
                               <div
                                 className="level-progress-fill h-full rounded-full transition-[width] duration-500 ease-out"
@@ -1841,7 +1841,7 @@ export function AppShell() {
                         role="tabpanel"
                         id="today-view-panel-action"
                         aria-labelledby="today-view-tab-action"
-                        className="space-y-2.5 lg:space-y-3"
+                        className="space-y-2.5"
                       >
                         {/* 1 & 2. Never Miss Twice (1-line) + 继续上次 · 2 分钟启动 */}
                         <AtomicHabitsCockpit
@@ -1959,9 +1959,9 @@ export function AppShell() {
                                       </span>
                                     </div>
 
-                                    <div className="mt-2.5 flex items-baseline justify-between gap-1.5">
+                                    <div className="mt-2 flex items-baseline justify-between gap-1.5">
                                       <div className="min-w-0 truncate tabular-nums">
-                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[24px]">
+                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[23px]">
                                           {metric.primaryValue}
                                         </span>
                                         {metric.primaryUnit && (
@@ -1981,7 +1981,7 @@ export function AppShell() {
                                       </span>
                                     </div>
 
-                                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
+                                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
                                       <div
                                         className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
                                         style={{
@@ -1991,7 +1991,7 @@ export function AppShell() {
                                     </div>
 
                                     {/* V10 1-Glance Next Action + Hidden Items Telemetry */}
-                                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                                    <div className="mt-1.5 flex items-center justify-between gap-1.5">
                                       <p
                                         title={pillarPreviews[pillarKey].nextAction}
                                         className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#b8c1da]"
@@ -2016,11 +2016,11 @@ export function AppShell() {
                                     </div>
                                   </button>
 
-                                  <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                                  <div className="mt-2 flex items-center justify-between gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => handleSelectTab(pillarKey)}
-                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[30px]"
+                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[26px]"
                                     >
                                       <span>进入</span>
                                       <ArrowUpRight className="h-3 w-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -2033,7 +2033,7 @@ export function AppShell() {
                                       }
                                       title={`开始${meta.shortLabel}专注计时`}
                                       aria-label={`开始${meta.shortLabel}专注`}
-                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[30px] sm:px-2.5 ${
+                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[26px] sm:px-2.5 ${
                                         isThisTimerActive
                                           ? 'btn-mint'
                                           : 'btn-secondary text-[#f7f8fc]'

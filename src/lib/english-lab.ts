@@ -64,6 +64,29 @@ export function resolveEnglishLabUrl(
   return baseParsed.toString();
 }
 
+/**
+ * 构造实验精学区直达链接：
+ * - 当本地保存了 inviteCode（本机认证码）时，通过 URL hash (`#invite=<encoded>`) 透传给四级站自动解锁；
+ *   hash 不会发送到服务端，且会安全替换已有 hash（保留 query，绝不拼出 `##`）。
+ * - 未传或仅空白 inviteCode 时原样返回合法的 baseLabUrl。
+ */
+export function buildEnglishLabLaunchUrl(
+  baseLabUrl?: string | null,
+  inviteCode?: string | null,
+): string {
+  const parsed = parseSafeHttpUrl(baseLabUrl ?? '');
+  if (!parsed) return '';
+
+  const cleanCode = (inviteCode ?? '').trim();
+  if (!cleanCode) {
+    return parsed.toString();
+  }
+
+  parsed.hash = '';
+  const baseWithoutHash = parsed.toString().replace(/#$/, '');
+  return `${baseWithoutHash}#invite=${encodeURIComponent(cleanCode)}`;
+}
+
 function asCleanStr(val: unknown, maxLen: number): string | null {
   if (typeof val !== 'string') return null;
   const cleaned = val.trim().slice(0, maxLen);

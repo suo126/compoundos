@@ -1109,6 +1109,7 @@ export const CodingTab = memo(function CodingTab({
           {
             id: 'companion',
             label: '伴学开工',
+            shortLabel: '伴学',
             icon: <Compass className="h-3.5 w-3.5" />,
             badge: companionTabBadge.text,
             badgeTone: companionTabBadge.tone,
@@ -1132,6 +1133,7 @@ export const CodingTab = memo(function CodingTab({
           {
             id: 'museum',
             label: '踩坑图鉴',
+            shortLabel: '图鉴',
             icon: <TerminalSquare className="h-3.5 w-3.5" />,
             badge: totalCardsCount > 0 ? totalCardsCount : 0,
             showZeroBadge: true,
