@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -48,6 +49,9 @@ import {
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { useCodingCompanionStore } from '@/lib/v8-storage';
+import { CODING_STUDY_MODES } from '@/lib/coding-companion';
+import { useRememberedSubTab } from '@/lib/use-subtab';
+import { computeCodingCompanionBadge } from '@/lib/v10-discoverability';
 import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
 import type {
@@ -93,7 +97,6 @@ const MilestoneFormModal = dynamic(
   { ssr: false },
 );
 
-type CodingSectionView = 'companion' | 'notes' | 'roadmap' | 'museum';
 type CodingQuickLogTypeId = 'bug' | 'feature' | 'refactor' | 'source';
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
@@ -271,7 +274,7 @@ export const CodingTab = memo(function CodingTab({
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedTag, setSelectedTag] = useState('');
-  const [sectionView, setSectionView] = useState<CodingSectionView>('companion');
+  const [sectionView, setSectionView] = useRememberedSubTab('coding');
 
   const [copiedMentorPrompt, setCopiedMentorPrompt] = useState(false);
   const [copiedBossPrompt, setCopiedBossPrompt] = useState(false);
@@ -933,23 +936,35 @@ export const CodingTab = memo(function CodingTab({
   const focusedMinutes = progress?.focused_minutes ?? 0;
   const targetMinutes = progress?.target_minutes ?? 60;
   const isAllCleared = summary.total > 0 && summary.done === summary.total;
+  const activeModeMeta =
+    CODING_STUDY_MODES.find((m) => m.id === companion.activeMode) ??
+    CODING_STUDY_MODES[2]!;
+  const companionTabBadge = computeCodingCompanionBadge({
+    modeLabel: activeModeMeta.label,
+    hasActiveTopic: Boolean(companion.activeTopic.trim() || activeBoss),
+  });
 
   const codingMoreItems: MoreMenuItem[] = [
     {
       id: 'checkout',
       label: '粘贴结账 JSON 入库',
+      badge: 'AI',
+      badgeTone: 'amber',
       icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#ffb627]" />,
       onClick: () => onOpenCheckout('coding', undefined, 'gemini_json'),
     },
     {
       id: 'new-milestone',
       label: '新增路线图课题',
+      badge: summary.total > 0 ? `${summary.done}/${summary.total}` : null,
+      badgeTone: 'mint',
       icon: <Plus className="h-3.5 w-3.5 text-[#2dd4a8]" />,
       onClick: () => setCreateModalOpen(true),
     },
     {
       id: 'import-history',
       label: '导入历史编程记录',
+      badge: totalCardsCount > 0 ? `${totalCardsCount}条` : null,
       icon: <History className="h-3.5 w-3.5 text-[#aeb6cc]" />,
       onClick: () => setImportModalOpen(true),
     },
@@ -1095,12 +1110,15 @@ export const CodingTab = memo(function CodingTab({
             id: 'companion',
             label: '伴学开工',
             icon: <Compass className="h-3.5 w-3.5" />,
+            badge: companionTabBadge.text,
+            badgeTone: companionTabBadge.tone,
           },
           {
             id: 'notes',
             label: '微笔记',
             icon: <NotebookPen className="h-3.5 w-3.5" />,
-            badge: companion.notes.length > 0 ? companion.notes.length : null,
+            badge: companion.notes.length > 0 ? companion.notes.length : 0,
+            showZeroBadge: true,
             badgeTone: 'amber',
           },
           {
@@ -1115,7 +1133,8 @@ export const CodingTab = memo(function CodingTab({
             id: 'museum',
             label: '踩坑图鉴',
             icon: <TerminalSquare className="h-3.5 w-3.5" />,
-            badge: totalCardsCount > 0 ? totalCardsCount : null,
+            badge: totalCardsCount > 0 ? totalCardsCount : 0,
+            showZeroBadge: true,
             badgeTone: 'default',
           },
         ]}
@@ -1130,6 +1149,7 @@ export const CodingTab = memo(function CodingTab({
           role="tabpanel"
           id="coding-view-panel-companion"
           aria-labelledby="coding-view-tab-companion"
+          className="space-y-3"
         >
           <CodingCompanionCard
             view="start"
@@ -1157,6 +1177,46 @@ export const CodingTab = memo(function CodingTab({
             onStartFocus={onStartFocus}
             onOpenCheckout={onOpenCheckout}
             onToast={onToast}
+          />
+
+          <SubViewQuickDock
+            ariaLabel="编程工作台其他视图直达"
+            items={[
+              {
+                id: 'coding-dock-roadmap',
+                label: '闯关路线图',
+                detail: activeBoss ? `当前：${activeBoss.title}` : '新增或规划学习路线',
+                badge: summary.total > 0 ? `${summary.done}/${summary.total}` : '规划',
+                badgeTone: summary.total > 0 ? 'mint' : 'muted',
+                icon: <Code2 className="h-3.5 w-3.5 text-[#a78bfa]" />,
+                onClick: () => setSectionView('roadmap'),
+              },
+              {
+                id: 'coding-dock-museum',
+                label: '代码踩坑图鉴',
+                detail: '报错排雷与源码笔记检索',
+                badge: totalCardsCount > 0 ? `${totalCardsCount}条` : '图鉴',
+                badgeTone: totalCardsCount > 0 ? 'default' : 'muted',
+                icon: <TerminalSquare className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => setSectionView('museum'),
+              },
+              {
+                id: 'coding-dock-notes',
+                label: '微笔记 & 复盘打包',
+                detail: '打包卡点一键给 AI 复盘',
+                badge: companion.notes.length > 0 ? `${companion.notes.length}条` : '0条',
+                badgeTone: companion.notes.length > 0 ? 'amber' : 'muted',
+                icon: <NotebookPen className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () => setSectionView('notes'),
+              },
+              {
+                id: 'coding-dock-history',
+                label: '导入历史记录',
+                detail: '批量补录过往 AI 编程对话',
+                icon: <History className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                onClick: () => setImportModalOpen(true),
+              },
+            ]}
           />
         </div>
       ) : (

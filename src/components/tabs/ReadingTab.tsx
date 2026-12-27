@@ -12,7 +12,6 @@ import {
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
-  ArrowRight,
   ArrowUpRight,
   BookMarked,
   BookOpen,
@@ -59,6 +58,12 @@ import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { useRememberedSubTab } from '@/lib/use-subtab';
+import {
+  computeReadingShelfBadge,
+  computeReadingTodayBadge,
+} from '@/lib/v10-discoverability';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
 import { InsightInbox } from '@/components/reading/InsightInbox';
@@ -94,7 +99,7 @@ const BookFormModal = dynamic(
   { ssr: false },
 );
 
-type ReadingSectionView = 'today' | 'toc' | 'shelf';
+type ReadingShelfPanel = 'books' | 'inbox' | 'models';
 
 function extractHostname(rawUrl: string): string | null {
   try {
@@ -143,7 +148,8 @@ export const ReadingTab = memo(function ReadingTab({
     API_CACHE_KEYS.readingOverview,
   );
 
-  const [sectionView, setSectionView] = useState<ReadingSectionView>('today');
+  const [sectionView, setSectionView] = useRememberedSubTab('reading');
+  const [shelfPanel, setShelfPanel] = useState<ReadingShelfPanel>('books');
   const [books, setBooks] = useState<BookItem[]>(() =>
     initialCached ? sortBookshelf(initialCached.books ?? []) : [],
   );
@@ -766,10 +772,30 @@ export const ReadingTab = memo(function ReadingTab({
     onToast('已同步书架、闪记箱与思维模型墙');
   }
 
+  const activeBookPercent =
+    activeBook && activeBook.total_pages > 0
+      ? computeBookProgressPercent(
+          activeBook.current_page,
+          activeBook.total_pages,
+        )
+      : 0;
+  const readingTodayBadge = computeReadingTodayBadge({
+    activeBookPercent,
+    hasActiveBook: Boolean(activeBook),
+    focusCompleted,
+  });
+  const readingShelfBadge = computeReadingShelfBadge({
+    booksCount: books.length,
+    inboxCount: inbox.length,
+    modelsCount: distilledModelsCount,
+  });
+
   const readingMoreItems: MoreMenuItem[] = [
     {
       id: 'checkout',
       label: '粘贴 AI 结账 JSON',
+      badge: 'AI',
+      badgeTone: 'amber',
       icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#4da6ff]" />,
       onClick: () => onOpenCheckout('reading', undefined, 'gemini_json'),
     },
@@ -780,6 +806,7 @@ export const ReadingTab = memo(function ReadingTab({
             label: readingSiteHost
               ? `打开阅读站 (${readingSiteHost})`
               : '打开阅读站',
+            badge: '外链',
             icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#ffb627]" />,
             href: readingSiteUrl,
           },
@@ -965,24 +992,24 @@ export const ReadingTab = memo(function ReadingTab({
             id: 'today',
             label: '今日推进',
             icon: <Sparkles className="h-3.5 w-3.5" />,
+            badge: readingTodayBadge.text,
+            badgeTone: readingTodayBadge.tone,
           },
           {
             id: 'toc',
             label: '目录与提示词',
             shortLabel: '目录/提示词',
             icon: <BookOpenCheck className="h-3.5 w-3.5" />,
-            badge: activeBookToc.length > 0 ? `${activeBookToc.length}章` : null,
-            badgeTone: 'amber',
+            badge:
+              activeBookToc.length > 0 ? `${activeBookToc.length}章` : '待导',
+            badgeTone: activeBookToc.length > 0 ? 'amber' : 'muted',
           },
           {
             id: 'shelf',
             label: '书架管理',
             icon: <BookMarked className="h-3.5 w-3.5" />,
-            badge:
-              books.length + inbox.length + distilledModelsCount > 0
-                ? `${books.length}/${distilledModelsCount}`
-                : null,
-            badgeTone: 'default',
+            badge: readingShelfBadge.text,
+            badgeTone: readingShelfBadge.tone,
           },
         ]}
       />
@@ -1000,7 +1027,7 @@ export const ReadingTab = memo(function ReadingTab({
           {/* 今日 2 分钟接续卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
             aria-label="今日 2 分钟接续与进度推进"
-            className="tactile-card space-y-3 rounded-2xl border-[#ffb627]/28 p-3.5 sm:p-4"
+            className="tactile-hero-card space-y-3 rounded-2xl border-[#ffb627]/32 p-3.5 sm:p-4"
           >
             {/* Top Row: Active Book + Chapter/Page + 2m Icebreaker */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1178,56 +1205,60 @@ export const ReadingTab = memo(function ReadingTab({
             )}
           </div>
 
-          {/* Compact 2-Column Quick Jump Footer (2-col on ALL widths) */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSectionView('toc');
-                if (typeof window !== 'undefined' && window.scrollY > 120) {
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }
-              }}
-              className="tactile-card group flex min-h-[48px] items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition hover:border-[#ffb627]/35"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <BookOpenCheck className="h-4 w-4 shrink-0 text-[#ffb627]" />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-extrabold text-[#f7f8fc]">
-                    目录与提示词
-                  </div>
-                  <div className="hidden truncate text-[11px] text-[#98a2be] sm:block">
-                    AI 梳理目录 · 完整苏格拉底提示词预览
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#ffb627]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSectionView('shelf');
-                if (typeof window !== 'undefined' && window.scrollY > 120) {
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }
-              }}
-              className="tactile-card group flex min-h-[48px] items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition hover:border-[#4da6ff]/35"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <BookMarked className="h-4 w-4 shrink-0 text-[#4da6ff]" />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-extrabold text-[#f7f8fc]">
-                    书架与思维模型
-                  </div>
-                  <div className="hidden truncate text-[11px] text-[#98a2be] sm:block">
-                    在读 {readingBooks.length} 本 · 闪记 {inbox.length} · 模型 {distilledModelsCount}
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#4da6ff]" />
-            </button>
-          </div>
+          {/* Compact 「本栏还有」 Quick-Jump Dock (Direct jump to TOC / Books / Inbox / Models) */}
+          <SubViewQuickDock
+            ariaLabel="阅读工作台其他视图直达"
+            items={[
+              {
+                id: 'reading-dock-toc',
+                label: '目录与完整提示词',
+                detail: 'AI 梳理全书章节地图',
+                badge:
+                  activeBookToc.length > 0
+                    ? `${activeBookToc.length}章`
+                    : '去导入',
+                badgeTone: activeBookToc.length > 0 ? 'amber' : 'muted',
+                icon: <BookOpenCheck className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () => setSectionView('toc'),
+              },
+              {
+                id: 'reading-dock-books',
+                label: '在读书架',
+                detail: `完读 ${finishedBooksCount} · 想读 ${wishlistCount}`,
+                badge: `${readingBooks.length}在读`,
+                badgeTone: readingBooks.length > 0 ? 'default' : 'muted',
+                icon: <BookMarked className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => {
+                  setShelfPanel('books');
+                  setSectionView('shelf');
+                },
+              },
+              {
+                id: 'reading-dock-inbox',
+                label: '闪记箱',
+                detail: '随手记金句与推文提纯',
+                badge: inbox.length > 0 ? `${inbox.length}待挖` : '0条',
+                badgeTone: inbox.length > 0 ? 'amber' : 'muted',
+                icon: <Inbox className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => {
+                  setShelfPanel('inbox');
+                  setSectionView('shelf');
+                },
+              },
+              {
+                id: 'reading-dock-models',
+                label: '思维模型墙',
+                detail: '已沉淀核心结论与反例边界',
+                badge: `${distilledModelsCount}枚`,
+                badgeTone: distilledModelsCount > 0 ? 'mint' : 'muted',
+                icon: <BrainCircuit className="h-3.5 w-3.5 text-[#a78bfa]" />,
+                onClick: () => {
+                  setShelfPanel('models');
+                  setSectionView('shelf');
+                },
+              },
+            ]}
+          />
         </div>
       ) : (
         <div
@@ -1323,7 +1354,7 @@ export const ReadingTab = memo(function ReadingTab({
                         [activeBookKey]: '',
                       }))
                     }
-                    className="btn-tertiary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be]"
+                    className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-[#98a2be] sm:min-h-[28px]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>清空</span>
@@ -1398,7 +1429,7 @@ export const ReadingTab = memo(function ReadingTab({
                   <button
                     type="button"
                     onClick={() => setTocPreviewExpanded((v) => !v)}
-                    className="btn-tertiary flex min-h-[36px] w-full items-center justify-center rounded-lg text-[11px] font-semibold text-[#c4cbe0] sm:min-h-[28px]"
+                    className="btn-tertiary flex min-h-[40px] w-full items-center justify-center rounded-lg text-[11px] font-semibold text-[#c4cbe0] sm:min-h-[28px]"
                   >
                     {tocPreviewExpanded
                       ? '收起章节目录'
@@ -1466,20 +1497,30 @@ export const ReadingTab = memo(function ReadingTab({
           aria-labelledby="reading-view-tab-shelf"
           className="min-w-0 space-y-4"
         >
-          {/* Compressed 3-Stage Knowledge Internalization Funnel */}
+          {/* Interactive 3-Stage Knowledge Internalization Funnel (Click stage to switch panel — kills 4800px wall) */}
           <section
-            aria-label="知识内化漏斗"
-            className="tactile-card rounded-2xl p-3 sm:p-3.5"
+            aria-label="知识内化漏斗与书架分区"
+            className="tactile-card rounded-2xl p-2.5 sm:p-3.5"
           >
-            <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
-              <div className="tactile-well flex flex-col justify-between gap-1.5 rounded-xl p-2.5">
+            <div className="grid grid-cols-3 items-stretch gap-1.5 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:gap-2">
+              <button
+                type="button"
+                aria-pressed={shelfPanel === 'books'}
+                onClick={() => setShelfPanel('books')}
+                className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
+                  shelfPanel === 'books'
+                    ? 'border-[#ffb627]/55 bg-[#252434] ring-1 ring-[#ffb627]/35'
+                    : 'hover:border-[#ffb627]/35'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#ffd275]">
-                    <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />
-                    <span>在读输入</span>
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#ffd275]">
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#ffb627]" />
+                    <span className="truncate">在读书架</span>
                   </span>
-                  <span className="font-mono text-[11px] font-bold text-[#f7f8fc]">
-                    {readingBooks.length} 本 · 完读 {finishedBooksCount}
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                    {readingBooks.length}
+                    <span className="hidden sm:inline"> 本 · 完读 {finishedBooksCount}</span>
                   </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
@@ -1488,45 +1529,11 @@ export const ReadingTab = memo(function ReadingTab({
                     style={{ width: `${readingProgressStats.avgPercent}%` }}
                   />
                 </div>
-                <span className="text-[10.5px] text-[#98a2be]">
-                  想读 {wishlistCount} 本 · 进度均值 {readingProgressStats.avgPercent}%
-                </span>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className="hidden items-center justify-center sm:flex"
-              >
-                <ChevronRight className="h-4 w-4 text-[#98a2be]/60" />
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  inboxSectionRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start',
-                  })
-                }
-                className="tactile-well flex flex-col justify-between gap-1.5 rounded-xl p-2.5 text-left transition hover:border-[#4da6ff]/40"
-              >
-                <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#8ec8ff]">
-                    <Inbox className="h-3.5 w-3.5 text-[#4da6ff]" />
-                    <span>待挖闪记</span>
+                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                  <span className="sm:hidden">共 {books.length} 本 · {readingProgressStats.avgPercent}%</span>
+                  <span className="hidden sm:inline">
+                    想读 {wishlistCount} 本 · 进度均值 {readingProgressStats.avgPercent}%
                   </span>
-                  <span className="font-mono text-[11px] font-bold text-[#f7f8fc]">
-                    {inbox.length} 条待挖
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff]"
-                    style={{ width: `${inboxArchivePercent}%` }}
-                  />
-                </div>
-                <span className="text-[10.5px] text-[#98a2be]">
-                  累计归档 {processedInboxCount}/{totalCapturedInbox} ({inboxArchivePercent}%)
                 </span>
               </button>
 
@@ -1539,21 +1546,63 @@ export const ReadingTab = memo(function ReadingTab({
 
               <button
                 type="button"
-                onClick={() =>
-                  modelsSectionRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start',
-                  })
-                }
-                className="tactile-well flex flex-col justify-between gap-1.5 rounded-xl p-2.5 text-left transition hover:border-[#a78bfa]/40"
+                aria-pressed={shelfPanel === 'inbox'}
+                onClick={() => setShelfPanel('inbox')}
+                className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
+                  shelfPanel === 'inbox'
+                    ? 'border-[#4da6ff]/55 bg-[#1b273b] ring-1 ring-[#4da6ff]/35'
+                    : 'hover:border-[#4da6ff]/35'
+                }`}
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#cbb8ff]">
-                    <BrainCircuit className="h-3.5 w-3.5 text-[#a78bfa]" />
-                    <span>永久思维模型</span>
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#8ec8ff]">
+                    <Inbox className="h-3.5 w-3.5 shrink-0 text-[#4da6ff]" />
+                    <span className="truncate">闪记箱</span>
                   </span>
-                  <span className="font-mono text-[11px] font-bold text-[#f7f8fc]">
-                    {distilledModelsCount} 枚
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                    {inbox.length}
+                    <span className="hidden sm:inline"> 条待挖</span>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#328be6] to-[#6ec0ff]"
+                    style={{ width: `${inboxArchivePercent}%` }}
+                  />
+                </div>
+                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                  <span className="sm:hidden">归档 {inboxArchivePercent}%</span>
+                  <span className="hidden sm:inline">
+                    累计归档 {processedInboxCount}/{totalCapturedInbox} ({inboxArchivePercent}%)
+                  </span>
+                </span>
+              </button>
+
+              <div
+                aria-hidden="true"
+                className="hidden items-center justify-center sm:flex"
+              >
+                <ChevronRight className="h-4 w-4 text-[#98a2be]/60" />
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={shelfPanel === 'models'}
+                onClick={() => setShelfPanel('models')}
+                className={`tactile-well flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl p-2 text-left transition sm:p-2.5 ${
+                  shelfPanel === 'models'
+                    ? 'border-[#a78bfa]/55 bg-[#241f3a] ring-1 ring-[#a78bfa]/35'
+                    : 'hover:border-[#a78bfa]/35'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 text-xs">
+                  <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[#cbb8ff]">
+                    <BrainCircuit className="h-3.5 w-3.5 shrink-0 text-[#a78bfa]" />
+                    <span className="truncate">思维模型</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#f7f8fc]">
+                    {distilledModelsCount}
+                    <span className="hidden sm:inline"> 枚</span>
                   </span>
                 </div>
                 <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
@@ -1570,13 +1619,17 @@ export const ReadingTab = memo(function ReadingTab({
                     />
                   )}
                 </div>
-                <span className="text-[10.5px] text-[#98a2be]">
-                  书籍深读 {readingModelsCount} · 推文/思维 {thinkingModelsCount}
+                <span className="truncate text-[10px] text-[#9fa9c6] sm:text-[10.5px]">
+                  <span className="sm:hidden">书 {readingModelsCount} · 思 {thinkingModelsCount}</span>
+                  <span className="hidden sm:inline">
+                    书籍深读 {readingModelsCount} · 推文/思维 {thinkingModelsCount}
+                  </span>
                 </span>
               </button>
             </div>
           </section>
 
+          {shelfPanel === 'books' && (
           <BookshelfSection
             books={books}
             bookChapters={bookChapters}
@@ -1604,7 +1657,9 @@ export const ReadingTab = memo(function ReadingTab({
             onUnauthorized={handleUnauthorized}
             onToast={onToast}
           />
+          )}
 
+          {shelfPanel === 'inbox' && (
           <div ref={inboxSectionRef}>
             <InsightInbox
               items={inbox}
@@ -1620,7 +1675,9 @@ export const ReadingTab = memo(function ReadingTab({
               onToast={onToast}
             />
           </div>
+          )}
 
+          {shelfPanel === 'models' && (
           <div ref={modelsSectionRef} className="min-w-0">
             <MentalModelsWall
               models={models}
@@ -1628,6 +1685,7 @@ export const ReadingTab = memo(function ReadingTab({
               onOpenCheckout={(pillar) => onOpenCheckout(pillar)}
             />
           </div>
+          )}
         </div>
       ) : (
         <div

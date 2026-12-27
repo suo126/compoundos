@@ -263,7 +263,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => setNoteFilterTag('all')}
-              className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+              className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
                 noteFilterTag === 'all'
                   ? 'border-[#ffb627]/45 bg-[#ffb627]/15 text-[#ffd275]'
                   : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -279,7 +279,7 @@ export function CodingCompanionCard({
                   key={t.id}
                   type="button"
                   onClick={() => setNoteFilterTag(t.id)}
-                  className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
                     active
                       ? t.activeClass
                       : 'border-white/[0.08] bg-[#131621] text-[#98a2be] hover:text-[#f7f8fc]'
@@ -383,7 +383,7 @@ export function CodingCompanionCard({
     <div className="space-y-3.5">
       <section
         aria-label="编程伴学开工卡"
-        className="tactile-card space-y-3 rounded-2xl border-[#a78bfa]/30 p-3.5 sm:p-4"
+        className="tactile-hero-card space-y-3 rounded-2xl border-[#a78bfa]/34 p-3.5 sm:p-4"
       >
         {/* Top Row: Title + 4-Mode Segmented + 2m Icebreaker */}
         <div className="flex flex-wrap items-center justify-between gap-2">

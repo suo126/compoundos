@@ -34,18 +34,22 @@ import {
 } from '@/lib/client-cache';
 import { PILLAR_META, getReviewStageLabel } from '@/components/ui-meta';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
 import { VaultCardModal } from '@/components/vault/VaultCardModal';
 import { WeeklyReviewView } from '@/components/vault/WeeklyReviewView';
+import { useRememberedSubTab } from '@/lib/use-subtab';
+import type { VaultSubTab } from '@/lib/subtab-memory';
+import { computeVaultWeeklyBadge } from '@/lib/v10-discoverability';
 
-type VaultViewMode = 'due' | 'archive' | 'weekly';
+type VaultViewMode = VaultSubTab;
 type VaultRange = '7d' | '30d' | '90d' | 'all';
 
 interface VaultTabProps extends TabCommonProps {
-  initialView?: 'archive' | 'weekly';
+  initialView?: VaultSubTab | null;
   initialDate?: string | null;
   searchFocusSeq?: number;
   onClearInitialDate?: () => void;
-  onViewChange?: (view: 'archive' | 'weekly') => void;
+  onViewChange?: (view: VaultSubTab) => void;
   onReviewsMutated?: () => void;
   onOpenFitnessTab?: () => void;
   onUnauthorized?: () => void;
@@ -61,11 +65,12 @@ const RANGE_OPTIONS: ReadonlyArray<{ id: VaultRange; label: string }> = [
 const PAGE_SIZE = 40;
 
 export function VaultTab({
+  dashboard,
   onRefresh,
   onStartFocus,
   onOpenCheckout,
   onToast,
-  initialView = 'archive',
+  initialView = null,
   initialDate = null,
   searchFocusSeq = 0,
   onClearInitialDate,
@@ -74,10 +79,11 @@ export function VaultTab({
   onOpenFitnessTab,
   onUnauthorized,
 }: VaultTabProps) {
-  const [viewMode, setViewMode] = useState<VaultViewMode>(() => {
-    if (initialView === 'weekly') return 'weekly';
-    if (initialDate || searchFocusSeq > 0) return 'archive';
-    return 'due';
+  const explicitOverride: VaultViewMode | null =
+    initialView ?? (initialDate || searchFocusSeq > 0 ? 'archive' : null);
+  const [viewMode, setViewMode] = useRememberedSubTab('vault', {
+    override: explicitOverride,
+    fallback: 'due',
   });
   const [selectedDate, setSelectedDate] = useState<string | null>(initialDate);
   const [range, setRange] = useState<VaultRange>('90d');
@@ -123,7 +129,7 @@ export function VaultTab({
       }, 40);
     }, 30);
     return () => window.clearTimeout(id);
-  }, [searchFocusSeq]);
+  }, [searchFocusSeq, setViewMode]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -362,6 +368,17 @@ export function VaultTab({
     (sum, p) => sum + (pillarCounts?.[p] ?? 0),
     0,
   );
+  const weeklyFocusMinutes = useMemo(() => {
+    if (!dashboard?.weekly_pillar_totals) return 0;
+    return ALL_PILLARS.reduce(
+      (sum, p) => sum + (Number(dashboard.weekly_pillar_totals[p]) || 0),
+      0,
+    );
+  }, [dashboard]);
+  const weeklyTabBadge = useMemo(
+    () => computeVaultWeeklyBadge({ weeklyMinutes: weeklyFocusMinutes }),
+    [weeklyFocusMinutes],
+  );
   const totalDaySessionMinutes = daySessions.reduce(
     (sum, s) => sum + (Number(s.duration_minutes) || 0),
     0,
@@ -369,7 +386,7 @@ export function VaultTab({
 
   function handleSwitchView(next: VaultViewMode) {
     setViewMode(next);
-    onViewChange?.(next === 'weekly' ? 'weekly' : 'archive');
+    onViewChange?.(next);
     if (typeof window !== 'undefined' && window.scrollY > 120) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -496,6 +513,8 @@ export function VaultTab({
             id: 'weekly',
             label: '周复盘',
             icon: <TrendingUp className="h-3.5 w-3.5" />,
+            badge: weeklyTabBadge.text,
+            badgeTone: weeklyTabBadge.tone,
           },
         ]}
       />
@@ -571,6 +590,30 @@ export function VaultTab({
             </div>
           ) : (
             <>
+              <div className="tactile-hero-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ff5c5c]/32 bg-[#ff5c5c]/14 text-[#ff9494]">
+                    <Brain className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[#f7f8fc]">
+                      今日 {displayDueCount} 张旧知到期 · 点卡片立刻自测翻面
+                    </p>
+                    <p className="truncate text-[11px] text-[#9fa9c6]">
+                      按遗忘曲线逾期优先排序，巩固后自动推进 D+1 → D+3 → D+7 → D+14 → D+30
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveItem(dueItems[0] ?? null)}
+                  className="btn-mango inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>开刷第 1 张</span>
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 {dueItems.map((item) => renderSummaryCard(item))}
               </div>
@@ -596,6 +639,41 @@ export function VaultTab({
               )}
             </>
           )}
+
+          {/* Compact 「本栏还有」 Quick-Jump Dock */}
+          <SubViewQuickDock
+            ariaLabel="复利库其他视图直达"
+            items={[
+              {
+                id: 'vault-dock-archive',
+                label: '全部档案检索',
+                detail: '按支柱 / 标签 / 日期回放 (⌘J)',
+                badge: allPillarCount > 0 ? `${allPillarCount}条` : '检索',
+                badgeTone: allPillarCount > 0 ? 'default' : 'muted',
+                icon: <Search className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => handleSwitchView('archive'),
+              },
+              {
+                id: 'vault-dock-weekly',
+                label: '14日周复盘透视',
+                detail: '四支柱环比诊断与 AI 周复盘',
+                badge: weeklyTabBadge.text,
+                badgeTone: weeklyTabBadge.tone,
+                icon: <TrendingUp className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                onClick: () => handleSwitchView('weekly'),
+              },
+              {
+                id: 'vault-dock-new',
+                label: '记一条知识卡片',
+                detail: '快速记账或粘贴 AI 结账 JSON',
+                badge: '+XP',
+                badgeTone: 'amber',
+                icon: <Plus className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () =>
+                  onOpenCheckout('thinking', undefined, 'quick_loot'),
+              },
+            ]}
+          />
         </div>
       ) : (
         <div

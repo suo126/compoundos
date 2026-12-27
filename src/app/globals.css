@@ -18,11 +18,11 @@
     --bg-well: #131621;
     --bg-hover: #2c3248;
 
-    /* Crisp High-Contrast Neutral Ink (>= 4.8:1 on #1d202e & #14161f) */
+    /* Crisp High-Contrast Neutral Ink (>= 5.2:1 on #1d202e & #14161f) */
     --ink-primary: #f7f8fc;
-    --ink-secondary: #c4cbe0;
-    --ink-muted: #98a2be;
-    --ink-subtle: #98a2be;
+    --ink-secondary: #cad1e6;
+    --ink-muted: #9fa9c6;
+    --ink-subtle: #9fa9c6;
     --ink-dark: #10131d;
 
     /* Expressive Tactile Dopamine Accents (Amie / Not Boring / Gentler Streak) */
@@ -169,12 +169,13 @@
   transform: translateZ(0);
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(640px 280px at 16% 0%, rgba(255, 182, 39, 0.07), transparent 68%),
-    radial-gradient(580px 260px at 86% 2%, rgba(77, 166, 255, 0.06), transparent 68%),
-    radial-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 18px 18px;
-  background-position: 0 0, 0 0, 0 0;
-  background-repeat: no-repeat, no-repeat, repeat;
+    radial-gradient(720px 320px at 14% -4%, rgba(255, 182, 39, 0.085), transparent 68%),
+    radial-gradient(640px 280px at 88% 0%, rgba(77, 166, 255, 0.075), transparent 68%),
+    radial-gradient(480px 220px at 52% 102%, rgba(45, 212, 168, 0.04), transparent 72%),
+    radial-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 
 .cv-auto {
@@ -189,27 +190,61 @@
 .surface-card,
 .surface-glass {
   background-color: var(--bg-surface);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-bottom: 3px solid rgba(0, 0, 0, 0.46);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.024) 0%,
+    rgba(255, 255, 255, 0) 38%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.48);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.075),
-    0 10px 24px -12px rgba(5, 7, 14, 0.58);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    0 12px 28px -14px rgba(4, 6, 14, 0.64);
+}
+
+/* Tier-2 Primary Focus Hero Surface (Elevated sheen + subtle precision rim) */
+.tactile-hero-card {
+  background-color: #202436;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.042) 0%,
+    rgba(255, 255, 255, 0.008) 42%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.125);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.56);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
+    0 18px 38px -16px rgba(3, 5, 12, 0.76);
 }
 
 .surface-elevated {
   background-color: #1f2333;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 3px solid rgba(0, 0, 0, 0.54);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.036) 0%,
+    rgba(255, 255, 255, 0) 45%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-bottom: 3px solid rgba(0, 0, 0, 0.56);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
     0 24px 64px -16px rgba(4, 6, 14, 0.85);
 }
 
 .surface-control,
 .tactile-well {
   background-color: var(--bg-well);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+/* Smooth right-edge fade hint for horizontally scrollable chip strips */
+.scroll-fade-x {
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
 }
 
 /* ============================================================================
@@ -773,4 +808,15 @@
   padding-bottom: calc(
     var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1rem
   );
+}
+
+/* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar */
+.pb-mobile-fitness-workout {
+  padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .pb-mobile-fitness-workout {
+    padding-bottom: 0;
+  }
 }

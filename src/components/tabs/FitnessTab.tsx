@@ -25,6 +25,8 @@ import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   copyTextToClipboard,
   formatShortWeekday,
@@ -90,7 +92,7 @@ import {
 import { LiftPRLogger } from '@/components/fitness/LiftPRLogger';
 import { BodyAndSuppsCard } from '@/components/fitness/BodyAndSuppsCard';
 
-type FitnessSubView = 'workout' | 'library' | 'report';
+type FitnessLibraryPanel = 'encyclopedia' | 'pr_body';
 
 function getSevenDaysAgoDate(todayIso: string): string {
   const parts = todayIso.split('-').map(Number);
@@ -170,7 +172,9 @@ export const FitnessTab = memo(function FitnessTab({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [subView, setSubView] = useState<FitnessSubView>('workout');
+  const [subView, setSubView] = useRememberedSubTab('fitness');
+  const [libraryPanel, setLibraryPanel] =
+    useState<FitnessLibraryPanel>('encyclopedia');
   const [manualScheme, setManualScheme] = useState<SplitPresetScheme | null>(
     null,
   );
@@ -189,7 +193,7 @@ export const FitnessTab = memo(function FitnessTab({
     'all' | ExerciseMuscleGroup
   >('all');
   const [librarySearch, setLibrarySearch] = useState('');
-  const [libraryLimit, setLibraryLimit] = useState(10);
+  const [libraryLimit, setLibraryLimit] = useState(6);
   const [selectedLibrarySpec, setSelectedLibrarySpec] =
     useState<ExerciseSpec | null>(EXERCISE_LIBRARY[0] ?? null);
   const [externalExercise, setExternalExercise] = useState<{
@@ -945,6 +949,27 @@ export const FitnessTab = memo(function FitnessTab({
 
   const fitnessMoreItems: MoreMenuItem[] = [
     {
+      id: 'jump-library',
+      label: '50 动作百科与解剖图',
+      badge: `${EXERCISE_LIBRARY.length}动作`,
+      icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
+      onClick: () => {
+        setLibraryPanel('encyclopedia');
+        setSubView('library');
+      },
+    },
+    {
+      id: 'jump-pr',
+      label: '力量 PR 殿堂与体测',
+      badge: prHallOfFame.items.length > 0 ? `${prHallOfFame.items.length}PR` : '体测',
+      badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
+      icon: <Trophy className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+      onClick: () => {
+        setLibraryPanel('pr_body');
+        setSubView('library');
+      },
+    },
+    {
       id: 'refresh',
       label: '刷新健身数据',
       icon: (
@@ -1075,8 +1100,8 @@ export const FitnessTab = memo(function FitnessTab({
             id: 'workout',
             label: '今日开练',
             icon: <Dumbbell className="h-3.5 w-3.5" />,
-            badge: todayTotalSets > 0 ? `${todayTotalSets}组` : null,
-            badgeTone: 'mint',
+            badge: todayTotalSets > 0 ? `${todayTotalSets}组` : '0组',
+            badgeTone: todayTotalSets > 0 ? 'mint' : 'muted',
           },
           {
             id: 'library',
@@ -1085,15 +1110,18 @@ export const FitnessTab = memo(function FitnessTab({
             badge:
               prHallOfFame.items.length > 0
                 ? `${prHallOfFame.items.length}PR`
-                : null,
-            badgeTone: 'amber',
+                : `${EXERCISE_LIBRARY.length}动作`,
+            badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'default',
           },
           {
             id: 'report',
             label: '训练战报',
             icon: <Activity className="h-3.5 w-3.5" />,
-            badge: muscleLoad7d.totalSets7d > 0 ? `${muscleLoad7d.totalSets7d}组` : null,
-            badgeTone: 'default',
+            badge:
+              muscleLoad7d.totalSets7d > 0
+                ? `${muscleLoad7d.totalSets7d}组`
+                : '7日',
+            badgeTone: muscleLoad7d.totalSets7d > 0 ? 'default' : 'muted',
           },
         ]}
       />
@@ -1130,7 +1158,7 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-workout"
           aria-labelledby="fitness-view-tab-workout"
-          className="space-y-2 pb-16 lg:space-y-2.5 lg:pb-0"
+          className="pb-mobile-fitness-workout space-y-2 lg:space-y-2.5"
         >
           {/* Compact 1-Row Split Day Selector (Recommended + 4 Chips) */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1285,6 +1313,7 @@ export const FitnessTab = memo(function FitnessTab({
                   <button
                     type="button"
                     onClick={() => {
+                      setLibraryPanel('encyclopedia');
                       setSubView('library');
                       if (typeof window !== 'undefined' && window.scrollY > 120) {
                         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1299,6 +1328,51 @@ export const FitnessTab = memo(function FitnessTab({
               )}
             </div>
           </div>
+
+          <SubViewQuickDock
+            ariaLabel="体能健身其他视图直达"
+            items={[
+              {
+                id: 'fitness-dock-lib',
+                label: '50 动作百科',
+                detail: '肌群解剖图与动作要领',
+                badge: `${EXERCISE_LIBRARY.length}`,
+                badgeTone: 'default',
+                icon: <BookOpen className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () => {
+                  setLibraryPanel('encyclopedia');
+                  setSubView('library');
+                },
+              },
+              {
+                id: 'fitness-dock-pr',
+                label: 'PR 殿堂 & 体重趋势',
+                detail: '1RM 排行与 30 天体重曲线',
+                badge:
+                  prHallOfFame.items.length > 0
+                    ? `${prHallOfFame.items.length}PR`
+                    : '体测',
+                badgeTone: prHallOfFame.items.length > 0 ? 'amber' : 'muted',
+                icon: <Trophy className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () => {
+                  setLibraryPanel('pr_body');
+                  setSubView('library');
+                },
+              },
+              {
+                id: 'fitness-dock-report',
+                label: '训练战报 & 肌群热力',
+                detail: '7 日分化轮换与肌群负荷',
+                badge:
+                  muscleLoad7d.totalSets7d > 0
+                    ? `${muscleLoad7d.totalSets7d}组`
+                    : '战报',
+                badgeTone: muscleLoad7d.totalSets7d > 0 ? 'mint' : 'muted',
+                icon: <Activity className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                onClick: () => setSubView('report'),
+              },
+            ]}
+          />
         </div>
       ) : (
         <div
@@ -1317,9 +1391,47 @@ export const FitnessTab = memo(function FitnessTab({
           role="tabpanel"
           id="fitness-view-panel-library"
           aria-labelledby="fitness-view-tab-library"
-          className="min-w-0 space-y-4"
+          className="min-w-0 space-y-3.5"
         >
-          {/* 50-Exercise Encyclopedia + Interactive MuscleAnatomySvg */}
+          {/* Compact 2-Section Inner Switcher (Keeps 375px <= 2 screens) */}
+          <div
+            role="group"
+            aria-label="动作与 PR 分区切换"
+            className="tactile-well grid grid-cols-2 gap-1 rounded-xl p-1 sm:inline-flex"
+          >
+            <button
+              type="button"
+              aria-pressed={libraryPanel === 'encyclopedia'}
+              onClick={() => setLibraryPanel('encyclopedia')}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
+                libraryPanel === 'encyclopedia'
+                  ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+              }`}
+            >
+              <span>动作百科 &amp; 解剖图</span>
+              <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-[#c4cbe0]">
+                {EXERCISE_LIBRARY.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={libraryPanel === 'pr_body'}
+              onClick={() => setLibraryPanel('pr_body')}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition sm:h-8 sm:min-h-0 ${
+                libraryPanel === 'pr_body'
+                  ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+              }`}
+            >
+              <span>PR 殿堂 &amp; 体重补剂</span>
+              <span className="rounded-full bg-[#ffb627]/18 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-[#ffd275]">
+                {prHallOfFame.items.length}PR
+              </span>
+            </button>
+          </div>
+
+          {libraryPanel === 'encyclopedia' && (
           <section
             aria-label="50 动作百科与解剖图"
             className="tactile-card space-y-3.5 rounded-2xl p-3.5 sm:p-4"
@@ -1334,12 +1446,12 @@ export const FitnessTab = memo(function FitnessTab({
                     type="button"
                     onClick={() => {
                       setLibraryMuscle('all');
-                      setLibraryLimit(10);
+                      setLibraryLimit(6);
                     }}
-                    className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
+                    className={`min-h-[40px] min-w-[44px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                       libraryMuscle === 'all'
                         ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
-                        : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                        : 'border-white/[0.08] bg-[#131621] text-[#9fa9c6]'
                     }`}
                   >
                     全部
@@ -1350,12 +1462,12 @@ export const FitnessTab = memo(function FitnessTab({
                       type="button"
                       onClick={() => {
                         setLibraryMuscle(g);
-                        setLibraryLimit(10);
+                        setLibraryLimit(6);
                       }}
-                      className={`min-h-[34px] rounded-lg border px-2 text-[11px] font-bold sm:h-7 sm:min-h-0 ${
+                      className={`min-h-[40px] min-w-[40px] rounded-lg border px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0 sm:px-2 ${
                         libraryMuscle === g
                           ? 'border-[#ffb627]/50 bg-[#ffb627]/16 text-[#ffd275]'
-                          : 'border-white/[0.08] bg-[#131621] text-[#98a2be]'
+                          : 'border-white/[0.08] bg-[#131621] text-[#9fa9c6]'
                       }`}
                     >
                       {EXERCISE_MUSCLE_GROUP_META[g].label}
@@ -1371,7 +1483,7 @@ export const FitnessTab = memo(function FitnessTab({
                   value={librarySearch}
                   onChange={(e) => {
                     setLibrarySearch(e.target.value);
-                    setLibraryLimit(10);
+                    setLibraryLimit(6);
                   }}
                   placeholder="搜索动作或肌群…"
                   aria-label="搜索动作百科"
@@ -1403,7 +1515,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <p className="text-[11px] text-[#c4cbe0]">
                       主练：{selectedLibrarySpec.primaryMuscle}
                     </p>
-                    <p className="text-[11px] leading-snug text-[#98a2be]">
+                    <p className="text-[11px] leading-snug text-[#9fa9c6]">
                       {selectedLibrarySpec.cue}
                     </p>
                     <button
@@ -1411,7 +1523,7 @@ export const FitnessTab = memo(function FitnessTab({
                       onClick={() =>
                         handleUseLibraryExercise(selectedLibrarySpec)
                       }
-                      className="btn-mango mt-1 flex min-h-[38px] w-full items-center justify-center gap-1 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                      className="btn-mango mt-1 flex min-h-[40px] w-full items-center justify-center gap-1 text-xs font-extrabold sm:h-8 sm:min-h-0"
                     >
                       <Dumbbell className="h-3.5 w-3.5" />
                       <span>在今日开练中使用</span>
@@ -1435,19 +1547,19 @@ export const FitnessTab = memo(function FitnessTab({
                         <button
                           type="button"
                           onClick={() => setSelectedLibrarySpec(spec)}
-                          className="min-w-0 flex-1 text-left"
+                          className="min-h-[40px] min-w-0 flex-1 text-left sm:min-h-0"
                         >
                           <div className="truncate font-bold text-[#f7f8fc]">
                             {spec.name}
                           </div>
-                          <div className="mt-0.5 truncate text-[10.5px] text-[#98a2be]">
+                          <div className="mt-0.5 truncate text-[10.5px] text-[#9fa9c6]">
                             {spec.primaryMuscle} · {spec.repRange}
                           </div>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleUseLibraryExercise(spec)}
-                          className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0"
+                          className="btn-secondary inline-flex min-h-[40px] min-w-[48px] shrink-0 items-center justify-center px-2.5 text-[11px] font-bold sm:h-7 sm:min-h-0 sm:min-w-0"
                         >
                           开练
                         </button>
@@ -1457,20 +1569,20 @@ export const FitnessTab = memo(function FitnessTab({
                 </div>
                 {filteredLibrary.length > libraryLimit && (
                   <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                    <span className="font-mono text-[11px] tabular-nums text-[#98a2be]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#9fa9c6]">
                       已显示 {Math.min(libraryLimit, filteredLibrary.length)} / {filteredLibrary.length} 个动作
                     </span>
                     <button
                       type="button"
                       onClick={() => setLibraryLimit((n) => n + 12)}
-                      className="btn-secondary min-h-[38px] rounded-lg px-3 text-[11px] font-bold sm:h-8 sm:min-h-0"
+                      className="btn-secondary min-h-[40px] rounded-lg px-3 text-[11px] font-bold sm:h-8 sm:min-h-0"
                     >
                       展开更多 +12
                     </button>
                     <button
                       type="button"
                       onClick={() => setLibraryLimit(filteredLibrary.length)}
-                      className="btn-tertiary min-h-[38px] rounded-lg px-2.5 text-[11px] sm:h-8 sm:min-h-0"
+                      className="btn-tertiary min-h-[40px] rounded-lg px-2.5 text-[11px] sm:h-8 sm:min-h-0"
                     >
                       查看全部
                     </button>
@@ -1479,8 +1591,10 @@ export const FitnessTab = memo(function FitnessTab({
               </div>
             </div>
           </section>
+          )}
 
           {/* Bottom 2-Column Grid: PR Hall of Fame + Full BodyAndSuppsCard */}
+          {libraryPanel === 'pr_body' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
             <section
               aria-label="个人力量 PR 殿堂"
@@ -1605,6 +1719,7 @@ export const FitnessTab = memo(function FitnessTab({
               />
             </div>
           </div>
+          )}
         </div>
       ) : (
         <div
@@ -1716,7 +1831,7 @@ export const FitnessTab = memo(function FitnessTab({
                                 onClick={() =>
                                   void handleConfirmDeleteReportLog(log.id)
                                 }
-                                className="btn-primary min-h-[34px] px-2.5 text-[11px] sm:h-7 sm:min-h-0"
+                                className="btn-primary min-h-[40px] px-2.5 text-[11px] sm:h-7 sm:min-h-0"
                               >
                                 {isDeleting ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -1728,7 +1843,7 @@ export const FitnessTab = memo(function FitnessTab({
                                 type="button"
                                 disabled={isDeleting}
                                 onClick={() => setConfirmDeleteLogId(null)}
-                                className="btn-secondary min-h-[34px] px-2 text-[11px] sm:h-7 sm:min-h-0"
+                                className="btn-secondary min-h-[40px] px-2 text-[11px] sm:h-7 sm:min-h-0"
                               >
                                 取消
                               </button>
@@ -1738,7 +1853,7 @@ export const FitnessTab = memo(function FitnessTab({
                               type="button"
                               onClick={() => setConfirmDeleteLogId(log.id)}
                               aria-label={`删除 ${log.exercise_name} 记录`}
-                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/16 hover:text-[#ff8080] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#98a2be] hover:bg-[#ff5c5c]/16 hover:text-[#ff8080] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1768,7 +1883,7 @@ export const FitnessTab = memo(function FitnessTab({
                     type="button"
                     disabled={todayLogs.length === 0}
                     onClick={() => void handleCopyWorkoutSummaryMarkdown()}
-                    className="btn-secondary inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] disabled:opacity-45 sm:min-h-[30px]"
+                    className="btn-secondary inline-flex min-h-[40px] items-center gap-1 px-2.5 text-[11px] disabled:opacity-45 sm:min-h-[30px]"
                   >
                     {copiedSummary ? (
                       <Check className="h-3 w-3 text-[#3de0b6]" />
@@ -1781,7 +1896,7 @@ export const FitnessTab = memo(function FitnessTab({
                     type="button"
                     disabled={todayLogs.length === 0}
                     onClick={() => setSummaryExpanded((v) => !v)}
-                    className="btn-mango inline-flex min-h-[36px] items-center gap-1 px-2.5 text-[11px] font-extrabold disabled:opacity-45 sm:min-h-[30px]"
+                    className="btn-mango inline-flex min-h-[40px] items-center gap-1 px-2.5 text-[11px] font-extrabold disabled:opacity-45 sm:min-h-[30px]"
                   >
                     <span>{summaryExpanded ? '收起 AI' : 'AI 点评'}</span>
                   </button>
@@ -1994,7 +2109,7 @@ export const FitnessTab = memo(function FitnessTab({
                             e.stopPropagation();
                             setManualInspectedMuscle(item.group);
                           }}
-                          className="inline-flex min-h-[36px] items-center gap-2 text-left sm:min-h-0"
+                          className="inline-flex min-h-[40px] items-center gap-2 text-left sm:min-h-0"
                         >
                           <span className="text-sm font-extrabold text-[#f7f8fc]">
                             {item.label}
@@ -2018,7 +2133,7 @@ export const FitnessTab = memo(function FitnessTab({
                             e.stopPropagation();
                             handleTrainMuscleGroup(item.group);
                           }}
-                          className="btn-secondary inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:h-7 sm:min-h-0"
+                          className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-[11px] font-bold text-[#f7f8fc] sm:h-7 sm:min-h-0"
                         >
                           去练该部位
                         </button>
