@@ -13,7 +13,6 @@ import {
 import dynamic from 'next/dynamic';
 import {
   AlertCircle,
-  ArrowRight,
   ArrowUpRight,
   BookOpen,
   Check,
@@ -45,10 +44,14 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
 import {
+  buildEnglishLabLaunchUrl,
   buildSentenceMiningWarmupPrompt,
   resolveEnglishLabUrl,
 } from '@/lib/english-lab';
+import { useRememberedSubTab } from '@/lib/use-subtab';
+import { computeEnglishLabBadge } from '@/lib/v10-discoverability';
 import {
   clearEnglishLabLocalAuth,
   useEnglishLabLocalAuth,
@@ -113,7 +116,7 @@ const VocabImportModal = dynamic(
   { ssr: false },
 );
 
-type EnglishSubView = 'warmup' | 'mining' | 'lab';
+type EnglishMiningPanel = 'decks' | 'builder' | 'table';
 type SrsStageBucketId = 0 | 1 | 2 | 3 | 4;
 
 interface SrsStageBucketMeta {
@@ -292,7 +295,8 @@ export const EnglishTab = memo(function EnglishTab({
   const [revealLabAuth, setRevealLabAuth] = useState(false);
   const [copiedLabAuth, setCopiedLabAuth] = useState(false);
 
-  const [subView, setSubView] = useState<EnglishSubView>('warmup');
+  const [subView, setSubView] = useRememberedSubTab('english');
+  const [miningPanel, setMiningPanel] = useState<EnglishMiningPanel>('decks');
   const wordTableRef = useRef<HTMLElement | null>(null);
   const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(() =>
     getCachedApiData<GetVocabDecksResponse>(API_CACHE_KEYS.vocabDecksAll),
@@ -466,6 +470,10 @@ export const EnglishTab = memo(function EnglishTab({
   const englishLabUrl = useMemo(
     () => resolveEnglishLabUrl(englishSiteUrl, prefs.english_lab_url),
     [englishSiteUrl, prefs.english_lab_url],
+  );
+  const englishLabLaunchUrl = useMemo(
+    () => buildEnglishLabLaunchUrl(englishLabUrl, labLocalAuthCode),
+    [englishLabUrl, labLocalAuthCode],
   );
   const hasEnglishLabUrl = isValidHttpUrl(englishLabUrl);
 
@@ -641,8 +649,11 @@ export const EnglishTab = memo(function EnglishTab({
   function handleStageBucketSelect(bucketId: SrsStageBucketId) {
     const next = activeStageBucket === bucketId ? null : bucketId;
     setActiveStageBucket(next);
-    if (next !== null && subView !== 'mining') {
-      setSubView('mining');
+    if (next !== null) {
+      if (subView !== 'mining') {
+        setSubView('mining');
+      }
+      setMiningPanel('table');
       scrollToWordTable();
     }
   }
@@ -1175,18 +1186,27 @@ export const EnglishTab = memo(function EnglishTab({
     sprintStartedAtRef.current = Date.now();
   }
 
+  const labTabBadge = computeEnglishLabBadge({
+    hasLabUrl: hasEnglishLabUrl,
+    hasLocalAuth: Boolean(labLocalAuthCode),
+  });
+
   const englishMoreItems: MoreMenuItem[] = [
     {
       id: 'site',
       label: englishSiteHost
         ? `去四级刷词 (${englishSiteHost})`
         : '去四级网站刷词',
+      badge: hasEnglishUrl ? '外链' : '待配',
+      badgeTone: hasEnglishUrl ? 'default' : 'amber',
       icon: <ArrowUpRight className="h-3.5 w-3.5 text-[#4da6ff]" />,
       onClick: handleOpenEnglishSite,
     },
     {
       id: 'import',
       label: '导入词条 / 词表',
+      badge: totalVocabCount > 0 ? `${totalVocabCount}词` : '导入',
+      badgeTone: 'default',
       icon: <Upload className="h-3.5 w-3.5 text-[#4da6ff]" />,
       onClick: () =>
         openImportModal(activeListDeck === 'all' ? 'cet4' : activeListDeck),
@@ -1194,6 +1214,8 @@ export const EnglishTab = memo(function EnglishTab({
     {
       id: 'checkout',
       label: '粘贴 AI 结账 JSON',
+      badge: 'AI',
+      badgeTone: 'mint',
       icon: <ClipboardPaste className="h-3.5 w-3.5 text-[#2dd4a8]" />,
       onClick: () => onOpenCheckout('english', undefined, 'gemini_json'),
     },
@@ -1333,20 +1355,29 @@ export const EnglishTab = memo(function EnglishTab({
               id: 'warmup',
               label: '今日热身',
               icon: <Sparkles className="h-3.5 w-3.5" />,
-              badge: totalDueCount > 0 ? totalDueCount : null,
-              badgeTone: 'alert',
+              badge:
+                totalDueCount > 0
+                  ? totalDueCount
+                  : totalVocabCount > 0
+                    ? '已清'
+                    : null,
+              badgeTone: totalDueCount > 0 ? 'alert' : 'mint',
             },
             {
               id: 'mining',
               label: '语境挖句',
               icon: <BookOpen className="h-3.5 w-3.5" />,
-              badge: totalVocabCount > 0 ? totalVocabCount : null,
+              badge: totalVocabCount > 0 ? totalVocabCount : 0,
+              showZeroBadge: true,
               badgeTone: 'default',
             },
             {
               id: 'lab',
               label: 'CET-4 Lab',
+              shortLabel: 'Lab',
               icon: <FlaskConical className="h-3.5 w-3.5" />,
+              badge: labTabBadge.text,
+              badgeTone: labTabBadge.tone,
             },
           ]}
         />
@@ -1384,7 +1415,7 @@ export const EnglishTab = memo(function EnglishTab({
             {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
             <section
               aria-label="今日 2 分钟语境热身"
-              className="tactile-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-[#ffb627]/28 p-3.5 sm:p-4"
+              className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-[#ffb627]/32 p-3.5 sm:p-4"
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1490,7 +1521,7 @@ export const EnglishTab = memo(function EnglishTab({
                         }
                         className={`${
                           sprintSettleError ? 'btn-mango' : 'btn-mint'
-                        } inline-flex min-h-[36px] items-center justify-center gap-1 px-2.5 text-[11px] disabled:opacity-50 sm:min-h-[30px]`}
+                        } inline-flex min-h-[40px] items-center justify-center gap-1 px-2.5 text-[11px] disabled:opacity-50 sm:min-h-[30px]`}
                       >
                         {sprintSettling ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -1511,7 +1542,7 @@ export const EnglishTab = memo(function EnglishTab({
                       type="button"
                       onClick={() => handleStartFlashcards('all')}
                       title="打开全屏闪卡竞技场（Space / 1 / 2 / 3）"
-                      className="btn-tertiary inline-flex min-h-[36px] items-center justify-center gap-1 px-2 text-[11px] sm:min-h-[30px]"
+                      className="btn-tertiary inline-flex min-h-[40px] items-center justify-center gap-1 px-2 text-[11px] sm:min-h-[30px]"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
                       <span>全屏</span>
@@ -1578,7 +1609,7 @@ export const EnglishTab = memo(function EnglishTab({
                           }}
                           aria-label={`朗读 ${currentSprintCard.word}`}
                           title="朗读发音"
-                          className="btn-secondary flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-[#4da6ff] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                          className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-[#4da6ff] sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
                         </button>
@@ -1739,7 +1770,7 @@ export const EnglishTab = memo(function EnglishTab({
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <label className="inline-flex items-center gap-0.5 px-1">
+                    <label className="inline-flex min-h-[40px] items-center gap-0.5 px-1 sm:min-h-0">
                       <input
                         type="number"
                         inputMode="numeric"
@@ -1748,7 +1779,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcWords}
                         onChange={(e) => setBbdcWordsDraft(e.target.value)}
                         aria-label="不背单词今日背词数"
-                        className="w-11 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:w-10"
+                        className="min-h-[40px] w-11 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:w-10"
                       />
                       <span className="text-[11px] font-semibold text-[#aeb6cc]">
                         词
@@ -1798,7 +1829,7 @@ export const EnglishTab = memo(function EnglishTab({
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <label className="inline-flex items-center gap-0.5 px-1">
+                    <label className="inline-flex min-h-[40px] items-center gap-0.5 px-1 sm:min-h-0">
                       <input
                         type="number"
                         inputMode="numeric"
@@ -1807,7 +1838,7 @@ export const EnglishTab = memo(function EnglishTab({
                         value={bbdcMinutes}
                         onChange={(e) => setBbdcMinutesDraft(e.target.value)}
                         aria-label="不背单词学习分钟数"
-                        className="w-10 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:w-9"
+                        className="min-h-[40px] w-10 bg-transparent text-center font-mono text-xs font-extrabold tabular-nums text-[#f7f8fc] focus:outline-none sm:min-h-0 sm:h-7 sm:w-9"
                       />
                       <span className="text-[11px] font-semibold text-[#aeb6cc]">
                         分
@@ -1862,58 +1893,63 @@ export const EnglishTab = memo(function EnglishTab({
             )}
           </div>
 
-          {/* 2 Quick-Jump Cards to 语境挖句 & CET-4 Lab */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSubView('mining');
-                if (typeof window !== 'undefined' && window.scrollY > 120) {
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }
-              }}
-              className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#ffb627]/35"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <BookOpen className="h-4 w-4 shrink-0 text-[#4da6ff]" />
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#f7f8fc]">
-                    语境挖句 · 词库与造句机
-                  </div>
-                  <div className="truncate text-[11px] text-[#98a2be]">
-                    {totalVocabCount > 0
-                      ? `4 主题词库 ${totalVocabCount} 词 · SRS 阶梯 · 跨词库造句`
-                      : '一键载入 36 词精选包 · 4 主题词库 · 跨词库造句'}
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#ffb627]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSubView('lab');
-                if (typeof window !== 'undefined' && window.scrollY > 120) {
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }
-              }}
-              className="tactile-card group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition hover:border-[#4da6ff]/40"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <FlaskConical className="h-4 w-4 shrink-0 text-[#ffb627]" />
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#f7f8fc]">
-                    CET-4 Lab · 实验精学区
-                  </div>
-                  <div className="truncate text-[11px] text-[#98a2be]">
-                    直达精学听读 · 导入 JSON/MD 词卡 · 本机认证码
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#98a2be] transition group-hover:translate-x-0.5 group-hover:text-[#4da6ff]" />
-            </button>
-          </div>
+          {/* Compact 「本栏还有」 Quick-Jump Dock (All English Capabilities 1-Tap Reachable) */}
+          <SubViewQuickDock
+            ariaLabel="英语工作台其他功能直达"
+            items={[
+              {
+                id: 'english-dock-decks',
+                label: '4 主题词库 & SRS 阶梯',
+                detail:
+                  totalVocabCount > 0
+                    ? `掌握 ${totalMasteredCount}/${totalVocabCount} 词`
+                    : '一键载入 36 词精选包',
+                badge:
+                  totalVocabCount > 0
+                    ? `${totalVocabCount}词`
+                    : '36词包',
+                badgeTone: totalDueCount > 0 ? 'alert' : 'default',
+                icon: <BookOpen className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => {
+                  setMiningPanel('decks');
+                  setSubView('mining');
+                },
+              },
+              {
+                id: 'english-dock-builder',
+                label: '跨词库抽词造句机',
+                detail: '4 池混抽生成 AI 语境提示词',
+                badge: `${prefs.english_draw_count}词`,
+                badgeTone: 'amber',
+                icon: <Sparkles className="h-3.5 w-3.5 text-[#ffb627]" />,
+                onClick: () => {
+                  setMiningPanel('builder');
+                  setSubView('mining');
+                },
+              },
+              {
+                id: 'english-dock-table',
+                label: '词表管理 & Anki',
+                detail: '搜索、删词、导出 Anki CSV',
+                badge: totalVocabCount > 0 ? `${totalVocabCount}` : null,
+                badgeTone: 'default',
+                icon: <Download className="h-3.5 w-3.5 text-[#2dd4a8]" />,
+                onClick: () => {
+                  setMiningPanel('table');
+                  setSubView('mining');
+                },
+              },
+              {
+                id: 'english-dock-lab',
+                label: 'CET-4 Lab 精学区',
+                detail: '听读挖词与 JSON/MD 导入',
+                badge: labTabBadge.text,
+                badgeTone: labTabBadge.tone,
+                icon: <FlaskConical className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                onClick: () => setSubView('lab'),
+              },
+            ]}
+          />
         </div>
       ) : (
         <div
@@ -1925,15 +1961,68 @@ export const EnglishTab = memo(function EnglishTab({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 2: 语境挖句 ('mining' — Starter Pack + 4 Decks + SRS + Builder + Table) */}
+      {/* TAB 2: 语境挖句 ('mining' — Compact Inner Switcher eliminates 4000px wall) */}
       {/* ==================================================================== */}
       {subView === 'mining' ? (
         <div
           role="tabpanel"
           id="english-view-panel-mining"
           aria-labelledby="english-view-tab-mining"
-          className="min-w-0 space-y-4"
+          className="min-w-0 space-y-3.5"
         >
+          {/* Compact 3-Section Inner Switcher (Keeps 375px <= 2.2 screens, 100% features preserved) */}
+          <div
+            role="group"
+            aria-label="语境挖句分区切换"
+            className="tactile-well grid grid-cols-3 gap-1 rounded-xl p-1 sm:inline-flex"
+          >
+            {(
+              [
+                {
+                  id: 'decks' as const,
+                  label: '词库与阶梯',
+                  shortLabel: '词库',
+                  badge: totalDueCount > 0 ? `${totalDueCount}待` : '4库',
+                },
+                {
+                  id: 'builder' as const,
+                  label: '跨词库造句',
+                  shortLabel: '造句机',
+                  badge: `${prefs.english_draw_count}词`,
+                },
+                {
+                  id: 'table' as const,
+                  label: '词表管理',
+                  shortLabel: '词表',
+                  badge: `${totalVocabCount}`,
+                },
+              ] as const
+            ).map((item) => {
+              const active = miningPanel === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setMiningPanel(item.id)}
+                  className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:h-8 sm:min-h-0 sm:px-3 sm:text-xs ${
+                    active
+                      ? 'border border-[#ffb627]/40 bg-[#272d44] text-[#f7f8fc] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-[#9fa9c6] hover:text-[#f7f8fc]'
+                  }`}
+                >
+                  <span className="sm:hidden">{item.shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold leading-none tabular-nums text-[#c4cbe0]">
+                    {item.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {miningPanel === 'decks' && (
+          <div className="space-y-3.5">
           {/* Starter Pack One-Tap Loader (when totalVocabCount === 0) */}
           {!loading && totalVocabCount === 0 && (
             <section
@@ -2068,6 +2157,7 @@ export const EnglishTab = memo(function EnglishTab({
                       onClick={() => {
                         if (deck.total > 0) {
                           setActiveListDeck(deck.key);
+                          setMiningPanel('table');
                           scrollToWordTable();
                         } else {
                           openImportModal(deck.key);
@@ -2397,7 +2487,11 @@ export const EnglishTab = memo(function EnglishTab({
             )}
           </section>
 
+          </div>
+          )}
+
           {/* B1. 跨词库抽词造句机 */}
+          {miningPanel === 'builder' && (
           <MultiDeckPromptBuilder
             cards={allCards}
             today={today}
@@ -2405,8 +2499,10 @@ export const EnglishTab = memo(function EnglishTab({
             onOpenCheckout={onOpenCheckout}
             onToast={onToast}
           />
+          )}
 
           {/* B2. Word Explorer Table (`词表管理`) */}
+          {miningPanel === 'table' && (
           <section
             ref={wordTableRef}
             aria-label="词库词表明细"
@@ -2668,6 +2764,7 @@ export const EnglishTab = memo(function EnglishTab({
               )}
             </div>
           </section>
+          )}
         </div>
       ) : (
         <div
@@ -2703,11 +2800,21 @@ export const EnglishTab = memo(function EnglishTab({
                 <button
                   type="button"
                   onClick={() => setShowLabAuthInput((v) => !v)}
-                  className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] text-[#c4cbe0] sm:min-h-[32px]"
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[32px] ${
+                    labLocalAuthCode
+                      ? 'border border-[#2dd4a8]/40 bg-[#2dd4a8]/14 text-[#7df0d0]'
+                      : 'btn-secondary text-[#c4cbe0]'
+                  }`}
                 >
-                  <KeyRound className="h-3 w-3 text-[#ffb627]" />
+                  <KeyRound
+                    className={`h-3 w-3 shrink-0 ${
+                      labLocalAuthCode ? 'text-[#2dd4a8]' : 'text-[#ffb627]'
+                    }`}
+                  />
                   <span>
-                    {labLocalAuthCode ? '本机认证码已存' : '本机认证码'}
+                    {labLocalAuthCode
+                      ? '本机认证码已存 · 打开自动解锁'
+                      : '本机认证码'}
                   </span>
                 </button>
               </div>
@@ -2716,6 +2823,15 @@ export const EnglishTab = memo(function EnglishTab({
                 {prefs.english_lab_note ||
                   '在实验精学区完成语境听读与挖词后，将导出的 JSON / Markdown 语境词卡一键粘入 CompoundOS 词库与本地 SRS。'}
               </p>
+
+              {labLocalAuthCode && (
+                <p className="flex items-center gap-1.5 rounded-xl border border-[#2dd4a8]/28 bg-[#2dd4a8]/[0.08] px-3 py-1.5 text-[11px] font-medium text-[#8ef5d8]">
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#2dd4a8]" />
+                  <span>
+                    已开启认证码直达：点击「进入实验精学区」将通过浏览器本地 Hash 自动解锁（不经过服务端）。
+                  </span>
+                </p>
+              )}
 
               {showLabAuthInput && (
                 <div className="tactile-well space-y-2 rounded-xl p-3">
@@ -2798,12 +2914,16 @@ export const EnglishTab = memo(function EnglishTab({
             <div className="flex flex-wrap items-center gap-2">
               {hasEnglishLabUrl ? (
                 <a
-                  href={englishLabUrl}
+                  href={englishLabLaunchUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-sky inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:min-h-[36px]"
                 >
-                  <span>进入实验精学区</span>
+                  <span>
+                    {labLocalAuthCode
+                      ? '进入实验精学区 · 自动解锁'
+                      : '进入实验精学区'}
+                  </span>
                   <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
                 </a>
               ) : (

@@ -3,6 +3,8 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   BellRing,
+  ChevronDown,
+  ChevronUp,
   Maximize2,
   Minus,
   Pause,
@@ -221,6 +223,7 @@ export const RestTimerCard = memo(function RestTimerCard({
   const [state, setState] = useState<PersistedRestState>(DEFAULT_REST_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [mobileDialOpen, setMobileDialOpen] = useState(false);
+  const [mobileBarMinimized, setMobileBarMinimized] = useState(false);
 
   const stateRef = useRef<PersistedRestState>(state);
   const defaultRestSecondsRef = useRef<number>(defaultRestSeconds);
@@ -664,7 +667,11 @@ export const RestTimerCard = memo(function RestTimerCard({
     <section
       aria-label="组间休息倒计时"
       className={`${inModal ? '' : 'tactile-card rounded-2xl'} relative transition ${
-        inModal ? 'p-4 pb-safe' : compact ? 'p-2.5 sm:p-3' : 'p-4 sm:p-5'
+        inModal
+          ? 'p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
+          : compact
+            ? 'p-2.5 sm:p-3'
+            : 'p-4 sm:p-5'
       } ${
         !inModal && isDone
           ? 'ring-1 ring-[#2dd4a8]/60'
@@ -1073,104 +1080,156 @@ export const RestTimerCard = memo(function RestTimerCard({
       <div className="hidden lg:block">{renderFullCard(false)}</div>
 
       {/* Mobile (< lg): Sticky-Bottom Compact Rest Bar (Above Tab Bar & Safe Area) */}
-      <div
-        role="region"
-        aria-label="组间休息快捷计时条"
-        className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-30 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-1.5 lg:hidden ${
-          isDone
-            ? 'border-[#2dd4a8]/60 ring-1 ring-[#2dd4a8]/45'
-            : isFinalTenSeconds
-              ? 'border-[#ffb627]/60 ring-1 ring-[#ffb627]/45'
-              : 'border-white/[0.14]'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setMobileDialOpen(true)}
-          aria-label="展开组间休息完整表盘"
-          className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left"
+      {mobileBarMinimized ? (
+        <div
+          role="region"
+          aria-label="组间休息快捷计时条"
+          className={`mobile-rest-bar surface-elevated fixed right-3 z-[35] flex items-center gap-1.5 rounded-full bg-[#1b1f30]/95 px-2.5 py-1.5 backdrop-blur-md lg:hidden ${
+            isDone
+              ? 'border-[#2dd4a8]/60 ring-1 ring-[#2dd4a8]/45'
+              : isFinalTenSeconds
+                ? 'border-[#ffb627]/60 ring-1 ring-[#ffb627]/45'
+                : 'border-white/[0.14]'
+          }`}
         >
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              isDone
-                ? 'bg-[#2dd4a8]'
-                : isRunning
-                  ? isFinalTenSeconds
-                    ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
-                    : 'live-pulse-dot bg-[#ff5c5c] text-[#ff5c5c]'
-                  : isPaused
-                    ? 'bg-[#ffb627]'
-                    : 'bg-[#2dd4a8]/75'
-            }`}
-          />
-          <span
-            className={`font-mono text-lg font-extrabold leading-none tracking-tight tabular-nums ${
-              isDone
-                ? 'text-[#3de0b6]'
-                : isFinalTenSeconds
-                  ? 'text-[#ffc44d]'
-                  : 'text-[#f7f8fc]'
-            }`}
-          >
-            {formatRestClockMs(state.remainingMs)}
-          </span>
-          <span className="truncate text-[11px] font-semibold text-[#98a2be]">
-            {isDone
-              ? '开下一组'
-              : isRunning
-                ? '休息中'
-                : isPaused
-                  ? '已暂停'
-                  : recommendedSeconds
-                    ? `组休·推${recommendedSeconds}s`
-                    : '组间休息'}
-          </span>
-        </button>
-
-        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handlePauseOrResume}
             aria-label={isRunning ? '暂停组间休息' : '开始组间休息'}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-3 text-xs font-bold ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-extrabold ${
               isRunning ? 'btn-mint' : 'btn-primary'
             }`}
           >
             {isRunning ? (
-              <>
-                <Pause className="h-3.5 w-3.5 fill-current" />
-                <span>暂停</span>
-              </>
+              <Pause className="h-3.5 w-3.5 fill-current" />
             ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{isPaused ? '继续' : '开始'}</span>
-              </>
+              <Play className="h-3.5 w-3.5 fill-current" />
             )}
+            <span className="font-mono text-sm tabular-nums">
+              {formatRestClockMs(state.remainingMs)}
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={handleReset}
-            aria-label="重置组间休息倒计时"
-            title="重置"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0]"
+            onClick={() => setMobileBarMinimized(false)}
+            aria-label="展开组间休息计时条"
+            title="展开计时条"
+            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#c4cbe0]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <ChevronUp className="h-4 w-4" />
           </button>
-
+        </div>
+      ) : (
+        <div
+          role="region"
+          aria-label="组间休息快捷计时条"
+          className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-[35] flex items-center justify-between gap-1.5 rounded-2xl bg-[#1b1f30]/95 px-2.5 py-1.5 backdrop-blur-md lg:hidden ${
+            isDone
+              ? 'border-[#2dd4a8]/60 ring-1 ring-[#2dd4a8]/45'
+              : isFinalTenSeconds
+                ? 'border-[#ffb627]/60 ring-1 ring-[#ffb627]/45'
+                : 'border-white/[0.14]'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setMobileDialOpen(true)}
-            aria-label="打开完整组间休息表盘"
-            title="完整表盘与预设"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#ffb627]"
+            aria-label="展开组间休息完整表盘"
+            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1 text-left"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                isDone
+                  ? 'bg-[#2dd4a8]'
+                  : isRunning
+                    ? isFinalTenSeconds
+                      ? 'live-pulse-dot bg-[#ffb627] text-[#ffb627]'
+                      : 'live-pulse-dot bg-[#ff5c5c] text-[#ff5c5c]'
+                    : isPaused
+                      ? 'bg-[#ffb627]'
+                      : 'bg-[#2dd4a8]/75'
+              }`}
+            />
+            <span
+              className={`font-mono text-lg font-extrabold leading-none tracking-tight tabular-nums ${
+                isDone
+                  ? 'text-[#3de0b6]'
+                  : isFinalTenSeconds
+                    ? 'text-[#ffc44d]'
+                    : 'text-[#f7f8fc]'
+              }`}
+            >
+              {formatRestClockMs(state.remainingMs)}
+            </span>
+            <span className="truncate text-[11px] font-semibold text-[#9fa9c6]">
+              {isDone
+                ? '开下一组'
+                : isRunning
+                  ? '休息中'
+                  : isPaused
+                    ? '已暂停'
+                    : recommendedSeconds
+                      ? `推${recommendedSeconds}s`
+                      : '组间休息'}
+            </span>
           </button>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={handlePauseOrResume}
+              aria-label={isRunning ? '暂停组间休息' : '开始组间休息'}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold ${
+                isRunning ? 'btn-mint' : 'btn-primary'
+              }`}
+            >
+              {isRunning ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 fill-current" />
+                  <span>暂停</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>{isPaused ? '继续' : '开始'}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="重置组间休息倒计时"
+              title="重置"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#c4cbe0]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileDialOpen(true)}
+              aria-label="打开完整组间休息表盘"
+              title="完整表盘与预设"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#ffb627]"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileBarMinimized(true)}
+              aria-label="折叠组间休息计时条"
+              title="折叠为迷你胶囊"
+              className="btn-tertiary flex min-h-[40px] min-w-[36px] items-center justify-center rounded-xl text-[#9fa9c6]"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Mobile Full Chronograph Sheet */}
       {mobileDialOpen && (

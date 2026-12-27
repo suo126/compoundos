@@ -552,7 +552,7 @@ export function LiftPRLogger({
       {/* Studio Lift Input & Anatomical Telemetry Panel */}
       <section
         aria-label="王牌动作顶组与 PR 记录器"
-        className={`tactile-card rounded-2xl ${compact ? 'p-2 sm:p-3.5' : 'p-4 sm:p-5'}`}
+        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 sm:p-3.5' : 'p-4 sm:p-5'}`}
       >
         {/* Clean Tactile Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -632,7 +632,7 @@ export function LiftPRLogger({
               aria-label="按目标肌群筛选动作"
               className={
                 compact
-                  ? 'flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+                  ? 'scroll-fade-x flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-0.5 pr-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
                   : 'flex flex-wrap items-center gap-1.5'
               }
             >
@@ -657,9 +657,9 @@ export function LiftPRLogger({
                       setExerciseSearch('');
                       setShowAllChips(false);
                     }}
-                    className={`shrink-0 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-semibold transition active:translate-y-[1px] sm:px-2.5 ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] font-semibold transition active:translate-y-[1px] ${
                       compact
-                        ? 'min-h-[40px] sm:h-7 sm:min-h-0'
+                        ? 'min-h-[40px] min-w-[40px] sm:h-7 sm:min-h-0 sm:min-w-0'
                         : 'min-h-[40px] min-w-[40px] sm:h-8 sm:min-h-0 sm:min-w-0'
                     } ${
                       active
@@ -711,11 +711,11 @@ export function LiftPRLogger({
           </div>
         </div>
 
-        {/* Quick Exercise Capsules (Single-row horizontal scroll in compact mode) */}
+        {/* Quick Exercise Capsules (Single-row horizontal scroll in compact mode with right edge fade) */}
         <div
           className={
             compact
-              ? 'mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+              ? 'scroll-fade-x mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
               : 'mt-2.5 flex flex-wrap gap-1.5'
           }
         >

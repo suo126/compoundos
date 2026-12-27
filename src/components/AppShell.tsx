@@ -65,6 +65,22 @@ import {
   clearEnglishLabLocalAuth,
   useCodingCompanionStore,
 } from '@/lib/v8-storage';
+import {
+  computeIdentityVotes,
+  computeWeeklyLogsCountFromHeatmap,
+} from '@/lib/atomic-habits';
+import {
+  isValidSubTab,
+  readSavedSubTabs,
+  saveSubTabPreference,
+  syncSubTabToUrl,
+  type TodaySubTab,
+  type VaultSubTab,
+} from '@/lib/subtab-memory';
+import {
+  computeTodayPillarPreviews,
+  computeTodayStatsBadge,
+} from '@/lib/v10-discoverability';
 import { AtomicHabitsCockpit } from './AtomicHabitsCockpit';
 import { initPushOnLoad } from '@/lib/push-client';
 import {
@@ -84,6 +100,7 @@ import {
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import { SegmentedTabs } from './ui/SegmentedTabs';
+import { SubViewQuickDock } from './ui/SubViewQuickDock';
 import { WeeklyCommitmentsBar } from './WeeklyCommitmentsBar';
 import {
   TodayActionDock,
@@ -274,13 +291,21 @@ const VALID_NAV_TABS = new Set<NavTab>([
 
 function readRouteFromUrl(): {
   tab: NavTab;
-  view: 'archive' | 'weekly';
+  view: string | null;
+  vaultView: VaultSubTab | null;
   date: string | null;
   focusReviews: boolean;
   sharePreset: string | null;
 } {
   if (typeof window === 'undefined') {
-    return { tab: 'today', view: 'archive', date: null, focusReviews: false, sharePreset: null };
+    return {
+      tab: 'today',
+      view: null,
+      vaultView: null,
+      date: null,
+      focusReviews: false,
+      sharePreset: null,
+    };
   }
   const params = new URLSearchParams(window.location.search);
   const rawTab = (params.get('tab') ?? '').trim().toLowerCase() as NavTab;
@@ -291,7 +316,10 @@ function readRouteFromUrl(): {
     : date
       ? 'vault'
       : 'today';
-  const view = params.get('view') === 'weekly' ? 'weekly' : 'archive';
+  const rawView = (params.get('view') ?? '').trim().toLowerCase() || null;
+  const vaultView: VaultSubTab | null = isValidSubTab('vault', rawView)
+    ? rawView
+    : null;
   const focusReviews =
     params.get('focus') === 'reviews' ||
     window.location.hash === '#review-blind-box';
@@ -300,12 +328,12 @@ function readRouteFromUrl(): {
   const shareUrl = params.get('share_url')?.trim() ?? '';
   const shareParts = [shareTitle, shareText, shareUrl].filter(Boolean);
   const sharePreset = shareParts.length > 0 ? shareParts.join('\n') : null;
-  return { tab, view, date, focusReviews, sharePreset };
+  return { tab, view: rawView, vaultView, date, focusReviews, sharePreset };
 }
 
 function pushRouteToUrl(
   tab: NavTab,
-  vault?: { view?: 'archive' | 'weekly'; date?: string | null },
+  options?: { view?: string | null; date?: string | null },
   replace = false,
 ): void {
   if (typeof window === 'undefined') return;
@@ -313,9 +341,16 @@ function pushRouteToUrl(
   if (tab !== 'today') {
     params.set('tab', tab);
   }
-  if (tab === 'vault') {
-    if (vault?.view === 'weekly') params.set('view', 'weekly');
-    if (vault?.date) params.set('date', vault.date);
+  if (options?.view && isValidSubTab(tab, options.view)) {
+    if (
+      !(tab === 'today' && options.view === 'action') &&
+      !(tab === 'vault' && options.view === 'due')
+    ) {
+      params.set('view', options.view);
+    }
+  }
+  if (tab === 'vault' && options?.date) {
+    params.set('date', options.date);
   }
   const qs = params.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
@@ -323,9 +358,9 @@ function pushRouteToUrl(
   if (nextUrl === currentUrl) return;
   try {
     if (replace) {
-      window.history.replaceState({ tab, vault }, '', nextUrl);
+      window.history.replaceState({ tab, options }, '', nextUrl);
     } else {
-      window.history.pushState({ tab, vault }, '', nextUrl);
+      window.history.pushState({ tab, options }, '', nextUrl);
     }
   } catch {
     // ignore history errors in sandboxed iframes
@@ -334,7 +369,12 @@ function pushRouteToUrl(
 
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
-  const [todaySubTab, setTodaySubTab] = useState<'action' | 'stats'>('action');
+  const [todaySubTab, setTodaySubTabState] = useState<TodaySubTab>('action');
+  const handleChangeTodaySubTab = useCallback((next: TodaySubTab) => {
+    setTodaySubTabState(next);
+    saveSubTabPreference('today', next);
+    syncSubTabToUrl('today', next);
+  }, []);
   const [isOffline, setIsOffline] = useState(false);
   const [outboxCount, setOutboxCount] = useState(0);
   const [flushingOutbox, setFlushingOutbox] = useState(false);
@@ -350,11 +390,11 @@ export function AppShell() {
   const [focusBlindBoxSeq, setFocusBlindBoxSeq] = useState(0);
   const [blindBoxHighlighted, setBlindBoxHighlighted] = useState(false);
   const [vaultNavState, setVaultNavState] = useState<{
-    view: 'archive' | 'weekly';
+    view: VaultSubTab | null;
     date: string | null;
     searchFocusSeq: number;
     navSeq: number;
-  }>({ view: 'archive', date: null, searchFocusSeq: 0, navSeq: 0 });
+  }>({ view: null, date: null, searchFocusSeq: 0, navSeq: 0 });
 
   const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } =
     useSidebarCollapsed();
@@ -517,24 +557,32 @@ export function AppShell() {
     initPushOnLoad();
   }, []);
 
-  // Hydrate initial route from URL query params + subscribe browser Back/Forward (popstate)
+  // Hydrate initial route from URL query params + saved sub-tab preference + popstate
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
       const initial = readRouteFromUrl();
+      const savedSubTabs = readSavedSubTabs();
       if (initial.tab !== 'today') {
         setActiveTab(initial.tab);
+      } else if (initial.focusReviews) {
+        setTodaySubTabState('action');
+      } else if (initial.view && isValidSubTab('today', initial.view)) {
+        setTodaySubTabState(initial.view);
+      } else if (savedSubTabs.today) {
+        setTodaySubTabState(savedSubTabs.today);
       }
+
       if (initial.tab === 'vault') {
         setVaultNavState((prev) => ({
           ...prev,
-          view: initial.view,
+          view: initial.vaultView,
           date: initial.date,
           navSeq: prev.navSeq + 1,
         }));
       }
       if (initial.focusReviews) {
         setActiveTab('today');
-        setTodaySubTab('action');
+        setTodaySubTabState('action');
         setFocusBlindBoxSeq((n) => n + 1);
       }
       if (initial.sharePreset) {
@@ -545,30 +593,43 @@ export function AppShell() {
           initialPresetText: initial.sharePreset,
           fromPomodoro: false,
         });
-        pushRouteToUrl(initial.tab, { view: initial.view, date: initial.date }, true);
+        pushRouteToUrl(
+          initial.tab,
+          { view: initial.view, date: initial.date },
+          true,
+        );
       }
     });
 
     const onPopState = () => {
       const route = readRouteFromUrl();
       setActiveTab(route.tab);
+      if (route.tab === 'today') {
+        if (route.focusReviews) {
+          setTodaySubTabState('action');
+        } else if (route.view && isValidSubTab('today', route.view)) {
+          setTodaySubTabState(route.view);
+        } else {
+          setTodaySubTabState(readSavedSubTabs().today ?? 'action');
+        }
+      }
       if (route.tab === 'vault') {
         setVaultNavState((prev) => ({
           ...prev,
-          view: route.view,
+          view: route.vaultView,
           date: route.date,
           navSeq: prev.navSeq + 1,
         }));
       }
       if (route.focusReviews) {
-        setTodaySubTab('action');
+        setTodaySubTabState('action');
         setFocusBlindBoxSeq((n) => n + 1);
       }
     };
     const onHashChange = () => {
       if (window.location.hash === '#review-blind-box') {
         setActiveTab('today');
-        setTodaySubTab('action');
+        setTodaySubTabState('action');
         setFocusBlindBoxSeq((n) => n + 1);
       }
     };
@@ -1187,11 +1248,22 @@ export function AppShell() {
 
   const handleSelectTab = useCallback(
     (tab: NavTab) => {
+      const savedSubTab = readSavedSubTabs()[tab] ?? null;
       setActiveTab(tab);
-      pushRouteToUrl(tab);
       if (tab === 'today') {
+        if (savedSubTab && isValidSubTab('today', savedSubTab)) {
+          setTodaySubTabState(savedSubTab);
+        }
         void fetchDashboard(false);
+      } else if (tab === 'vault') {
+        setVaultNavState((prev) => ({
+          ...prev,
+          view: null,
+          date: null,
+          navSeq: prev.navSeq + 1,
+        }));
       }
+      pushRouteToUrl(tab, { view: savedSubTab });
       if (typeof window !== 'undefined' && window.scrollY > 0) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
@@ -1201,15 +1273,15 @@ export function AppShell() {
 
   const handleOpenBlindBox = useCallback(() => {
     setActiveTab('today');
-    setTodaySubTab('action');
-    pushRouteToUrl('today');
+    setTodaySubTabState('action');
+    pushRouteToUrl('today', { view: 'action' });
     void fetchDashboard(false);
     setFocusBlindBoxSeq((n) => n + 1);
   }, [fetchDashboard]);
 
   const handleOpenVault = useCallback(
     (options?: {
-      view?: 'archive' | 'weekly';
+      view?: VaultSubTab | null;
       date?: string | null;
       focusSearch?: boolean;
     }) => {
@@ -1219,7 +1291,12 @@ export function AppShell() {
         options?.view === undefined &&
         options?.date === undefined;
 
-      const resolvedView = options?.view ?? (keepMounted ? vaultNavState.view : 'archive');
+      const resolvedView =
+        options?.view !== undefined
+          ? options.view
+          : keepMounted
+            ? vaultNavState.view
+            : null;
       const resolvedDate =
         options?.date !== undefined
           ? options.date
@@ -1236,7 +1313,10 @@ export function AppShell() {
         navSeq: keepMounted ? prev.navSeq : prev.navSeq + 1,
       }));
       setActiveTab('vault');
-      pushRouteToUrl('vault', { view: resolvedView, date: resolvedDate });
+      pushRouteToUrl('vault', {
+        view: resolvedView ?? (readSavedSubTabs().vault ?? null),
+        date: resolvedDate,
+      });
       if (typeof window !== 'undefined' && window.scrollY > 0 && !keepMounted) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
@@ -1257,9 +1337,13 @@ export function AppShell() {
   }, [vaultNavState.view]);
 
   const handleVaultViewChange = useCallback(
-    (view: 'archive' | 'weekly') => {
+    (view: VaultSubTab) => {
       setVaultNavState((prev) => ({ ...prev, view }));
-      pushRouteToUrl('vault', { view, date: view === 'weekly' ? null : vaultNavState.date }, true);
+      pushRouteToUrl(
+        'vault',
+        { view, date: view === 'weekly' ? null : vaultNavState.date },
+        true,
+      );
     },
     [vaultNavState.date],
   );
@@ -1273,7 +1357,7 @@ export function AppShell() {
   }, [handleSelectTab]);
 
   const handleOpenVaultDefault = useCallback(() => {
-    handleOpenVault({ view: 'archive', date: null });
+    handleOpenVault({ view: null, date: null });
   }, [handleOpenVault]);
 
   useEffect(() => {
@@ -1585,6 +1669,36 @@ export function AppShell() {
                       ? 3
                       : 0;
 
+                const todayIdentityVotesCount = computeIdentityVotes(
+                  effectiveDashboard,
+                ).reduce((sum, item) => sum + item.todayVotes, 0);
+                const weeklyLogsTotal = computeWeeklyLogsCountFromHeatmap(
+                  effectiveDashboard.heatmap_90d,
+                );
+                const todayStatsBadge = computeTodayStatsBadge({
+                  dueReviewsCount: sidebarContext.reviews.dueCount,
+                  todayLootCount: effectiveDashboard.today_loot.length,
+                  todayVotesCount: todayIdentityVotesCount,
+                });
+                const pillarPreviews = computeTodayPillarPreviews(
+                  effectiveDashboard,
+                  {
+                    pendingVocabCount: effectiveDashboard.pending_vocab_count ?? 0,
+                    codingDoneCount: sidebarContext.codingDoneCount,
+                    codingTotalCount: sidebarContext.codingTotalCount,
+                    codingMicroNotesCount: codingCompanion.notes.length,
+                    nextMilestoneTitle: sidebarContext.nextMilestone?.title ?? null,
+                    activeBookTitle: sidebarContext.activeBook?.title ?? null,
+                    activeBookChapter: sidebarContext.activeBookChapter,
+                    pendingInboxCount: sidebarContext.pendingInboxCount,
+                    todaySplit: sidebarContext.todaySplit,
+                    recommendedSplit: sidebarContext.recommendedSplit,
+                    todayFitnessSets: sidebarContext.todayFitnessSets,
+                    supplementsCompletedCount:
+                      sidebarContext.supplementsCompletedCount,
+                  },
+                );
+
                 return (
                   <div className="space-y-2.5 lg:space-y-3">
                     {/* ====================================================== */}
@@ -1592,11 +1706,11 @@ export function AppShell() {
                     {/* ====================================================== */}
                     <section
                       aria-label="今日状态概览"
-                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4 sm:py-2.5"
+                      className="tactile-card rounded-2xl border-[#ffb627]/18 px-3.5 py-2 sm:px-4"
                     >
-                      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                         {/* Left: Date · Lv · XP Progress Bar · Pillar % · Shield · Weekly Review */}
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs min-[1420px]:gap-x-2">
                           <h1 className="sr-only">今日复利工作台</h1>
                           <span className="font-mono text-xs font-bold tabular-nums text-[#f7f8fc]">
                             {dateHeader.monthDay} {dateHeader.weekday}
@@ -1620,7 +1734,7 @@ export function AppShell() {
                               aria-valuenow={xpPercent}
                               aria-valuemin={0}
                               aria-valuemax={100}
-                              className="h-2 w-16 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-24"
+                              className="h-2 w-14 overflow-hidden rounded-full border border-white/[0.08] bg-[#131621] sm:w-16 min-[1420px]:w-24"
                             >
                               <div
                                 className="level-progress-fill h-full rounded-full transition-[width] duration-500 ease-out"
@@ -1692,7 +1806,7 @@ export function AppShell() {
                           idPrefix="today-view"
                           ariaLabel="今日工作台视图切换"
                           value={todaySubTab}
-                          onChange={setTodaySubTab}
+                          onChange={handleChangeTodaySubTab}
                           fullWidthOnMobile
                           items={[
                             {
@@ -1710,11 +1824,8 @@ export function AppShell() {
                               id: 'stats',
                               label: '统计与回顾',
                               icon: <BarChart3 className="h-3.5 w-3.5" />,
-                              badge:
-                                sidebarContext.reviews.dueCount > 0
-                                  ? sidebarContext.reviews.dueCount
-                                  : null,
-                              badgeTone: 'alert',
+                              badge: todayStatsBadge.text,
+                              badgeTone: todayStatsBadge.tone,
                             },
                           ]}
                         />
@@ -1730,7 +1841,7 @@ export function AppShell() {
                         role="tabpanel"
                         id="today-view-panel-action"
                         aria-labelledby="today-view-tab-action"
-                        className="space-y-2.5 lg:space-y-3"
+                        className="space-y-2.5"
                       >
                         {/* 1 & 2. Never Miss Twice (1-line) + 继续上次 · 2 分钟启动 */}
                         <AtomicHabitsCockpit
@@ -1848,9 +1959,9 @@ export function AppShell() {
                                       </span>
                                     </div>
 
-                                    <div className="mt-2.5 flex items-baseline justify-between gap-1.5">
+                                    <div className="mt-2 flex items-baseline justify-between gap-1.5">
                                       <div className="min-w-0 truncate tabular-nums">
-                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[24px]">
+                                        <span className="font-mono text-[22px] font-bold leading-none tracking-[-0.03em] text-[#f7f8fc] sm:text-[23px]">
                                           {metric.primaryValue}
                                         </span>
                                         {metric.primaryUnit && (
@@ -1870,7 +1981,7 @@ export function AppShell() {
                                       </span>
                                     </div>
 
-                                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
+                                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#131621]">
                                       <div
                                         className={`h-full rounded-full transition-[width] duration-500 ${meta.barColor}`}
                                         style={{
@@ -1878,13 +1989,38 @@ export function AppShell() {
                                         }}
                                       />
                                     </div>
+
+                                    {/* V10 1-Glance Next Action + Hidden Items Telemetry */}
+                                    <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                                      <p
+                                        title={pillarPreviews[pillarKey].nextAction}
+                                        className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#b8c1da]"
+                                      >
+                                        {pillarPreviews[pillarKey].nextAction}
+                                      </p>
+                                      {pillarPreviews[pillarKey].hiddenCountText && (
+                                        <span
+                                          className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums ${
+                                            pillarPreviews[pillarKey].hiddenCountTone === 'alert'
+                                              ? 'bg-[#ff5c5c]/18 text-[#ff9999]'
+                                              : pillarPreviews[pillarKey].hiddenCountTone === 'amber'
+                                                ? 'bg-[#ffb627]/16 text-[#ffd275]'
+                                                : pillarPreviews[pillarKey].hiddenCountTone === 'mint'
+                                                  ? 'bg-[#2dd4a8]/16 text-[#74edd0]'
+                                                  : 'bg-white/[0.06] text-[#9fa9c6]'
+                                          }`}
+                                        >
+                                          {pillarPreviews[pillarKey].hiddenCountText}
+                                        </span>
+                                      )}
+                                    </div>
                                   </button>
 
-                                  <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                                  <div className="mt-2 flex items-center justify-between gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => handleSelectTab(pillarKey)}
-                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[30px]"
+                                      className="inline-flex min-h-[40px] items-center gap-0.5 text-[11px] font-medium text-[#98a2be] transition hover:text-[#f7f8fc] sm:min-h-[26px]"
                                     >
                                       <span>进入</span>
                                       <ArrowUpRight className="h-3 w-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -1897,7 +2033,7 @@ export function AppShell() {
                                       }
                                       title={`开始${meta.shortLabel}专注计时`}
                                       aria-label={`开始${meta.shortLabel}专注`}
-                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[30px] sm:px-2.5 ${
+                                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[9px] px-2 text-[11px] font-bold sm:min-h-[26px] sm:px-2.5 ${
                                         isThisTimerActive
                                           ? 'btn-mint'
                                           : 'btn-secondary text-[#f7f8fc]'
@@ -1940,6 +2076,63 @@ export function AppShell() {
                           onOpenSettings={handleOpenIntegrationsSettings}
                           onOpenVault={handleOpenVaultDefault}
                           onNotify={pushToast}
+                        />
+
+                        {/* 6. Compact 「本栏还有」 Quick-Jump Preview Dock */}
+                        <SubViewQuickDock
+                          ariaLabel="今日工作台更多功能直达"
+                          items={[
+                            {
+                              id: 'today-stats-heatmap',
+                              label: '90天热力图 & 7日趋势',
+                              detail:
+                                weeklyLogsTotal > 0
+                                  ? `本周 ${weeklyLogsTotal} 条战果`
+                                  : '查看复利轨迹',
+                              badge:
+                                effectiveDashboard.today_loot.length > 0
+                                  ? `今日 ${effectiveDashboard.today_loot.length}条`
+                                  : '图表',
+                              badgeTone:
+                                effectiveDashboard.today_loot.length > 0
+                                  ? 'mint'
+                                  : 'muted',
+                              icon: (
+                                <BarChart3 className="h-3.5 w-3.5 text-[#ffb627]" />
+                              ),
+                              onClick: () => handleChangeTodaySubTab('stats'),
+                            },
+                            {
+                              id: 'today-identity-votes',
+                              label: '身份投票 & 周承诺',
+                              detail: '原子习惯闭环与 If-Then',
+                              badge:
+                                todayIdentityVotesCount > 0
+                                  ? `+${todayIdentityVotesCount}票`
+                                  : '闭环',
+                              badgeTone:
+                                todayIdentityVotesCount > 0 ? 'amber' : 'muted',
+                              icon: <Zap className="h-3.5 w-3.5 text-[#4da6ff]" />,
+                              onClick: () => handleChangeTodaySubTab('stats'),
+                            },
+                            {
+                              id: 'today-vault-jump',
+                              label: '复利资产库 & 周复盘',
+                              detail: '档案检索与 14 日环比',
+                              badge:
+                                sidebarContext.reviews.dueCount > 0
+                                  ? `${sidebarContext.reviews.dueCount}到期`
+                                  : '档案',
+                              badgeTone:
+                                sidebarContext.reviews.dueCount > 0
+                                  ? 'alert'
+                                  : 'default',
+                              icon: (
+                                <Library className="h-3.5 w-3.5 text-[#2dd4a8]" />
+                              ),
+                              onClick: handleOpenVaultDefault,
+                            },
+                          ]}
                         />
                       </div>
                       <div

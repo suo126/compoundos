@@ -12,6 +12,8 @@ import { MoreHorizontal } from 'lucide-react';
 export interface MoreMenuItem {
   id: string;
   label: string;
+  badge?: string | number | null;
+  badgeTone?: 'default' | 'amber' | 'mint' | 'alert';
   icon?: ReactNode;
   href?: string;
   onClick?: () => void;
@@ -23,13 +25,26 @@ interface MoreMenuProps {
   items: readonly MoreMenuItem[];
   ariaLabel?: string;
   label?: string;
+  /** Optional override for count pill shown on trigger; defaults to items.length */
+  badgeCount?: number | null;
   className?: string;
 }
+
+const MENU_BADGE_CLASSES: Record<
+  NonNullable<MoreMenuItem['badgeTone']>,
+  string
+> = {
+  default: 'bg-white/[0.08] text-[#c4cbe0]',
+  amber: 'bg-[#ffb627]/18 text-[#ffd275]',
+  mint: 'bg-[#2dd4a8]/18 text-[#74edd0]',
+  alert: 'bg-[#ff5c5c]/20 text-[#ff9999]',
+};
 
 export function MoreMenu({
   items,
   ariaLabel = '更多操作',
   label = '更多',
+  badgeCount,
   className = '',
 }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
@@ -122,6 +137,8 @@ export function MoreMenu({
   }
 
   if (items.length === 0) return null;
+  const triggerCount =
+    badgeCount === undefined ? (items.length > 1 ? items.length : null) : badgeCount;
 
   return (
     <div ref={rootRef} className={`relative inline-block ${className}`}>
@@ -141,6 +158,11 @@ export function MoreMenu({
       >
         <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">{label}</span>
+        {triggerCount !== null && triggerCount > 0 && (
+          <span className="rounded-full bg-white/[0.09] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-[#c4cbe0]">
+            {triggerCount}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -149,7 +171,7 @@ export function MoreMenu({
           role="menu"
           aria-label={ariaLabel}
           onKeyDown={handleMenuKeyDown}
-          className="surface-elevated origin-top-right animate-toast-enter absolute right-0 top-[calc(100%+6px)] z-50 min-w-[188px] rounded-xl p-1.5"
+          className="surface-elevated origin-top-right animate-toast-enter overscroll-contain absolute right-0 top-[calc(100%+6px)] z-50 min-w-[216px] rounded-xl p-1.5"
         >
           {items.map((item) => {
             const toneClass =
@@ -158,6 +180,12 @@ export function MoreMenu({
                 : item.tone === 'danger'
                   ? 'text-[#ff9494] hover:bg-[#ff5c5c]/14'
                   : 'text-[#e4e8f5] hover:bg-white/[0.07]';
+            const hasItemBadge =
+              item.badge !== undefined &&
+              item.badge !== null &&
+              item.badge !== '';
+            const itemBadgeClass =
+              MENU_BADGE_CLASSES[item.badgeTone ?? 'default'];
 
             if (item.href) {
               return (
@@ -168,14 +196,23 @@ export function MoreMenu({
                   rel="noopener noreferrer"
                   role="menuitem"
                   onClick={() => setOpen(false)}
-                  className={`flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors ${toneClass}`}
+                  className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors ${toneClass}`}
                 >
-                  {item.icon && (
-                    <span className="shrink-0" aria-hidden="true">
-                      {item.icon}
+                  <span className="flex min-w-0 items-center gap-2">
+                    {item.icon && (
+                      <span className="shrink-0" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {hasItemBadge && (
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
+                    >
+                      {item.badge}
                     </span>
                   )}
-                  <span className="truncate">{item.label}</span>
                 </a>
               );
             }
@@ -190,14 +227,23 @@ export function MoreMenu({
                   setOpen(false);
                   item.onClick?.();
                 }}
-                className={`flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold transition-colors disabled:opacity-45 ${toneClass}`}
+                className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs font-semibold transition-colors disabled:opacity-45 ${toneClass}`}
               >
-                {item.icon && (
-                  <span className="shrink-0" aria-hidden="true">
-                    {item.icon}
+                <span className="flex min-w-0 items-center gap-2">
+                  {item.icon && (
+                    <span className="shrink-0" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {hasItemBadge && (
+                  <span
+                    className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
+                  >
+                    {item.badge}
                   </span>
                 )}
-                <span className="truncate">{item.label}</span>
               </button>
             );
           })}

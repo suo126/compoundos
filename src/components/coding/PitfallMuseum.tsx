@@ -99,7 +99,8 @@ function extractSnippetPreview(card: CodingKnowledgeCard): {
   text: string;
   isCode: boolean;
 } {
-  const fenceMatch = card.full_notes.match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
+  const fullNotes = typeof card.full_notes === 'string' ? card.full_notes : '';
+  const fenceMatch = fullNotes.match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
   if (fenceMatch && fenceMatch[1]) {
     const firstNonEmpty = fenceMatch[1]
       .split('\n')
@@ -109,18 +110,24 @@ function extractSnippetPreview(card: CodingKnowledgeCard): {
       return { text: firstNonEmpty, isCode: true };
     }
   }
-  const takeaway = card.takeaways.find((t) => t.trim().length > 0);
+  const takeaways = Array.isArray(card.takeaways) ? card.takeaways : [];
+  const takeaway = takeaways.find((t) => typeof t === 'string' && t.trim().length > 0);
   if (takeaway) {
     return { text: takeaway.trim(), isCode: false };
   }
-  return { text: card.action_scenario || card.loot_summary, isCode: false };
+  return {
+    text: card.action_scenario || card.loot_summary || card.title || '',
+    isCode: false,
+  };
 }
 
 /**
  * 安全的轻量 Markdown 代码/复盘渲染器（零 dangerouslySetInnerHTML，防横向溢出）。
  */
-function renderFormattedNotes(markdown: string): ReactNode[] {
-  const normalized = markdown.replace(/\r\n/g, '\n').trim();
+function renderFormattedNotes(markdown: string | null | undefined): ReactNode[] {
+  const normalized = (typeof markdown === 'string' ? markdown : '')
+    .replace(/\r\n/g, '\n')
+    .trim();
   if (!normalized) return [];
 
   const blocks: ReactNode[] = [];
@@ -273,16 +280,19 @@ export function PitfallMuseum({
   }
 
   async function handleCopyCardNotes(card: CodingKnowledgeCard) {
+    const takeaways = Array.isArray(card.takeaways) ? card.takeaways : [];
+    const tags = Array.isArray(card.tags) ? card.tags : [];
+    const fullNotes = typeof card.full_notes === 'string' ? card.full_notes : '';
     const text = [
       `# ${card.title}`,
       `日期：${card.log_date}`,
-      `标签：${card.tags.join(', ')}`,
+      `标签：${tags.join(', ')}`,
       '',
       '## 核心收获',
-      ...card.takeaways.map((t, idx) => `${idx + 1}. ${t}`),
+      ...takeaways.map((t, idx) => `${idx + 1}. ${t}`),
       '',
       card.action_scenario ? `## 实战迁移场景\n${card.action_scenario}\n` : '',
-      `## 完整复盘\n${card.full_notes}`,
+      fullNotes ? `## 完整复盘\n${fullNotes}` : '',
     ]
       .filter(Boolean)
       .join('\n');

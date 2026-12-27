@@ -15,7 +15,8 @@ export interface SegmentedTabItem<T extends string = string> {
   label: string;
   shortLabel?: string;
   badge?: string | number | null;
-  badgeTone?: 'default' | 'alert' | 'amber' | 'mint';
+  badgeTone?: 'default' | 'alert' | 'amber' | 'mint' | 'muted';
+  showZeroBadge?: boolean;
   icon?: ReactNode;
 }
 
@@ -33,10 +34,11 @@ const BADGE_TONE_CLASSES: Record<
   NonNullable<SegmentedTabItem['badgeTone']>,
   string
 > = {
-  default: 'bg-white/[0.08] text-[#c4cbe0]',
-  alert: 'bg-[#ff5c5c]/20 text-[#ff9999]',
-  amber: 'bg-[#ffb627]/18 text-[#ffd275]',
-  mint: 'bg-[#2dd4a8]/18 text-[#74edd0]',
+  default: 'bg-white/[0.09] text-[#d3d9eb]',
+  alert: 'bg-[#ff5c5c]/22 text-[#ffa3a3]',
+  amber: 'bg-[#ffb627]/20 text-[#ffd682]',
+  mint: 'bg-[#2dd4a8]/20 text-[#7df2d6]',
+  muted: 'bg-white/[0.05] text-[#98a2be]',
 };
 
 const useIsomorphicLayoutEffect =
@@ -209,7 +211,7 @@ export function SegmentedTabs<T extends string>({
         {indicator.ready && indicator.width > 0 && (
           <span
             aria-hidden="true"
-            className="segmented-indicator pointer-events-none absolute inset-y-1 left-0 rounded-[9px] border border-[#ffb627]/32 border-b-2 border-b-black/55 bg-gradient-to-b from-[#2b3149] to-[#22273b] shadow-[inset_0_1px_0_rgba(255,255,255,0.13)]"
+            className="segmented-indicator pointer-events-none absolute inset-y-1 left-0 rounded-[9px] border border-[#ffb627]/36 border-b-2 border-b-black/60 bg-gradient-to-b from-[#2f3652] to-[#23293f] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_-4px_rgba(4,6,14,0.55)]"
             style={{
               width: `${indicator.width}px`,
               transform: `translate3d(${indicator.x}px, 0, 0)`,
@@ -219,14 +221,17 @@ export function SegmentedTabs<T extends string>({
 
         {items.map((item, idx) => {
           const isActive = item.id === value;
+          const isZeroBadge = item.badge === 0 || item.badge === '0';
           const badgeVisible =
             item.badge !== undefined &&
             item.badge !== null &&
             item.badge !== '' &&
-            item.badge !== 0 &&
-            item.badge !== '0';
-          const badgeClass =
-            BADGE_TONE_CLASSES[item.badgeTone ?? (isActive ? 'amber' : 'default')];
+            (!isZeroBadge || Boolean(item.showZeroBadge));
+          const resolvedTone =
+            isZeroBadge && item.showZeroBadge
+              ? 'muted'
+              : (item.badgeTone ?? (isActive ? 'amber' : 'default'));
+          const badgeClass = BADGE_TONE_CLASSES[resolvedTone];
 
           return (
             <button

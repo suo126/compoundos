@@ -80,7 +80,24 @@ export function AtomicHabitsCockpit({
       ),
     [dashboard.date, dashboard.pillars, dashboard.weekly_pillar_distribution],
   );
-  const atRiskItems = neverMissItems.filter((item) => item.state === 'at_risk');
+  const hasPriorHistory = useMemo(() => {
+    if ((dashboard.stats.total_xp ?? 0) > 0) return true;
+    if ((dashboard.stats.current_streak ?? 0) > 0) return true;
+    return (dashboard.weekly_pillar_distribution ?? []).some(
+      (d) => (Number(d.total_minutes) || 0) > 0,
+    );
+  }, [
+    dashboard.stats.current_streak,
+    dashboard.stats.total_xp,
+    dashboard.weekly_pillar_distribution,
+  ]);
+  const atRiskItems = useMemo(
+    () =>
+      hasPriorHistory
+        ? neverMissItems.filter((item) => item.state === 'at_risk')
+        : [],
+    [hasPriorHistory, neverMissItems],
+  );
   const neverMissBanner = useMemo(
     () => formatNeverMissTwiceBanner(atRiskItems),
     [atRiskItems],
@@ -441,10 +458,10 @@ export function AtomicHabitsCockpit({
       {/* 2. Unique Main Focus Card: 继续上次 · 2 分钟启动 */}
       <section
         aria-label="继续上次 2 分钟启动"
-        className="tactile-card space-y-2 rounded-2xl p-3 sm:p-3.5"
+        className="tactile-hero-card space-y-2 rounded-2xl p-3 sm:p-3.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[14px] font-extrabold tracking-tight text-[#f7f8fc]">
+          <h2 className="text-[14.5px] font-extrabold tracking-[-0.015em] text-[#f7f8fc]">
             继续上次 · 2 分钟启动
           </h2>
           <button
@@ -555,7 +572,7 @@ export function AtomicHabitsCockpit({
             <button
               type="button"
               onClick={handleToggleCueEditor}
-              className="flex w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-left text-[11px] text-[#98a2be] hover:text-[#f7f8fc]"
+              className="flex min-h-[40px] w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-left text-[11px] text-[#9fa9c6] hover:text-[#f7f8fc] sm:min-h-[28px]"
             >
               <span className="truncate">线索：{activeCuesSummary}</span>
               <span className="shrink-0 font-semibold text-[#ffb627]">编辑</span>
