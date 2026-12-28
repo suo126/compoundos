@@ -22,7 +22,7 @@ const {
   validateBentoBlueprints,
   vaultHeroAsset,
   vaultHeroTheme,
-} = await import('../src/lib/v12-pages.ts');
+} = await import('../src/lib/page-registry.ts');
 
 function collectSourceFiles(dir) {
   const out = [];
@@ -44,11 +44,11 @@ test('V12 asset registry lists all 11 webp files, each exists on disk (size > 0)
   const publicDir = path.resolve(process.cwd(), 'public');
   const srcFiles = collectSourceFiles(path.resolve(process.cwd(), 'src'));
   const nonRegistrySource = srcFiles
-    .filter((f) => !f.endsWith('v12-pages.ts'))
+    .filter((f) => !f.endsWith('page-registry.ts'))
     .map((f) => fs.readFileSync(f, 'utf8'))
     .join('\n');
   const registrySource = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/lib/v12-pages.ts'),
+    path.resolve(process.cwd(), 'src/lib/page-registry.ts'),
     'utf8',
   );
 
@@ -60,7 +60,7 @@ test('V12 asset registry lists all 11 webp files, each exists on disk (size > 0)
     assert.ok(stat.size > 0, `Empty v12 asset: ${fsPath}`);
     assert.ok(
       registrySource.includes(assetPath),
-      `Asset ${assetPath} missing from src/lib/v12-pages.ts`,
+      `Asset ${assetPath} missing from src/lib/page-registry.ts`,
     );
   }
 

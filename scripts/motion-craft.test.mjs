@@ -18,7 +18,7 @@ const {
   computeReadingRings,
   computeVaultRings,
   validateBentoBlueprints,
-} = await import('../src/lib/v12-pages.ts');
+} = await import('../src/lib/page-registry.ts');
 
 const {
   MAX_PARTICLES,
@@ -73,7 +73,7 @@ test('All 10 /images/v13/*.webp assets exist on disk (size > 0), live in V13 reg
 
   const publicDir = path.resolve(process.cwd(), 'public');
   const v12PagesSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/lib/v12-pages.ts'),
+    path.resolve(process.cwd(), 'src/lib/page-registry.ts'),
     'utf8',
   );
   const allBlueprintIcons = new Set(
@@ -93,7 +93,7 @@ test('All 10 /images/v13/*.webp assets exist on disk (size > 0), live in V13 reg
     assert.ok(fs.statSync(fsPath).size > 0, `Empty v13 asset: ${fsPath}`);
     assert.ok(
       v12PagesSrc.includes(`V13_ASSETS.${key}`),
-      `V13_ASSETS.${key} not wired in src/lib/v12-pages.ts`,
+      `V13_ASSETS.${key} not wired in src/lib/page-registry.ts`,
     );
     assert.ok(
       allBlueprintIcons.has(assetPath),
@@ -185,7 +185,7 @@ test('All 20 inner-page metric rings expose semantic icon keys rendered by Metri
   );
 
   const metricIconsSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v13/MetricIcons.tsx'),
+    path.resolve(process.cwd(), 'src/components/motion/MetricIcons.tsx'),
     'utf8',
   );
   for (const key of iconKeys) {
@@ -301,8 +301,12 @@ test('AppShell mobile floating capsule dock is symmetric 7-column with all 6 nav
     path.resolve(process.cwd(), 'src/components/AppShell.tsx'),
     'utf8',
   );
+  const mobileChromeSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/shell/MobileChrome.tsx'),
+    'utf8',
+  );
 
-  const navMatch = appShellSrc.match(
+  const navMatch = mobileChromeSrc.match(
     /<nav[\s\S]*?aria-label="底部栏目导航"[\s\S]*?<\/nav>/,
   );
   assert.ok(navMatch, 'Missing mobile bottom dock <nav aria-label="底部栏目导航">');
@@ -311,12 +315,12 @@ test('AppShell mobile floating capsule dock is symmetric 7-column with all 6 nav
   assert.match(navBlock, /\bgrid-cols-7\b/, 'Mobile dock must be 7-column symmetric');
   assert.match(
     navBlock,
-    /MOBILE_DOCK_LEFT_ITEMS/,
+    /leftItems\.map/,
     'Mobile dock must render 3 left nav items',
   );
   assert.match(
     navBlock,
-    /MOBILE_DOCK_RIGHT_ITEMS/,
+    /rightItems\.map/,
     'Mobile dock must render 3 right nav items',
   );
   assert.match(
@@ -328,6 +332,11 @@ test('AppShell mobile floating capsule dock is symmetric 7-column with all 6 nav
     appShellSrc,
     /MOBILE_DOCK_RIGHT_ITEMS[\s\S]{0,120}DESKTOP_NAV_ITEMS\.slice\(3,\s*6\)/,
     'Right dock group must contain last 3 tabs (reading, fitness, vault)',
+  );
+  assert.match(
+    appShellSrc,
+    /<MobileFloatingDock[\s\S]*?leftItems=\{MOBILE_DOCK_LEFT_ITEMS\}[\s\S]*?rightItems=\{MOBILE_DOCK_RIGHT_ITEMS\}/,
+    'AppShell must mount MobileFloatingDock with both 3-item halves',
   );
   assert.match(
     navBlock,
@@ -398,7 +407,7 @@ test('V13 Tonal AI brand chips meet WCAG AA (>= 4.5:1) contrast in Light & Dark 
 
 test('V13 R2: StackedCardDeck guarantees opaque front card surface and height-capped non-text back depth layers', () => {
   const deckSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v13/StackedCardDeck.tsx'),
+    path.resolve(process.cwd(), 'src/components/motion/StackedCardDeck.tsx'),
     'utf8',
   );
   const globalsCss = fs.readFileSync(
@@ -442,7 +451,7 @@ test('V13 R2: StackedCardDeck guarantees opaque front card surface and height-ca
 
 test('V13 R2: DynamicIsland idle mini-capsule is visible by default and suppresses only mobile idle on Fitness tab', () => {
   const islandSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v13/DynamicIsland.tsx'),
+    path.resolve(process.cwd(), 'src/components/motion/DynamicIsland.tsx'),
     'utf8',
   );
   const appShellSrc = fs.readFileSync(
@@ -477,11 +486,11 @@ test('V13 R2: DynamicIsland idle mini-capsule is visible by default and suppress
 
 test('V13 R2: Metric ring SVG badges are enlarged (19-21px, stroke 2.05) with WCAG AA (>= 4.5:1) semantic tones', () => {
   const iconsSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v13/MetricIcons.tsx'),
+    path.resolve(process.cwd(), 'src/components/motion/MetricIcons.tsx'),
     'utf8',
   );
   const stripSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v12/PillarMetricStrip.tsx'),
+    path.resolve(process.cwd(), 'src/components/page-chrome/PillarMetricStrip.tsx'),
     'utf8',
   );
 
@@ -537,7 +546,7 @@ test('V13 R2: Closing completed Pomodoro modal preserves completed Dynamic Islan
     'utf8',
   );
   const islandSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/v13/DynamicIsland.tsx'),
+    path.resolve(process.cwd(), 'src/components/motion/DynamicIsland.tsx'),
     'utf8',
   );
 

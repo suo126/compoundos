@@ -22,7 +22,7 @@ const {
   V11_PILLAR_ASSETS,
   computeCurrentWeekDots,
   computePillarRingPercent,
-} = await import('../src/lib/v11-today.ts');
+} = await import('../src/lib/today-visuals.ts');
 
 function createMockStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -278,12 +278,12 @@ test('V11 Round 2 contrast & dual-theme tokens meet WCAG AA on pastel cards and 
   assert.doesNotMatch(darkBlock, /#ff5c5c/i);
 
   // Mobile floating dock places opaque charcoal background directly on <nav>
-  const appShellSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/AppShell.tsx'),
+  const mobileChromeSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/shell/MobileChrome.tsx'),
     'utf8',
   );
   assert.match(
-    appShellSrc,
+    mobileChromeSrc,
     /aria-label="底部栏目导航"[\s\S]{0,400}bg-\[rgba\(28,42,43,0\.95\)\]/,
   );
 });

@@ -17,7 +17,7 @@ const {
   mergeBookTocState,
   mergeCodingCompanionState,
   requeueFailedLearningLoopPatch,
-} = await import('../src/lib/v8-sync.ts');
+} = await import('../src/lib/learning-loop-sync.ts');
 
 const {
   buildCodingCompanionStartPrompt,
@@ -47,7 +47,7 @@ const {
 } = await import('../src/lib/atomic-habits.ts');
 
 const { lookupExerciseSpec } = await import(
-  '../src/components/fitness/fitness-meta.ts'
+  '../src/lib/fitness-meta.ts'
 );
 
 const { computeWeeklyInsights } = await import('../src/lib/weekly-insights.ts');

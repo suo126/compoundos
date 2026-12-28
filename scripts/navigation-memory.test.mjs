@@ -23,7 +23,7 @@ const {
   computeTodayPillarPreviews,
   computeTodayStatsBadge,
   computeVaultWeeklyBadge,
-} = await import('../src/lib/v10-discoverability.ts');
+} = await import('../src/lib/pillar-badges.ts');
 
 const {
   buildEnglishLabLaunchUrl,
