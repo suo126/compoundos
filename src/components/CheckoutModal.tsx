@@ -32,6 +32,7 @@ import {
   type SmartCheckoutParseMode,
 } from '@/lib/parser';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
 import {
   clearCheckoutDraft,
@@ -63,6 +64,7 @@ import {
   type CheckoutSourceType,
   type Pillar,
   type SyncChannel,
+  type ToastTone,
   type VocabQueueRecord,
 } from '@/types/compound';
 import { SyncStatusBadges, SyncThinkingLoader } from './SyncStatusBadges';
@@ -89,7 +91,7 @@ interface CheckoutModalProps {
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 
@@ -406,6 +408,7 @@ export function CheckoutModal({
 
   // Shared submit/result state
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useSubmitLock();
   const [submitStartedAt, setSubmitStartedAt] = useState<number | undefined>(
     undefined,
   );
@@ -790,7 +793,7 @@ export function CheckoutModal({
 
   async function handleSubmitGemini(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || submitLock.isLocked()) return;
     if (!draftPayload) {
       setSubmitError(
         parseHint ?? '请先粘贴至少 4 个字符的 Gemini 回复、笔记或 JSON',
@@ -860,7 +863,7 @@ export function CheckoutModal({
   }
 
   async function submitQuickLoot() {
-    if (submitting) return;
+    if (submitting || submitLock.isLocked()) return;
     const summary = quickSummary.trim();
     if (!summary) {
       setSubmitError('请点选上方场景胶囊，或填写一句今日战利品摘要');
@@ -914,6 +917,7 @@ export function CheckoutModal({
   }
 
   async function submitCheckout(body: CheckoutRequest) {
+    if (!submitLock.tryLock()) return;
     const startedAt = new Date().getTime();
     setSubmitStartedAt(startedAt);
     setLastElapsedMs(null);
@@ -998,6 +1002,7 @@ export function CheckoutModal({
       });
       onClose();
     } finally {
+      submitLock.release();
       setSubmitting(false);
       onSyncingChange?.(false);
     }

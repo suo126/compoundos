@@ -16,6 +16,7 @@ import {
   Loader2,
   Play,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -25,6 +26,8 @@ import {
   type NavTab,
   type Pillar,
 } from '@/types/compound';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
+import { extractInlineDurationMinutes } from '@/lib/quick-note-duration';
 import { SPLIT_META } from '@/lib/fitness-split-meta';
 import { computeBookProgressPercent } from '@/lib/reading-domain';
 import type { SidebarContextData } from '@/components/sidebar/useSidebarContext';
@@ -70,73 +73,6 @@ const QUICK_BAR_PILLAR_ORDER: readonly Pillar[] = [
   'thinking',
 ] as const;
 
-const CN_HALF_HOUR_NUMERALS: Record<string, number> = {
-  一: 1,
-  二: 2,
-  两: 2,
-  三: 3,
-  四: 4,
-  五: 5,
-  六: 6,
-  七: 7,
-  八: 8,
-  九: 9,
-};
-
-/**
- * 轻量提取 10 秒快记文本中的专注/运动时长（零 Zod/parser 依赖）。
- * 支持：30分钟 / 30m / 45min / 1.5h / 2 hours / 半小时 / 1个半小时。
- */
-function extractInlineDurationMinutes(text: string): number | undefined {
-  const halfAfterHour = text.match(
-    /(?:^|[^\d.])(\d(?:\.\d)?|[一二两三四五六七八九])\s*个半\s*小时/,
-  );
-  if (halfAfterHour) {
-    const rawNum = halfAfterHour[1] ?? '';
-    const base =
-      rawNum in CN_HALF_HOUR_NUMERALS
-        ? CN_HALF_HOUR_NUMERALS[rawNum]!
-        : Number(rawNum);
-    const mins = Math.round((base + 0.5) * 60);
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
-  }
-
-  const hourAndMin = text.match(
-    /(?:^|[^\d.])(\d(?:\.\d)?)\s*个?小时\s*(\d{1,2})\s*分钟?/,
-  );
-  if (hourAndMin) {
-    const mins = Math.round(Number(hourAndMin[1]) * 60 + Number(hourAndMin[2]));
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
-  }
-
-  if (/半个?小时/.test(text)) {
-    return 30;
-  }
-
-  for (const m of text.matchAll(
-    /(?:^|[^\d.])(\d{1,3})\s*(?:分钟|minutes?|mins?)(?![a-zA-Z])/gi,
-  )) {
-    const mins = Math.round(Number(m[1]));
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
-  }
-
-  for (const m of text.matchAll(
-    /(?:^|[^\d.a-zA-Z])(\d{1,2}(?:\.\d{1,2})?)\s*(?:个小时|小时|hours?|hrs?|h)(?![a-zA-Z])/gi,
-  )) {
-    const mins = Math.round(Number(m[1]) * 60);
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
-  }
-
-  for (const m of text.matchAll(
-    /(?:^|[^\d.a-zA-Z])(\d{1,3})\s*m(?![a-zA-Z])/gi,
-  )) {
-    const mins = Math.round(Number(m[1]));
-    if (Number.isFinite(mins) && mins >= 1 && mins <= 600) return mins;
-  }
-
-  return undefined;
-}
-
 export const TodayActionDock = memo(function TodayActionDock({
   dashboard,
   context,
@@ -147,7 +83,11 @@ export const TodayActionDock = memo(function TodayActionDock({
 }: TodayActionDockProps) {
   const [quickPillar, setQuickPillar] = useState<Pillar>('english');
   const [quickText, setQuickText] = useState('');
+  const [dismissedDurationValue, setDismissedDurationValue] = useState<
+    number | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useSubmitLock();
   const [showDetailedCards, setShowDetailedCards] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [lastSavedBanner, setLastSavedBanner] = useState<{
@@ -326,20 +266,27 @@ export const TodayActionDock = memo(function TodayActionDock({
   ];
 
   const pendingActionCount = actions.filter((a) => !a.completed).length;
-  const detectedQuickDuration = quickText.trim()
+  const rawDetectedQuickDuration = quickText.trim()
     ? extractInlineDurationMinutes(quickText)
     : undefined;
+  const detectedQuickDuration =
+    rawDetectedQuickDuration !== undefined &&
+    dismissedDurationValue !== rawDetectedQuickDuration
+      ? rawDetectedQuickDuration
+      : undefined;
 
   async function handleQuickSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !submitLock.tryLock()) return;
+
     const summary = quickText.trim();
     if (!summary) {
+      submitLock.release();
       setInlineError('先写一句简短成果再入账（哪怕 4 个字也能立拿 +30 XP）');
       return;
     }
 
-    const durationMinutes = extractInlineDurationMinutes(summary);
+    const durationMinutes = detectedQuickDuration;
 
     setSubmitting(true);
     setInlineError(null);
@@ -347,10 +294,11 @@ export const TodayActionDock = memo(function TodayActionDock({
       const res = await onQuickCheckin({
         pillar: quickPillar,
         summary,
-        ...(durationMinutes ? { durationMinutes } : {}),
+        ...(durationMinutes !== undefined ? { durationMinutes } : {}),
       });
       if (res.ok) {
         setQuickText('');
+        setDismissedDurationValue(null);
         setLastSavedBanner({
           title: res.title ?? summary.slice(0, 32),
           xpEarned: res.xpEarned ?? 30,
@@ -367,6 +315,7 @@ export const TodayActionDock = memo(function TodayActionDock({
         setInlineError(res.error ?? '入账失败，请稍后重试');
       }
     } finally {
+      submitLock.release();
       setSubmitting(false);
     }
   }
@@ -387,9 +336,20 @@ export const TodayActionDock = memo(function TodayActionDock({
               <Zap className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
               <span>10 秒随手记一笔</span>
             </span>
-            {detectedQuickDuration && (
-              <span className="rounded-md border border-mint-accent/35 bg-mint-accent/14 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-mint-ink">
-                自动计入 {detectedQuickDuration}m
+            {detectedQuickDuration !== undefined && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-mint-accent/35 bg-mint-accent/14 py-0.5 pl-1.5 pr-1 font-mono text-[10.5px] font-bold tabular-nums text-mint-ink">
+                <span>自动计入 {detectedQuickDuration}m</span>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  aria-label="取消自动计入时长"
+                  title="取消自动计入时长"
+                  data-duration-dismiss="true"
+                  onClick={() => setDismissedDurationValue(detectedQuickDuration)}
+                  className="inline-flex h-4 w-4 items-center justify-center rounded text-mint-ink/80 transition hover:bg-mint-accent/25 hover:text-ink"
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </span>
             )}
           </div>
@@ -458,7 +418,11 @@ export const TodayActionDock = memo(function TodayActionDock({
             value={quickText}
             disabled={submitting}
             onChange={(e) => {
-              setQuickText(e.target.value);
+              const nextVal = e.target.value;
+              setQuickText(nextVal);
+              if (!nextVal.trim()) {
+                setDismissedDurationValue(null);
+              }
               if (inlineError) setInlineError(null);
             }}
             placeholder={QUICK_BAR_PLACEHOLDERS[quickPillar]}

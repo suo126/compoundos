@@ -66,8 +66,12 @@ async function computeProjectedPomodoroAllCompleted(
   targetDate: string,
   incomingPillar: string,
   incomingMinutes: number,
-): Promise<{ allCompleted: boolean; pillarTodayMinutes: number }> {
-  const [settings, sessionsRes, logsRes] = await Promise.all([
+): Promise<{
+  allCompleted: boolean;
+  pillarTodayMinutes: number;
+  previousShieldRemaining: number | null;
+}> {
+  const [settings, sessionsRes, logsRes, statsRes] = await Promise.all([
     getAppSettings(supabase),
     supabase
       .from('focus_sessions')
@@ -75,6 +79,11 @@ async function computeProjectedPomodoroAllCompleted(
       .gte('created_at', `${addDaysToDateString(targetDate, -1)}T00:00:00.000Z`)
       .lt('created_at', `${addDaysToDateString(targetDate, 2)}T00:00:00.000Z`),
     supabase.from('daily_logs').select('pillar').eq('log_date', targetDate),
+    supabase
+      .from('user_stats')
+      .select('shield_remaining')
+      .eq('id', 1)
+      .maybeSingle<{ shield_remaining: number }>(),
   ]);
 
   const minutesByPillar: Record<DailyCorePillar, number> = {
@@ -107,6 +116,8 @@ async function computeProjectedPomodoroAllCompleted(
   for (const l of logsRes.data ?? []) {
     if (l.pillar in logsCountByPillar) {
       logsCountByPillar[l.pillar as DailyCorePillar] += 1;
+    } else if (l.pillar === 'thinking') {
+      logsCountByPillar.reading += 1;
     }
   }
 
@@ -127,9 +138,15 @@ async function computeProjectedPomodoroAllCompleted(
     sessionsCountByPillar,
   });
 
+  const previousShieldRemaining =
+    statsRes.data && typeof statsRes.data.shield_remaining === 'number'
+      ? statsRes.data.shield_remaining
+      : null;
+
   return {
     allCompleted: evaluation.allCompleted,
     pillarTodayMinutes,
+    previousShieldRemaining,
   };
 }
 
@@ -216,6 +233,8 @@ export async function POST(request: NextRequest) {
             xp_earned: number;
             created_at: string;
             total_xp: number;
+            shield_remaining?: number;
+            grand_slam_triggered?: boolean;
             total_xp_awarded: number;
           }
         | undefined;
@@ -230,23 +249,57 @@ export async function POST(request: NextRequest) {
         };
         const totalXp = Number(row.total_xp) || 0;
         const levelInfo = calculateLevelInfo(totalXp);
+        const shieldRemaining =
+          typeof row.shield_remaining === 'number'
+            ? row.shield_remaining
+            : (projected.previousShieldRemaining ?? 0);
         const pillarTodayMinutes = row.is_duplicate
           ? await computePillarTodayMinutes(supabase, pillar, sessionLocalDate)
           : projected.pillarTodayMinutes;
 
-        return NextResponse.json<PomodoroResponse>(
-          {
-            ok: true,
-            session: sessionObj,
-            xp_earned: row.is_duplicate
-              ? Number(sessionObj.xp_earned) || XP_REWARDS.POMODORO
-              : Number(row.total_xp_awarded) || XP_REWARDS.POMODORO,
-            total_xp: totalXp,
-            level: levelInfo.level,
-            pillar_today_minutes: pillarTodayMinutes,
-          },
-          row.is_duplicate ? { headers: { 'X-Idempotent-Replay': 'true' } } : undefined,
-        );
+        if (row.is_duplicate) {
+          return NextResponse.json<PomodoroResponse>(
+            {
+              ok: true,
+              session: sessionObj,
+              xp_earned: Number(sessionObj.xp_earned) || XP_REWARDS.POMODORO,
+              total_xp: totalXp,
+              level: levelInfo.level,
+              previous_level: levelInfo.level,
+              level_up: false,
+              grand_slam_triggered: false,
+              shield_consumed: false,
+              shield_remaining: shieldRemaining,
+              pillar_today_minutes: pillarTodayMinutes,
+            },
+            { headers: { 'X-Idempotent-Replay': 'true' } },
+          );
+        }
+
+        const xpAwarded = Number(row.total_xp_awarded) || XP_REWARDS.POMODORO;
+        const grandSlamTriggered = Boolean(row.grand_slam_triggered);
+        const shieldConsumed =
+          grandSlamTriggered &&
+          projected.previousShieldRemaining !== null &&
+          projected.previousShieldRemaining > 0 &&
+          shieldRemaining === projected.previousShieldRemaining - 1;
+        const previousTotalXp = Math.max(0, totalXp - xpAwarded);
+        const previousLevel = calculateLevelInfo(previousTotalXp).level;
+        const levelUp = levelInfo.level > previousLevel;
+
+        return NextResponse.json<PomodoroResponse>({
+          ok: true,
+          session: sessionObj,
+          xp_earned: xpAwarded,
+          total_xp: totalXp,
+          level: levelInfo.level,
+          previous_level: previousLevel,
+          level_up: levelUp,
+          grand_slam_triggered: grandSlamTriggered,
+          shield_consumed: shieldConsumed,
+          shield_remaining: shieldRemaining,
+          pillar_today_minutes: pillarTodayMinutes,
+        });
       }
     } else if (
       atomicRes.error &&
@@ -286,14 +339,22 @@ export async function POST(request: NextRequest) {
       ]);
       const levelInfo = calculateLevelInfo(stats.total_xp);
 
-      return NextResponse.json<PomodoroResponse>({
-        ok: true,
-        session: existingSession,
-        xp_earned: Number(existingSession.xp_earned) || XP_REWARDS.POMODORO,
-        total_xp: stats.total_xp,
-        level: levelInfo.level,
-        pillar_today_minutes: pillarTodayMinutes,
-      });
+      return NextResponse.json<PomodoroResponse>(
+        {
+          ok: true,
+          session: existingSession,
+          xp_earned: Number(existingSession.xp_earned) || XP_REWARDS.POMODORO,
+          total_xp: stats.total_xp,
+          level: levelInfo.level,
+          previous_level: levelInfo.level,
+          level_up: false,
+          grand_slam_triggered: false,
+          shield_consumed: false,
+          shield_remaining: stats.shield_remaining,
+          pillar_today_minutes: pillarTodayMinutes,
+        },
+        { headers: { 'X-Idempotent-Replay': 'true' } },
+      );
     }
 
     const { data: session, error: insertError } = await supabase
@@ -313,6 +374,8 @@ export async function POST(request: NextRequest) {
 
     let stats;
     let totalXpAwarded: number = XP_REWARDS.POMODORO;
+    let grandSlamTriggered = false;
+    let shieldConsumed = false;
     let pillarMinutes: Record<DailyCorePillar, number>;
     try {
       const xpRes = await applyXpAndCheckGrandSlam(
@@ -322,6 +385,8 @@ export async function POST(request: NextRequest) {
       );
       stats = xpRes.stats;
       totalXpAwarded = xpRes.totalXpAwarded;
+      grandSlamTriggered = xpRes.grandSlamTriggered;
+      shieldConsumed = xpRes.shieldConsumed;
       pillarMinutes = xpRes.pillarMinutes;
     } catch (xpErr) {
       await supabase.from('focus_sessions').delete().eq('id', session.id);
@@ -348,6 +413,9 @@ export async function POST(request: NextRequest) {
       : await computePillarTodayMinutes(supabase, pillar, sessionLocalDate);
 
     const levelInfo = calculateLevelInfo(stats.total_xp);
+    const previousTotalXp = Math.max(0, stats.total_xp - totalXpAwarded);
+    const previousLevel = calculateLevelInfo(previousTotalXp).level;
+    const levelUp = levelInfo.level > previousLevel;
 
     return NextResponse.json<PomodoroResponse>({
       ok: true,
@@ -355,6 +423,11 @@ export async function POST(request: NextRequest) {
       xp_earned: totalXpAwarded,
       total_xp: stats.total_xp,
       level: levelInfo.level,
+      previous_level: previousLevel,
+      level_up: levelUp,
+      grand_slam_triggered: grandSlamTriggered,
+      shield_consumed: shieldConsumed,
+      shield_remaining: stats.shield_remaining,
       pillar_today_minutes: pillarTodayMinutes,
     });
   } catch (err) {

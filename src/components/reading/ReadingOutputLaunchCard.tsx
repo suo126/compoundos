@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import type { BookTocChapter, Pillar } from '@/types/compound';
+import type { BookTocChapter, Pillar, ToastTone } from '@/types/compound';
 import { buildChapterSocraticPrompt } from '@/lib/book-toc';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 
@@ -22,7 +22,7 @@ interface ReadingOutputLaunchCardProps {
     presetText?: string,
     preferredTab?: 'quick_loot' | 'gemini_json',
   ) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function ReadingOutputLaunchCard({

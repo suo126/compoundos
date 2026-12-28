@@ -21,6 +21,7 @@ import {
   evaluateDailyPillars,
   fetchAllRowsPaginated,
   getAppSettingsWithMeta,
+  getAppTimeZone,
   getDateRangeStrings,
   getEmptyUserStats,
   getOrInitUserStats,
@@ -126,6 +127,7 @@ function buildEmptyDashboardResponse(today: string): DashboardResponse & {
     },
     english_site_url: DEFAULT_ENGLISH_SITE_URL,
     pending_vocab_count: 0,
+    timezone: getAppTimeZone(),
     preferences: DEFAULT_WORKBENCH_PREFERENCES,
     configured: false,
     warning: 'Supabase 环境变量尚未配置，当前返回空仪表盘结构供前端调试。',
@@ -270,6 +272,8 @@ export async function GET(request: NextRequest) {
           bucket.metrics.logsCountByPillar[cp] += 1;
         } else if (log.pillar === 'thinking') {
           bucket.thinkingLogsCount += 1;
+          // thinking 归并阅读口径以计入阅读支柱破冰，同时保留 thinkingLogsCount 细分
+          bucket.metrics.logsCountByPillar.reading += 1;
         }
       }
 
@@ -361,6 +365,7 @@ export async function GET(request: NextRequest) {
       weekly_pillar_totals: weeklyTotals,
       english_site_url: settings.english_site_url,
       pending_vocab_count: Math.max(v2DueVocabCards, v1PendingVocab),
+      timezone: getAppTimeZone(),
       preferences: settings.preferences,
     };
 

@@ -352,6 +352,12 @@ export interface PatchVocabReviewResponse {
   next_review_date: string;
   xp_earned: number;
   total_xp: number;
+  level?: number;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 export interface PostVocabReviewSessionResponse {
@@ -360,6 +366,10 @@ export interface PostVocabReviewSessionResponse {
   total_xp: number;
   level: number;
   grand_slam_triggered: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 // ============================================================================

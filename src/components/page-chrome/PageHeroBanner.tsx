@@ -121,6 +121,7 @@ export const PageHeroBanner = memo(function PageHeroBanner({
       <section
         aria-label={ariaLabel}
         data-hero-theme={activeTheme.id}
+        data-dark-surface="true"
         style={{ backgroundColor: activeTheme.baseBgHex }}
         className="v12-hero-banner relative rounded-[22px] text-white transition-[background-color] duration-300 ease-out motion-reduce:transition-none"
       >

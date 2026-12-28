@@ -23,6 +23,7 @@ import {
   type PatchVaultResponse,
   type Pillar,
   type ReviewAction,
+  type ToastTone,
   type VaultItem,
 } from '@/types/compound';
 import { isVaultEditDirty } from '@/lib/checkout-drafts';
@@ -45,7 +46,7 @@ interface VaultCardModalProps {
   onRated?: (itemId: string, res: PatchReviewResponse) => void;
   onOpenFitnessTab?: () => void;
   onUnauthorized: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 function renderInlineCode(text: string): ReactNode[] {
@@ -321,10 +322,10 @@ function VaultCardModalContent({
     const ok = await copyTextToClipboard(formatVaultCardMarkdown(item));
     if (ok) {
       setCopied(true);
-      onToast('已复制复利卡片 Markdown');
+      onToast('已复制复利卡片 Markdown', undefined, 'success');
       window.setTimeout(() => setCopied(false), 2000);
     } else {
-      onToast('复制失败，请检查剪贴板权限');
+      onToast('复制失败，请检查剪贴板权限', undefined, 'error');
     }
   }
 

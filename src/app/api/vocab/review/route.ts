@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import {
   addDaysToDateString,
   addXpToUserStats,
+  calculateLevelInfo,
   getSupabaseClient,
   getTodayDateString,
   supabaseNotConfiguredResponse,
@@ -153,6 +154,12 @@ export async function PATCH(request: NextRequest) {
 
     let xpEarned: number = V2_XP_REWARDS.VOCAB_CARD_REVIEW;
     let totalXp: number = xpEarned;
+    let level: number | undefined;
+    let previousLevel: number | undefined;
+    let levelUp = false;
+    let grandSlamTriggered = false;
+    let shieldConsumed = false;
+    let shieldRemaining: number | undefined;
 
     if (log_activity) {
       const deckLabel = VOCAB_DECK_META[updatedCard.deck].name;
@@ -176,6 +183,12 @@ export async function PATCH(request: NextRequest) {
       });
       xpEarned = activity.xpEarned;
       totalXp = activity.totalXp;
+      level = activity.level;
+      previousLevel = activity.previousLevel;
+      levelUp = activity.levelUp;
+      grandSlamTriggered = activity.grandSlamTriggered;
+      shieldConsumed = activity.shieldConsumed;
+      shieldRemaining = activity.shieldRemaining;
     } else {
       const updatedStats = await addXpToUserStats(
         supabase,
@@ -183,6 +196,14 @@ export async function PATCH(request: NextRequest) {
         today,
       );
       totalXp = updatedStats.total_xp;
+      const nextLv = calculateLevelInfo(totalXp).level;
+      const prevLv = calculateLevelInfo(
+        Math.max(0, totalXp - V2_XP_REWARDS.VOCAB_CARD_REVIEW),
+      ).level;
+      level = nextLv;
+      previousLevel = prevLv;
+      levelUp = nextLv > prevLv;
+      shieldRemaining = updatedStats.shield_remaining;
     }
 
     return NextResponse.json<PatchVocabReviewResponse>({
@@ -195,6 +216,12 @@ export async function PATCH(request: NextRequest) {
       next_review_date: nextReviewDate,
       xp_earned: xpEarned,
       total_xp: totalXp,
+      level,
+      previous_level: previousLevel,
+      level_up: levelUp,
+      grand_slam_triggered: grandSlamTriggered,
+      shield_consumed: shieldConsumed,
+      shield_remaining: shieldRemaining,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : '复习状态回写失败';
@@ -300,7 +327,11 @@ export async function POST(request: NextRequest) {
       xp_earned: result.xpEarned,
       total_xp: result.totalXp,
       level: result.level,
+      previous_level: result.previousLevel,
+      level_up: result.levelUp,
       grand_slam_triggered: result.grandSlamTriggered,
+      shield_consumed: result.shieldConsumed,
+      shield_remaining: result.shieldRemaining,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : '写入滑卡复习战利品失败';

@@ -91,7 +91,7 @@ export interface EnglishWarmupViewProps {
     options?: StartFocusOptions,
   ) => void;
   onOpenCheckout: TabCommonProps['onOpenCheckout'];
-  onToast: (msg: string, xp?: number) => void;
+  onToast: TabCommonProps['onToast'];
 }
 
 export function EnglishWarmupView({

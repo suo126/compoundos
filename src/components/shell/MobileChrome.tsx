@@ -6,6 +6,7 @@ import { CompoundBrandGlyph } from '@/components/TactileIcons';
 import { ThemeToggleButton } from '@/components/ThemeToggleButton';
 import { PillarIllustrationBadge } from '@/components/TodayVisuals';
 import type { SidebarNavItem } from '@/components/sidebar/DesktopSidebar';
+import { MOBILE_DOCK_CONFIG } from '@/lib/mobile-dock-geometry';
 
 const MOBILE_DOCK_DOT_COLOR: Record<NavTab, string> = {
   today: 'bg-[var(--brand-amber)]',
@@ -137,6 +138,8 @@ export function MobileFloatingDock({
   return (
     <nav
       aria-label="底部栏目导航"
+      data-dark-surface="true"
+      style={{ gridTemplateColumns: MOBILE_DOCK_CONFIG.gridTemplateColumns }}
       className="mobile-floating-dock-offset fixed inset-x-3 z-40 mx-auto grid h-[60px] max-w-md grid-cols-7 items-center overflow-visible rounded-[28px] border border-white/[0.12] bg-[rgba(28,42,43,0.95)] px-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_38px_-8px_rgba(28,42,43,0.52)] backdrop-blur-2xl dark:border-white/[0.14] dark:bg-[rgba(20,24,38,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_18px_40px_-8px_rgba(0,0,0,0.72)] lg:hidden"
     >
       {leftItems.map((item) => {
@@ -156,7 +159,7 @@ export function MobileFloatingDock({
             aria-label={item.title}
             title={item.title}
             aria-current={isActive ? 'page' : undefined}
-            className={`v13-jelly relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
               isActive ? 'text-white' : 'text-white/75 hover:text-white'
             }`}
           >
@@ -189,7 +192,7 @@ export function MobileFloatingDock({
         );
       })}
 
-      {/* Center Levitating Warm Amber (+) Quick Capture Button (20px above dock top) */}
+      {/* Center Levitating Warm Amber (+) Quick Capture Button (20px above dock top, 48px inside >=56px track -> zero neighbor overlap) */}
       <div className="relative flex h-full items-center justify-center">
         <button
           type="button"
@@ -198,9 +201,9 @@ export function MobileFloatingDock({
           title="结账 / 快记"
           data-testid="mobile-dock-add-btn"
           data-v13-motion="liquid"
-          className="v13-dock-fab v13-jelly absolute -top-[20px] left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full"
+          className="v13-dock-fab v13-jelly absolute -top-[20px] left-1/2 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full"
         >
-          <Plus className="h-6 w-6 stroke-[2.7]" aria-hidden="true" />
+          <Plus className="h-[22px] w-[22px] stroke-[2.7]" aria-hidden="true" />
         </button>
       </div>
 
@@ -221,7 +224,7 @@ export function MobileFloatingDock({
             aria-label={item.title}
             title={item.title}
             aria-current={isActive ? 'page' : undefined}
-            className={`v13-jelly relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
               isActive ? 'text-white' : 'text-white/75 hover:text-white'
             }`}
           >

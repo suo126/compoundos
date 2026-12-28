@@ -407,8 +407,17 @@ export function BookFormModal({
               </label>
               <button
                 type="button"
-                onClick={() => setChapter(suggestNextChapterLabel(chapter))}
-                className="btn-mango inline-flex min-h-[40px] items-center px-3 text-xs sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
+                disabled={!suggestNextChapterLabel(chapter)}
+                title={
+                  suggestNextChapterLabel(chapter)
+                    ? `递增至「${suggestNextChapterLabel(chapter)}」`
+                    : '当前为页码或非章节标签，请手动输入章节名（如 第 1 章）'
+                }
+                onClick={() => {
+                  const next = suggestNextChapterLabel(chapter);
+                  if (next) setChapter(next);
+                }}
+                className="btn-mango inline-flex min-h-[40px] items-center px-3 text-xs disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:h-7 sm:px-2.5 sm:text-[11px]"
               >
                 +1 章
               </button>

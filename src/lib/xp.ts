@@ -140,6 +140,9 @@ export async function recordCompoundActivity(
   }
 
   const levelInfo = calculateLevelInfo(stats.total_xp);
+  const previousTotalXp = Math.max(0, stats.total_xp - totalXpAwarded);
+  const previousLevel = calculateLevelInfo(previousTotalXp).level;
+  const levelUp = levelInfo.level > previousLevel;
   const currentStreak = getEffectiveCurrentStreak(stats, logDate);
 
   return {
@@ -147,10 +150,13 @@ export async function recordCompoundActivity(
     xpEarned: totalXpAwarded,
     totalXp: stats.total_xp,
     level: levelInfo.level,
+    previousLevel,
+    levelUp,
     currentStreak,
     bestStreak: Math.max(stats.best_streak, currentStreak),
     grandSlamTriggered,
     shieldConsumed,
+    shieldRemaining: stats.shield_remaining,
     pillarMinutes,
   };
 }

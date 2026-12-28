@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { SettingsSectionTab, VocabDeckKey } from '@/types/compound';
+import type { SettingsSectionTab, ToastTone, VocabDeckKey } from '@/types/compound';
 import { V12_ASSETS } from '@/lib/page-registry';
 import { clearEnglishLabLocalAuth } from '@/lib/learning-loop-storage';
 import { copyTextToClipboard } from '@/lib/ui-meta';
@@ -27,7 +27,7 @@ export interface EnglishLabViewProps {
   onOpenSettings?: (section?: SettingsSectionTab, focusEnglishUrl?: boolean) => void;
   onOpenImportModal: (deck: VocabDeckKey) => void;
   onOpenEnglishSite: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function EnglishLabView({
@@ -145,9 +145,9 @@ export function EnglishLabView({
                       if (ok) {
                         setCopiedLabAuth(true);
                         window.setTimeout(() => setCopiedLabAuth(false), 1800);
-                        onToast('已复制本地认证码');
+                        onToast('已复制本地认证码', undefined, 'success');
                       } else {
-                        onToast('复制失败，请手动复制');
+                        onToast('复制失败，请手动复制', undefined, 'error');
                       }
                     }}
                     className="btn-secondary inline-flex min-h-[40px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11px] sm:min-h-[36px]"

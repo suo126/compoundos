@@ -8,7 +8,7 @@ import {
   MinusCircle,
   RefreshCw,
 } from 'lucide-react';
-import type { SyncChannel, SystemDiagnostics } from '@/types/compound';
+import type { SyncChannel, SystemDiagnostics, ToastTone } from '@/types/compound';
 import { INTEGRATION_CHANNELS, type ChannelBadge } from './constants';
 import { SyncOutboxManager } from './SyncOutboxManager';
 
@@ -22,7 +22,7 @@ export interface SettingsIntegrationsSectionProps {
   onUnauthorized?: () => void;
   onNotify?: (payload: {
     message: string;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
   onSyncResolved?: () => void;
 }

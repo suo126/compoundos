@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { BookOpenCheck, Check, Trash2, X } from 'lucide-react';
-import type { BookItem, BookTocChapter } from '@/types/compound';
+import type { BookItem, BookTocChapter, ToastTone } from '@/types/compound';
 import {
   buildBookTocWarmupPrompt,
   parseBookTocInput,
@@ -16,7 +16,7 @@ interface BookTocModalProps {
   existingChapters: BookTocChapter[];
   onClose: () => void;
   onSave: (chapters: BookTocChapter[]) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 function serializeChaptersToText(chapters: readonly BookTocChapter[]): string {
@@ -61,7 +61,11 @@ export function BookTocModal({
 
   function handleSaveToc() {
     if (rawInput.trim() && parsedChapters.length === 0) {
-      onToast('未能解析出章节，请检查每行格式或直接粘贴 AI 返回的 JSON');
+      onToast(
+        '未能解析出章节，请检查每行格式或直接粘贴 AI 返回的 JSON',
+        undefined,
+        'error',
+      );
       return;
     }
     onSave(parsedChapters);

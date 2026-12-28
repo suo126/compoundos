@@ -15,6 +15,7 @@ import {
 } from '@/lib/notion';
 import {
   applyXpAndCheckGrandSlam,
+  calculateLevelInfo,
   getOrInitUserStats,
   getSupabaseClient,
   getTodayDateString,
@@ -527,7 +528,12 @@ export async function POST(request: NextRequest) {
   // 3) 统一结算本批次补录 XP（不写 focus_sessions，不虚增当日专注时长）
   let xpEarned = 0;
   let totalXp = 0;
+  let level: number | undefined;
+  let previousLevel: number | undefined;
+  let levelUp = false;
   let grandSlamTriggered = false;
+  let shieldConsumed = false;
+  let shieldRemaining: number | undefined;
 
   try {
     if (importedCount > 0) {
@@ -536,6 +542,13 @@ export async function POST(request: NextRequest) {
       xpEarned = xpResult.totalXpAwarded;
       totalXp = xpResult.stats.total_xp;
       grandSlamTriggered = xpResult.grandSlamTriggered;
+      shieldConsumed = xpResult.shieldConsumed;
+      shieldRemaining = xpResult.stats.shield_remaining;
+      const levelInfo = calculateLevelInfo(totalXp);
+      const prevLv = calculateLevelInfo(Math.max(0, totalXp - xpEarned)).level;
+      level = levelInfo.level;
+      previousLevel = prevLv;
+      levelUp = levelInfo.level > prevLv;
 
       // 若本次批量补录触发今日全满贯，将 +50 XP 回填至本批最后一条战利品小票以便汇总口径一致
       if (grandSlamTriggered && xpEarned > batchBaseXp) {
@@ -550,6 +563,9 @@ export async function POST(request: NextRequest) {
     } else {
       const stats = await getOrInitUserStats(supabase, logDate);
       totalXp = stats.total_xp;
+      level = calculateLevelInfo(totalXp).level;
+      previousLevel = level;
+      shieldRemaining = stats.shield_remaining;
     }
   } catch {
     // 即使 XP 统计异常也不掩盖已落库的历史课程结果
@@ -564,8 +580,13 @@ export async function POST(request: NextRequest) {
     failedCount,
     xp_earned: xpEarned,
     total_xp: totalXp,
+    level,
+    previous_level: previousLevel,
+    level_up: levelUp,
     roadmap_synced_count: roadmapSyncedCount,
     grand_slam_triggered: grandSlamTriggered,
+    shield_consumed: shieldConsumed,
+    shield_remaining: shieldRemaining,
     channel_summary: channelSummary,
     results,
   });

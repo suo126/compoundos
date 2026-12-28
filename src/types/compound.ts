@@ -202,10 +202,14 @@ export interface PillarDailyProgress {
   focused_minutes: number;
   /** 今日目标分钟数（来自 app_settings.daily_targets_json） */
   target_minutes: number;
-  /** 完成度百分比（0~100，封顶 100 用于进度条显示） */
+  /** 真实专注时长完成度百分比（0~100，按 focused_minutes / target_minutes 封顶 100） */
   completion_percent: number;
-  /** 是否达到今日目标（focused_minutes >= target_minutes） */
+  /** 是否达成今日破冰或时长目标（logs_count >= 1 || time_goal_completed，用于连胜与全满贯判定） */
   completed: boolean;
+  /** 今日是否已通过至少 1 条复利产出日志完成破冰（logs_count >= 1） */
+  icebreaker_completed?: boolean;
+  /** 今日是否已通过专注时长达到目标时长（focused_minutes >= target_minutes） */
+  time_goal_completed?: boolean;
   /** 今日该支柱产生的战利品/结账条数 */
   logs_count: number;
 }
@@ -288,8 +292,25 @@ export interface DashboardResponse {
   english_site_url: string;
   /** 待练生词队列数量（practiced = false） */
   pending_vocab_count: number;
+  /** 服务端生效的应用时区（IANA 标识，如 Asia/Singapore / America/Los_Angeles） */
+  timezone?: string;
   /** V5 工作台偏好快照（随首屏仪表盘合并下发，免去额外 /api/settings 请求） */
   preferences?: WorkbenchPreferences;
+}
+
+// ============================================================================
+// 6.5 通用通知语义与三大激励反馈契约（Sprint 1）
+// ============================================================================
+
+export type ToastTone = 'success' | 'info' | 'warning' | 'error';
+
+export interface MilestoneFeedbackPayload {
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
+  level?: number;
 }
 
 // ============================================================================
@@ -314,6 +335,11 @@ export interface PomodoroResponse {
   level: number;
   /** 本次提交后该支柱今日累计专注分钟 */
   pillar_today_minutes: number;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 // ============================================================================
@@ -377,6 +403,11 @@ export interface CheckoutResponse {
   current_streak: number;
   /** Notion / Google Sheets / Google Docs / n8n 四路同步结果 */
   sync_status: SyncStatus;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 // ============================================================================
@@ -682,7 +713,7 @@ export interface TabCommonProps {
     preferredTab?: 'quick_loot' | 'gemini_json',
   ) => void;
   onOpenSettings?: (section?: SettingsSectionTab, focusEnglishUrl?: boolean) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 // ============================================================================
@@ -877,6 +908,12 @@ export interface PatchVocabCardResponse {
   card: VocabCard;
   xp_earned?: number;
   total_xp?: number;
+  level?: number;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 export interface DeleteVocabCardResponse {
@@ -931,7 +968,12 @@ export interface PatchCodingMilestoneResponse {
   milestone: CodingMilestone;
   xp_earned?: number;
   total_xp?: number;
+  level?: number;
   grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 export interface DeleteCodingMilestoneResponse {
@@ -974,6 +1016,12 @@ export interface BatchCodingImportResponse {
   failed_count: number;
   xp_earned: number;
   total_xp: number;
+  level?: number;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
   results: BatchCodingImportItemResult[];
 }
 
@@ -1015,6 +1063,12 @@ export interface PatchBookResponse {
   book: BookItem;
   xp_earned?: number;
   total_xp?: number;
+  level?: number;
+  grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 export interface DeleteBookResponse {
@@ -1084,7 +1138,12 @@ export interface CreateWorkoutLogResponse {
   is_pr: boolean;
   xp_earned: number;
   total_xp: number;
+  level?: number;
   grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
+  level_up?: boolean;
+  previous_level?: number;
 }
 
 export interface DeleteWorkoutLogResponse {
@@ -1128,10 +1187,13 @@ export interface RecordCompoundActivityResult {
   xpEarned: number;
   totalXp: number;
   level: number;
+  previousLevel: number;
+  levelUp: boolean;
   currentStreak: number;
   bestStreak: number;
   grandSlamTriggered: boolean;
   shieldConsumed: boolean;
+  shieldRemaining: number;
   pillarMinutes: Record<DailyCorePillar, number>;
 }
 

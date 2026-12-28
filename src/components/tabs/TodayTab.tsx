@@ -14,6 +14,7 @@ import type {
   Pillar,
   ReviewAction,
   StartFocusOptions,
+  ToastTone,
 } from '@/types/compound';
 import {
   TWO_MINUTE_ICEBREAKERS,
@@ -90,11 +91,11 @@ export interface TodayTabProps {
   onUnauthorized: () => void;
   onOpenIntegrationsSettings: () => void;
   onInspectHeatmapDate: (date: string) => void;
-  onTabToast: (msg: string, xp?: number) => void;
+  onTabToast: (msg: string, xp?: number, tone?: ToastTone) => void;
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 
@@ -232,6 +233,9 @@ export function TodayTab({
             aria-labelledby="today-view-tab-action"
             className="space-y-2"
           >
+            {/* 0. Compact Weekly If-Then Commitments Top Ribbon (renders null when empty; collapsed single row when populated) */}
+            <WeeklyCommitmentsBar mode="compact" onToast={onTabToast} />
+
             {/* 1. Signature Deep Pine Teal Hero Card */}
             <TodayHeroCard
               dashboard={dashboard}
@@ -288,9 +292,16 @@ export function TodayTab({
                   kind: 'done' | 'live' | 'progress' | 'idle';
                 };
 
-                if (metric.completed) {
+                if (metric.timeGoalCompleted) {
                   statusBadge = {
-                    label: '已完成',
+                    label: '已达标',
+                    className:
+                      'border-mint-accent/30 bg-white/85 text-mint-ink dark:border-mint-accent/35 dark:bg-mint-accent/14',
+                    kind: 'done',
+                  };
+                } else if (metric.completed) {
+                  statusBadge = {
+                    label: '已破冰',
                     className:
                       'border-mint-accent/30 bg-white/85 text-mint-ink dark:border-mint-accent/35 dark:bg-mint-accent/14',
                     kind: 'done',

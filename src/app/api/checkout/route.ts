@@ -187,8 +187,8 @@ async function computeProjectedAllCompleted(
   targetDate: string,
   incomingPillar: string,
   incomingDurationMinutes: number | undefined,
-): Promise<boolean> {
-  const [settings, sessionsRes, logsRes] = await Promise.all([
+): Promise<{ allCompleted: boolean; previousShieldRemaining: number | null }> {
+  const [settings, sessionsRes, logsRes, statsRes] = await Promise.all([
     getAppSettings(supabase),
     supabase
       .from('focus_sessions')
@@ -199,6 +199,11 @@ async function computeProjectedAllCompleted(
       .from('daily_logs')
       .select('pillar')
       .eq('log_date', targetDate),
+    supabase
+      .from('user_stats')
+      .select('shield_remaining')
+      .eq('id', 1)
+      .maybeSingle<{ shield_remaining: number }>(),
   ]);
 
   const minutesByPillar: Record<DailyCorePillar, number> = {
@@ -231,6 +236,8 @@ async function computeProjectedAllCompleted(
   for (const l of logsRes.data ?? []) {
     if (l.pillar in logsCountByPillar) {
       logsCountByPillar[l.pillar as DailyCorePillar] += 1;
+    } else if (l.pillar === 'thinking') {
+      logsCountByPillar.reading += 1;
     }
   }
 
@@ -241,13 +248,23 @@ async function computeProjectedAllCompleted(
       minutesByPillar[p] += incomingDurationMinutes;
       sessionsCountByPillar[p] += 1;
     }
+  } else if (incomingPillar === 'thinking') {
+    logsCountByPillar.reading += 1;
   }
 
-  return evaluateDailyPillars(settings.daily_targets, {
-    minutesByPillar,
-    logsCountByPillar,
-    sessionsCountByPillar,
-  }).allCompleted;
+  const prevShield =
+    statsRes.data && typeof statsRes.data.shield_remaining === 'number'
+      ? statsRes.data.shield_remaining
+      : null;
+
+  return {
+    allCompleted: evaluateDailyPillars(settings.daily_targets, {
+      minutesByPillar,
+      logsCountByPillar,
+      sessionsCountByPillar,
+    }).allCompleted,
+    previousShieldRemaining: prevShield,
+  };
 }
 
 /**
@@ -294,9 +311,18 @@ export async function POST(request: NextRequest) {
   if (idempotencyKey) {
     const cached = getRecentIdempotentCheckout(idempotencyKey);
     if (cached) {
-      return NextResponse.json<CheckoutResponse>(cached, {
-        headers: { 'X-Idempotent-Replay': 'true' },
-      });
+      return NextResponse.json<CheckoutResponse>(
+        {
+          ...cached,
+          grand_slam_triggered: false,
+          shield_consumed: false,
+          level_up: false,
+          previous_level: cached.level,
+        },
+        {
+          headers: { 'X-Idempotent-Replay': 'true' },
+        },
+      );
     }
   }
 
@@ -395,11 +421,15 @@ export async function POST(request: NextRequest) {
     let insertedLog: DailyLogRecord | null = null;
     let stats: UserStatsRecord | null = null;
     let grandSlamTriggered = false;
+    let shieldConsumed = false;
     let totalXpAwarded = baseXp;
     let atomicHandled = false;
 
     // 2) 优先走单事务原子结账 RPC（数据库级 UNIQUE(idempotency_key) + 原子 XP/全满贯结算）
-    const projectedAllCompleted = await computeProjectedAllCompleted(
+    const {
+      allCompleted: projectedAllCompleted,
+      previousShieldRemaining,
+    } = await computeProjectedAllCompleted(
       supabase,
       logDate,
       payload.pillar,
@@ -481,6 +511,11 @@ export async function POST(request: NextRequest) {
             xp_earned: 0,
             total_xp: statsRow.total_xp,
             level: levelInfo.level,
+            previous_level: levelInfo.level,
+            level_up: false,
+            grand_slam_triggered: false,
+            shield_consumed: false,
+            shield_remaining: statsRow.shield_remaining,
             current_streak: getEffectiveCurrentStreak(statsRow, logDate),
             sync_status: {
               notion: { status: logRow.notion_url ? 'ok' : 'skipped', error: null, ref: logRow.notion_url },
@@ -500,6 +535,11 @@ export async function POST(request: NextRequest) {
         insertedLog = logRow;
         stats = statsRow;
         grandSlamTriggered = Boolean(row.grand_slam_triggered);
+        shieldConsumed =
+          grandSlamTriggered &&
+          previousShieldRemaining !== null &&
+          previousShieldRemaining > 0 &&
+          statsRow.shield_remaining === previousShieldRemaining - 1;
         totalXpAwarded = Number(row.total_xp_awarded) || baseXp;
         atomicHandled = true;
       }
@@ -540,6 +580,11 @@ export async function POST(request: NextRequest) {
             xp_earned: 0,
             total_xp: totalXp,
             level: levelInfo.level,
+            previous_level: levelInfo.level,
+            level_up: false,
+            grand_slam_triggered: false,
+            shield_consumed: false,
+            shield_remaining: Number(statsRow?.shield_remaining) || 0,
             current_streak: currentStreak,
             sync_status: {
               notion: { status: existingIdempotent.notion_url ? 'ok' : 'skipped', error: null, ref: existingIdempotent.notion_url },
@@ -601,6 +646,7 @@ export async function POST(request: NextRequest) {
         insertedLog = fallbackLog;
         stats = xpResult.stats;
         grandSlamTriggered = xpResult.grandSlamTriggered;
+        shieldConsumed = xpResult.shieldConsumed;
         totalXpAwarded = xpResult.totalXpAwarded;
       } catch (xpErr) {
         // 补偿回滚：XP 结算失败时删除刚插入的日志与专注记录，防止重试命中孤儿幂等键永久丢 XP
@@ -750,6 +796,9 @@ export async function POST(request: NextRequest) {
     }
 
     const levelInfo = calculateLevelInfo(stats.total_xp);
+    const previousTotalXp = Math.max(0, stats.total_xp - totalXpAwarded);
+    const previousLevel = calculateLevelInfo(previousTotalXp).level;
+    const levelUp = levelInfo.level > previousLevel;
     const currentStreak = getEffectiveCurrentStreak(stats, logDate);
 
     const responsePayload: CheckoutResponse = {
@@ -759,6 +808,11 @@ export async function POST(request: NextRequest) {
       xp_earned: totalXpAwarded,
       total_xp: stats.total_xp,
       level: levelInfo.level,
+      previous_level: previousLevel,
+      level_up: levelUp,
+      grand_slam_triggered: grandSlamTriggered,
+      shield_consumed: shieldConsumed,
+      shield_remaining: stats.shield_remaining,
       current_streak: currentStreak,
       sync_status: syncStatus,
     };

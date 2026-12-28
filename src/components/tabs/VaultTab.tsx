@@ -448,6 +448,8 @@ export function VaultTab({
           data && !data.ok && data.error
             ? data.error
             : '提交 FSRS 复习评分失败，请重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -467,7 +469,7 @@ export function VaultTab({
         data.xp_earned,
       );
     } catch {
-      onToast('网络异常，未能提交 FSRS 复习评分');
+      onToast('网络异常，未能提交 FSRS 复习评分', undefined, 'error');
     } finally {
       setRatingDueState(null);
     }

@@ -22,6 +22,7 @@ import {
 import type {
   ApiErrorResponse,
   Pillar,
+  ToastTone,
   WeeklyInsightsResponse,
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
@@ -37,7 +38,7 @@ interface WeeklyReviewViewProps {
     preferredTab?: 'quick_loot' | 'gemini_json',
   ) => void;
   onUnauthorized?: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 function DeltaBadge({

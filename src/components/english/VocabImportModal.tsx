@@ -12,8 +12,10 @@ import {
 import type {
   ApiErrorResponse,
   CreateVocabCardsResponse,
+  ToastTone,
   VocabDeckKey,
 } from '@/types/compound';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { ModalShell } from '@/components/ModalShell';
 import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import {
@@ -33,7 +35,7 @@ interface VocabImportModalProps {
     insertedCount: number;
     skippedCount: number;
   }) => Promise<void> | void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function VocabImportModal({
@@ -55,6 +57,7 @@ export function VocabImportModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submitLock = useSubmitLock();
 
   const parsedPreview = useMemo(
     () => parseVocabCardsRawText(rawText),
@@ -67,12 +70,13 @@ export function VocabImportModal({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !submitLock.tryLock()) return;
     setError(null);
 
     let payload: Record<string, unknown>;
     if (mode === 'bulk') {
       if (parsedPreview.length === 0) {
+        submitLock.release();
         setError('请粘贴至少一个有效单词（支持 word - 释义、CSV 或每行一词）');
         return;
       }
@@ -83,6 +87,7 @@ export function VocabImportModal({
     } else {
       const cleanWord = singleWord.trim();
       if (!cleanWord) {
+        submitLock.release();
         setError('请输入单词或表达');
         return;
       }
@@ -138,11 +143,14 @@ export function VocabImportModal({
         data.inserted_count > 0
           ? `已入库 ${data.inserted_count} 词至「${deckMeta.name}」${skipHint}`
           : `所有词条已存在于「${deckMeta.name}」中，未重复添加`,
+        undefined,
+        data.inserted_count > 0 ? 'success' : 'info',
       );
       onClose();
     } catch {
       setError('网络连接异常，词条入库失败');
     } finally {
+      submitLock.release();
       setSubmitting(false);
     }
   }

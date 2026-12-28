@@ -58,6 +58,7 @@ import type {
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
@@ -588,11 +589,11 @@ export const ReadingTab = memo(function ReadingTab({
     const title = activeBookTitle.trim();
     const rawProgress = progressInput.trim();
     if (!title) {
-      onToast('请先选择书籍或输入书名，再保存进度');
+      onToast('请先选择书籍或输入书名，再保存进度', undefined, 'error');
       return;
     }
     if (!rawProgress && !quickThoughts.trim()) {
-      onToast('请输入页码（如 80-120）或章节（如 第 3 章）');
+      onToast('请输入页码（如 80-120）或章节（如 第 3 章）', undefined, 'info');
       return;
     }
 
@@ -666,11 +667,19 @@ export const ReadingTab = memo(function ReadingTab({
 
   function handleSaveInlineToc() {
     if (!activeBookStorageKey) {
-      onToast('请先选择书籍或输入书名，再保存目录地图（已保留下方草稿内容）');
+      onToast(
+        '请先选择书籍或输入书名，再保存目录地图（已保留下方草稿内容）',
+        undefined,
+        'error',
+      );
       return;
     }
     if (tocEditorText.trim() && parsedInlineToc.length === 0) {
-      onToast('未能解析出章节，请检查每行格式或直接粘贴 AI 返回的 JSON');
+      onToast(
+        '未能解析出章节，请检查每行格式或直接粘贴 AI 返回的 JSON',
+        undefined,
+        'error',
+      );
       return;
     }
     saveBookToc(
@@ -692,6 +701,7 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleBookUpdated(res: PatchBookExtendedResponse) {
+    emitMilestoneFeedback(res);
     invalidateApiCache([
       API_CACHE_KEYS.readingOverview,
       API_CACHE_KEYS.weeklyInsights,
@@ -800,6 +810,7 @@ export const ReadingTab = memo(function ReadingTab({
       });
     }
     if (!res) return;
+    emitMilestoneFeedback(res);
     invalidateApiCache([
       API_CACHE_KEYS.readingOverview,
       API_CACHE_KEYS.dashboard,

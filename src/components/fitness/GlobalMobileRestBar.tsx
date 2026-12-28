@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Timer,
 } from 'lucide-react';
+import type { ToastTone } from '@/types/compound';
 import { ModalShell } from '@/components/ModalShell';
 import { formatRestClockMs } from '@/lib/fitness-meta';
 import {
@@ -33,7 +34,7 @@ interface GlobalMobileRestBarProps {
   restState: PersistedRestState;
   pomodoroState: PomodoroState;
   onOpenPomodoroModal: () => void;
-  onToast?: (msg: string) => void;
+  onToast?: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 /**

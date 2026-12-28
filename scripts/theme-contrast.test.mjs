@@ -192,7 +192,7 @@ test('computeCurrentWeekDots returns Mon–Sun 7-day dots aligned to todayIso wi
   assert.equal(wedDots[6].status, 'future');
 });
 
-test('computePillarRingPercent clamps values cleanly and honors completed status', () => {
+test('computePillarRingPercent uses real completion_percent without inflating 0m icebreaker to 100', () => {
   assert.equal(computePillarRingPercent(undefined), 0);
   assert.equal(
     computePillarRingPercent({
@@ -201,7 +201,22 @@ test('computePillarRingPercent clamps values cleanly and honors completed status
       target_minutes: 60,
       completion_percent: 0,
       completed: true,
+      icebreaker_completed: true,
+      time_goal_completed: false,
       logs_count: 1,
+    }),
+    0,
+  );
+  assert.equal(
+    computePillarRingPercent({
+      pillar: 'reading',
+      focused_minutes: 60,
+      target_minutes: 60,
+      completion_percent: 100,
+      completed: true,
+      icebreaker_completed: false,
+      time_goal_completed: true,
+      logs_count: 0,
     }),
     100,
   );

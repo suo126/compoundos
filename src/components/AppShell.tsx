@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from 'react';
@@ -27,6 +28,7 @@ import {
   type DailyTargets,
   type DashboardData,
   type GetVocabResponse,
+  type MilestoneFeedbackPayload,
   type NavTab,
   type Pillar,
   type ReviewAction,
@@ -34,6 +36,7 @@ import {
   type StartFocusOptions,
   type SyncStatus,
   type TabCommonProps,
+  type ToastTone,
   type VocabQueueRecord,
 } from '@/types/compound';
 import {
@@ -86,8 +89,22 @@ import {
 import { GlobalMobileRestBar } from './fitness/GlobalMobileRestBar';
 import type { CheckoutTab } from './CheckoutModal';
 import { ToastStack, type ToastItem } from './ToastStack';
+import {
+  MilestoneFeedbackBanner,
+  type ActiveMilestoneNotice,
+} from './MilestoneFeedbackBanner';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import { ModalErrorBoundary } from './ModalErrorBoundary';
+import { resolveToastTone } from '@/lib/toast-tone';
+import {
+  MILESTONE_EVENT_NAME,
+  buildMilestoneFeedback,
+} from '@/lib/milestone-feedback';
+import { shouldReduceMotion } from '@/lib/motion';
+import {
+  configureDisplayTimeZone,
+  getTodayDateStringInTimeZone,
+} from '@/lib/display-timezone';
 import {
   GooeyFilterDefs,
   ParticleBurstLayer,
@@ -321,6 +338,9 @@ export function AppShell() {
   });
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [milestoneNotice, setMilestoneNotice] =
+    useState<ActiveMilestoneNotice | null>(null);
+  const milestoneTimerRef = useRef<number | null>(null);
 
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
   const [pendingFocusSwitch, setPendingFocusSwitch] =
@@ -349,17 +369,83 @@ export function AppShell() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const dismissMilestoneNotice = useCallback(() => {
+    if (milestoneTimerRef.current !== null) {
+      window.clearTimeout(milestoneTimerRef.current);
+      milestoneTimerRef.current = null;
+    }
+    setMilestoneNotice(null);
+  }, []);
+
+  const presentMilestoneFeedback = useCallback(
+    (payload: MilestoneFeedbackPayload | null | undefined) => {
+      const items = buildMilestoneFeedback(payload);
+      if (items.length === 0) return;
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        shouldReduceMotion(
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        );
+
+      if (!prefersReducedMotion) {
+        triggerParticleBurst(null, { count: 20, tone: 'celebration' });
+      }
+
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+      }
+      const id = `milestone-${Date.now()}`;
+      setMilestoneNotice({ id, items });
+      milestoneTimerRef.current = window.setTimeout(() => {
+        setMilestoneNotice((cur) => (cur?.id === id ? null : cur));
+        milestoneTimerRef.current = null;
+      }, 6000);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onMilestoneEvent = (event: Event) => {
+      const detail = (event as CustomEvent<MilestoneFeedbackPayload>).detail;
+      presentMilestoneFeedback(detail);
+    };
+    window.addEventListener(MILESTONE_EVENT_NAME, onMilestoneEvent);
+    return () => {
+      window.removeEventListener(MILESTONE_EVENT_NAME, onMilestoneEvent);
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
+    };
+  }, [presentMilestoneFeedback]);
+
   const pushToast = useCallback(
     (payload: {
       message: string;
       xp?: number;
-      tone?: 'success' | 'info' | 'error';
+      tone?: ToastTone;
+      durationMs?: number;
     }) => {
       toastSeq += 1;
       const id = `toast-${Date.now()}-${toastSeq}`;
+      const resolvedTone = resolveToastTone(
+        payload.message,
+        payload.xp,
+        payload.tone,
+      );
       const durationMs =
-        typeof payload.xp === 'number' && payload.xp > 0 ? 4200 : 3800;
-      setToasts((prev) => [...prev.slice(-3), { id, durationMs, ...payload }]);
+        typeof payload.durationMs === 'number' && payload.durationMs > 0
+          ? payload.durationMs
+          : typeof payload.xp === 'number' && payload.xp > 0
+            ? 4200
+            : resolvedTone === 'error' || resolvedTone === 'warning'
+              ? 4600
+              : 3800;
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, durationMs, ...payload, tone: resolvedTone },
+      ]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, durationMs);
@@ -368,8 +454,8 @@ export function AppShell() {
   );
 
   const handleTabToast = useCallback(
-    (msg: string, xp?: number) => {
-      pushToast({ message: msg, xp, tone: 'success' });
+    (msg: string, xp?: number, tone?: ToastTone) => {
+      pushToast({ message: msg, xp, tone });
     },
     [pushToast],
   );
@@ -441,6 +527,10 @@ export function AppShell() {
           fitness: remoteCues?.fitness || localCues.fitness,
         },
       });
+    }
+
+    if (data.timezone) {
+      configureDisplayTimeZone(data.timezone);
     }
 
     setDashboard(data);
@@ -693,6 +783,10 @@ export function AppShell() {
         saveLocalWorkbenchPreferences(dashData.preferences);
       }
 
+      if (dashData.timezone) {
+        configureDisplayTimeZone(dashData.timezone);
+      }
+
       setDashboard(dashData);
       setFetchError(null);
       setFetchErrorCode(null);
@@ -741,6 +835,7 @@ export function AppShell() {
       invalidateApiCache([API_CACHE_KEYS.weeklyInsights, '/api/vault']);
       if (!result.localOnly) {
         void fetchDashboard();
+        presentMilestoneFeedback(result);
       }
       setPomodoroOpen(true);
       triggerParticleBurst(null, { count: 16, tone: 'celebration' });
@@ -752,7 +847,7 @@ export function AppShell() {
         tone: result.localOnly ? 'info' : 'success',
       });
     },
-    [fetchDashboard, pushToast],
+    [fetchDashboard, presentMilestoneFeedback, pushToast],
   );
 
   const handleGlobalRestFinished = useCallback(() => {
@@ -942,14 +1037,14 @@ export function AppShell() {
       }
 
       const title = (input.title?.trim() || summary).slice(0, 40);
-      // 入队前固化当日 log_date，防止断网跨午夜后次日重放记错日期导致断签
+      // 入队前按服务端/工作台有效时区固化当日 log_date，防止断网跨午夜或美欧下午产生未来日期 400
       const reqBody: CheckoutRequest = {
         mode: 'quick_loot',
         pillar: input.pillar,
         title,
         loot_summary: summary,
         duration_minutes: input.durationMinutes,
-        log_date: getTodaySGT(),
+        log_date: getTodayDateStringInTimeZone(new Date(), dashboard?.timezone),
       };
 
       const idempotencyKey =
@@ -1004,6 +1099,7 @@ export function AppShell() {
 
         setLastSyncStatus(data.sync_status);
         savePersistedSyncStatus(data.sync_status);
+        presentMilestoneFeedback(data);
         invalidateApiCache([
           API_CACHE_KEYS.reviews,
           API_CACHE_KEYS.vocabDecksAll,
@@ -1040,7 +1136,7 @@ export function AppShell() {
         setCheckoutSyncing(false);
       }
     },
-    [handleUnauthorized, pushToast, refreshAll],
+    [dashboard?.timezone, handleUnauthorized, presentMilestoneFeedback, pushToast, refreshAll],
   );
 
   const handleTabOpenCheckout = useCallback(
@@ -1062,6 +1158,7 @@ export function AppShell() {
     async (res: CheckoutResponse) => {
       setLastSyncStatus(res.sync_status);
       savePersistedSyncStatus(res.sync_status);
+      presentMilestoneFeedback(res);
       invalidateApiCache([
         API_CACHE_KEYS.reviews,
         API_CACHE_KEYS.vocabDecksAll,
@@ -1077,7 +1174,7 @@ export function AppShell() {
         tone: 'success',
       });
     },
-    [pushToast, refreshAll],
+    [presentMilestoneFeedback, pushToast, refreshAll],
   );
 
   const handleReviewDone = useCallback(
@@ -1135,7 +1232,7 @@ export function AppShell() {
         nextPillars[p] = {
           ...cur,
           target_minutes: nextTarget,
-          completion_percent: cur.completed ? 100 : rawPct,
+          completion_percent: rawPct,
         };
       }
     }
@@ -1147,6 +1244,12 @@ export function AppShell() {
       pillars: nextPillars,
     };
   }, [dashboard, localCoreOverride]);
+
+  useEffect(() => {
+    if (effectiveDashboard?.timezone) {
+      configureDisplayTimeZone(effectiveDashboard.timezone);
+    }
+  }, [effectiveDashboard?.timezone]);
 
   const currentTargets: DailyTargets = useMemo(() => {
     if (!effectiveDashboard) return DEFAULT_DAILY_TARGETS;
@@ -1191,8 +1294,13 @@ export function AppShell() {
         Math.min(100, Math.round(effectiveDashboard.overall_progress_percent)),
       )
     : 0;
-  const isPerfect = clampedProgress >= 100;
-
+  const completedPillarsCount = effectiveDashboard
+    ? CORE_PILLAR_ORDER.filter(
+        (key) => effectiveDashboard.pillars[key]?.completed,
+      ).length
+    : 0;
+  const isPerfect =
+    completedPillarsCount >= CORE_PILLAR_ORDER.length || clampedProgress >= 100;
   const totalFocusedMinutes = effectiveDashboard
     ? CORE_PILLAR_ORDER.reduce(
         (acc, key) =>
@@ -1207,11 +1315,6 @@ export function AppShell() {
         0,
       )
     : 240;
-  const completedPillarsCount = effectiveDashboard
-    ? CORE_PILLAR_ORDER.filter(
-        (key) => effectiveDashboard.pillars[key]?.completed,
-      ).length
-    : 0;
   const todayXp = useMemo(
     () =>
       effectiveDashboard
@@ -1494,6 +1597,10 @@ export function AppShell() {
     <div style={shellStyle} className="w-full overflow-x-clip">
       <GooeyFilterDefs />
       <ParticleBurstLayer />
+      <MilestoneFeedbackBanner
+        notice={milestoneNotice}
+        onDismiss={dismissMilestoneNotice}
+      />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {requiresPin && (

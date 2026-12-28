@@ -297,7 +297,12 @@ export async function POST(request: NextRequest) {
 
     let xpEarned: number | undefined;
     let totalXp: number | undefined;
+    let level: number | undefined;
+    let previousLevel: number | undefined;
+    let levelUp: boolean | undefined;
     let grandSlamTriggered: boolean | undefined;
+    let shieldConsumed: boolean | undefined;
+    let shieldRemaining: number | undefined;
 
     // 若新建节点直接标记为已通关，同样记录成就并发放 +40 XP（不叠加今日专注时长）
     if (inserted.status === 'done') {
@@ -319,20 +324,37 @@ export async function POST(request: NextRequest) {
       });
       xpEarned = activity.xpEarned;
       totalXp = activity.totalXp;
+      level = activity.level;
+      previousLevel = activity.previousLevel;
+      levelUp = activity.levelUp;
       grandSlamTriggered = activity.grandSlamTriggered;
+      shieldConsumed = activity.shieldConsumed;
+      shieldRemaining = activity.shieldRemaining;
     }
 
     const response: CreateCodingMilestoneResponse & {
       xp_earned?: number;
       total_xp?: number;
+      level?: number;
+      previous_level?: number;
+      level_up?: boolean;
       grand_slam_triggered?: boolean;
+      shield_consumed?: boolean;
+      shield_remaining?: number;
     } = {
       ok: true,
       milestone: inserted,
       ...(xpEarned !== undefined ? { xp_earned: xpEarned } : {}),
       ...(totalXp !== undefined ? { total_xp: totalXp } : {}),
+      ...(level !== undefined ? { level } : {}),
+      ...(previousLevel !== undefined ? { previous_level: previousLevel } : {}),
+      ...(levelUp !== undefined ? { level_up: levelUp } : {}),
       ...(grandSlamTriggered !== undefined
         ? { grand_slam_triggered: grandSlamTriggered }
+        : {}),
+      ...(shieldConsumed !== undefined ? { shield_consumed: shieldConsumed } : {}),
+      ...(shieldRemaining !== undefined
+        ? { shield_remaining: shieldRemaining }
         : {}),
     };
 
@@ -595,7 +617,12 @@ export async function PATCH(request: NextRequest) {
       milestone: updated,
       xp_earned: activity.xpEarned,
       total_xp: activity.totalXp,
+      level: activity.level,
+      previous_level: activity.previousLevel,
+      level_up: activity.levelUp,
       grand_slam_triggered: activity.grandSlamTriggered,
+      shield_consumed: activity.shieldConsumed,
+      shield_remaining: activity.shieldRemaining,
       is_first_completion: true,
       is_backfill: isBackfill,
     });

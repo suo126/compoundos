@@ -25,6 +25,7 @@ import type {
   PatchReviewResponse,
   ReviewAction,
   ReviewCard,
+  ToastTone,
 } from '@/types/compound';
 import { PILLAR_META, getReviewStageLabel, isValidHttpUrl } from '@/lib/ui-meta';
 import { StackedCardDeck } from './motion/StackedCardDeck';
@@ -51,7 +52,7 @@ interface ReviewBlindBoxProps {
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 

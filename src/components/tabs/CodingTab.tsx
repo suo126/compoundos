@@ -12,6 +12,7 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -303,7 +304,7 @@ export const CodingTab = memo(function CodingTab({
   const companionSectionRef = useRef<HTMLDivElement | null>(null);
 
   const handleUnauthorized = useCallback(() => {
-    onToast('访问会话已失效，请重新输入 PIN 码解锁');
+    onToast('访问会话已失效，请重新输入 PIN 码解锁', undefined, 'error');
     void onRefresh();
   }, [onRefresh, onToast]);
 
@@ -537,7 +538,7 @@ export const CodingTab = memo(function CodingTab({
 
     const cleanText = quickLogText.trim();
     if (!cleanText) {
-      onToast('先写一句话记下今天修的坑、新模块或源码结论吧');
+      onToast('先写一句话记下今天修的坑、新模块或源码结论吧', undefined, 'info');
       return;
     }
 
@@ -584,12 +585,15 @@ export const CodingTab = memo(function CodingTab({
           data && !data.ok && data.error
             ? data.error
             : '极速记录失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
 
       setQuickLogText('');
       setQuickLogSyncStatus(data.sync_status);
+      emitMilestoneFeedback(data);
       triggerParticleBurst(null, { count: 14, tone: 'mint' });
       invalidateApiCache([
         API_CACHE_KEYS.codingRoadmap,
@@ -604,7 +608,7 @@ export const CodingTab = memo(function CodingTab({
         data.xp_earned,
       );
     } catch {
-      onToast('网络异常，未能提交编程极速记录');
+      onToast('网络异常，未能提交编程极速记录', undefined, 'error');
     } finally {
       setSubmittingQuickLog(false);
     }
@@ -636,7 +640,12 @@ export const CodingTab = memo(function CodingTab({
       const data = (await res.json().catch(() => null)) as
         | (CreateCodingMilestoneResponse & {
             xp_earned?: number;
+            level?: number;
             grand_slam_triggered?: boolean;
+            shield_consumed?: boolean;
+            shield_remaining?: number;
+            level_up?: boolean;
+            previous_level?: number;
           })
         | ApiErrorResponse
         | null;
@@ -644,6 +653,8 @@ export const CodingTab = memo(function CodingTab({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '新增里程碑失败，请重试',
+          undefined,
+          'error',
         );
         return false;
       }
@@ -662,6 +673,7 @@ export const CodingTab = memo(function CodingTab({
       ]);
 
       if (data.xp_earned && data.xp_earned > 0) {
+        emitMilestoneFeedback(data);
         invalidateApiCache([API_CACHE_KEYS.dashboard]);
         onToast(
           data.grand_slam_triggered
@@ -672,12 +684,12 @@ export const CodingTab = memo(function CodingTab({
         void onRefresh();
         void fetchRoadmapData({ silentStart: true, force: true });
       } else {
-        onToast(`已新增里程碑「${data.milestone.title}」`);
+        onToast(`已新增里程碑「${data.milestone.title}」`, undefined, 'success');
       }
 
       return true;
     } catch {
-      onToast('网络异常，新增里程碑失败');
+      onToast('网络异常，新增里程碑失败', undefined, 'error');
       return false;
     }
   }
@@ -712,6 +724,8 @@ export const CodingTab = memo(function CodingTab({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '更新节点状态失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -728,6 +742,7 @@ export const CodingTab = memo(function CodingTab({
 
       if (nextStatus === 'done') {
         if (data.xp_earned && data.xp_earned > 0) {
+          emitMilestoneFeedback(data);
           triggerParticleBurst(null, { count: 16, tone: 'celebration' });
           invalidateApiCache([API_CACHE_KEYS.dashboard]);
           const prefix = data.is_backfill ? '历史补勾通关' : '恭喜通关';
@@ -742,15 +757,19 @@ export const CodingTab = memo(function CodingTab({
             void fetchRoadmapData({ silentStart: true, force: true });
           }
         } else {
-          onToast(`已重新点亮「${data.milestone.title}」（该节点已领过首次通关 XP）`);
+          onToast(
+            `已重新点亮「${data.milestone.title}」（该节点已领过首次通关 XP）`,
+            undefined,
+            'info',
+          );
         }
       } else if (nextStatus === 'in_progress') {
-        onToast(`已将「${data.milestone.title}」标记为进行中`);
+        onToast(`已将「${data.milestone.title}」标记为进行中`, undefined, 'info');
       } else {
-        onToast(`已将「${data.milestone.title}」重置为未开始`);
+        onToast(`已将「${data.milestone.title}」重置为未开始`, undefined, 'info');
       }
     } catch {
-      onToast('网络异常，未能更新里程碑状态');
+      onToast('网络异常，未能更新里程碑状态', undefined, 'error');
     } finally {
       setBusyMilestoneId(null);
     }
@@ -808,6 +827,8 @@ export const CodingTab = memo(function CodingTab({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '保存里程碑修改失败',
+          undefined,
+          'error',
         );
         return false;
       }
@@ -823,17 +844,18 @@ export const CodingTab = memo(function CodingTab({
       ]);
 
       if (data.xp_earned && data.xp_earned > 0) {
+        emitMilestoneFeedback(data);
         invalidateApiCache([API_CACHE_KEYS.dashboard]);
         onToast(`已保存并点亮「${data.milestone.title}」`, data.xp_earned);
         void onRefresh();
         void fetchRoadmapData({ silentStart: true, force: true });
       } else {
-        onToast(`已保存节点「${data.milestone.title}」`);
+        onToast(`已保存节点「${data.milestone.title}」`, undefined, 'success');
       }
 
       return true;
     } catch {
-      onToast('网络异常，未能保存修改');
+      onToast('网络异常，未能保存修改', undefined, 'error');
       return false;
     } finally {
       setBusyMilestoneId(null);
@@ -865,6 +887,8 @@ export const CodingTab = memo(function CodingTab({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '调整顺序失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -875,9 +899,9 @@ export const CodingTab = memo(function CodingTab({
         API_CACHE_KEYS.codingRoadmap,
         API_CACHE_KEYS.weeklyInsights,
       ]);
-      onToast('已更新路线图节点顺序');
+      onToast('已更新路线图节点顺序', undefined, 'success');
     } catch {
-      onToast('网络异常，调整顺序失败');
+      onToast('网络异常，调整顺序失败', undefined, 'error');
     } finally {
       setBusyMilestoneId(null);
     }
@@ -903,6 +927,8 @@ export const CodingTab = memo(function CodingTab({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '删除里程碑失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -914,9 +940,9 @@ export const CodingTab = memo(function CodingTab({
         API_CACHE_KEYS.codingRoadmap,
         API_CACHE_KEYS.weeklyInsights,
       ]);
-      onToast('已删除里程碑节点');
+      onToast('已删除里程碑节点', undefined, 'success');
     } catch {
-      onToast('网络异常，删除节点失败');
+      onToast('网络异常，删除节点失败', undefined, 'error');
     } finally {
       setBusyMilestoneId(null);
     }
@@ -924,6 +950,7 @@ export const CodingTab = memo(function CodingTab({
 
   async function handleImportComplete(res: HistoricalImportResponse) {
     if (res.importedCount > 0) {
+      emitMilestoneFeedback(res);
       const roadmapHint =
         res.roadmap_synced_count > 0
           ? `，并同步点亮 ${res.roadmap_synced_count} 个路线图节点`
@@ -933,7 +960,11 @@ export const CodingTab = memo(function CodingTab({
         res.xp_earned > 0 ? res.xp_earned : undefined,
       );
     } else if (res.failedCount > 0) {
-      onToast(`本次同步未成功入库（失败 ${res.failedCount} 条），请查看详情`);
+      onToast(
+        `本次同步未成功入库（失败 ${res.failedCount} 条），请查看详情`,
+        undefined,
+        'error',
+      );
     }
 
     invalidateApiCache([
@@ -1864,7 +1895,7 @@ export const CodingTab = memo(function CodingTab({
             onSelectTag={handleSelectTag}
             onOpenHistoryImport={() => setImportModalOpen(true)}
             onOpenCheckout={() => onOpenCheckout('coding')}
-            onToast={(msg) => onToast(msg)}
+            onToast={onToast}
           />
         </div>
       ) : (

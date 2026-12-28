@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { TWO_MINUTE_ICEBREAKERS } from '@/lib/atomic-habits';
 import {
@@ -51,6 +52,7 @@ import {
   type CheckoutResponse,
   type Pillar,
   type QuickLootCheckoutRequest,
+  type ToastTone,
 } from '@/types/compound';
 import { ModalShell } from './ModalShell';
 import { PillarEmblemSvg } from './TactileIcons';
@@ -152,7 +154,7 @@ export interface PomodoroTimerProps {
   onNotify?: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 
@@ -358,6 +360,7 @@ export function PomodoroTimer({
         return;
       }
 
+      emitMilestoneFeedback(data);
       onNotify?.({
         message: `已顺手记一笔「${meta.shortLabel}」战利品`,
         xp: data.xp_earned,

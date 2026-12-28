@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import type { SyncChannel } from '@/types/compound';
+import type { SyncChannel, ToastTone } from '@/types/compound';
 import type { SyncOutboxChannel } from '@/lib/sync-outbox-helpers';
 import {
   discardQuarantinedOutboxItem,
@@ -46,7 +46,7 @@ interface SyncOutboxManagerProps {
   onUnauthorized?: () => void;
   onNotify?: (payload: {
     message: string;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
   onSyncResolved?: () => void;
 }

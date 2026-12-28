@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type RefObject } from 'react';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   Archive,
   ArrowUpRight,
@@ -20,6 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import { buildReadingInboxPrompt } from '@/lib/prompts';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
@@ -32,6 +34,7 @@ import type {
   PatchReadingInboxResponse,
   ReadingInboxItem,
   ReadingInboxSourceType,
+  ToastTone,
 } from '@/types/compound';
 import { copyTextToClipboard } from '@/lib/ui-meta';
 import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
@@ -57,7 +60,7 @@ interface InsightInboxProps {
   ) => Promise<void> | void;
   onItemDeleted: (deletedId: string) => void;
   onUnauthorized: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
@@ -215,6 +218,14 @@ export function InsightInbox({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
+  const captureLock = useSubmitLock();
+  const pasteLock = useSubmitLock();
+  const promoteLock = useSubmitLock();
+  const archiveLock = useSubmitLock();
+  const promoteIdempRef = useRef<{ fingerprint: string; key: string } | null>(
+    null,
+  );
+
   // 过滤掉已不在当前列表中的勾选 ID
   const validItemIdSet = new Set(items.map((item) => item.id));
   const activeSelectedIds = selectedIds.filter((id) => validItemIdSet.has(id));
@@ -237,6 +248,7 @@ export function InsightInbox({
   }
 
   async function handleQuickPaste() {
+    if (!pasteLock.tryLock()) return;
     try {
       const text = await navigator.clipboard.readText();
       if (text?.trim()) {
@@ -245,17 +257,19 @@ export function InsightInbox({
         );
         composerTextareaRef.current?.focus();
       } else {
-        onToast('剪贴板暂无文本内容');
+        onToast('剪贴板暂无文本内容', undefined, 'info');
       }
     } catch {
-      onToast('请在输入框内长按或 Ctrl/Cmd+V 粘贴');
+      onToast('请在输入框内长按或 Ctrl/Cmd+V 粘贴', undefined, 'info');
       composerTextareaRef.current?.focus();
+    } finally {
+      pasteLock.release();
     }
   }
 
   async function submitCapture() {
     const cleanContent = content.trim();
-    if (!cleanContent || submitting) return;
+    if (!cleanContent || submitting || !captureLock.tryLock()) return;
 
     setSubmitting(true);
     try {
@@ -284,6 +298,8 @@ export function InsightInbox({
           data && !data.ok && data.error
             ? data.error
             : '存入闪记失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -296,8 +312,9 @@ export function InsightInbox({
       onItemCreated(data);
       onToast('已存入闪记箱，可继续看书！', data.xp_earned ?? INBOX_CAPTURE_XP);
     } catch {
-      onToast('网络异常，未能存入闪记箱');
+      onToast('网络异常，未能存入闪记箱', undefined, 'error');
     } finally {
+      captureLock.release();
       setSubmitting(false);
     }
   }
@@ -315,10 +332,12 @@ export function InsightInbox({
       setCopiedPrompt(true);
       onToast(
         `已打包 ${selectedItems.length} 条闪记为 Gemini 拷问提示词，点击「去 Gemini」即可粘贴深挖`,
+        undefined,
+        'success',
       );
       window.setTimeout(() => setCopiedPrompt(false), 6000);
     } else {
-      onToast('复制失败，请检查浏览器剪贴板权限');
+      onToast('复制失败，请检查浏览器剪贴板权限', undefined, 'error');
     }
   }
 
@@ -326,11 +345,27 @@ export function InsightInbox({
     targetItems: ReadingInboxItem[],
     key: string | 'batch',
   ) {
-    if (targetItems.length === 0 || promotingKey !== null || archiving) return;
+    if (
+      targetItems.length === 0 ||
+      promotingKey !== null ||
+      archiving ||
+      archiveLock.isLocked() ||
+      !promoteLock.tryLock()
+    ) {
+      return;
+    }
     setPromotingKey(key);
 
     const targetIds = targetItems.map((item) => item.id);
     const payload = buildMentalModelPayloadFromInbox(targetItems);
+    const fingerprint = [...targetIds].sort().join(',');
+    if (promoteIdempRef.current?.fingerprint !== fingerprint) {
+      promoteIdempRef.current = {
+        fingerprint,
+        key: createIdempotencyKey('inbox-promote'),
+      };
+    }
+    const idempotencyKey = promoteIdempRef.current.key;
 
     try {
       // 1) 直接以标准思维模型载荷写入 /api/checkout（+30 XP，立即进入思维模型陈列墙）
@@ -338,7 +373,7 @@ export function InsightInbox({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': createIdempotencyKey('inbox-promote'),
+          'Idempotency-Key': idempotencyKey,
         },
         body: JSON.stringify({
           mode: 'gemini_json',
@@ -361,9 +396,14 @@ export function InsightInbox({
           checkoutData && !checkoutData.ok && checkoutData.error
             ? checkoutData.error
             : '升格思维模型失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
+
+      promoteIdempRef.current = null;
+      emitMilestoneFeedback(checkoutData);
 
       if (checkoutData.sync_status) {
         savePersistedSyncStatus(checkoutData.sync_status);
@@ -393,6 +433,7 @@ export function InsightInbox({
           onToast(
             '思维模型已入库，但会话已失效导致闪记归档未完成，请重新解锁后手动归档（勿重复升格）',
             checkoutData.xp_earned,
+            'warning',
           );
           onUnauthorized();
           return;
@@ -438,17 +479,26 @@ export function InsightInbox({
         onToast(
           `思维模型已入库，但原闪记自动归档失败（${archiveErrorMsg ?? '请重试'}），请勿重复升格，勾选后点「已结账归档」即可`,
           checkoutData.xp_earned,
+          'warning',
         );
       }
     } catch {
-      onToast('网络异常，升格思维模型未完成');
+      onToast('网络异常，升格思维模型未完成', undefined, 'error');
     } finally {
+      promoteLock.release();
       setPromotingKey(null);
     }
   }
 
   async function handleArchiveSelected() {
-    if (activeSelectedIds.length === 0 || archiving) return;
+    if (
+      activeSelectedIds.length === 0 ||
+      archiving ||
+      promoteLock.isLocked() ||
+      !archiveLock.tryLock()
+    ) {
+      return;
+    }
     setArchiving(true);
 
     try {
@@ -476,6 +526,8 @@ export function InsightInbox({
           data && !data.ok && data.error
             ? data.error
             : '归档闪记失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -484,10 +536,15 @@ export function InsightInbox({
       invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       setSelectedIds([]);
       onItemsArchived(archivedSnapshot);
-      onToast(`已结账归档 ${data.updated_count || archivedSnapshot.length} 条闪记`);
+      onToast(
+        `已结账归档 ${data.updated_count || archivedSnapshot.length} 条闪记`,
+        undefined,
+        'success',
+      );
     } catch {
-      onToast('网络异常，归档未完成');
+      onToast('网络异常，归档未完成', undefined, 'error');
     } finally {
+      archiveLock.release();
       setArchiving(false);
     }
   }
@@ -514,6 +571,8 @@ export function InsightInbox({
       if (!res.ok || !data || !data.ok) {
         onToast(
           data && !data.ok && data.error ? data.error : '删除闪记失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -521,9 +580,9 @@ export function InsightInbox({
       invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       setSelectedIds((prev) => prev.filter((x) => x !== id));
       onItemDeleted(id);
-      onToast('已删除该条闪记');
+      onToast('已删除该条闪记', undefined, 'success');
     } catch {
-      onToast('网络异常，删除失败');
+      onToast('网络异常，删除失败', undefined, 'error');
     } finally {
       setDeletingId(null);
     }
