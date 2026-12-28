@@ -35,7 +35,7 @@ export const API_CACHE_KEYS = {
   readingOverview: '/api/reading/overview',
   codingRoadmap: '/api/coding/roadmap',
   fitnessOverview: '/api/fitness/overview',
-  vocabDecksAll: '/api/vocab/decks?deck=all&limit=1000',
+  vocabDecksAll: '/api/vocab/decks',
   pendingVocab: '/api/vocab/import?practiced=false&limit=20',
   reviews: '/api/reviews',
   settings: '/api/settings',

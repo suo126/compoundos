@@ -68,9 +68,9 @@ import type {
 } from '@/types/compound';
 import { getTodaySGT, isValidHttpUrl } from '@/lib/ui-meta';
 import {
-  MASTERED_STAGE_THRESHOLD,
   VOCAB_DECK_META,
   VOCAB_DECK_ORDER,
+  applyReviewedCardToDecksResponse,
   type GetVocabDecksResponse,
   type PatchVocabReviewResponse,
   type PostVocabReviewSessionResponse,
@@ -165,6 +165,12 @@ export const EnglishTab = memo(function EnglishTab({
   const [vocabListLimit, setVocabListLimit] = useState<number>(12);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const loadingFlashcardDeckRef = useRef(false);
+  const [remoteTableState, setRemoteTableState] = useState<{
+    key: string;
+    cards: VocabCard[];
+  } | null>(null);
+  const [decksRefreshNonce, setDecksRefreshNonce] = useState<number>(0);
 
   // 「不背单词」3-second capsule bar state (reactive to prefs until user edits draft)
   const [bbdcWordsDraft, setBbdcWordsDraft] = useState<string | null>(null);
@@ -222,6 +228,7 @@ export const EnglishTab = memo(function EnglishTab({
       }
 
       setDecksData(data);
+      setDecksRefreshNonce((n) => n + 1);
       setLoadError(null);
     } catch {
       setLoadError('网络连接异常，暂无法读取英语分池词库');
@@ -341,32 +348,42 @@ export const EnglishTab = memo(function EnglishTab({
   const totalMasteredCount = decksData?.mastered_count ?? 0;
 
   const srsTelemetry = useMemo(() => {
-    const counts: Record<SrsStageBucketId, number> = {
-      0: 0,
-      1: 0,
-      2: 0,
-      3: 0,
-      4: 0,
-    };
-    const dueCounts: Record<SrsStageBucketId, number> = {
-      0: 0,
-      1: 0,
-      2: 0,
-      3: 0,
-      4: 0,
-    };
-    let stageWeightSum = 0;
+    const serverCounts = decksData?.stage_counts;
+    const serverDueCounts = decksData?.stage_due_counts;
+    const counts: Record<SrsStageBucketId, number> = serverCounts
+      ? {
+          0: serverCounts[0] ?? 0,
+          1: serverCounts[1] ?? 0,
+          2: serverCounts[2] ?? 0,
+          3: serverCounts[3] ?? 0,
+          4: serverCounts[4] ?? 0,
+        }
+      : { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+    const dueCounts: Record<SrsStageBucketId, number> = serverDueCounts
+      ? {
+          0: serverDueCounts[0] ?? 0,
+          1: serverDueCounts[1] ?? 0,
+          2: serverDueCounts[2] ?? 0,
+          3: serverDueCounts[3] ?? 0,
+          4: serverDueCounts[4] ?? 0,
+        }
+      : { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
 
-    for (const card of allCards) {
-      const bucket = getCardStageBucket(card.stage);
-      counts[bucket] += 1;
-      if (!card.next_review_date || card.next_review_date <= today) {
-        dueCounts[bucket] += 1;
+    if (!serverCounts) {
+      for (const card of allCards) {
+        const bucket = getCardStageBucket(card.stage);
+        counts[bucket] += 1;
+        if (!card.next_review_date || card.next_review_date <= today) {
+          dueCounts[bucket] += 1;
+        }
       }
-      stageWeightSum += bucket / 4;
     }
 
-    const total = allCards.length;
+    const total = serverCounts
+      ? counts[0] + counts[1] + counts[2] + counts[3] + counts[4]
+      : allCards.length;
+    const stageWeightSum =
+      counts[1] * 0.25 + counts[2] * 0.5 + counts[3] * 0.75 + counts[4];
     const maxStageCount = Math.max(
       1,
       counts[0],
@@ -389,14 +406,75 @@ export const EnglishTab = memo(function EnglishTab({
       retentionIndexPercent,
       activeConsolidatingCount,
     };
-  }, [allCards, today]);
+  }, [allCards, decksData?.stage_counts, decksData?.stage_due_counts, today]);
 
   const activeStageMeta =
     activeStageBucket !== null ? SRS_STAGE_BUCKETS[activeStageBucket] : null;
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
+  const remoteTableQueryKey = useMemo(() => {
+    const trimmedQ = deferredSearchQuery.trim();
+    const needsRemoteTable =
+      Boolean(decksData?.cards_truncated) &&
+      (activeListDeck !== 'all' ||
+        activeStageBucket !== null ||
+        listDueOnly ||
+        trimmedQ.length > 0 ||
+        vocabListLimit > allCards.length);
+    if (!needsRemoteTable) return null;
+
+    const params = new URLSearchParams();
+    params.set('deck', activeListDeck);
+    if (activeStageBucket !== null) {
+      params.set('stage', String(activeStageBucket));
+    }
+    if (listDueOnly) {
+      params.set('dueOnly', 'true');
+    }
+    if (trimmedQ) {
+      params.set('q', trimmedQ);
+    }
+    const fetchLimit = Math.min(2000, Math.max(500, vocabListLimit + 50));
+    params.set('limit', String(fetchLimit));
+    return `/api/vocab/decks?${params.toString()}`;
+  }, [
+    activeListDeck,
+    activeStageBucket,
+    allCards.length,
+    decksData?.cards_truncated,
+    deferredSearchQuery,
+    listDueOnly,
+    vocabListLimit,
+  ]);
+
+  useEffect(() => {
+    if (!remoteTableQueryKey) return;
+    let cancelled = false;
+
+    async function loadFilteredTable() {
+      const res = await fetchCachedJson<
+        GetVocabDecksResponse | ApiErrorResponse
+      >(remoteTableQueryKey!, { staleMs: 30_000, force: false });
+      if (cancelled) return;
+      if (res.ok && res.data && res.data.ok) {
+        setRemoteTableState({
+          key: remoteTableQueryKey!,
+          cards: res.data.cards,
+        });
+      }
+    }
+
+    void loadFilteredTable();
+    return () => {
+      cancelled = true;
+    };
+  }, [decksRefreshNonce, remoteTableQueryKey]);
+
   const visibleListCards = useMemo(() => {
+    if (remoteTableQueryKey && remoteTableState?.key === remoteTableQueryKey) {
+      return remoteTableState.cards;
+    }
     const q = deferredSearchQuery.trim().toLowerCase();
     return allCards.filter((card) => {
       if (activeListDeck !== 'all' && card.deck !== activeListDeck) {
@@ -417,7 +495,16 @@ export const EnglishTab = memo(function EnglishTab({
       }
       return true;
     });
-  }, [activeListDeck, activeStageBucket, allCards, deferredSearchQuery, listDueOnly, today]);
+  }, [
+    activeListDeck,
+    activeStageBucket,
+    allCards,
+    deferredSearchQuery,
+    listDueOnly,
+    remoteTableQueryKey,
+    remoteTableState,
+    today,
+  ]);
 
   // Inline 1-Minute Sprint Flashcard queue (due cards first, fallback to lowest-stage practice)
   const sprintQueueInfo = useMemo(() => {
@@ -499,11 +586,99 @@ export const EnglishTab = memo(function EnglishTab({
     }));
   }
 
-  function handleStartFlashcards(deckKey: VocabDeckKey | 'all') {
-    const pool =
+  async function handleStartFlashcards(deckKey: VocabDeckKey | 'all') {
+    if (loadingFlashcardDeckRef.current) return;
+
+    const targetSummary =
+      deckKey === 'all'
+        ? null
+        : (deckSummaries.find((d) => d.key === deckKey) ?? null);
+    const serverDeckTotal =
+      deckKey === 'all' ? totalVocabCount : (targetSummary?.total ?? 0);
+    const serverDeckDue =
+      deckKey === 'all' ? totalDueCount : (targetSummary?.due ?? 0);
+
+    if (decksData && serverDeckTotal === 0) {
+      if (deckKey !== 'all') {
+        openImportModal(deckKey);
+        onToast(`「${VOCAB_DECK_META[deckKey].name}」暂无词条，先粘贴导入一批吧`);
+      } else {
+        openImportModal('cet4');
+        onToast('词库尚未录入词汇，先粘贴导入一批吧');
+      }
+      return;
+    }
+
+    let pool =
       deckKey === 'all'
         ? allCards
         : allCards.filter((card) => card.deck === deckKey);
+    let effectiveToday = today;
+
+    const needsOnDemandDeckFetch =
+      pool.length === 0 ||
+      (deckKey !== 'all' &&
+        (Boolean(decksData?.cards_truncated) || pool.length < serverDeckTotal)) ||
+      (deckKey === 'all' && Boolean(decksData?.cards_truncated));
+
+    if (needsOnDemandDeckFetch) {
+      loadingFlashcardDeckRef.current = true;
+      try {
+        const primaryParams = new URLSearchParams({
+          deck: deckKey,
+          limit: '500',
+        });
+        if (serverDeckDue > 0) {
+          primaryParams.set('dueOnly', 'true');
+        }
+        const primaryUrl = `/api/vocab/decks?${primaryParams.toString()}`;
+        let res = await fetchCachedJson<
+          GetVocabDecksResponse | ApiErrorResponse
+        >(primaryUrl, { staleMs: 20_000, force: false });
+
+        if (res.status === 401) {
+          onToast('访问会话已失效，请重新输入 PIN 解锁');
+          void onRefresh();
+          return;
+        }
+
+        // 若因缓存过期导致 dueOnly 返回空列表但该词书仍有词条，则回退拉全池做提前巩固队列
+        if (
+          res.ok &&
+          res.data &&
+          res.data.ok &&
+          res.data.cards.length === 0 &&
+          serverDeckDue > 0
+        ) {
+          const fallbackUrl = `/api/vocab/decks?deck=${encodeURIComponent(deckKey)}&limit=500`;
+          res = await fetchCachedJson<
+            GetVocabDecksResponse | ApiErrorResponse
+          >(fallbackUrl, { staleMs: 20_000, force: false });
+        }
+
+        const data = res.data;
+        if (!res.ok || !data || !data.ok) {
+          if (pool.length === 0) {
+            onToast(
+              data && !data.ok && data.error
+                ? data.error
+                : '加载刷卡队列失败，请稍后重试',
+            );
+            return;
+          }
+        } else {
+          pool = data.cards;
+          effectiveToday = data.today || today;
+        }
+      } catch {
+        if (pool.length === 0) {
+          onToast('网络异常，暂无法加载该词书刷卡队列');
+          return;
+        }
+      } finally {
+        loadingFlashcardDeckRef.current = false;
+      }
+    }
 
     if (pool.length === 0) {
       if (deckKey !== 'all') {
@@ -517,7 +692,7 @@ export const EnglishTab = memo(function EnglishTab({
     }
 
     const dueCards = pool.filter(
-      (card) => !card.next_review_date || card.next_review_date <= today,
+      (card) => !card.next_review_date || card.next_review_date <= effectiveToday,
     );
 
     if (dueCards.length > 0) {
@@ -545,75 +720,32 @@ export const EnglishTab = memo(function EnglishTab({
   const handleCardReviewed = useCallback((updatedCard: VocabCard) => {
     setDecksData((prev) => {
       if (!prev) return prev;
-      const nextCards = prev.cards.map((c) =>
-        c.id === updatedCard.id ? updatedCard : c,
-      );
-
-      const counters: Record<
-        VocabDeckKey,
-        { total: number; due: number; mastered: number; learning: number }
-      > = {
-        cet4: { total: 0, due: 0, mastered: 0, learning: 0 },
-        coding: { total: 0, due: 0, mastered: 0, learning: 0 },
-        tweet: { total: 0, due: 0, mastered: 0, learning: 0 },
-        daily: { total: 0, due: 0, mastered: 0, learning: 0 },
-      };
-
-      let globalDue = 0;
-      let globalMastered = 0;
-
-      for (const card of nextCards) {
-        const stat = counters[card.deck];
-        stat.total += 1;
-        if (!card.next_review_date || card.next_review_date <= prev.today) {
-          stat.due += 1;
-          globalDue += 1;
-        }
-        if (card.stage >= MASTERED_STAGE_THRESHOLD) {
-          stat.mastered += 1;
-          globalMastered += 1;
-        } else if (card.stage > 0) {
-          stat.learning += 1;
-        }
-      }
-
-      const nextDecks = prev.decks.map((d) => {
-        const c = counters[d.key];
-        return {
-          ...d,
-          total: c.total,
-          due: c.due,
-          mastered: c.mastered,
-          learning: c.learning,
-          mastery_percent:
-            c.total > 0 ? Math.round((c.mastered / c.total) * 100) : 0,
-        };
-      });
-
-      const nextPayload: GetVocabDecksResponse = {
-        ...prev,
-        decks: nextDecks,
-        deck_stats: counters,
-        cards: nextCards,
-        due_count: globalDue,
-        total_count: nextCards.length,
-        mastered_count: globalMastered,
-        filtered_count: nextCards.length,
-      };
+      const nextPayload = applyReviewedCardToDecksResponse(prev, updatedCard);
       setCachedApiData(API_CACHE_KEYS.vocabDecksAll, nextPayload);
       return nextPayload;
+    });
+    setRemoteTableState((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        cards: prev.cards.map((c) =>
+          c.id === updatedCard.id ? updatedCard : c,
+        ),
+      };
     });
   }, []);
 
   const handleSessionComplete = useCallback(() => {
-    void Promise.all([fetchDecks(true), onRefresh()]);
+    invalidateApiCache([API_CACHE_KEYS.vocabDecksAll]);
+    void Promise.all([fetchDecks(true, true), onRefresh()]);
   }, [fetchDecks, onRefresh]);
 
   const handleCloseFlashcards = useCallback(
     (hadReviews: boolean) => {
       setFlashcardState((prev) => ({ ...prev, open: false }));
       if (hadReviews) {
-        void Promise.all([fetchDecks(true), onRefresh()]);
+        invalidateApiCache([API_CACHE_KEYS.vocabDecksAll]);
+        void Promise.all([fetchDecks(true, true), onRefresh()]);
       }
     },
     [fetchDecks, onRefresh],
@@ -1079,7 +1211,7 @@ export const EnglishTab = memo(function EnglishTab({
         ...base[1],
         onClick: () => {
           if (totalVocabCount > 0) {
-            handleStartFlashcards('all');
+            void handleStartFlashcards('all');
           } else {
             setMiningPanel('decks');
             setSubView('mining');
@@ -1176,7 +1308,7 @@ export const EnglishTab = memo(function EnglishTab({
             {totalDueCount > 0 ? (
               <button
                 type="button"
-                onClick={() => handleStartFlashcards('all')}
+                onClick={() => void handleStartFlashcards('all')}
                 className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold tabular-nums text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
@@ -1263,7 +1395,7 @@ export const EnglishTab = memo(function EnglishTab({
         {totalDueCount > 0 && (
           <button
             type="button"
-            onClick={() => handleStartFlashcards('all')}
+            onClick={() => void handleStartFlashcards('all')}
             className="btn-mango hidden min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:inline-flex"
           >
             <Zap className="h-3.5 w-3.5 fill-current" />
@@ -1291,7 +1423,9 @@ export const EnglishTab = memo(function EnglishTab({
           sprintSessionXp={sprintSessionXp}
           sprintUnsettled={sprintUnsettled}
           onSettleInlineSprint={settleInlineSprintBatch}
-          onStartFlashcards={handleStartFlashcards}
+          onStartFlashcards={(dk) => {
+            void handleStartFlashcards(dk);
+          }}
           onSpeakWord={speakSprintWord}
           onRateInlineSprint={handleInlineSprintRate}
           onRestartInlineSprint={handleRestartInlineSprint}
@@ -1342,7 +1476,9 @@ export const EnglishTab = memo(function EnglishTab({
           onLoadStarterPack={handleLoadStarterPack}
           exportingDeck={exportingDeck}
           onExportAnki={handleExportAnki}
-          onStartFlashcards={handleStartFlashcards}
+          onStartFlashcards={(dk) => {
+            void handleStartFlashcards(dk);
+          }}
           onOpenImportModal={openImportModal}
           srsTelemetry={srsTelemetry}
           activeStageBucket={activeStageBucket}

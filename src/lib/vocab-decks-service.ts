@@ -7,9 +7,11 @@ import {
   getTodayDateString,
 } from '@/lib/supabase';
 import {
-  MASTERED_STAGE_THRESHOLD,
   VOCAB_DECK_META,
   VOCAB_DECK_ORDER,
+  aggregateVocabDecksTelemetry,
+  createEmptyStageCounts,
+  getVocabStageBucket,
   isVocabDeckKey,
   type GetVocabDecksResponse,
   type VocabDeckSummary,
@@ -56,6 +58,9 @@ function buildEmptyResponse(today: string, warning?: string): GetVocabDecksRespo
     today,
     decks,
     deck_stats,
+    stage_counts: createEmptyStageCounts(),
+    stage_due_counts: createEmptyStageCounts(),
+    cards_truncated: false,
     cards: [],
     due_count: 0,
     total_count: 0,
@@ -103,11 +108,25 @@ export async function handleGetVocabDecks(request: NextRequest) {
     .trim()
     .toLowerCase();
 
+  const stageParamRaw = searchParams.get('stage')?.trim();
+  const stageFilter =
+    stageParamRaw !== undefined &&
+    stageParamRaw !== '' &&
+    /^[0-4]$/.test(stageParamRaw)
+      ? Number(stageParamRaw)
+      : null;
+
   const limitParam = searchParams.get('limit')?.trim();
   const limitRaw = limitParam ? Number(limitParam) : 500;
   const limit = Number.isFinite(limitRaw)
     ? Math.max(1, Math.min(2000, Math.floor(limitRaw)))
     : 500;
+
+  const offsetParam = searchParams.get('offset')?.trim();
+  const offsetRaw = offsetParam ? Number(offsetParam) : 0;
+  const offset = Number.isFinite(offsetRaw)
+    ? Math.max(0, Math.floor(offsetRaw))
+    : 0;
 
   const today = getTodayDateString();
   const supabase = getSupabaseClient();
@@ -150,58 +169,13 @@ export async function handleGetVocabDecks(request: NextRequest) {
 
     const allCards: VocabCard[] = pagedRes.rows.map((row) => normalizeVocabCard(row));
 
-    const counters: Record<
-      VocabDeckKey,
-      { total: number; due: number; mastered: number; learning: number }
-    > = {
-      cet4: { total: 0, due: 0, mastered: 0, learning: 0 },
-      coding: { total: 0, due: 0, mastered: 0, learning: 0 },
-      tweet: { total: 0, due: 0, mastered: 0, learning: 0 },
-      daily: { total: 0, due: 0, mastered: 0, learning: 0 },
-    };
-
-    let globalDue = 0;
-    let globalMastered = 0;
-
-    for (const card of allCards) {
-      const stat = counters[card.deck];
-      stat.total += 1;
-
-      const isDue = !card.next_review_date || card.next_review_date <= today;
-      if (isDue) {
-        stat.due += 1;
-        globalDue += 1;
-      }
-
-      if (card.stage >= MASTERED_STAGE_THRESHOLD) {
-        stat.mastered += 1;
-        globalMastered += 1;
-      } else if (card.stage > 0) {
-        stat.learning += 1;
-      }
-    }
-
-    const decks: VocabDeckSummary[] = VOCAB_DECK_ORDER.map((key) => {
-      const meta = VOCAB_DECK_META[key];
-      const c = counters[key];
-      const masteryPercent =
-        c.total > 0 ? Math.round((c.mastered / c.total) * 100) : 0;
-      return {
-        key,
-        name: meta.name,
-        full_name: meta.fullName,
-        badge: meta.badge,
-        description: meta.description,
-        total: c.total,
-        due: c.due,
-        mastered: c.mastered,
-        learning: c.learning,
-        mastery_percent: masteryPercent,
-      };
-    });
+    const aggregated = aggregateVocabDecksTelemetry(allCards, today);
 
     const filteredCards = allCards.filter((card) => {
       if (deckParam !== 'all' && card.deck !== deckParam) {
+        return false;
+      }
+      if (stageFilter !== null && getVocabStageBucket(card.stage) !== stageFilter) {
         return false;
       }
       if (dueOnly && card.next_review_date && card.next_review_date > today) {
@@ -223,15 +197,20 @@ export async function handleGetVocabDecks(request: NextRequest) {
       return true;
     });
 
+    const pageCards = filteredCards.slice(offset, offset + limit);
+
     const response: GetVocabDecksResponse = {
       ok: true,
       today,
-      decks,
-      deck_stats: counters,
-      cards: filteredCards.slice(0, limit),
-      due_count: globalDue,
-      total_count: allCards.length,
-      mastered_count: globalMastered,
+      decks: aggregated.decks,
+      deck_stats: aggregated.deck_stats,
+      stage_counts: aggregated.stage_counts,
+      stage_due_counts: aggregated.stage_due_counts,
+      cards_truncated: offset + pageCards.length < filteredCards.length,
+      cards: pageCards,
+      due_count: aggregated.due_count,
+      total_count: aggregated.total_count,
+      mastered_count: aggregated.mastered_count,
       filtered_count: filteredCards.length,
     };
 
