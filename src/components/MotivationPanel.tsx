@@ -24,7 +24,7 @@ import {
   groupTodayLoot,
   isValidHttpUrl,
   parseFitnessLootItem,
-} from './ui-meta';
+} from '@/lib/ui-meta';
 
 interface MotivationPanelProps {
   dashboard: DashboardResponse;

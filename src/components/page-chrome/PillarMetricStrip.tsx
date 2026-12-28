@@ -6,8 +6,8 @@ import {
   V12_PASTEL_TONES,
   type PastelBentoTone,
   type PillarRingMetricSpec,
-} from '@/lib/v12-pages';
-import { MetricIcon } from '@/components/v13/MetricIcons';
+} from '@/lib/page-registry';
+import { MetricIcon } from '@/components/motion/MetricIcons';
 
 export interface PillarMetricRingItem extends PillarRingMetricSpec {
   /** Click action (e.g. switch sub-tab or launch quick action) */
@@ -209,7 +209,7 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
           </>
         );
 
-        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3E42]/55 dark:focus-visible:ring-[#ffb627]/70 sm:min-h-[44px] sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-0.5 wide:min-h-[46px] wide:gap-2.5 wide:px-2.5 wide:py-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:min-h-[44px] sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-0.5 wide:min-h-[46px] wide:gap-2.5 wide:px-2.5 wide:py-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
           item.active ? activeRingClass : ''
         }`;
 

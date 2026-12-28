@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { CheckoutPayload } from '@/types/compound';
 import type { InterrogationPillar } from '@/lib/prompts';
-import { PILLAR_META } from './ui-meta';
+import { PILLAR_META } from '@/lib/ui-meta';
 
 interface ChatMessage {
   role: 'user' | 'assistant';

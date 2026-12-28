@@ -19,6 +19,7 @@ import {
   getSupabaseClient,
   getTodayDateString,
   isValidDateString,
+  recordSyncOutboxFailure,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
 import { V2_XP_REWARDS } from '@/lib/xp';
@@ -30,15 +31,15 @@ import {
   type HistoricalImportChannelSummary,
   type HistoricalImportItemResult,
   type HistoricalImportResponse,
-} from '@/components/coding/coding-utils';
+} from '@/lib/coding-utils';
 
-const MAX_BATCH_ITEMS = 30;
+const MAX_BATCH_ITEMS = 10;
 
 const importHistoryRequestSchema = z
   .object({
-    raw_json: z.string().optional(),
-    raw_text: z.string().optional(),
-    items: z.array(z.unknown()).optional(),
+    raw_json: z.string().max(200_000, 'raw_json 超过 200KB 上限').optional(),
+    raw_text: z.string().max(200_000, 'raw_text 超过 200KB 上限').optional(),
+    items: z.array(z.unknown()).max(MAX_BATCH_ITEMS, `单批最多导入 ${MAX_BATCH_ITEMS} 条`).optional(),
     log_date: z
       .string()
       .trim()
@@ -150,7 +151,18 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsedReq.data;
-  const logDate = input.log_date ?? getTodayDateString();
+  const today = getTodayDateString();
+  const logDate = input.log_date ?? today;
+  if (logDate > today) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: `log_date 不能晚于今天（${today}）`,
+        code: 'VALIDATION_ERROR',
+      },
+      { status: 400 },
+    );
+  }
   const syncToRoadmap = Boolean(input.sync_to_roadmap ?? input.syncToRoadmap ?? false);
   const roadmapPhase =
     (input.roadmap_phase ?? input.roadmapPhase)?.trim() || '历史补录 · 已掌握';
@@ -338,6 +350,42 @@ export async function POST(request: NextRequest) {
             doc_ref: docRef,
           })
           .eq('id', insertedLog.id);
+      }
+
+      // 将失败的外部同步通道记入 sync_outbox 以便后续重放
+      const outboxPromises: Promise<void>[] = [];
+      if (notionStatus.status === 'error') {
+        outboxPromises.push(
+          recordSyncOutboxFailure(supabase, {
+            channel: 'notion',
+            dailyLogId: insertedLog.id,
+            payload: { logDate, payload },
+            error: notionStatus.error ?? 'Notion 同步失败',
+          }),
+        );
+      }
+      if (sheetsStatus.status === 'error') {
+        outboxPromises.push(
+          recordSyncOutboxFailure(supabase, {
+            channel: 'sheets',
+            dailyLogId: insertedLog.id,
+            payload: { logDate, createdAt, xpEarned: itemXp, durationMinutes: 0, payload },
+            error: sheetsStatus.error ?? 'Google Sheets 同步失败',
+          }),
+        );
+      }
+      if (docsStatus.status === 'error') {
+        outboxPromises.push(
+          recordSyncOutboxFailure(supabase, {
+            channel: 'docs',
+            dailyLogId: insertedLog.id,
+            payload: { logDate, createdAt, payload },
+            error: docsStatus.error ?? 'Google Docs 归档失败',
+          }),
+        );
+      }
+      if (outboxPromises.length > 0) {
+        await Promise.allSettled(outboxPromises);
       }
 
       // 2.3 可选：同步生成/点亮 coding_milestones 中的 done 节点

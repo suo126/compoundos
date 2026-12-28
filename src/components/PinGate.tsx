@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ApiErrorResponse, AuthRequest, AuthResponse } from '@/types/compound';
 import { applyThemeToDocument, readStoredTheme } from '@/lib/theme-core';
+import { ModalShell } from './ModalShell';
 import { CompoundBrandGlyph } from './TactileIcons';
 import { ThemeToggleButton } from './ThemeToggleButton';
 
@@ -91,20 +92,21 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   }
 
   return (
-    <div className="cockpit-bg fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-6">
-      <div className="fixed right-4 top-4 z-10 pt-safe">
-        <ThemeToggleButton variant="compact" />
-      </div>
+    <ModalShell
+      open
+      onClose={() => undefined}
+      closeDisabled
+      ariaLabel="解锁 CompoundOS"
+      backdropClassName="cockpit-bg fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-6"
+      panelClassName={`surface-elevated relative w-full max-w-sm rounded-[24px] p-6 sm:p-7 ${
+        error ? 'animate-pin-shake border-coral-accent/55' : ''
+      }`}
+    >
+      <div data-shake-seq={shakeKey} className="relative">
+        <div className="absolute -right-2 -top-2 z-10">
+          <ThemeToggleButton variant="compact" />
+        </div>
 
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="解锁 CompoundOS"
-        data-shake-seq={shakeKey}
-        className={`surface-elevated relative w-full max-w-sm rounded-[24px] p-6 sm:p-7 ${
-          error ? 'animate-pin-shake border-coral-accent/55' : ''
-        }`}
-      >
         <div className="mb-5 flex flex-col items-center text-center">
           <CompoundBrandGlyph className="mb-3.5 h-12 w-12" />
           <h1 className="text-lg font-extrabold tracking-tight text-ink">
@@ -230,6 +232,6 @@ export function PinGate({ onUnlocked }: PinGateProps) {
           </button>
         </form>
       </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1179,6 +1179,8 @@ export interface PushScheduleRequest {
   ttl?: number;
   urgency?: PushUrgency;
   subscription_id?: string;
+  /** 可选周期重武装间隔（毫秒，仅支持每日 86400000ms） */
+  repeatIntervalMs?: number;
 }
 
 export interface PushScheduleResponse {
@@ -1409,6 +1411,8 @@ export interface CodingCompanionState {
   deletedNoteIds?: Record<string, string>;
   /** 已删除里程碑来源链接 tombstone：milestoneId -> deletedAt ISO 时间戳 */
   deletedMilestoneUrls?: Record<string, string>;
+  /** 每条里程碑来源链接独立更新时间：milestoneId -> updatedAt ISO 时间戳（防止修改无关字段复活已删链接） */
+  milestoneSourceUrlUpdatedAt?: Record<string, string>;
 }
 
 export interface LearningLoopPayload {

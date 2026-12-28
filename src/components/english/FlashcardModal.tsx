@@ -12,6 +12,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { ModalShell } from '@/components/ModalShell';
 import type { ApiErrorResponse, VocabCard, VocabDeckKey } from '@/types/compound';
 import {
   VOCAB_DECK_META,
@@ -20,7 +21,7 @@ import {
   type PatchVocabReviewResponse,
   type PostVocabReviewSessionResponse,
   type VocabReviewRating,
-} from './vocab-utils';
+} from '@/lib/vocab-utils';
 
 export interface FlashcardSessionSummary {
   deck: VocabDeckKey | 'all';
@@ -277,11 +278,12 @@ export function FlashcardModal({
     ],
   );
 
-  // Keyboard shortcuts: Space to flip, 1/2/3 to rate, Escape to close
+  // Keyboard shortcuts: Space to flip, 1/2/3 to rate (Escape handled uniformly by ModalShell)
   useEffect(() => {
     if (!open) return;
 
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -289,12 +291,6 @@ export function FlashcardModal({
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable)
       ) {
-        return;
-      }
-
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleRequestClose();
         return;
       }
 
@@ -317,7 +313,7 @@ export function FlashcardModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentCard, handleRate, handleRequestClose, open, submitting]);
+  }, [currentCard, handleRate, open, submitting]);
 
   if (!open) return null;
 
@@ -332,18 +328,12 @@ export function FlashcardModal({
     : { newStage: 1, intervalDays: 3 };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="SRS 闪卡竞技场"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          handleRequestClose();
-        }
-      }}
+    <ModalShell
+      open={open}
+      onClose={handleRequestClose}
+      ariaLabel="SRS 闪卡竞技场"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl">
         {/* Header with Live Session Mango Combo Badge */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
           <div className="min-w-0">
@@ -370,7 +360,7 @@ export function FlashcardModal({
                 combo > 0 ? 'animate-xp-pop' : ''
               }`}
             >
-              <Zap className="h-3 w-3 fill-[#ffb627] text-amber-ink" />
+              <Zap className="h-3 w-3 fill-amber-accent text-amber-ink" />
               <span>Combo ×{combo}</span>
             </span>
 
@@ -394,7 +384,7 @@ export function FlashcardModal({
         {/* Rounded Progress Track */}
         <div className="h-1 w-full shrink-0 bg-well">
           <div
-            className="h-full bg-gradient-to-r from-[#2dd4a8] to-[#4da6ff] transition-all duration-300"
+            className="h-full bg-gradient-to-r from-mint-accent to-sky-accent transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -674,7 +664,7 @@ export function FlashcardModal({
                     )}
                     <span>秒懂</span>
                   </span>
-                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[#081e18]/75">
+                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-dark)]/75">
                     +{knowNextStep.intervalDays} 天
                   </span>
                 </button>
@@ -709,7 +699,6 @@ export function FlashcardModal({
             </div>
           ) : null}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

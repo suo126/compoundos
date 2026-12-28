@@ -3,6 +3,12 @@ import { z } from 'zod';
 import type { ApiErrorResponse } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import {
+  deduplicateVocabCardsForRestore,
+  deduplicateVocabQueueForRestore,
+  MAX_BACKUP_BYTES,
+  restoreRequestSchema,
+} from '@/lib/backup-schema';
+import {
   fetchAllRowsPaginated,
   getSupabaseClient,
   getTodayDateString,
@@ -11,27 +17,9 @@ import {
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
-const restoreRequestSchema = z.object({
-  dry_run: z.boolean().optional().default(true),
-  data: z.object({
-    app_settings: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
-    user_stats: z.array(z.record(z.string(), z.unknown())).max(5).optional(),
-    daily_logs: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
-    focus_sessions: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
-    vocab_queue: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
-    vocab_cards: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
-    coding_milestones: z.array(z.record(z.string(), z.unknown())).max(500).optional(),
-    books: z.array(z.record(z.string(), z.unknown())).max(1000).optional(),
-    reading_inbox: z.array(z.record(z.string(), z.unknown())).max(5000).optional(),
-    workout_logs: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
-    fitness_daily: z.array(z.record(z.string(), z.unknown())).max(2000).optional(),
-    weekly_commitments: z.array(z.record(z.string(), z.unknown())).max(1000).optional(),
-  }),
-});
-
 /**
  * GET /api/settings/backup
- * 导出全站结构化 JSON 数据备份快照（分页突破 1000 行截断、显式暴露分表错误与截断状态、no-store 禁止缓存）。
+ * 导出全站结构化 JSON 数据备份快照（全表分页突破 1000 行截断、显式暴露分表错误与截断状态、no-store 禁止缓存）。
  */
 export async function GET(request: NextRequest) {
   const authError = requireAuth(request);
@@ -98,7 +86,11 @@ export async function GET(request: NextRequest) {
       fitnessDailyRes,
       commitmentsRes,
     ] = await Promise.all([
-      supabase.from('app_settings').select('*'),
+      fetchAllRowsPaginated(
+        (from, to) =>
+          supabase.from('app_settings').select('*').order('key', { ascending: true }).range(from, to),
+        { maxRows: 2500 },
+      ),
       supabase.from('user_stats').select('*'),
       fetchAllRowsPaginated(
         (from, to) =>
@@ -126,7 +118,7 @@ export async function GET(request: NextRequest) {
             .select('*')
             .order('created_at', { ascending: false })
             .range(from, to),
-        { maxRows: 5000 },
+        { maxRows: 10_000 },
       ),
       fetchAllRowsPaginated(
         (from, to) =>
@@ -137,8 +129,24 @@ export async function GET(request: NextRequest) {
             .range(from, to),
         { maxRows: 10_000 },
       ),
-      supabase.from('coding_milestones').select('*').order('sort_order', { ascending: true }),
-      supabase.from('books').select('*').order('updated_at', { ascending: false }),
+      fetchAllRowsPaginated(
+        (from, to) =>
+          supabase
+            .from('coding_milestones')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .range(from, to),
+        { maxRows: 1000 },
+      ),
+      fetchAllRowsPaginated(
+        (from, to) =>
+          supabase
+            .from('books')
+            .select('*')
+            .order('updated_at', { ascending: false })
+            .range(from, to),
+        { maxRows: 2000 },
+      ),
       fetchAllRowsPaginated(
         (from, to) =>
           supabase
@@ -164,13 +172,17 @@ export async function GET(request: NextRequest) {
             .select('*')
             .order('log_date', { ascending: false })
             .range(from, to),
+        { maxRows: 4000 },
+      ),
+      fetchAllRowsPaginated(
+        (from, to) =>
+          supabase
+            .from('weekly_commitments')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(from, to),
         { maxRows: 2000 },
       ),
-      supabase
-        .from('weekly_commitments')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500),
     ]);
 
     const errors: Record<string, string> = {};
@@ -182,7 +194,8 @@ export async function GET(request: NextRequest) {
       if (res.error) {
         const missingTable = res.error.code === '42P01' || res.error.code === 'PGRST205';
         if (!optional || !missingTable) {
-          errors[name] = res.error.message;
+          console.error(`[backup:export] ${name} error:`, res.error.message);
+          errors[name] = '读取失败';
         }
         return [];
       }
@@ -197,7 +210,8 @@ export async function GET(request: NextRequest) {
       if (res.error) {
         const missingTable = res.error.code === '42P01' || res.error.code === 'PGRST205';
         if (!optional || !missingTable) {
-          errors[name] = res.error.message;
+          console.error(`[backup:export] ${name} error:`, res.error.message);
+          errors[name] = '读取失败';
         }
         return [];
       }
@@ -205,28 +219,32 @@ export async function GET(request: NextRequest) {
     };
 
     const data = {
-      app_settings: checkDirect('app_settings', settingsRes),
+      app_settings: checkPaged('app_settings', settingsRes),
       user_stats: checkDirect('user_stats', statsRes),
       daily_logs: checkPaged('daily_logs', logsRes),
       focus_sessions: checkPaged('focus_sessions', sessionsRes),
       vocab_queue: checkPaged('vocab_queue', vocabQueueRes, true),
       vocab_cards: checkPaged('vocab_cards', vocabCardsRes, true),
-      coding_milestones: checkDirect('coding_milestones', milestonesRes, true),
-      books: checkDirect('books', booksRes, true),
+      coding_milestones: checkPaged('coding_milestones', milestonesRes, true),
+      books: checkPaged('books', booksRes, true),
       reading_inbox: checkPaged('reading_inbox', inboxRes, true),
       workout_logs: checkPaged('workout_logs', workoutsRes, true),
       fitness_daily: checkPaged('fitness_daily', fitnessDailyRes, true),
-      weekly_commitments: checkDirect('weekly_commitments', commitmentsRes, true),
+      weekly_commitments: checkPaged('weekly_commitments', commitmentsRes, true),
     };
 
     const truncated: Record<string, boolean> = {};
+    if (settingsRes.truncated) truncated.app_settings = true;
     if (logsRes.truncated) truncated.daily_logs = true;
     if (sessionsRes.truncated) truncated.focus_sessions = true;
     if (vocabQueueRes.truncated) truncated.vocab_queue = true;
     if (vocabCardsRes.truncated) truncated.vocab_cards = true;
+    if (milestonesRes.truncated) truncated.coding_milestones = true;
+    if (booksRes.truncated) truncated.books = true;
     if (inboxRes.truncated) truncated.reading_inbox = true;
     if (workoutsRes.truncated) truncated.workout_logs = true;
     if (fitnessDailyRes.truncated) truncated.fitness_daily = true;
+    if (commitmentsRes.truncated) truncated.weekly_commitments = true;
 
     const hasErrors = Object.keys(errors).length > 0;
     const hasTruncated = Object.keys(truncated).length > 0;
@@ -262,9 +280,9 @@ export async function GET(request: NextRequest) {
       { headers: NO_STORE_HEADERS },
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : '生成全站数据备份失败';
+    console.error('[backup:export] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '生成全站数据备份失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500, headers: NO_STORE_HEADERS },
     );
   }
@@ -272,7 +290,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/settings/backup
- * 幂等恢复全站 JSON 备份快照（支持 dry_run 预览与分批 upsert 恢复）。
+ * 严格列白名单校验 + 规范化去重 + 大批次 upsert 恢复全站 JSON 备份快照（支持 dry_run 预览）。
  */
 export async function POST(request: NextRequest) {
   const authError = requireAuth(request);
@@ -283,10 +301,19 @@ export async function POST(request: NextRequest) {
     return supabaseNotConfiguredResponse('恢复全站数据备份');
   }
 
+  // 先检查 Content-Length，避免超大请求体先读入内存引发 Worker OOM
+  const contentLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_BACKUP_BYTES) {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: '备份文件超过 15MB 限制，请分批导入', code: 'PAYLOAD_TOO_LARGE' },
+      { status: 413 },
+    );
+  }
+
   let rawBody: unknown;
   try {
     const text = await request.text();
-    if (text.length > 15 * 1024 * 1024) {
+    if (Buffer.byteLength(text, 'utf8') > MAX_BACKUP_BYTES) {
       return NextResponse.json<ApiErrorResponse>(
         { ok: false, error: '备份文件超过 15MB 限制，请分批导入', code: 'PAYLOAD_TOO_LARGE' },
         { status: 413 },
@@ -305,7 +332,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: '备份文件结构校验失败，请确认使用 CompoundOS 导出的标准 JSON',
+        error: '备份文件字段校验失败，请确认使用 CompoundOS 导出的标准 JSON 且未包含非法链接或字段',
         code: 'VALIDATION_ERROR',
         details: z.flattenError(parsed.error),
       },
@@ -344,21 +371,43 @@ export async function POST(request: NextRequest) {
   const restored: Record<string, number> = {};
   const errors: Record<string, string> = {};
 
+  // 使用 500 行/批减少 Workers 子请求数量，避免超过单次请求子请求限额
   const upsertBatches = async (
     table: string,
     rows: Array<Record<string, unknown>> | undefined,
     onConflict: string,
+    optionalFallbackColumns?: string[],
   ) => {
     if (!rows || rows.length === 0) {
       restored[table] = 0;
       return;
     }
     let done = 0;
-    for (let i = 0; i < rows.length; i += 200) {
-      const chunk = rows.slice(i, i + 200);
-      const { error } = await supabase.from(table).upsert(chunk, { onConflict });
+    for (let i = 0; i < rows.length; i += 500) {
+      let chunk = rows.slice(i, i + 500);
+      let { error } = await supabase.from(table).upsert(chunk, { onConflict });
+
+      // 兼容尚未执行 migration_v6 的旧表结构（剔除新增可选列重试一次）
+      if (
+        error &&
+        optionalFallbackColumns &&
+        optionalFallbackColumns.length > 0 &&
+        (error.code === '42703' || error.code === 'PGRST204')
+      ) {
+        chunk = chunk.map((r) => {
+          const copy = { ...r };
+          for (const col of optionalFallbackColumns) {
+            delete copy[col];
+          }
+          return copy;
+        });
+        const retry = await supabase.from(table).upsert(chunk, { onConflict });
+        error = retry.error;
+      }
+
       if (error) {
-        errors[table] = error.message;
+        console.error(`[backup:restore] ${table} upsert error:`, error.message);
+        errors[table] = '写入失败，请检查表结构迁移是否最新';
         break;
       }
       done += chunk.length;
@@ -366,17 +415,40 @@ export async function POST(request: NextRequest) {
     restored[table] = done;
   };
 
+  // 对 vocab_queue 与 vocab_cards 先按规范化词条映射到现有 UUID，消除 23505 中途崩溃
+  let safeVocabQueue = data.vocab_queue;
+  if (safeVocabQueue && safeVocabQueue.length > 0) {
+    const existingQueue = await fetchAllRowsPaginated<{ id: string; word: string }>(
+      (from, to) => supabase.from('vocab_queue').select('id, word').range(from, to),
+      { maxRows: 10_000 },
+    );
+    if (!existingQueue.error) {
+      safeVocabQueue = deduplicateVocabQueueForRestore(safeVocabQueue, existingQueue.rows);
+    }
+  }
+
+  let safeVocabCards = data.vocab_cards;
+  if (safeVocabCards && safeVocabCards.length > 0) {
+    const existingCards = await fetchAllRowsPaginated<{ id: string; deck: string; word: string }>(
+      (from, to) => supabase.from('vocab_cards').select('id, deck, word').range(from, to),
+      { maxRows: 10_000 },
+    );
+    if (!existingCards.error) {
+      safeVocabCards = deduplicateVocabCardsForRestore(safeVocabCards, existingCards.rows);
+    }
+  }
+
   await upsertBatches('app_settings', data.app_settings, 'key');
   await upsertBatches('user_stats', data.user_stats, 'id');
-  await upsertBatches('daily_logs', data.daily_logs, 'id');
-  await upsertBatches('focus_sessions', data.focus_sessions, 'id');
-  await upsertBatches('vocab_queue', data.vocab_queue, 'id');
-  await upsertBatches('vocab_cards', data.vocab_cards, 'id');
-  await upsertBatches('coding_milestones', data.coding_milestones, 'id');
+  await upsertBatches('daily_logs', data.daily_logs, 'id', ['idempotency_key']);
+  await upsertBatches('focus_sessions', data.focus_sessions, 'id', ['idempotency_key']);
+  await upsertBatches('vocab_queue', safeVocabQueue, 'id');
+  await upsertBatches('vocab_cards', safeVocabCards, 'id');
+  await upsertBatches('coding_milestones', data.coding_milestones, 'id', ['source_url']);
   await upsertBatches('books', data.books, 'id');
   await upsertBatches('reading_inbox', data.reading_inbox, 'id');
   await upsertBatches('workout_logs', data.workout_logs, 'id');
-  await upsertBatches('fitness_daily', data.fitness_daily, 'log_date');
+  await upsertBatches('fitness_daily', data.fitness_daily, 'log_date', ['supplement_bonus_awarded']);
   await upsertBatches('weekly_commitments', data.weekly_commitments, 'id');
 
   const ok = Object.keys(errors).length === 0;

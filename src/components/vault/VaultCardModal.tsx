@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Brain,
@@ -30,7 +30,7 @@ import {
   copyTextToClipboard,
   getReviewStageLabel,
   isValidHttpUrl,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import { ModalShell } from '@/components/ModalShell';
 
 interface VaultCardModalProps {
@@ -232,20 +232,6 @@ function VaultCardModalContent({
     });
   };
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving && !deleting) {
-        if (showDeleteConfirm) {
-          setShowDeleteConfirm(false);
-          return;
-        }
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleting, onClose, saving, showDeleteConfirm]);
-
   const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
 
   async function handleCopyMarkdown() {
@@ -400,6 +386,13 @@ function VaultCardModalContent({
       open={Boolean(item)}
       onClose={onClose}
       closeDisabled={saving || deleting}
+      onEscapeIntercept={() => {
+        if (showDeleteConfirm) {
+          setShowDeleteConfirm(false);
+          return true;
+        }
+        return false;
+      }}
       ariaLabelledBy="vault-modal-title"
       backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-5"
       panelClassName="surface-elevated flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl lg:max-w-3xl"

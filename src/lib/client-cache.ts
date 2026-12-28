@@ -104,6 +104,9 @@ function writeSessionSnapshot<T>(key: string, entry: CacheEntry<T>): void {
     const serialized = JSON.stringify(entry);
     if (serialized.length <= 250_000) {
       window.sessionStorage.setItem(SESSION_SNAPSHOT_PREFIX + key, serialized);
+    } else {
+      // 新响应超限时清除旧快照，防止陈旧数据滞留 12 小时
+      window.sessionStorage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
     }
   } catch {
     // Ignore quota errors in private browsing
@@ -187,6 +190,7 @@ export function invalidateApiCache(prefixes?: readonly string[]): void {
   if (!prefixes || prefixes.length === 0) {
     bumpAllGenerations();
     dataCache.clear();
+    inFlightMap.clear();
     clearSessionSnapshots();
     return;
   }
@@ -203,6 +207,8 @@ export function invalidateApiCache(prefixes?: readonly string[]): void {
   for (const key of matchedKeys) {
     nextGeneration(key);
     dataCache.delete(key);
+    // 清理变更前残留的 inFlight Promise，避免紧随其后的非 force 请求复用陈旧响应
+    inFlightMap.delete(key);
     removeSessionSnapshot(key);
   }
 }

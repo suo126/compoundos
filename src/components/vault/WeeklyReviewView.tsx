@@ -25,7 +25,7 @@ import type {
   WeeklyInsightsResponse,
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
-import { PILLAR_META } from '@/components/ui-meta';
+import { PILLAR_META } from '@/lib/ui-meta';
 import { WeeklyCommitmentsBar } from '@/components/WeeklyCommitmentsBar';
 
 interface WeeklyReviewViewProps {

@@ -29,7 +29,7 @@ import type {
   WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
-import { formatTimeHHMM, primeAudioContext } from '@/components/ui-meta';
+import { formatTimeHHMM, primeAudioContext } from '@/lib/ui-meta';
 import { FlameStreakSvg } from '@/components/TactileIcons';
 import { MuscleAnatomySvg } from './MuscleAnatomySvg';
 import {
@@ -49,7 +49,7 @@ import {
   type ExerciseMuscleGroup,
   type ExerciseSpec,
   type RepRangeStyle,
-} from './fitness-meta';
+} from '@/lib/fitness-meta';
 
 type ExerciseFilterMode = 'split' | 'all' | ExerciseMuscleGroup;
 

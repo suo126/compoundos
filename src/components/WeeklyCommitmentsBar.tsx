@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Check, Loader2, Pin, Plus, Trash2 } from 'lucide-react';
 import { ALL_PILLARS, type Pillar } from '@/types/compound';
-import { PILLAR_META } from './ui-meta';
+import { PILLAR_META } from '@/lib/ui-meta';
 
 export interface WeeklyCommitment {
   id: string;
@@ -281,7 +281,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
                   <span
                     className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                       item.completed
-                        ? 'border-mint-accent bg-mint-accent text-[#081e18]'
+                        ? 'border-mint-accent bg-mint-accent text-[var(--ink-dark)]'
                         : 'border-hairline-strong bg-well'
                     }`}
                   >

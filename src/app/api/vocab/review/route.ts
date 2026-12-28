@@ -17,7 +17,7 @@ import {
   type PatchVocabReviewResponse,
   type PostVocabReviewSessionResponse,
   type VocabReviewRating,
-} from '@/components/english/vocab-utils';
+} from '@/lib/vocab-utils';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

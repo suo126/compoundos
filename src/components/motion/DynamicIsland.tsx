@@ -25,7 +25,7 @@ import {
   type PomodoroState,
 } from '@/lib/pomodoro-store';
 import { resolveDynamicIslandState } from '@/lib/motion';
-import { PILLAR_META, formatClockMs } from '@/components/ui-meta';
+import { PILLAR_META, formatClockMs } from '@/lib/ui-meta';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 1023px)';
 
@@ -226,19 +226,37 @@ export const DynamicIsland = memo(function DynamicIsland({
         ? 'border border-white/[0.15] bg-[rgba(24,38,40,0.92)] dark:bg-[rgba(21,26,41,0.94)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_22px_-8px_rgba(12,20,24,0.52)] hover:bg-[rgba(24,38,40,0.98)] dark:hover:bg-[rgba(27,33,52,0.98)]'
         : 'border border-white/[0.14] bg-[rgba(24,38,40,0.95)] dark:bg-[rgba(19,23,36,0.96)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_38px_-12px_rgba(12,20,24,0.68)]';
 
+  const srStatusAnnouncement =
+    morphState === 'completed'
+      ? effectiveSyncError
+        ? `${meta.shortLabel}专注同步失败`
+        : settling
+          ? `正在同步 ${meta.shortLabel} 专注 ${completedMinutes} 分钟`
+          : `${meta.shortLabel}专注 ${completedMinutes} 分钟已完成${xpEarned > 0 ? `，获得 ${xpEarned} XP` : ''}`
+      : morphState === 'active'
+        ? isStopwatchCapped
+          ? `${meta.shortLabel}正计时已达 4 小时上限`
+          : isPaused
+            ? `${meta.shortLabel}专注已暂停`
+            : `${meta.shortLabel}专注进行中`
+        : '';
+
   return (
     <div
       data-island-expanded={morphState !== 'idle' ? 'true' : 'false'}
       className={`mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 lg:right-0 ${
         sidebarCollapsed ? 'lg:left-[64px]' : 'lg:left-[244px]'
       }`}
-      aria-live="polite"
     >
+      {/* 仅在离散状态切换时播报，避免 1Hz 倒计时每秒轰炸读屏器 */}
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {srStatusAnnouncement}
+      </span>
       <div
         data-v13-morph-state={morphState}
         data-v13-idle-suppressed={suppressIdle && morphState === 'idle' ? 'mobile' : 'false'}
         data-testid="v13-dynamic-island"
-        className={`v13-dynamic-island relative flex max-w-[calc(100vw-24px)] items-center overflow-hidden backdrop-blur-2xl ${islandSizeClass} ${islandSurfaceClass}`}
+        className={`v13-dynamic-island relative flex max-w-[calc(100vw-24px)] items-center overflow-hidden backdrop-blur-md lg:backdrop-blur-xl ${islandSizeClass} ${islandSurfaceClass}`}
       >
         {morphState === 'idle' ? (
           <button
@@ -322,7 +340,7 @@ export const DynamicIsland = memo(function DynamicIsland({
                     onClick={handleDismissCapsule}
                     title="收下并关闭"
                     aria-label="收下并关闭"
-                    className="v13-jelly flex h-9 w-9 items-center justify-center rounded-xl bg-white/12 text-white/90 hover:bg-white/20"
+                    className="v13-jelly flex h-10 w-10 items-center justify-center rounded-xl bg-white/12 text-white/90 hover:bg-white/20 sm:h-9 sm:w-9"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -340,7 +358,7 @@ export const DynamicIsland = memo(function DynamicIsland({
               <span
                 className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                   isRunning
-                    ? 'live-pulse-dot bg-[#E6A94D] text-[#E6A94D]'
+                    ? 'live-pulse-dot bg-[#E6A94D] text-[var(--brand-amber)]'
                     : isStopwatchCapped
                       ? 'bg-[#E6A94D]'
                       : 'bg-white/55'
@@ -392,7 +410,7 @@ export const DynamicIsland = memo(function DynamicIsland({
                       ? '提前完成 2 分钟破冰'
                       : `提前结算 ${elapsedMinutes} 分钟`
                   }
-                  className="v13-jelly flex h-9 w-9 items-center justify-center rounded-xl bg-[#4B8B73] text-white"
+                  className="v13-jelly flex h-10 w-10 items-center justify-center rounded-xl bg-[#4B8B73] text-white sm:h-9 sm:w-9"
                 >
                   <Check className="h-4 w-4 stroke-[2.6]" />
                 </button>
@@ -421,7 +439,7 @@ export const DynamicIsland = memo(function DynamicIsland({
                       ? '展开确认结算或重置'
                       : '继续番茄钟'
                 }
-                className={`v13-jelly flex h-9 w-9 items-center justify-center rounded-xl ${
+                className={`v13-jelly flex h-10 w-10 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${
                   isRunning
                     ? 'bg-white/14 text-[#F8D48B]'
                     : 'bg-[#E6A94D] text-[#1C2A2B]'

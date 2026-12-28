@@ -18,7 +18,7 @@ import {
   computeBookProgressPercent,
   sortBookshelf,
   type PatchBookExtendedResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 const BOOK_SELECT_COLUMNS =
   'id, title, author, category, total_pages, current_page, status, updated_at, created_at';

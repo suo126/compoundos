@@ -1,5 +1,5 @@
 import type { DailyCorePillar, DashboardData } from '@/types/compound';
-import { SPLIT_META } from '@/components/fitness/split-meta';
+import { SPLIT_META } from '@/lib/fitness-split-meta';
 import type { WorkoutSplitType } from '@/types/compound';
 
 // ============================================================================

@@ -44,7 +44,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
 
         const surfaceClass = hasXp
           ? 'bg-surface shadow-[0_14px_34px_-10px_rgba(29,62,66,0.2)] dark:bg-[linear-gradient(135deg,#252438_0%,#1f2333_56%,#1f2634_100%)] dark:shadow-[inset_0_1px_0_rgba(255,232,175,0.18),0_18px_40px_-10px_rgba(4,6,14,0.88)]'
-          : 'bg-surface shadow-[0_14px_34px_-10px_rgba(29,62,66,0.18)] dark:bg-[#1f2333] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.11),0_18px_38px_-12px_rgba(4,6,14,0.85)]';
+          : 'bg-surface shadow-[0_14px_34px_-10px_rgba(29,62,66,0.18)] dark:bg-elevated dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.11),0_18px_38px_-12px_rgba(4,6,14,0.85)]';
 
         const iconBadgeClass = hasXp
           ? 'h-7 w-7 rounded-xl border border-mint-accent/35 bg-mint-accent/16 text-mint-ink'
@@ -55,7 +55,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               : 'h-6 w-6 rounded-lg bg-mint-accent/16 text-mint-ink';
 
         const timerBarClass = hasXp
-          ? 'bg-gradient-to-r from-[#E6A94D] to-[#4B8B73] dark:from-[#ffb627] dark:via-[#ffd275] dark:to-[#2dd4a8]'
+          ? 'bg-gradient-to-r from-[var(--brand-amber)] to-mint-accent dark:from-amber-accent dark:to-mint-accent'
           : tone === 'error'
             ? 'bg-coral-accent/80'
             : tone === 'info'
@@ -92,7 +92,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             </span>
 
             {hasXp && (
-              <span className="animate-xp-pop inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C98E2E]/35 bg-[#E6A94D] px-2.5 py-1 font-mono text-xs font-extrabold leading-none tracking-tight tabular-nums text-[#1C2A2B] dark:border-[#ffe299]/45 dark:bg-gradient-to-b dark:from-[#ffc857] dark:to-[#eb9f0e] dark:text-[#181207]">
+              <span className="animate-xp-pop inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C98E2E]/35 bg-[#E6A94D] px-2.5 py-1 font-mono text-xs font-extrabold leading-none tracking-tight tabular-nums text-[#1C2A2B] dark:border-[#ffe299]/45 dark:bg-gradient-to-b dark:from-[#ffc857] dark:to-[#eb9f0e] dark:text-[var(--ink-dark)]">
                 <Sparkles className="h-3 w-3 shrink-0 stroke-[2.4]" aria-hidden="true" />
                 <span>+{toast.xp} XP</span>
               </span>

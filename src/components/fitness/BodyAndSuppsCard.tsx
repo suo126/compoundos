@@ -8,7 +8,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { FitnessDaily } from '@/types/compound';
-import { formatKg, type BodyweightPoint } from './fitness-meta';
+import { formatKg, type BodyweightPoint } from '@/lib/fitness-meta';
 
 interface BodyAndSuppsCardProps {
   daily: FitnessDaily | null;
@@ -210,7 +210,7 @@ export function BodyAndSuppsCard({
           <span
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${
               proteinTaken
-                ? 'bg-mint-accent text-[#081e18] shadow-[0_0_10px_rgba(45,212,168,0.45)]'
+                ? 'bg-mint-accent text-[var(--ink-dark)] shadow-[0_0_10px_rgba(45,212,168,0.45)]'
                 : 'border border-hairline-strong bg-well text-transparent'
             }`}
           >
@@ -246,7 +246,7 @@ export function BodyAndSuppsCard({
           <span
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${
               creatineTaken
-                ? 'bg-mint-accent text-[#081e18] shadow-[0_0_10px_rgba(45,212,168,0.45)]'
+                ? 'bg-mint-accent text-[var(--ink-dark)] shadow-[0_0_10px_rgba(45,212,168,0.45)]'
                 : 'border border-hairline-strong bg-well text-transparent'
             }`}
           >

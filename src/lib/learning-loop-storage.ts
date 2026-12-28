@@ -19,9 +19,10 @@ import {
   normalizeBookTocMeta,
   requeueFailedLearningLoopPatch,
   sanitizeCodingCompanionState,
+  sanitizeLearningLoopHttpUrl,
   type BookTocMap,
   type LearningLoopPatchBody,
-} from '@/lib/v8-sync';
+} from '@/lib/learning-loop-sync';
 
 export type { BookTocMap, LearningLoopPatchBody };
 export {
@@ -307,6 +308,25 @@ function scheduleRetryTimer(): void {
   }, delay);
 }
 
+function sanitizePatchBodyForWire(body: LearningLoopPatchBody): LearningLoopPatchBody {
+  if (!body.coding_companion) return body;
+  const comp = body.coding_companion;
+  const cleanMilestoneUrls: Record<string, string> = {};
+  for (const [id, rawUrl] of Object.entries(comp.milestoneSourceUrls ?? {})) {
+    const safe = sanitizeLearningLoopHttpUrl(rawUrl);
+    if (safe) cleanMilestoneUrls[id] = safe;
+  }
+  return {
+    ...body,
+    coding_companion: {
+      ...comp,
+      // 发送前剥离尚未输完或非法的 URL，避免后端 400 永久毒化后续 addMicroNote 同步
+      activeSourceUrl: sanitizeLearningLoopHttpUrl(comp.activeSourceUrl),
+      milestoneSourceUrls: cleanMilestoneUrls,
+    },
+  };
+}
+
 async function flushLearningLoopPatch(options?: {
   keepalive?: boolean;
 }): Promise<void> {
@@ -314,13 +334,18 @@ async function flushLearningLoopPatch(options?: {
     pendingRemotePatch = {};
     return;
   }
+  // 防止首次 hydration 尚未完成前发出旧快照 PATCH
+  if (!options?.keepalive && remoteFetchPromise) {
+    await remoteFetchPromise.catch(() => {});
+  }
   const body = pendingRemotePatch;
   if (!hasPendingPatch(body)) {
     return;
   }
   pendingRemotePatch = {};
 
-  const serialized = JSON.stringify(body);
+  const wireBody = sanitizePatchBodyForWire(body);
+  const serialized = JSON.stringify(wireBody);
   const useKeepalive =
     Boolean(options?.keepalive) && serialized.length <= MAX_KEEPALIVE_BODY_BYTES;
 
@@ -362,6 +387,27 @@ async function flushLearningLoopPatch(options?: {
     }
 
     retryAttempt = 0;
+
+    // 吸收服务端合并后的最新多端状态（例如另一设备刚添加的微笔记或目录）
+    if (!useKeepalive) {
+      const mergedResp = (await res.json().catch(() => null)) as LearningLoopPayload | null;
+      if (mergedResp && mergedResp.ok && mergedResp.configured !== false) {
+        if (body.book_toc !== undefined || body.book_toc_meta !== undefined) {
+          const reconciledToc = mergeBookTocState(
+            { toc: readLocalToc(), meta: readLocalTocMeta() },
+            { toc: mergedResp.book_toc ?? {}, meta: mergedResp.book_toc_meta ?? {} },
+          );
+          writeLocalToc(reconciledToc.toc, reconciledToc.meta);
+        }
+        if (body.coding_companion !== undefined && mergedResp.coding_companion) {
+          const reconciledComp = mergeCodingCompanionState(
+            readLocalCompanion(),
+            sanitizeCodingCompanionState(mergedResp.coding_companion),
+          );
+          writeLocalCompanion(reconciledComp.state);
+        }
+      }
+    }
   } catch {
     pendingRemotePatch = requeueFailedLearningLoopPatch(
       body,
@@ -370,6 +416,20 @@ async function flushLearningLoopPatch(options?: {
     if (!useKeepalive) {
       scheduleRetryTimer();
     }
+  }
+}
+
+/**
+ * PIN 解锁后恢复同步：重新触发未完成的远端拉取与 401 暂停的待发补丁。
+ */
+export function flushLearningLoopAfterUnlock(): void {
+  if (typeof window === 'undefined' || remoteConfigured === false) return;
+  retryAttempt = 0;
+  if (!remoteHydrated) {
+    void hydrateFromRemoteOnce();
+  }
+  if (hasPendingPatch(pendingRemotePatch)) {
+    void flushLearningLoopPatch({ keepalive: false });
   }
 }
 
@@ -564,12 +624,18 @@ export function useCodingCompanionStore() {
       const nextDeletedUrls: Record<string, string> = {
         ...(current.deletedMilestoneUrls ?? {}),
       };
-      const clean = url.trim().slice(0, 500);
+      const nextUrlUpdatedAt: Record<string, string> = {
+        ...(current.milestoneSourceUrlUpdatedAt ?? {}),
+      };
+      const rawTrimmed = url.trim().slice(0, 500);
+      const clean = rawTrimmed ? sanitizeLearningLoopHttpUrl(rawTrimmed) : '';
       if (clean) {
         nextUrls[cleanId] = clean;
+        nextUrlUpdatedAt[cleanId] = nowIso;
         delete nextDeletedUrls[cleanId];
       } else {
         delete nextUrls[cleanId];
+        delete nextUrlUpdatedAt[cleanId];
         nextDeletedUrls[cleanId] = nowIso;
       }
       const next: CodingCompanionState = {
@@ -579,6 +645,9 @@ export function useCodingCompanionStore() {
         ...(Object.keys(nextDeletedUrls).length > 0
           ? { deletedMilestoneUrls: nextDeletedUrls }
           : { deletedMilestoneUrls: undefined }),
+        ...(Object.keys(nextUrlUpdatedAt).length > 0
+          ? { milestoneSourceUrlUpdatedAt: nextUrlUpdatedAt }
+          : { milestoneSourceUrlUpdatedAt: undefined }),
       };
       writeLocalCompanion(next);
       scheduleLearningLoopPatch({ coding_companion: next }, 250);

@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, type CSSProperties } from 'react';
-import type { MetricIconKey } from '@/lib/v13-craft';
+import type { MetricIconKey } from '@/lib/craft-assets';
 import type { AiProviderId } from '@/types/compound';
 
 interface MetricIconProps {

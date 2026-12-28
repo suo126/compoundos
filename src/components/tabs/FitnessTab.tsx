@@ -23,28 +23,28 @@ import {
 import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
-import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import {
   PastelBentoGrid,
   V12EmptyStateCard,
-} from '@/components/v12/PastelBentoGrid';
+} from '@/components/page-chrome/PastelBentoGrid';
 import {
   V12_ASSETS,
   V12_HERO_THEMES,
   V12_PAGE_BENTO_BLUEPRINTS,
   computeFitnessRings,
-} from '@/lib/v12-pages';
+} from '@/lib/page-registry';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   copyTextToClipboard,
   formatShortWeekday,
   formatTimeHHMM,
   getTodaySGT,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -96,7 +96,7 @@ import {
   type FitnessOverviewData,
   type SplitPresetScheme,
   type UpsertFitnessDailyExtendedResponse,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 import {
   RestTimerCard,
   type RestTimerTrigger,
@@ -1385,7 +1385,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         proteinTaken
-                          ? 'bg-mint-accent text-[#081e18]'
+                          ? 'bg-mint-accent text-[var(--ink-dark)]'
                           : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
@@ -1409,7 +1409,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         creatineTaken
-                          ? 'bg-mint-accent text-[#081e18]'
+                          ? 'bg-mint-accent text-[var(--ink-dark)]'
                           : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
@@ -1807,7 +1807,7 @@ export const FitnessTab = memo(function FitnessTab({
                         <div className="flex items-center gap-2.5">
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]"
+                              className="h-full rounded-full bg-gradient-to-r from-amber-accent to-coral-accent"
                               style={{ width: `${barPct}%` }}
                             />
                           </div>
@@ -2150,7 +2150,7 @@ export const FitnessTab = memo(function FitnessTab({
                           aria-label="当日破 PR"
                           className="absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full bg-amber-accent/20 sm:h-3.5 sm:w-3.5"
                         >
-                          <Star className="h-2 w-2 fill-[#ffb627] text-amber-ink sm:h-2.5 sm:w-2.5" />
+                          <Star className="h-2 w-2 fill-amber-accent text-amber-ink sm:h-2.5 sm:w-2.5" />
                         </span>
                       )}
                     </div>
@@ -2261,9 +2261,9 @@ export const FitnessTab = memo(function FitnessTab({
                           <div
                             className={`h-full rounded-full transition-[width] duration-300 ${
                               item.status === 'cleared'
-                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                                ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                                 : item.status === 'active'
-                                  ? 'bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]'
+                                  ? 'bg-gradient-to-r from-amber-accent to-coral-accent'
                                   : 'bg-transparent'
                             }`}
                             style={{

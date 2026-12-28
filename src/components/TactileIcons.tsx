@@ -9,7 +9,7 @@ import type { Pillar, VocabDeckKey } from '@/types/compound';
 export function CompoundBrandGlyph({ className = 'h-7 w-7' }: { className?: string }) {
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-[11px] border border-[#1D3E42]/20 bg-[#1D3E42] shadow-[0_3px_10px_-3px_rgba(29,62,66,0.35)] dark:border-white/14 dark:border-b-[3px] dark:border-b-black/60 dark:bg-gradient-to-b dark:from-[#2c324a] dark:to-[#1d2134] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-[11px] border border-brand-teal/20 bg-brand-teal shadow-[0_3px_10px_-3px_rgba(29,62,66,0.35)] dark:border-white/14 dark:border-b-[3px] dark:border-b-black/60 dark:bg-gradient-to-b dark:from-[#2c324a] dark:to-[#1d2134] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[62%] w-[62%]" fill="none">
@@ -214,7 +214,7 @@ export function PitfallBadgeSvg({
   if (normalized.includes('sql') || normalized.includes('rls') || normalized.includes('db')) {
     return (
       <span
-        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/30 bg-[#EDF4F0] text-[#1D3E42] dark:border-[#2dd4a8]/30 dark:border-b-[2px] dark:border-b-[#0e4a3b] dark:bg-[#163630] dark:text-[#3de0b6] ${className}`}
+        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/30 bg-[#EDF4F0] text-brand-teal dark:border-[#2dd4a8]/30 dark:border-b-[2px] dark:border-b-[#0e4a3b] dark:bg-[#163630] dark:text-[#3de0b6] ${className}`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
@@ -228,7 +228,7 @@ export function PitfallBadgeSvg({
   if (normalized.includes('python') || normalized.includes('async')) {
     return (
       <span
-        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#C98E2E]/32 bg-[#FAF4E8] text-[#734B0B] dark:border-[#ffb627]/32 dark:border-b-[2px] dark:border-b-[#573806] dark:bg-[#362913] dark:text-[#ffb627] ${className}`}
+        className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#C98E2E]/32 bg-[#FAF4E8] text-[#734B0B] dark:border-[#ffb627]/32 dark:border-b-[2px] dark:border-b-[#573806] dark:bg-[#362913] dark:text-amber-accent ${className}`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">
@@ -256,7 +256,7 @@ export function PitfallBadgeSvg({
 
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/28 bg-[#EDF4F0] text-[#1D3E42] dark:border-[#4da6ff]/30 dark:border-b-[2px] dark:border-b-[#143157] dark:bg-[#1a2e4a] dark:text-[#62b3ff] ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-xl border border-[#4B8B73]/28 bg-[#EDF4F0] text-brand-teal dark:border-[#4da6ff]/30 dark:border-b-[2px] dark:border-b-[#143157] dark:bg-[#1a2e4a] dark:text-[#62b3ff] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none">

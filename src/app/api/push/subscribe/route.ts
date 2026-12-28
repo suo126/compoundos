@@ -11,6 +11,7 @@ import {
 } from '@/lib/supabase';
 import {
   callPushScheduler,
+  isAllowedPushEndpoint,
   isMissingPushTableError,
   pushMigrationRequiredResponse,
 } from '@/lib/push-server';
@@ -21,7 +22,7 @@ const subscriptionSchema = z.object({
     .trim()
     .min(16, 'endpoint 无效')
     .max(2048, 'endpoint 过长')
-    .refine((v) => v.startsWith('https://'), 'endpoint 必须是 https 地址'),
+    .refine(isAllowedPushEndpoint, 'endpoint 必须是官方浏览器 Web Push 服务商的 https 地址'),
   keys: z.object({
     p256dh: z.string().trim().min(20, 'p256dh 无效').max(256),
     auth: z.string().trim().min(8, 'auth 无效').max(256),
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
           endpoint: subscription.endpoint,
           p256dh: subscription.keys.p256dh,
           auth: subscription.keys.auth,
-          user_agent: user_agent ?? request.headers.get('user-agent') ?? null,
+          user_agent: (user_agent ?? request.headers.get('user-agent') ?? '').slice(0, 512) || null,
           device_label: device_label ?? null,
           updated_at: nowIso,
           last_seen_at: nowIso,
@@ -112,10 +113,11 @@ export async function POST(request: NextRequest) {
       count: typeof count === 'number' ? count : 1,
     });
   } catch (err) {
+    console.error('[push/subscribe:POST] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: err instanceof Error ? err.message : '保存推送订阅失败',
+        error: '保存推送订阅失败，请稍后重试',
         code: 'INTERNAL_ERROR',
       },
       { status: 500 },

@@ -12,16 +12,16 @@ import {
   V11_PILLAR_ASSETS,
   computeCurrentWeekDots,
   computePillarRingPercent,
-} from '@/lib/v11-today';
+} from '@/lib/today-visuals';
 import {
   CORE_PILLAR_ORDER,
   PILLAR_META,
   type PillarMetricDisplay,
   type TodayXpSummary,
-} from './ui-meta';
+} from '@/lib/ui-meta';
 import { FlameStreakSvg } from './TactileIcons';
-import { MetricIcon } from './v13/MetricIcons';
-import type { MetricIconKey } from '@/lib/v13-craft';
+import { MetricIcon } from './motion/MetricIcons';
+import type { MetricIconKey } from '@/lib/craft-assets';
 
 const TODAY_RING_ICONS: Record<DailyCorePillar, MetricIconKey> = {
   english: 'book',
@@ -189,7 +189,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
             title="打开 14 天环比周复盘透视"
             className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-[11px] font-bold text-white transition hover:border-[#E6A94D]/60 hover:bg-white/20 active:scale-[0.97] sm:min-h-[26px]"
           >
-            <BarChart3 className="h-3 w-3 shrink-0 text-[#E6A94D]" />
+            <BarChart3 className="h-3 w-3 shrink-0 text-[var(--brand-amber)]" />
             <span>周复盘</span>
           </button>
         </div>
@@ -204,7 +204,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
                   ? `今日已完成 ${completedPillarsCount}/4 支柱`
                   : '从最小一步开启复利'}
             </h2>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#E6A94D]">
+            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--brand-amber)]">
               +{todayXp.totalTodayXp} XP
             </span>
           </div>
@@ -422,8 +422,8 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
                 : dot.status === 'partial'
                   ? 'bg-[#4B8B73] dark:bg-[#2dd4a8]'
                   : dot.status === 'future'
-                    ? 'bg-[#1D3E42]/[0.07] dark:bg-white/[0.06]'
-                    : 'bg-[#1D3E42]/[0.14] dark:bg-white/[0.14]';
+                    ? 'bg-brand-teal/[0.07] dark:bg-white/[0.06]'
+                    : 'bg-brand-teal/[0.14] dark:bg-white/[0.14]';
 
             return (
               <div

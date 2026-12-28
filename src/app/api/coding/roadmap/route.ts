@@ -19,7 +19,7 @@ import {
   normalizeHttpUrlOrNull,
   type GetCodingRoadmapResponse,
   type PatchCodingRoadmapResponse,
-} from '@/components/coding/coding-utils';
+} from '@/lib/coding-utils';
 
 const CODING_MILESTONE_XP = 40;
 

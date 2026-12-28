@@ -4,7 +4,7 @@ import { Play, Sparkles, SlidersHorizontal } from 'lucide-react';
 import type { DailyCorePillar, Pillar } from '@/types/compound';
 import { TWO_MINUTE_ICEBREAKERS } from '@/lib/atomic-habits';
 import { useWorkbenchPreferences } from '@/lib/preferences';
-import { PILLAR_META } from '@/components/ui-meta';
+import { PILLAR_META } from '@/lib/ui-meta';
 
 interface PillarCueStripProps {
   pillar: DailyCorePillar;

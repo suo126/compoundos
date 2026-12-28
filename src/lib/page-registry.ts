@@ -6,14 +6,14 @@ import {
   type ReadingSubTab,
   type VaultSubTab,
 } from '@/lib/subtab-memory';
-import type { BadgeTone } from '@/lib/v10-discoverability';
+import type { BadgeTone } from '@/lib/pillar-badges';
 import {
   V13_ALL_ASSET_PATHS,
   V13_ASSETS,
   type MetricIconKey,
   type V13AssetKey,
   type V13AssetPath,
-} from '@/lib/v13-craft';
+} from '@/lib/craft-assets';
 
 export {
   V13_ALL_ASSET_PATHS,

@@ -4,45 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { ModalShell } from './ModalShell';
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  BellRing,
-  Check,
-  CheckCircle2,
-  Copy,
-  Database,
-  Download,
-  ExternalLink,
-  FlaskConical,
-  Link2,
   Loader2,
-  Lock,
-  MinusCircle,
-  RefreshCw,
-  RotateCcw,
   Save,
-  Send,
-  ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
-  Sparkles,
-  Target,
-  Timer,
-  Upload,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
-  ALL_PILLARS,
   DEFAULT_DAILY_TARGETS,
   DEFAULT_WORKBENCH_PREFERENCES,
-  type AiProviderId,
   type ApiErrorResponse,
   type AuthResponse,
   type DailyCorePillar,
   type DailyTargets,
-  type FitnessDefaultScheme,
   type GetReviewsResponse,
   type GetSettingsResponse,
   type PatchSettingsRequest,
@@ -54,9 +27,7 @@ import {
   type SystemDiagnostics,
   type WorkbenchPreferences,
 } from '@/types/compound';
-import { AI_PROVIDER_META } from '@/lib/ai-launch';
-import { resolveEnglishLabUrl } from '@/lib/english-lab';
-import { clearEnglishLabLocalAuth } from '@/lib/v8-storage';
+import { clearEnglishLabLocalAuth } from '@/lib/learning-loop-storage';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -72,28 +43,36 @@ import {
 import {
   PUSH_TAG_FITNESS_REST,
   PUSH_TAG_POMODORO,
-  cancelDailyReviewPush,
   cancelTimerPush,
   disableBackgroundPush,
   enableBackgroundPush,
   fetchPushConfig,
   inspectPushStatus,
   loadDailyReviewPushPref,
-  saveDailyReviewPushPref,
-  scheduleDailyReviewPush,
   sendTestBackgroundPush,
   syncCurrentSubscriptionToServer,
   type DailyReviewPushPref,
   type PushInspection,
 } from '@/lib/push-client';
 import {
-  CORE_PILLAR_ORDER,
-  PILLAR_META,
   copyTextToClipboard,
   getTodaySGT,
   isValidHttpUrl,
-  testTimerChime,
-} from './ui-meta';
+} from '@/lib/ui-meta';
+import {
+  SECTION_TABS,
+  clampFocusMinutes,
+  clampQuickMinutes,
+  clampQuickWords,
+  clampTargetMinutes,
+  normalizeOptionalUrlForCheck,
+  type ChannelBadge,
+  type RestorePreviewState,
+} from './settings/constants';
+import { SettingsTargetsSection } from './settings/SettingsTargetsSection';
+import { SettingsFocusSection } from './settings/SettingsFocusSection';
+import { SettingsIntegrationsSection } from './settings/SettingsIntegrationsSection';
+import { SettingsDataSection } from './settings/SettingsDataSection';
 
 interface SettingsModalProps {
   open: boolean;
@@ -112,132 +91,6 @@ interface SettingsModalProps {
     xp?: number;
     tone?: 'success' | 'info' | 'error';
   }) => void;
-}
-
-const SECTION_TABS: ReadonlyArray<{
-  id: SettingsSectionTab;
-  label: string;
-  shortLabel: string;
-  desc: string;
-  icon: typeof Target;
-}> = [
-  {
-    id: 'targets',
-    label: '目标与规则',
-    shortLabel: '目标规则',
-    desc: '每日四支柱时长配比、健身分化与英语默认参数',
-    icon: Target,
-  },
-  {
-    id: 'focus',
-    label: '专注与外链',
-    shortLabel: '专注外链',
-    desc: '各支柱番茄钟时长、和弦铃声震动与工作台快捷外链',
-    icon: Timer,
-  },
-  {
-    id: 'integrations',
-    label: '同步与连接',
-    shortLabel: '同步诊断',
-    desc: 'Supabase / Notion / Google / n8n 连通诊断与变量速查',
-    icon: Link2,
-  },
-  {
-    id: 'data',
-    label: '数据与安全',
-    shortLabel: '数据安全',
-    desc: 'JSON 全量快照备份、Anki 导出、缓存维护与 PIN 会话锁',
-    icon: Database,
-  },
-] as const;
-
-const TARGET_TEMPLATES: ReadonlyArray<{
-  id: string;
-  label: string;
-  subtitle: string;
-  targets: DailyTargets;
-}> = [
-  {
-    id: 'light',
-    label: '轻量维持 · 2h/天',
-    subtitle: '各 30m',
-    targets: { english: 30, coding: 30, reading: 30, fitness: 30 },
-  },
-  {
-    id: 'balanced',
-    label: '标准复利 · 4h/天',
-    subtitle: '各 60m',
-    targets: { english: 60, coding: 60, reading: 60, fitness: 60 },
-  },
-  {
-    id: 'builder',
-    label: '工程冲刺 · 4.5h/天',
-    subtitle: '编程 90m',
-    targets: { english: 45, coding: 90, reading: 45, fitness: 90 },
-  },
-];
-
-const REST_SECOND_PRESETS = [60, 90, 120, 180] as const;
-const WEEKLY_MUSCLE_SETS_PRESETS = [8, 12, 16] as const;
-const DRAW_COUNT_PRESETS: ReadonlyArray<4 | 6 | 8> = [4, 6, 8];
-
-const PILLAR_BAR_COLORS: Record<DailyCorePillar, string> = {
-  english: 'bg-sky-accent',
-  coding: 'bg-violet-accent',
-  reading: 'bg-amber-accent',
-  fitness: 'bg-mint-accent',
-};
-
-interface IntegrationChannelMeta {
-  id: 'supabase' | SyncChannel;
-  name: string;
-  envKeys: string;
-  desc: string;
-}
-
-const INTEGRATION_CHANNELS: readonly IntegrationChannelMeta[] = [
-  {
-    id: 'supabase',
-    name: 'Supabase 核心数据库',
-    envKeys: 'SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY',
-    desc: '持久化四大支柱专注记录、战利品流水、分池词卡、路线图、书架与力量训练日志。',
-  },
-  {
-    id: 'notion',
-    name: 'Notion 知识卡片与盲盒库',
-    envKeys: 'NOTION_TOKEN + NOTION_DATABASE_ID',
-    desc: '结账卡片自动写入数据库，并按 1/3/7/14/30 天间隔驱动首页「3 分钟旧知盲盒」。',
-  },
-  {
-    id: 'sheets',
-    name: 'Google Sheets 双表流水账',
-    envKeys: 'GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY + GOOGLE_SHEET_ID',
-    desc: '每次结账并发追加至 Daily_Logs 流水表与 Knowledge_Index 镜像索引表。',
-  },
-  {
-    id: 'docs',
-    name: 'Google Docs 月度冷存档',
-    envKeys: 'GOOGLE_DOCS_FOLDER_ID',
-    desc: '按月自动创建或追加至「CompoundOS_冷存档_YYYY-MM」文档，归档完整 Markdown 笔记。',
-  },
-  {
-    id: 'n8n',
-    name: 'n8n 自动化 Webhook',
-    envKeys: 'N8N_WEBHOOK_URL',
-    desc: '结账完成后异步推送标准 JSON 载荷，可串联 Telegram / 飞书 / 邮件推送工作流。',
-  },
-];
-
-function normalizeOptionalUrlForCheck(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  if (
-    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
-    !/^https?:\/\//i.test(trimmed)
-  ) {
-    return trimmed;
-  }
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export function SettingsModal({
@@ -308,12 +161,7 @@ export function SettingsModal({
   const [exportingJson, setExportingJson] = useState(false);
   const [exportingAnki, setExportingAnki] = useState(false);
   const [restoringJson, setRestoringJson] = useState(false);
-  const [restorePreview, setRestorePreview] = useState<{
-    fileName: string;
-    totalRows: number;
-    counts: Record<string, number>;
-    rawData: Record<string, unknown>;
-  } | null>(null);
+  const [restorePreview, setRestorePreview] = useState<RestorePreviewState | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [lockingSession, setLockingSession] = useState(false);
   const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
@@ -451,17 +299,6 @@ export function SettingsModal({
     }
   }, [open, focusEnglishUrl, probeSystemHealth]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, saving, onClose]);
-
   const refreshPushStatus = useCallback(
     async (options?: { clearMessages?: boolean }) => {
       if (options?.clearMessages) {
@@ -515,30 +352,6 @@ export function SettingsModal({
     return () => window.clearTimeout(timer);
   }, [open, activeSection, refreshPushStatus]);
 
-  const clampTargetMinutes = useCallback((raw: string, fallback: number): number => {
-    const num = Number(raw);
-    if (!raw.trim() || !Number.isFinite(num)) return fallback;
-    return Math.max(5, Math.min(300, Math.round(num)));
-  }, []);
-
-  const clampFocusMinutes = useCallback((raw: string, fallback: number): number => {
-    const num = Number(raw);
-    if (!raw.trim() || !Number.isFinite(num)) return fallback;
-    return Math.max(5, Math.min(240, Math.round(num)));
-  }, []);
-
-  const clampQuickWords = useCallback((raw: string, fallback: number): number => {
-    const num = Number(raw);
-    if (!raw.trim() || !Number.isFinite(num)) return fallback;
-    return Math.max(5, Math.min(5000, Math.round(num)));
-  }, []);
-
-  const clampQuickMinutes = useCallback((raw: string, fallback: number): number => {
-    const num = Number(raw);
-    if (!raw.trim() || !Number.isFinite(num)) return fallback;
-    return Math.max(5, Math.min(300, Math.round(num)));
-  }, []);
-
   const liveTargets: DailyTargets = useMemo(
     () => ({
       english: clampTargetMinutes(targetInputs.english, initialTargets.english),
@@ -546,7 +359,7 @@ export function SettingsModal({
       reading: clampTargetMinutes(targetInputs.reading, initialTargets.reading),
       fitness: clampTargetMinutes(targetInputs.fitness, initialTargets.fitness),
     }),
-    [clampTargetMinutes, initialTargets, targetInputs],
+    [initialTargets, targetInputs],
   );
 
   const totalDailyMinutes =
@@ -888,7 +701,12 @@ export function SettingsModal({
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as { data?: Record<string, unknown> };
+      const parsed = JSON.parse(text) as {
+        data?: Record<string, unknown>;
+        client_preferences?: unknown;
+        client_daily_targets?: DailyTargets;
+        client_english_site_url?: string;
+      };
       const dataObj = parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object'
         ? parsed.data
         : null;
@@ -923,6 +741,12 @@ export function SettingsModal({
         totalRows: preview.total_rows ?? 0,
         counts: preview.counts ?? {},
         rawData: dataObj,
+        clientPreferences: parsed.client_preferences,
+        clientDailyTargets: parsed.client_daily_targets,
+        clientEnglishSiteUrl:
+          typeof parsed.client_english_site_url === 'string'
+            ? parsed.client_english_site_url
+            : undefined,
       });
     } catch {
       onNotify({ message: '读取备份 JSON 失败，请确认文件未损坏', tone: 'error' });
@@ -952,9 +776,24 @@ export function SettingsModal({
         onNotify({ message: result?.error ?? '备份恢复失败', tone: 'error' });
         return;
       }
+      if (restorePreview.clientPreferences && typeof restorePreview.clientPreferences === 'object') {
+        const sanitizedPrefs = sanitizeWorkbenchPreferences(restorePreview.clientPreferences);
+        saveLocalWorkbenchPreferences(sanitizedPrefs);
+        setPrefsDraft(sanitizedPrefs);
+      }
+      if (restorePreview.clientDailyTargets || restorePreview.clientEnglishSiteUrl) {
+        saveLocalCoreSettingsOverride({
+          ...(restorePreview.clientDailyTargets
+            ? { daily_targets: restorePreview.clientDailyTargets }
+            : {}),
+          ...(restorePreview.clientEnglishSiteUrl
+            ? { english_site_url: restorePreview.clientEnglishSiteUrl }
+            : {}),
+        });
+      }
       invalidateApiCache();
       setRestorePreview(null);
-      onNotify({ message: '云端数据已按备份快照幂等恢复，刷新即可同步最新视图', tone: 'success' });
+      onNotify({ message: '云端数据与本机偏好已按备份快照幂等恢复，刷新即可同步最新视图', tone: 'success' });
     } catch {
       onNotify({ message: '网络异常，备份恢复中断', tone: 'error' });
     } finally {
@@ -1044,11 +883,11 @@ export function SettingsModal({
     if (lockingSession) return;
     setLockingSession(true);
     try {
-      await fetch('/api/auth', { method: 'DELETE' });
+      await fetch('/api/auth?all=1', { method: 'DELETE' });
       clearEnglishLabLocalAuth();
       onClose();
       onLocked?.();
-      onNotify({ message: '工作台已安全锁定', tone: 'info' });
+      onNotify({ message: '工作台已安全锁定并吊销全部设备会话', tone: 'info' });
     } catch {
       onNotify({ message: '锁定请求失败，请重试', tone: 'error' });
     } finally {
@@ -1056,11 +895,7 @@ export function SettingsModal({
     }
   }
 
-  function resolveChannelBadge(id: 'supabase' | SyncChannel): {
-    label: string;
-    tone: 'ok' | 'warn' | 'err' | 'muted';
-    detail?: string | null;
-  } {
+  function resolveChannelBadge(id: 'supabase' | SyncChannel): ChannelBadge {
     if (id === 'supabase') {
       if (diagnostics?.supabase_configured) {
         return { label: '已连接云端', tone: 'ok' };
@@ -1138,7 +973,7 @@ export function SettingsModal({
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-accent/35 dark:border-b-[3px] border-b-[#6e4605] bg-tint-amber text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
+              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-accent/35 border-b-[var(--mango-lip)] bg-tint-amber text-amber-ink dark:border-b-[3px] dark:shadow-[inset_0_1px_0_rgba(255,232,175,0.22)]"
               aria-hidden="true"
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -1246,1445 +1081,92 @@ export function SettingsModal({
               </div>
             )}
 
-            {/* ============================================================ */}
-            {/* SECTION 1: 目标与规则 (Daily Targets + Fitness & English)     */}
-            {/* ============================================================ */}
             {activeSection === 'targets' && (
-              <div className="space-y-5">
-                {/* 1A. Daily Pillar Targets + Proportional Allocation Bar */}
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-ink">
-                        每日四大支柱目标时长
-                      </h3>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        决定首页四环满贯阈值与 90 天热力图的完美日判定
-                      </p>
-                    </div>
-                    <span className="rounded-lg border border-amber-accent/30 bg-amber-accent/14 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-amber-ink">
-                      日总计 {totalDailyMinutes}m（
-                      {(totalDailyMinutes / 60).toFixed(1)}h）
-                    </span>
-                  </div>
-
-                  {/* Quick Target Presets */}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {TARGET_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleApplyTemplate(tpl.targets)}
-                        className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
-                      >
-                        <span>{tpl.label}</span>
-                        <span className="font-mono text-[10.5px] text-ink-muted">
-                          {tpl.subtitle}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* 4 Pillar Inputs */}
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {CORE_PILLAR_ORDER.map((pillar) => {
-                      const meta = PILLAR_META[pillar];
-                      return (
-                        <div
-                          key={pillar}
-                          className={`tactile-well rounded-xl border p-3 ${meta.accentBorder}`}
-                        >
-                          <label
-                            htmlFor={`target-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                          >
-                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
-                            <span>{meta.shortLabel}</span>
-                          </label>
-                          <div className="mt-2 flex items-center gap-1.5">
-                            <input
-                              id={`target-${pillar}`}
-                              type="number"
-                              min={5}
-                              max={300}
-                              value={targetInputs[pillar]}
-                              onChange={(e) =>
-                                setTargetInputs((prev) => ({
-                                  ...prev,
-                                  [pillar]: e.target.value,
-                                }))
-                              }
-                              onBlur={() =>
-                                setTargetInputs((prev) => ({
-                                  ...prev,
-                                  [pillar]: String(
-                                    clampTargetMinutes(
-                                      prev[pillar],
-                                      initialTargets[pillar],
-                                    ),
-                                  ),
-                                }))
-                              }
-                              className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-9"
-                            />
-                            <span
-                              className={`font-mono text-xs font-semibold ${meta.accentText}`}
-                            >
-                              {meta.targetSuffix}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Live Time-Allocation Stacked Bar Visualization */}
-                  {totalDailyMinutes > 0 && (
-                    <div className="tactile-well mt-3 rounded-xl p-3">
-                      <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                        <span>每日投入结构配比预览</span>
-                        <span className="font-mono tabular-nums">
-                          周基准 {Math.round((totalDailyMinutes * 7) / 60)}h
-                        </span>
-                      </div>
-                      <div className="mt-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface p-[1px]">
-                        {CORE_PILLAR_ORDER.map((pillar) => {
-                          const pct =
-                            (liveTargets[pillar] / totalDailyMinutes) * 100;
-                          return (
-                            <div
-                              key={pillar}
-                              style={{ width: `${pct}%` }}
-                              className={`h-full first:rounded-l-full last:rounded-r-full transition-[width] duration-300 ${PILLAR_BAR_COLORS[pillar]}`}
-                              title={`${PILLAR_META[pillar].shortLabel} ${liveTargets[pillar]}m (${Math.round(pct)}%)`}
-                            />
-                          );
-                        })}
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-ink-2">
-                        {CORE_PILLAR_ORDER.map((pillar) => (
-                          <span
-                            key={pillar}
-                            className="inline-flex items-center gap-1.5"
-                          >
-                            <span
-                              className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
-                            />
-                            <span>{PILLAR_META[pillar].shortLabel}</span>
-                            <span className="font-mono text-ink-muted">
-                              {Math.round(
-                                (liveTargets[pillar] / totalDailyMinutes) * 100,
-                              )}
-                              %
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 1B. Fitness Rules */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-bold text-ink">
-                    体能健身默认规则
-                  </h3>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    驱动今日智能分化推荐、组间倒计时默认秒数与近 7 天肌群容量目标
-                  </p>
-
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-ink-2">
-                        默认训练分化体系
-                      </span>
-                      <div className="mt-2 grid grid-cols-2 gap-1.5">
-                        {(
-                          [
-                            { id: 'bro4', label: '四分化·胸背腿肩' },
-                            { id: 'ppl', label: '推拉腿 · PPL' },
-                          ] as Array<{ id: FitnessDefaultScheme; label: string }>
-                        ).map((opt) => {
-                          const active =
-                            prefsDraft.fitness_default_scheme === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() =>
-                                setPrefsDraft((p) => ({
-                                  ...p,
-                                  fitness_default_scheme: opt.id,
-                                }))
-                              }
-                              className={`min-h-[40px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-bold transition sm:min-h-0 sm:h-8 ${
-                                active
-                                  ? 'border border-mint-accent/45 bg-mint-accent/16 text-mint-ink'
-                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-ink-2">
-                        默认组间休息时长
-                      </span>
-                      <div className="mt-2 grid grid-cols-4 gap-1.5">
-                        {REST_SECOND_PRESETS.map((sec) => {
-                          const active =
-                            prefsDraft.fitness_default_rest_seconds === sec;
-                          return (
-                            <button
-                              key={sec}
-                              type="button"
-                              onClick={() =>
-                                setPrefsDraft((p) => ({
-                                  ...p,
-                                  fitness_default_rest_seconds: sec,
-                                }))
-                              }
-                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
-                                active
-                                  ? 'border border-amber-accent/45 bg-amber-accent/16 text-amber-ink'
-                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
-                              }`}
-                            >
-                              {sec}s
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-ink-2">
-                        单肌群近 7 天目标有效组数
-                      </span>
-                      <div className="mt-2 grid grid-cols-3 gap-1.5">
-                        {WEEKLY_MUSCLE_SETS_PRESETS.map((sets) => {
-                          const active =
-                            prefsDraft.fitness_weekly_muscle_target_sets === sets;
-                          return (
-                            <button
-                              key={sets}
-                              type="button"
-                              onClick={() =>
-                                setPrefsDraft((p) => ({
-                                  ...p,
-                                  fitness_weekly_muscle_target_sets: sets,
-                                }))
-                              }
-                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
-                                active
-                                  ? 'border border-mint-accent/45 bg-mint-accent/16 text-mint-ink'
-                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
-                              }`}
-                            >
-                              {sets} 组/周
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={prefsDraft.fitness_auto_rest}
-                      onClick={() =>
-                        setPrefsDraft((p) => ({
-                          ...p,
-                          fitness_auto_rest: !p.fitness_auto_rest,
-                        }))
-                      }
-                      className="tactile-well flex min-h-[56px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
-                    >
-                      <div>
-                        <span className="block text-xs font-bold text-ink">
-                          记完一组自动开启组休
-                        </span>
-                        <span className="mt-0.5 block text-[11px] text-ink-muted">
-                          保存顶组后无缝启动环形计时器
-                        </span>
-                      </div>
-                      <span
-                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
-                          prefsDraft.fitness_auto_rest
-                            ? 'bg-mint-accent'
-                            : 'bg-surface-raised'
-                        }`}
-                      >
-                        <span
-                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                            prefsDraft.fitness_auto_rest
-                              ? 'translate-x-5'
-                              : 'translate-x-0'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 1C. English Practice Defaults */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-bold text-ink">
-                    英语实战默认参数
-                  </h3>
-                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="tactile-well rounded-xl p-3">
-                      <label
-                        htmlFor="pref-en-words"
-                        className="block text-xs font-semibold text-ink-2"
-                      >
-                        速记默认词数
-                      </label>
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <input
-                          id="pref-en-words"
-                          type="number"
-                          inputMode="numeric"
-                          min={5}
-                          max={5000}
-                          value={englishQuickWordsInput}
-                          onChange={(e) =>
-                            setEnglishQuickWordsInput(e.target.value)
-                          }
-                          onBlur={() => {
-                            const clamped = clampQuickWords(
-                              englishQuickWordsInput,
-                              DEFAULT_WORKBENCH_PREFERENCES.english_quick_words,
-                            );
-                            setEnglishQuickWordsInput(String(clamped));
-                            setPrefsDraft((p) => ({
-                              ...p,
-                              english_quick_words: clamped,
-                            }));
-                          }}
-                          className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
-                        />
-                        <span className="text-xs text-ink-muted">词</span>
-                      </div>
-                    </div>
-
-                    <div className="tactile-well rounded-xl p-3">
-                      <label
-                        htmlFor="pref-en-mins"
-                        className="block text-xs font-semibold text-ink-2"
-                      >
-                        速记默认时长
-                      </label>
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <input
-                          id="pref-en-mins"
-                          type="number"
-                          inputMode="numeric"
-                          min={5}
-                          max={300}
-                          value={englishQuickMinutesInput}
-                          onChange={(e) =>
-                            setEnglishQuickMinutesInput(e.target.value)
-                          }
-                          onBlur={() => {
-                            const clamped = clampQuickMinutes(
-                              englishQuickMinutesInput,
-                              DEFAULT_WORKBENCH_PREFERENCES.english_quick_minutes,
-                            );
-                            setEnglishQuickMinutesInput(String(clamped));
-                            setPrefsDraft((p) => ({
-                              ...p,
-                              english_quick_minutes: clamped,
-                            }));
-                          }}
-                          className="input-obsidian min-h-[40px] w-full rounded-lg px-2.5 font-mono text-sm font-bold tabular-nums sm:min-h-0 sm:h-8"
-                        />
-                        <span className="text-xs text-ink-muted">分</span>
-                      </div>
-                    </div>
-
-                    <div className="tactile-well rounded-xl p-3">
-                      <span className="block text-xs font-semibold text-ink-2">
-                        造句机默认抽词量
-                      </span>
-                      <div className="mt-2 grid grid-cols-3 gap-1.5">
-                        {DRAW_COUNT_PRESETS.map((cnt) => {
-                          const active = prefsDraft.english_draw_count === cnt;
-                          return (
-                            <button
-                              key={cnt}
-                              type="button"
-                              onClick={() =>
-                                setPrefsDraft((p) => ({
-                                  ...p,
-                                  english_draw_count: cnt,
-                                }))
-                              }
-                              className={`min-h-[40px] rounded-lg font-mono text-xs font-bold tabular-nums transition sm:min-h-0 sm:h-8 ${
-                                active
-                                  ? 'border border-sky-accent/45 bg-sky-accent/16 text-sky-ink'
-                                  : 'border border-hairline bg-surface text-ink-muted hover:text-ink'
-                              }`}
-                            >
-                              {cnt}词
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 1D. V8 Atomic Habits If-Then Implementation Intentions */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-bold text-ink">
-                    四大支柱 If-Then 实施意图（原子习惯·显而易见）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    为每项支柱绑定明确触发情境，例如「吃完晚饭坐回桌前 → 先开编程伴学 2 分钟」
-                  </p>
-                  <div className="mt-3 grid grid-cols-1 gap-2">
-                    {CORE_PILLAR_ORDER.map((pillar) => {
-                      const meta = PILLAR_META[pillar];
-                      return (
-                        <div key={pillar} className="tactile-well rounded-xl p-3">
-                          <label
-                            htmlFor={`atomic-cue-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                          >
-                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
-                            <span>{meta.shortLabel} 触发线索</span>
-                          </label>
-                          <input
-                            id={`atomic-cue-${pillar}`}
-                            type="text"
-                            maxLength={160}
-                            value={prefsDraft.atomic_cues[pillar]}
-                            onChange={(e) =>
-                              setPrefsDraft((p) => ({
-                                ...p,
-                                atomic_cues: {
-                                  ...p.atomic_cues,
-                                  [pillar]: e.target.value,
-                                },
-                              }))
-                            }
-                            placeholder={`当……时 → 先做${meta.shortLabel} 2 分钟破冰…`}
-                            className="input-obsidian mt-2 min-h-[40px] w-full rounded-lg px-2.5 text-xs sm:min-h-0 sm:h-9"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              <SettingsTargetsSection
+                initialTargets={initialTargets}
+                liveTargets={liveTargets}
+                totalDailyMinutes={totalDailyMinutes}
+                targetInputs={targetInputs}
+                setTargetInputs={setTargetInputs}
+                prefsDraft={prefsDraft}
+                setPrefsDraft={setPrefsDraft}
+                englishQuickWordsInput={englishQuickWordsInput}
+                setEnglishQuickWordsInput={setEnglishQuickWordsInput}
+                englishQuickMinutesInput={englishQuickMinutesInput}
+                setEnglishQuickMinutesInput={setEnglishQuickMinutesInput}
+                onApplyTemplate={handleApplyTemplate}
+              />
             )}
 
-            {/* ============================================================ */}
-            {/* SECTION 2: 专注与外链 (Pomodoro Defaults, Sound & Quick URLs)*/}
-            {/* ============================================================ */}
             {activeSection === 'focus' && (
-              <div className="space-y-5">
-                {/* 2A. Per-Pillar Pomodoro Default Durations */}
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    各支柱默认番茄钟时长（分钟）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    在首页或各专栏点击「专注」时自动匹配该领域的最佳心流时长
-                  </p>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                    {ALL_PILLARS.map((pillar) => {
-                      const meta = PILLAR_META[pillar];
-                      return (
-                        <div
-                          key={pillar}
-                          className="tactile-well rounded-xl p-2.5"
-                        >
-                          <label
-                            htmlFor={`focus-def-${pillar}`}
-                            className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                          >
-                            <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
-                            <span>{meta.shortLabel}</span>
-                          </label>
-                          <div className="mt-2 flex items-center gap-1">
-                            <input
-                              id={`focus-def-${pillar}`}
-                              type="number"
-                              min={5}
-                              max={240}
-                              value={focusInputs[pillar]}
-                              onChange={(e) =>
-                                setFocusInputs((prev) => ({
-                                  ...prev,
-                                  [pillar]: e.target.value,
-                                }))
-                              }
-                              onBlur={() =>
-                                setFocusInputs((prev) => ({
-                                  ...prev,
-                                  [pillar]: String(
-                                    clampFocusMinutes(
-                                      prev[pillar],
-                                      DEFAULT_WORKBENCH_PREFERENCES.focus_defaults[
-                                        pillar
-                                      ],
-                                    ),
-                                  ),
-                                }))
-                              }
-                              className="input-obsidian min-h-[40px] w-full rounded-lg px-2 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:h-8"
-                            />
-                            <span className="font-mono text-[11px] text-ink-muted">
-                              m
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 2B. Sound & Vibration Switches */}
-                <div className="border-t border-hairline pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-ink">
-                        计时音效与触感反馈
-                      </h3>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        同时作用于全局番茄钟与健身组间休息环形计时器
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => testTimerChime()}
-                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-8"
-                    >
-                      <BellRing className="h-3.5 w-3.5 text-amber-ink" />
-                      <span>试听和弦提示音</span>
-                    </button>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={prefsDraft.timer_sound_enabled}
-                      onClick={() =>
-                        setPrefsDraft((p) => ({
-                          ...p,
-                          timer_sound_enabled: !p.timer_sound_enabled,
-                        }))
-                      }
-                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {prefsDraft.timer_sound_enabled ? (
-                          <Volume2 className="h-4 w-4 text-mint-ink" />
-                        ) : (
-                          <VolumeX className="h-4 w-4 text-ink-muted" />
-                        )}
-                        <div>
-                          <span className="block text-xs font-bold text-ink">
-                            到点播放和弦铃声
-                          </span>
-                          <span className="block text-[11px] text-ink-muted">
-                            Web Audio 合成，兼容 iOS 后台唤醒
-                          </span>
-                        </div>
-                      </div>
-                      <span
-                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
-                          prefsDraft.timer_sound_enabled
-                            ? 'bg-mint-accent'
-                            : 'bg-surface-raised'
-                        }`}
-                      >
-                        <span
-                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                            prefsDraft.timer_sound_enabled
-                              ? 'translate-x-5'
-                              : 'translate-x-0'
-                          }`}
-                        />
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={prefsDraft.timer_vibration_enabled}
-                      onClick={() =>
-                        setPrefsDraft((p) => ({
-                          ...p,
-                          timer_vibration_enabled: !p.timer_vibration_enabled,
-                        }))
-                      }
-                      className="tactile-well flex min-h-[54px] items-center justify-between gap-3 rounded-xl p-3 text-left transition hover:border-hairline-strong"
-                    >
-                      <div>
-                        <span className="block text-xs font-bold text-ink">
-                          移动端震动提醒
-                        </span>
-                        <span className="block text-[11px] text-ink-muted">
-                          专注结束或破健身 PR 时触发触觉脉冲
-                        </span>
-                      </div>
-                      <span
-                        className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
-                          prefsDraft.timer_vibration_enabled
-                            ? 'bg-mint-accent'
-                            : 'bg-surface-raised'
-                        }`}
-                      >
-                        <span
-                          className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                            prefsDraft.timer_vibration_enabled
-                              ? 'translate-x-5'
-                              : 'translate-x-0'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2C. Pillar Quick-Launch External URLs */}
-                <div className="border-t border-hairline pt-4 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink">
-                      各栏目快捷工作台外链
-                    </h3>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      配置后将在对应栏目顶部展示一键直达按钮
-                    </p>
-                  </div>
-
-                  {/* English URL */}
-                  <div className="tactile-well rounded-xl p-3">
-                    <label
-                      htmlFor="english-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                    >
-                      <span className="h-2 w-2 rounded-full bg-sky-accent" />
-                      <span>英语刷词 / 外刊精读网站</span>
-                    </label>
-                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        ref={urlInputRef}
-                        id="english-site-url"
-                        type="url"
-                        value={englishUrl}
-                        onChange={(e) => {
-                          setEnglishUrl(e.target.value);
-                          if (error) setError(null);
-                        }}
-                        placeholder="https://cet4.suobai.dpdns.org 或你的英语学习网站"
-                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleTestExternalUrl(englishUrl, '英语学习网站')
-                        }
-                        disabled={!englishUrl.trim()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
-                      >
-                        <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-sky-ink" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Coding URL */}
-                  <div className="tactile-well rounded-xl p-3">
-                    <label
-                      htmlFor="coding-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                    >
-                      <span className="h-2 w-2 rounded-full bg-violet-accent" />
-                      <span>编程刷题 / 靶场外链（选填）</span>
-                    </label>
-                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        id="coding-site-url"
-                        type="url"
-                        value={prefsDraft.coding_site_url}
-                        onChange={(e) => {
-                          setPrefsDraft((p) => ({
-                            ...p,
-                            coding_site_url: e.target.value,
-                          }));
-                          if (error) setError(null);
-                        }}
-                        placeholder="例如 https://leetcode.cn 或 https://github.com"
-                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleTestExternalUrl(
-                            prefsDraft.coding_site_url,
-                            '编程快捷外链',
-                          )
-                        }
-                        disabled={!prefsDraft.coding_site_url.trim()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
-                      >
-                        <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-violet-ink" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Reading URL */}
-                  <div className="tactile-well rounded-xl p-3">
-                    <label
-                      htmlFor="reading-site-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                    >
-                      <span className="h-2 w-2 rounded-full bg-amber-accent" />
-                      <span>阅读书库 / 笔记源外链（选填）</span>
-                    </label>
-                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        id="reading-site-url"
-                        type="url"
-                        value={prefsDraft.reading_site_url}
-                        onChange={(e) => {
-                          setPrefsDraft((p) => ({
-                            ...p,
-                            reading_site_url: e.target.value,
-                          }));
-                          if (error) setError(null);
-                        }}
-                        placeholder="例如 https://weread.qq.com 或 https://readwise.io"
-                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleTestExternalUrl(
-                            prefsDraft.reading_site_url,
-                            '阅读快捷外链',
-                          )
-                        }
-                        disabled={!prefsDraft.reading_site_url.trim()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-40 sm:min-h-0 sm:h-9"
-                      >
-                        <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-amber-ink" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* V8 CET-4 Lab Direct URL & Note (Zero Auth Codes) */}
-                  <div className="tactile-well space-y-2.5 rounded-xl p-3">
-                    <label
-                      htmlFor="english-lab-url"
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink"
-                    >
-                      <FlaskConical className="h-3.5 w-3.5 text-sky-ink" />
-                      <span>英语实验精学区（CET-4 Lab）直达网址（选填）</span>
-                    </label>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        id="english-lab-url"
-                        type="url"
-                        value={prefsDraft.english_lab_url}
-                        onChange={(e) => {
-                          setPrefsDraft((p) => ({
-                            ...p,
-                            english_lab_url: e.target.value,
-                          }));
-                          if (error) setError(null);
-                        }}
-                        placeholder="留空则自动使用 ${english_site_url}/lab"
-                        className="input-obsidian min-h-[40px] flex-1 rounded-xl px-3 font-mono text-xs sm:min-h-0 sm:h-9"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleTestExternalUrl(
-                            prefsDraft.english_lab_url ||
-                              resolveEnglishLabUrl(
-                                englishUrl || 'https://cet4.suobai.dpdns.org',
-                                '',
-                              ),
-                            '英语实验精学区',
-                          )
-                        }
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
-                      >
-                        <span>测试跳转</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-sky-ink" />
-                      </button>
-                    </div>
-                    <p className="font-mono text-[11px] leading-relaxed text-ink-muted">
-                      回退规则：留空时自动派生为{' '}
-                      <span className="text-sky-ink">
-                        {resolveEnglishLabUrl(
-                          englishUrl || 'https://cet4.suobai.dpdns.org',
-                          prefsDraft.english_lab_url,
-                        ) || 'https://cet4.suobai.dpdns.org/lab'}
-                      </span>
-                    </p>
-                    <input
-                      id="english-lab-note"
-                      type="text"
-                      maxLength={300}
-                      value={prefsDraft.english_lab_note}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({
-                          ...p,
-                          english_lab_note: e.target.value,
-                        }))
-                      }
-                      placeholder="可选说明（请勿在此填写认证码/密码，认证码请在英语页本地填写）…"
-                      aria-label="英语实验精学区说明"
-                      className="input-obsidian min-h-[44px] w-full rounded-xl px-3 text-xs sm:min-h-0 sm:h-9"
-                    />
-                  </div>
-                </div>
-
-                {/* 2C-bis. V8 Multi-AI Launcher Order & Selection */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                    <Sparkles className="h-4 w-4 text-amber-ink" />
-                    <span>常用 AI 一键直达配置（勾选与排序）</span>
-                  </h3>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    控制阅读、编程、英语、健身中「复制提示词并打开 AI」按钮的展示与先后顺序
-                  </p>
-
-                  <div className="mt-3 space-y-1.5">
-                    {prefsDraft.ai_providers_order.map((providerId: AiProviderId, idx: number) => {
-                      const meta = AI_PROVIDER_META[providerId];
-                      const enabled = prefsDraft.ai_providers_enabled.includes(providerId);
-                      return (
-                        <div
-                          key={providerId}
-                          className="tactile-well flex items-center justify-between gap-2 rounded-xl px-3 py-2"
-                        >
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={enabled}
-                            onClick={() => {
-                              setPrefsDraft((p) => {
-                                const has = p.ai_providers_enabled.includes(providerId);
-                                if (has && p.ai_providers_enabled.length <= 1) {
-                                  return p;
-                                }
-                                return {
-                                  ...p,
-                                  ai_providers_enabled: has
-                                    ? p.ai_providers_enabled.filter((id) => id !== providerId)
-                                    : [...p.ai_providers_enabled, providerId],
-                                };
-                              });
-                            }}
-                            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left sm:min-h-[34px]"
-                          >
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                                enabled
-                                  ? 'border-mint-accent bg-mint-accent text-[#081e18]'
-                                  : 'border-hairline-strong bg-well'
-                              }`}
-                            >
-                              {enabled && <Check className="h-3 w-3 stroke-[3]" />}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className={`h-2 w-2 shrink-0 rounded-full ${meta.accentDot}`}
-                            />
-                            <span className="text-xs font-bold text-ink">
-                              {meta.name}
-                            </span>
-                            <span className="hidden truncate font-mono text-[10.5px] text-ink-muted sm:inline">
-                              {meta.url}
-                            </span>
-                          </button>
-
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              aria-label={`上移 ${meta.name}`}
-                              onClick={() => {
-                                setPrefsDraft((p) => {
-                                  const next = [...p.ai_providers_order];
-                                  if (idx <= 0) return p;
-                                  const tmp = next[idx - 1]!;
-                                  next[idx - 1] = next[idx]!;
-                                  next[idx] = tmp;
-                                  return { ...p, ai_providers_order: next };
-                                });
-                              }}
-                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === prefsDraft.ai_providers_order.length - 1}
-                              aria-label={`下移 ${meta.name}`}
-                              onClick={() => {
-                                setPrefsDraft((p) => {
-                                  const next = [...p.ai_providers_order];
-                                  if (idx >= next.length - 1) return p;
-                                  const tmp = next[idx + 1]!;
-                                  next[idx + 1] = next[idx]!;
-                                  next[idx] = tmp;
-                                  return { ...p, ai_providers_order: next };
-                                });
-                              }}
-                              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg disabled:opacity-35 sm:min-h-[30px] sm:min-w-[30px]"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 2D. iPhone Background Web Push */}
-                <div className="border-t border-hairline pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                        <Smartphone className="h-4 w-4 text-mint-ink" />
-                        <span>iPhone 后台推送提醒</span>
-                      </h3>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        番茄钟或组间休息结束时，即使锁屏或切到后台，也由云端精准触发系统通知（iOS 16.4+ 主屏幕 PWA）
-                      </p>
-                    </div>
-
-                    {pushBadgeTone === 'ok' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[11px] font-semibold text-mint-ink">
-                        <CheckCircle2 className="h-3 w-3 text-mint-ink" />
-                        <span>{pushBadgeLabel}</span>
-                      </span>
-                    ) : pushBadgeTone === 'warn' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-semibold text-amber-ink">
-                        <AlertCircle className="h-3 w-3 text-amber-ink" />
-                        <span>{pushBadgeLabel}</span>
-                      </span>
-                    ) : pushBadgeTone === 'err' ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-coral-accent/35 bg-coral-accent/14 px-2 py-0.5 text-[11px] font-semibold text-coral-ink">
-                        <AlertCircle className="h-3 w-3 text-coral-ink" />
-                        <span>{pushBadgeLabel}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-ink-muted">
-                        <MinusCircle className="h-3 w-3" />
-                        <span>{pushBadgeLabel}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="tactile-well mt-3 space-y-3 rounded-2xl p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-                      <span>
-                        能力检测：Service Worker{' '}
-                        {pushCaps ? (pushCaps.serviceWorker ? '✓' : '✕') : '…'} ·
-                        PushManager{' '}
-                        {pushCaps ? (pushCaps.pushManager ? '✓' : '✕') : '…'} ·
-                        Notification{' '}
-                        {pushCaps ? (pushCaps.notification ? '✓' : '✕') : '…'}
-                      </span>
-                      <span>
-                        {pushCaps?.standalone
-                          ? '主屏幕独立窗口'
-                          : pushCaps?.ios
-                            ? 'iOS 浏览器标签页'
-                            : '浏览器'}
-                        {pushInspection?.endpointTail
-                          ? ` · 设备尾号 ${pushInspection.endpointTail}`
-                          : ''}
-                      </span>
-                    </div>
-
-                    {pushError && (
-                      <div className="flex items-start gap-2 rounded-xl border border-coral-accent/40 bg-coral-accent/14 px-3 py-2 text-xs text-coral-ink">
-                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral-ink" />
-                        <span className="break-words">{pushError}</span>
-                      </div>
-                    )}
-
-                    {pushInfo && (
-                      <div className="flex items-start gap-2 rounded-xl border border-mint-accent/35 bg-mint-accent/12 px-3 py-2 text-xs text-mint-ink">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-ink" />
-                        <span>{pushInfo}</span>
-                      </div>
-                    )}
-
-                    {pushHint && (
-                      <p className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3 py-2 text-[11.5px] leading-relaxed text-amber-ink">
-                        {pushHint}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap gap-2">
-                      {pushSubscribed ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={pushBusy}
-                            onClick={() => void handleSendTestBackgroundPush()}
-                            className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
-                          >
-                            {pushBusy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Send className="h-3.5 w-3.5" />
-                            )}
-                            <span>发送一条测试推送</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pushBusy}
-                            onClick={() => void handleDisableBackgroundPush()}
-                            className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
-                          >
-                            <span>取消后台提醒</span>
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={pushBusy || pushLoading || !pushCanEnable}
-                          onClick={() => void handleEnableBackgroundPush()}
-                          className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
-                        >
-                          {pushBusy || pushLoading ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <BellRing className="h-3.5 w-3.5" />
-                          )}
-                          <span>开启后台提醒</span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={pushLoading}
-                        onClick={() =>
-                          void refreshPushStatus({ clearMessages: true })
-                        }
-                        className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-9"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 text-mint-ink ${
-                            pushLoading ? 'animate-spin' : ''
-                          }`}
-                        />
-                        <span>重新检测</span>
-                      </button>
-                    </div>
-
-                    {/* Daily Fixed-Time Blind-Box Review Push Scheduler */}
-                    <div className="rounded-xl border border-hairline bg-well/75 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-xs font-bold text-ink">
-                            每日固定时段 · 旧知盲盒复习推送
-                          </span>
-                          <p className="mt-0.5 text-[11px] text-ink-muted">
-                            复用 Companion Durable Object 定时唤醒，点通知直达盲盒抽检
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="time"
-                            value={dailyReviewPush.time}
-                            aria-label="每日盲盒提醒时间"
-                            disabled={dailyReviewPushSaving}
-                            onChange={(e) => {
-                              const next = { ...dailyReviewPush, time: e.target.value || '20:30' };
-                              setDailyReviewPush(next);
-                              saveDailyReviewPushPref(next);
-                              if (next.enabled && pushSubscribed) {
-                                void scheduleDailyReviewPush(next.time, notionProbe?.dueCount);
-                              }
-                            }}
-                            className="input-obsidian min-h-[44px] rounded-lg px-2.5 font-mono text-xs sm:min-h-0 sm:h-9"
-                          />
-                          <button
-                            type="button"
-                            disabled={dailyReviewPushSaving || !pushSubscribed}
-                            onClick={async () => {
-                              setDailyReviewPushSaving(true);
-                              try {
-                                const nextEnabled = !dailyReviewPush.enabled;
-                                const nextPref = { ...dailyReviewPush, enabled: nextEnabled };
-                                setDailyReviewPush(nextPref);
-                                saveDailyReviewPushPref(nextPref);
-                                if (nextEnabled) {
-                                  const ok = await scheduleDailyReviewPush(
-                                    nextPref.time,
-                                    notionProbe?.dueCount,
-                                  );
-                                  onNotify({
-                                    message: ok
-                                      ? `已排程每日 ${nextPref.time} 旧知盲盒提醒推送`
-                                      : '本地已记住偏好，将在下次联网时自动排程推送',
-                                    tone: ok ? 'success' : 'info',
-                                  });
-                                } else {
-                                  await cancelDailyReviewPush();
-                                  onNotify({
-                                    message: '已取消每日旧知盲盒定时提醒',
-                                    tone: 'info',
-                                  });
-                                }
-                              } finally {
-                                setDailyReviewPushSaving(false);
-                              }
-                            }}
-                            className={`min-h-[44px] touch-manipulation rounded-lg px-3 text-xs font-bold transition disabled:opacity-45 sm:min-h-0 sm:h-9 ${
-                              dailyReviewPush.enabled ? 'btn-mint' : 'btn-secondary'
-                            }`}
-                          >
-                            {dailyReviewPush.enabled ? '已开启' : '开启提醒'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] leading-relaxed text-ink-muted">
-                      诚实提示：iOS 系统推送在开启侧边静音拨片时仍可能被静音，建议同时保留横幅/锁屏显示；前台运行时会继续播放网页和弦提示音，后台推送作为兜底闭环。首次使用请先在
-                      Safari「分享 → 添加到主屏幕」，再从主屏幕图标打开本页（需 iOS
-                      16.4+）。
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <SettingsFocusSection
+                focusInputs={focusInputs}
+                setFocusInputs={setFocusInputs}
+                prefsDraft={prefsDraft}
+                setPrefsDraft={setPrefsDraft}
+                englishUrl={englishUrl}
+                setEnglishUrl={setEnglishUrl}
+                urlInputRef={urlInputRef}
+                error={error}
+                clearError={() => setError(null)}
+                onTestExternalUrl={handleTestExternalUrl}
+                pushInspection={pushInspection}
+                pushBadgeLabel={pushBadgeLabel}
+                pushBadgeTone={pushBadgeTone}
+                pushHint={pushHint}
+                pushSubscribed={pushSubscribed}
+                pushCanEnable={pushCanEnable}
+                pushBusy={pushBusy}
+                pushLoading={pushLoading}
+                pushError={pushError}
+                pushInfo={pushInfo}
+                onEnablePush={handleEnableBackgroundPush}
+                onDisablePush={handleDisableBackgroundPush}
+                onSendTestPush={handleSendTestBackgroundPush}
+                onRefreshPush={() => refreshPushStatus({ clearMessages: true })}
+                dailyReviewPush={dailyReviewPush}
+                setDailyReviewPush={setDailyReviewPush}
+                dailyReviewPushSaving={dailyReviewPushSaving}
+                setDailyReviewPushSaving={setDailyReviewPushSaving}
+                notionDueCount={notionProbe?.dueCount}
+                onNotify={onNotify}
+              />
             )}
 
-            {/* ============================================================ */}
-            {/* SECTION 3: 同步与连接 (Live Diagnostics & Channel Health)    */}
-            {/* ============================================================ */}
             {activeSection === 'integrations' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink">
-                      数据底座与四路同步健康诊断
-                    </h3>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      实时检测服务端环境变量配置与最近一次结账多写状态
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={probing}
-                    onClick={() => {
-                      setProbing(true);
-                      void probeSystemHealth(false);
-                    }}
-                    className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:h-8"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 text-mint-ink ${
-                        probing ? 'animate-spin' : ''
-                      }`}
-                    />
-                    <span>{probing ? '检测中…' : '重新检测'}</span>
-                  </button>
-                </div>
-
-                <div className="tactile-well divide-y divide-hairline rounded-2xl px-4">
-                  {INTEGRATION_CHANNELS.map((ch) => {
-                    const badge = resolveChannelBadge(ch.id);
-                    const isCopied = copiedEnvKey === ch.envKeys;
-
-                    return (
-                      <div key={ch.id} className="py-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-ink">
-                            {ch.name}
-                          </span>
-
-                          {badge.tone === 'ok' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-mint-accent/35 bg-mint-accent/14 px-2 py-0.5 text-[11px] font-semibold text-mint-ink">
-                              <CheckCircle2 className="h-3 w-3 text-mint-ink" />
-                              <span>{badge.label}</span>
-                            </span>
-                          ) : badge.tone === 'warn' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-semibold text-amber-ink">
-                              <AlertCircle className="h-3 w-3 text-amber-ink" />
-                              <span>{badge.label}</span>
-                            </span>
-                          ) : badge.tone === 'err' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-coral-accent/35 bg-coral-accent/14 px-2 py-0.5 text-[11px] font-semibold text-coral-ink">
-                              <AlertCircle className="h-3 w-3 text-coral-ink" />
-                              <span>{badge.label}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] text-ink-muted">
-                              <MinusCircle className="h-3 w-3" />
-                              <span>{badge.label}</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                          {ch.desc}
-                        </p>
-
-                        {badge.detail && (
-                          <p className="mt-1 break-all text-[11px] text-amber-ink">
-                            {badge.detail}
-                          </p>
-                        )}
-
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          <code className="break-all rounded bg-surface px-2 py-1 font-mono text-[10.5px] text-ink-muted">
-                            {ch.envKeys}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyEnvKeys(ch.envKeys)}
-                            className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] sm:min-h-0 sm:h-7"
-                          >
-                            {isCopied ? (
-                              <>
-                                <Check className="h-3 w-3 text-mint-ink" />
-                                <span className="text-mint-ink">已复制</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" />
-                                <span>复制变量名</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {diagnostics && (
-                  <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-ink-2">
-                    <span>时间与日历结算口径</span>
-                    <span className="font-mono text-[11px] text-ink-muted">
-                      展示 {diagnostics.display_timezone} · 服务端{' '}
-                      {diagnostics.server_timezone}
-                    </span>
-                  </div>
-                )}
-              </div>
+              <SettingsIntegrationsSection
+                diagnostics={diagnostics}
+                probing={probing}
+                copiedEnvKey={copiedEnvKey}
+                resolveChannelBadge={resolveChannelBadge}
+                onProbe={() => {
+                  setProbing(true);
+                  void probeSystemHealth(false);
+                }}
+                onCopyEnvKeys={handleCopyEnvKeys}
+              />
             )}
 
-            {/* ============================================================ */}
-            {/* SECTION 4: 数据与安全 (Backup, Anki Export, Cache & PIN)     */}
-            {/* ============================================================ */}
             {activeSection === 'data' && (
-              <div className="space-y-5">
-                {/* 4A. Data Export & Snapshot */}
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    个人数据资产导出与快照备份
-                  </h3>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    你的所有复利流水、词卡、路线图、书架与力量训练数据均可随时无损迁出
-                  </p>
-
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
-                      <div>
-                        <span className="text-xs font-bold text-ink">
-                          全站 JSON 数据快照
-                        </span>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
-                          打包导出战利品、专注记录、词库、编程课题、书架、健身日志与工作台偏好。
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={exportingJson}
-                        onClick={() => void handleExportFullBackupJson()}
-                        className="btn-secondary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
-                      >
-                        {exportingJson ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Download className="h-3.5 w-3.5 text-amber-ink" />
-                        )}
-                        <span>下载 JSON 完整备份</span>
-                      </button>
-
-                      <div className="border-t border-hairline pt-2.5">
-                        <input
-                          ref={restoreInputRef}
-                          type="file"
-                          accept="application/json,.json"
-                          className="hidden"
-                          onChange={(e) => void handleSelectBackupFile(e.target.files?.[0] ?? null)}
-                        />
-                        {!restorePreview ? (
-                          <button
-                            type="button"
-                            onClick={() => restoreInputRef.current?.click()}
-                            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-hairline-strong bg-[var(--surface-tint-soft)] px-3 text-[11.5px] font-medium text-ink transition-colors hover:border-mint-accent/45 hover:text-ink"
-                          >
-                            <Upload className="h-3.5 w-3.5 text-mint-ink" />
-                            <span>导入 JSON 快照并预览恢复</span>
-                          </button>
-                        ) : (
-                          <div className="space-y-2 rounded-lg border border-mint-accent/35 bg-mint-accent/[0.07] p-2.5">
-                            <p className="text-[11px] font-semibold text-mint-ink">
-                              已校验「{restorePreview.fileName}」· 共 {restorePreview.totalRows} 条记录
-                            </p>
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                disabled={restoringJson}
-                                onClick={() => void handleConfirmRestoreBackup()}
-                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-mint-accent px-2.5 text-[11.5px] font-bold text-[#0e1718] hover:brightness-105 disabled:opacity-60"
-                              >
-                                {restoringJson ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                                <span>确认幂等恢复</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={restoringJson}
-                                onClick={() => setRestorePreview(null)}
-                                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-hairline-strong px-2.5 text-[11.5px] text-ink hover:text-ink"
-                              >
-                                取消
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="tactile-well flex flex-col justify-between gap-3 rounded-xl p-3.5">
-                      <div>
-                        <span className="text-xs font-bold text-ink">
-                          英语全库 Anki 记忆卡包
-                        </span>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
-                          导出包含四级、技术、推文与日常全部分池的 UTF-8 BOM 标准 CSV 文件。
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={exportingAnki}
-                        onClick={() => void handleExportAllAnkiCsv()}
-                        className="btn-secondary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
-                      >
-                        {exportingAnki ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Download className="h-3.5 w-3.5 text-sky-ink" />
-                        )}
-                        <span>导出全库 Anki CSV</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4B. Local Maintenance */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-bold text-ink">
-                    本地缓存维护与恢复默认
-                  </h3>
-                  <div className="mt-2.5 flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleResetTimers}
-                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5 text-sky-ink" />
-                      <span>重置本地计时器状态</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleResetDefaults}
-                      className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5 text-amber-ink" />
-                      <span>恢复推荐默认参数</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 4C. PIN Security & Session Lock */}
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-bold text-ink">
-                    访问安全与 PIN 会话锁
-                  </h3>
-                  <div className="tactile-well mt-2.5 flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ShieldCheck
-                          className={`h-4 w-4 shrink-0 ${
-                            authInfo?.pinRequired || diagnostics?.pin_enabled
-                              ? 'text-mint-ink'
-                              : 'text-amber-ink'
-                          }`}
-                        />
-                        <span className="text-xs font-bold text-ink">
-                          {authInfo?.pinRequired || diagnostics?.pin_enabled
-                            ? 'PIN 访问保护已启用（HttpOnly 会话）'
-                            : '当前为免密本地模式（未配置 APP_ACCESS_PIN）'}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
-                        {authInfo?.pinRequired || diagnostics?.pin_enabled
-                          ? '在公共设备上使用完毕后，可随时锁定工作台并清除当前登录凭证。'
-                          : '公网部署时建议在服务端环境变量设置 APP_ACCESS_PIN 开启个人锁屏保护。'}
-                      </p>
-                    </div>
-
-                    {authInfo?.pinRequired || diagnostics?.pin_enabled ? (
-                      <button
-                        type="button"
-                        disabled={lockingSession}
-                        onClick={() => void handleLockWorkbench()}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs text-coral-ink sm:min-h-0 sm:h-9"
-                      >
-                        {lockingSession ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Lock className="h-3.5 w-3.5 text-coral-ink" />
-                        )}
-                        <span>立即锁定工作台</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyEnvKeys('APP_ACCESS_PIN')}
-                        className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs sm:min-h-0 sm:h-9"
-                      >
-                        <Copy className="h-3.5 w-3.5 text-amber-ink" />
-                        <span>复制 APP_ACCESS_PIN</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <SettingsDataSection
+                diagnostics={diagnostics}
+                pinProtected={Boolean(authInfo?.pinRequired || diagnostics?.pin_enabled)}
+                exportingJson={exportingJson}
+                exportingAnki={exportingAnki}
+                restoringJson={restoringJson}
+                lockingSession={lockingSession}
+                restorePreview={restorePreview}
+                restoreInputRef={restoreInputRef}
+                onExportFullBackupJson={handleExportFullBackupJson}
+                onSelectBackupFile={handleSelectBackupFile}
+                onConfirmRestoreBackup={handleConfirmRestoreBackup}
+                onCancelRestorePreview={() => setRestorePreview(null)}
+                onExportAllAnkiCsv={handleExportAllAnkiCsv}
+                onResetTimers={handleResetTimers}
+                onResetDefaults={handleResetDefaults}
+                onLockWorkbench={handleLockWorkbench}
+                onCopyEnvKeys={handleCopyEnvKeys}
+              />
             )}
           </div>
         </div>

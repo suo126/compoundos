@@ -25,10 +25,10 @@ import {
   type NavTab,
   type Pillar,
 } from '@/types/compound';
-import { SPLIT_META } from '@/components/fitness/split-meta';
-import { computeBookProgressPercent } from '@/components/reading/types';
+import { SPLIT_META } from '@/lib/fitness-split-meta';
+import { computeBookProgressPercent } from '@/lib/reading-domain';
 import type { SidebarContextData } from '@/components/sidebar/useSidebarContext';
-import { PILLAR_META, countTodayFitnessSets } from './ui-meta';
+import { PILLAR_META, countTodayFitnessSets } from '@/lib/ui-meta';
 
 export interface QuickCheckinInput {
   pillar: Pillar;

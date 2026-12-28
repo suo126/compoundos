@@ -7,7 +7,7 @@ import {
   type TodayLootReceipt,
 } from '@/types/compound';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
-import { compareAttemptForPR } from '@/components/fitness/split-meta';
+import { compareAttemptForPR } from '@/lib/fitness-split-meta';
 
 // ============================================================================
 // Display Timezone (Unified Asia/Singapore — UTC+8)

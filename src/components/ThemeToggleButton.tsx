@@ -1,6 +1,7 @@
 'use client';
 
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Moon, Sun } from 'lucide-react';
 import { useAppTheme } from '@/lib/theme';
 import { computeRevealRadius, shouldReduceMotion } from '@/lib/motion';
@@ -65,7 +66,9 @@ export function ThemeToggleButton({
 
     try {
       const vt = doc.startViewTransition!(() => {
-        toggleTheme();
+        flushSync(() => {
+          toggleTheme();
+        });
       });
       void vt?.finished?.catch(() => {
         // Ignore aborted transition when user toggles rapidly
@@ -90,9 +93,9 @@ export function ThemeToggleButton({
       } ${className}`}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 shrink-0 text-[#ffb627]" aria-hidden="true" />
+        <Sun className="h-4 w-4 shrink-0 text-amber-accent" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 shrink-0 text-[#1D3E42]" aria-hidden="true" />
+        <Moon className="h-4 w-4 shrink-0 text-brand-teal" aria-hidden="true" />
       )}
       {variant === 'pill' && (
         <span className="hidden sm:inline">{isDark ? '浅色' : '深色'}</span>

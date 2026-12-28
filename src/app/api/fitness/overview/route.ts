@@ -19,7 +19,7 @@ import {
   type ExerciseHistorySummary,
   type FitnessOverviewData,
   type RecentSplitDay,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 
 function toAttemptSnapshot(log: WorkoutLog): ExerciseAttemptSnapshot {
   return {

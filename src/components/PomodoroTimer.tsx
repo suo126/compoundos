@@ -24,6 +24,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { TWO_MINUTE_ICEBREAKERS } from '@/lib/atomic-habits';
 import {
@@ -51,8 +52,8 @@ import {
 } from '@/types/compound';
 import { ModalShell } from './ModalShell';
 import { PillarEmblemSvg } from './TactileIcons';
-import { PILLAR_META, formatClockMs, testTimerChime } from './ui-meta';
-import { DynamicIsland } from './v13/DynamicIsland';
+import { PILLAR_META, formatClockMs, testTimerChime } from '@/lib/ui-meta';
+import { DynamicIsland } from './motion/DynamicIsland';
 
 export {
   MAX_STOPWATCH_MINUTES,
@@ -318,7 +319,10 @@ export function PomodoroTimer({
 
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('pomo-loot'),
+        },
         body: JSON.stringify(body),
       });
 
@@ -665,6 +669,7 @@ export function PomodoroTimer({
                   onChange={(e) => setCustomMinutesDraft(e.target.value)}
                   onBlur={handleApplyCustom}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleApplyCustom();
@@ -855,6 +860,7 @@ export function PomodoroTimer({
                       setQuickNote(e.target.value);
                     }}
                     onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                       if (e.key === 'Enter' && quickNote.trim()) {
                         e.preventDefault();
                         void handleSaveQuickLoot();

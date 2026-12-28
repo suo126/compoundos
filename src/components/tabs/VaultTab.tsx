@@ -32,29 +32,29 @@ import {
   fetchCachedJson,
   invalidateApiCache,
 } from '@/lib/client-cache';
-import { PILLAR_META, getReviewStageLabel } from '@/components/ui-meta';
+import { PILLAR_META, getReviewStageLabel } from '@/lib/ui-meta';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
-import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import {
   PastelBentoGrid,
   V12EmptyStateCard,
-} from '@/components/v12/PastelBentoGrid';
+} from '@/components/page-chrome/PastelBentoGrid';
 import {
   V12_ASSETS,
   V12_HERO_THEMES,
   V12_PAGE_BENTO_BLUEPRINTS,
   computeVaultRings,
   vaultHeroAsset,
-} from '@/lib/v12-pages';
+} from '@/lib/page-registry';
 import { VaultCardModal } from '@/components/vault/VaultCardModal';
 import { WeeklyReviewView } from '@/components/vault/WeeklyReviewView';
-import { StackedCardDeck } from '@/components/v13/StackedCardDeck';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { StackedCardDeck } from '@/components/motion/StackedCardDeck';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import type { VaultSubTab } from '@/lib/subtab-memory';
-import { computeVaultWeeklyBadge } from '@/lib/v10-discoverability';
+import { computeVaultWeeklyBadge } from '@/lib/pillar-badges';
 
 type VaultViewMode = VaultSubTab;
 type VaultRange = '7d' | '30d' | '90d' | 'all';
@@ -391,10 +391,24 @@ export function VaultTab({
   }, [dueDeckOffset, dueItems]);
   const displayDueCount = Math.max(dueCount, dueItems.length);
 
+  const dueDeckTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (dueDeckTimerRef.current !== null) {
+        window.clearTimeout(dueDeckTimerRef.current);
+      }
+    };
+  }, []);
+
   function handleAdvanceDueDeck(direction: 'left' | 'right' = 'right') {
     if (dueItems.length <= 1 || dueDeckSliding) return;
     setDueDeckSliding(direction);
-    window.setTimeout(() => {
+    if (dueDeckTimerRef.current !== null) {
+      window.clearTimeout(dueDeckTimerRef.current);
+    }
+    dueDeckTimerRef.current = window.setTimeout(() => {
+      dueDeckTimerRef.current = null;
       setDueDeckOffset((n) => (n + 1) % dueItems.length);
       setDueDeckFlipped(false);
       setDueDeckSliding(null);

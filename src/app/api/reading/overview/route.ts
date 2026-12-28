@@ -13,7 +13,7 @@ import {
   isInternalReadingMicroLog,
   sortBookshelf,
   type ReadingOverviewResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;

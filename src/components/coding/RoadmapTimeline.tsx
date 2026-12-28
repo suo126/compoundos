@@ -25,8 +25,8 @@ import {
 } from 'lucide-react';
 import type { CodingMilestone, CodingMilestoneStatus } from '@/types/compound';
 import { useAppTheme } from '@/lib/theme';
-import { isValidHttpUrl } from '@/components/ui-meta';
-import { formatMilestoneDate } from './coding-utils';
+import { isValidHttpUrl } from '@/lib/ui-meta';
+import { formatMilestoneDate } from '@/lib/coding-utils';
 
 interface RoadmapTimelineProps {
   milestones: CodingMilestone[];
@@ -1345,7 +1345,7 @@ export function RoadmapTimeline({
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                   backfillMode
-                    ? 'bg-black/15 text-[#181207]'
+                    ? 'bg-black/15 text-[var(--ink-dark)]'
                     : 'bg-[var(--surface-tint-badge)] text-ink-2'
                 }`}
               >
@@ -1391,7 +1391,7 @@ export function RoadmapTimeline({
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
                             phaseDone
-                              ? 'bg-gradient-to-r from-[#1eb88f] to-[#49ebb9]'
+                              ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                               : 'progress-fill'
                           }`}
                           style={{ width: `${phasePct}%` }}

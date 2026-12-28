@@ -8,7 +8,7 @@ import {
   ANATOMY_FRONT_PARTS,
   type AnatomyMuscleSlug,
 } from './anatomy-paths';
-import type { ExerciseMuscleGroup, ExerciseSpec } from './fitness-meta';
+import type { ExerciseMuscleGroup, ExerciseSpec } from '@/lib/fitness-meta';
 
 const MUSCLE_LABEL_CN: Partial<Record<AnatomyMuscleSlug, string>> = {
   chest: '胸大肌 · Chest',

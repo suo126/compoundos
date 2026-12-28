@@ -44,7 +44,7 @@ import {
   parseBookTocInput,
   parseReadingProgressQuery,
 } from '@/lib/book-toc';
-import { useBookTocStore } from '@/lib/v8-storage';
+import { useBookTocStore } from '@/lib/learning-loop-storage';
 import type {
   ApiErrorResponse,
   BookItem,
@@ -55,23 +55,23 @@ import type {
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
-import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
-import { PastelBentoGrid } from '@/components/v12/PastelBentoGrid';
+import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
+import { PastelBentoGrid } from '@/components/page-chrome/PastelBentoGrid';
 import {
   V12_HERO_THEMES,
   V12_PAGE_BENTO_BLUEPRINTS,
   computeReadingRings,
-} from '@/lib/v12-pages';
+} from '@/lib/page-registry';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   computeReadingShelfBadge,
   computeReadingTodayBadge,
-} from '@/lib/v10-discoverability';
-import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
+} from '@/lib/pillar-badges';
+import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 import { BookshelfSection } from '@/components/reading/BookshelfSection';
 import { InsightInbox } from '@/components/reading/InsightInbox';
 import { MentalModelsWall } from '@/components/reading/MentalModelsWall';
@@ -92,7 +92,7 @@ import {
   type MentalModelCard,
   type PatchBookExtendedResponse,
   type ReadingOverviewResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 const BookTocModal = dynamic(
   () =>

@@ -6,7 +6,7 @@ import {
   getTodayDateString,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
-import { buildAnkiCsv, isVocabDeckKey } from '@/components/english/vocab-utils';
+import { buildAnkiCsv, isVocabDeckKey } from '@/lib/vocab-utils';
 
 function normalizeVocabCard(row: Record<string, unknown>): VocabCard {
   const rawDeck = String(row.deck ?? 'daily');

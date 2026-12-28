@@ -10,6 +10,8 @@ import type {
   CreateBookResponse,
   DeleteBookResponse,
 } from '@/types/compound';
+import { createIdempotencyKey } from '@/lib/idempotency';
+import { ModalShell } from '@/components/ModalShell';
 import { PillarEmblemSvg } from '@/components/TactileIcons';
 import {
   BOOK_CATEGORY_PRESETS,
@@ -18,7 +20,7 @@ import {
   suggestNextChapterLabel,
   type BookChapterSnapshot,
   type PatchBookExtendedResponse,
-} from './types';
+} from '@/lib/reading-domain';
 
 interface BookFormModalProps {
   open: boolean;
@@ -239,7 +241,10 @@ export function BookFormModal({
 
           const checkoutRes = await fetch('/api/checkout', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': createIdempotencyKey('book-log'),
+            },
             body: JSON.stringify({
               mode: 'quick_loot',
               pillar: 'reading',
@@ -330,16 +335,13 @@ export function BookFormModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEdit ? '编辑书籍与进度' : '添加书籍 / 记章节进度'}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting || deleting}
+      ariaLabel={isEdit ? '编辑书籍与进度' : '添加书籍 / 记章节进度'}
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex items-center gap-3">
@@ -648,7 +650,6 @@ export function BookFormModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

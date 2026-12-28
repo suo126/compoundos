@@ -8,6 +8,7 @@ import {
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import {
+  addXpToUserStats,
   getSupabaseClient,
   getTodayDateString,
   isValidDateString,
@@ -22,7 +23,7 @@ import {
   normalizeExerciseKey,
   normalizeWorkoutLogRow,
   type CreateWorkoutLogExtendedResponse,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 
 const WORKOUT_XP_NORMAL = 20;
 const WORKOUT_XP_PR = 40;
@@ -409,29 +410,9 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // 5) 回退被删战利品对应的 user_stats.total_xp（与 daily_logs/focus_sessions 汇总口径保持一致）
+    // 5) 原子回退被删战利品对应的 user_stats.total_xp（通过 addXpToUserStats 消除并发 RMW 竞态）
     if (removedXp > 0) {
-      const { data: statsRow, error: statsReadError } = await supabase
-        .from('user_stats')
-        .select('total_xp')
-        .eq('id', 1)
-        .maybeSingle<{ total_xp: number }>();
-
-      if (statsReadError) {
-        throw new Error(`读取 user_stats 失败: ${statsReadError.message}`);
-      }
-
-      if (statsRow) {
-        const nextTotalXp = Math.max(0, (Number(statsRow.total_xp) || 0) - removedXp);
-        const { error: statsUpdateError } = await supabase
-          .from('user_stats')
-          .update({ total_xp: nextTotalXp })
-          .eq('id', 1);
-
-        if (statsUpdateError) {
-          throw new Error(`回退 user_stats XP 失败: ${statsUpdateError.message}`);
-        }
-      }
+      await addXpToUserStats(supabase, -removedXp, existingWorkout.log_date);
     }
 
     return NextResponse.json<DeleteWorkoutLogResponse>({
@@ -439,9 +420,9 @@ export async function DELETE(request: NextRequest) {
       id: deleted.id,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '删除训练记录失败';
+    console.error('[fitness/log:DELETE] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '删除训练记录失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

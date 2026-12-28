@@ -27,14 +27,14 @@ import {
   resumeAudioContextIfNeeded,
   testTimerChime,
   triggerTimerVibration,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import {
   PUSH_TAG_FITNESS_REST,
   buildRestPushNotification,
   cancelTimerPush,
   scheduleTimerPush,
 } from '@/lib/push-client';
-import { formatRestClockMs } from './fitness-meta';
+import { formatRestClockMs } from '@/lib/fitness-meta';
 
 const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
 const REST_PRESETS_SECONDS = [60, 90, 120, 180] as const;
@@ -1084,7 +1084,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         <div
           role="region"
           aria-label="组间休息快捷计时条"
-          className={`mobile-rest-bar surface-elevated fixed right-3 z-[35] flex items-center gap-1.5 rounded-full bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-[#1b1f30]/95 lg:hidden ${
+          className={`mobile-rest-bar surface-elevated fixed right-3 z-[35] flex items-center gap-1.5 rounded-full bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-surface/95 lg:hidden ${
             isDone
               ? 'border-mint-accent/60 ring-1 ring-mint-accent/45'
               : isFinalTenSeconds
@@ -1124,7 +1124,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         <div
           role="region"
           aria-label="组间休息快捷计时条"
-          className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-[35] flex items-center justify-between gap-1.5 rounded-2xl bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-[#1b1f30]/95 lg:hidden ${
+          className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-[35] flex items-center justify-between gap-1.5 rounded-2xl bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-surface/95 lg:hidden ${
             isDone
               ? 'border-mint-accent/60 ring-1 ring-mint-accent/45'
               : isFinalTenSeconds

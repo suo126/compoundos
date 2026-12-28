@@ -22,19 +22,19 @@ import type {
   SyncStatus,
   WorkoutSplitType,
 } from '@/types/compound';
-import type { GetCodingRoadmapResponse } from '@/components/coding/coding-utils';
+import type { GetCodingRoadmapResponse } from '@/lib/coding-utils';
 import {
   SPLIT_SCHEME_GROUPS,
   isWorkoutSplitType,
-} from '@/components/fitness/split-meta';
+} from '@/lib/fitness-split-meta';
 import type {
   FitnessOverviewData,
   RecentSplitDay,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 import {
   normalizeBookKey,
   type ReadingOverviewResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 // ============================================================================
 // Persisted Sidebar Collapse State (Hydration-Safe via useSyncExternalStore)

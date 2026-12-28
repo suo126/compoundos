@@ -2,7 +2,7 @@
 
 import { memo, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { V12HeroThemeSpec } from '@/lib/v12-pages';
+import type { V12HeroThemeSpec } from '@/lib/page-registry';
 
 export interface PageHeroBannerProps {
   /** Primary editorial hero theme (artwork, base dark color, seamless scrim) */
@@ -61,7 +61,7 @@ function HeroBackdropLayer({
           alt=""
           width={1200}
           height={675}
-          loading="eager"
+          loading={active ? 'eager' : 'lazy'}
           fetchPriority={active ? 'high' : 'low'}
           decoding="async"
           className={`h-full w-full select-none object-cover ${spec.objectPositionClass}`}
@@ -213,7 +213,7 @@ export const PageHeroBanner = memo(function PageHeroBanner({
       {warningText && (
         <div
           role="status"
-          className={`inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-accent/32 bg-tint-amber font-semibold text-amber-ink dark:border-amber-accent/30 dark:bg-[#2f2515]/85 ${
+          className={`inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-accent/32 bg-tint-amber font-semibold text-amber-ink dark:border-amber-accent/30 dark:bg-tint-amber/85 ${
             compact
               ? 'px-2.5 py-0.5 text-[10.5px] leading-tight'
               : 'px-3 py-0.5 text-[11px] leading-snug'

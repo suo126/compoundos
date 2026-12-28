@@ -15,6 +15,8 @@ interface ModalShellProps {
   open: boolean;
   onClose: () => void;
   closeDisabled?: boolean;
+  /** 可选 Esc 拦截器（返回 true 时阻止关闭整个弹窗，例如先关闭内层删除确认框） */
+  onEscapeIntercept?: () => boolean;
   ariaLabel?: string;
   ariaLabelledBy?: string;
   backdropClassName?: string;
@@ -26,12 +28,13 @@ interface ModalShellProps {
  * 统一无障碍弹窗壳：
  * - 打开时锁定 body 滚动并自动聚焦首个可交互元素
  * - 键盘 Tab / Shift+Tab 严格循环锁定在弹窗内（Focus Trap）
- * - Esc 键关闭弹窗，关闭后自动还原焦点到触发元素
+ * - Esc 键关闭弹窗（自动忽略中文输入法 isComposing 组字态），关闭后自动还原焦点到触发元素
  */
 export function ModalShell({
   open,
   onClose,
   closeDisabled = false,
+  onEscapeIntercept,
   ariaLabel,
   ariaLabelledBy,
   backdropClassName = 'fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] backdrop-blur-[2px] p-0 sm:items-center sm:p-4',
@@ -42,11 +45,13 @@ export function ModalShell({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const closeDisabledRef = useRef(closeDisabled);
+  const onEscapeInterceptRef = useRef(onEscapeIntercept);
 
   useEffect(() => {
     onCloseRef.current = onClose;
     closeDisabledRef.current = closeDisabled;
-  }, [onClose, closeDisabled]);
+    onEscapeInterceptRef.current = onEscapeIntercept;
+  }, [onClose, closeDisabled, onEscapeIntercept]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,11 +78,16 @@ export function ModalShell({
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // 忽略中文/日文输入法组字期间的按键（防止按 Esc 取消拼音候选直接关闭整个弹窗）
+      if (e.isComposing || e.keyCode === 229) return;
+
       if (e.key === 'Escape') {
-        if (!closeDisabledRef.current) {
-          e.preventDefault();
-          onCloseRef.current();
+        if (closeDisabledRef.current) return;
+        e.preventDefault();
+        if (onEscapeInterceptRef.current?.()) {
+          return;
         }
+        onCloseRef.current();
         return;
       }
 

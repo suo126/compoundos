@@ -14,14 +14,14 @@ import {
   X,
 } from 'lucide-react';
 import type { Pillar } from '@/types/compound';
-import { isValidHttpUrl } from '@/components/ui-meta';
+import { isValidHttpUrl } from '@/lib/ui-meta';
 import {
   getNonRedundantEssence,
   isQuickReadingLogCard,
   type MentalModelCard,
-} from './types';
-import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V13_ASSETS } from '@/lib/v12-pages';
+} from '@/lib/reading-domain';
+import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
+import { V13_ASSETS } from '@/lib/page-registry';
 
 type ModelPillarFilter = 'all' | 'reading' | 'thinking';
 

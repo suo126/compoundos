@@ -6,7 +6,7 @@ import {
   type WorkoutLog,
   type WorkoutSplitType,
 } from '@/types/compound';
-import { isWorkoutSplitType } from './split-meta';
+import { isWorkoutSplitType } from './fitness-split-meta';
 
 export {
   SPLIT_META,
@@ -18,7 +18,7 @@ export {
   isWorkoutSplitType,
   type SplitMeta,
   type SplitPresetScheme,
-} from './split-meta';
+} from './fitness-split-meta';
 
 // ============================================================================
 // Extended Fitness Domain Contracts (compatible superset of src/types/compound.ts)

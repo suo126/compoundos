@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { Flag, Loader2, Plus, X } from 'lucide-react';
 import type { CodingMilestoneStatus } from '@/types/compound';
-import { isValidHttpUrl } from '@/components/ui-meta';
+import { ModalShell } from '@/components/ModalShell';
+import { isValidHttpUrl } from '@/lib/ui-meta';
 
 interface MilestoneFormModalProps {
   open: boolean;
@@ -102,16 +103,13 @@ export function MilestoneFormModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="新增编程里程碑弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting}
+      ariaLabel="新增编程里程碑弹窗"
+      panelClassName="surface-elevated flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -341,7 +339,6 @@ export function MilestoneFormModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

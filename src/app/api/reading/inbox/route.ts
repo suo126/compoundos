@@ -19,7 +19,7 @@ import {
   INBOX_CAPTURE_XP,
   type CreateReadingInboxExtendedResponse,
   type GetReadingInboxExtendedResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 const INBOX_SELECT_COLUMNS =
   'id, source_type, source_title, content, processed, created_at';

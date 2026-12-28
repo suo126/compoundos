@@ -19,7 +19,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   applicationName: 'CompoundOS',
   title: 'CompoundOS · 个人复利学习指挥舱',
-  description: '个人主力学习与复利知识平台 V11 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
+  description: '个人主力学习与复利知识平台 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
   manifest: '/manifest.json',
   icons: {
     icon: [

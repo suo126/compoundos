@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
-import type { BadgeTone } from '@/lib/v10-discoverability';
+import type { BadgeTone } from '@/lib/pillar-badges';
 
 export interface QuickDockChip {
   id: string;
@@ -67,7 +67,7 @@ export function SubViewQuickDock({
               type="button"
               onClick={item.onClick}
               title={item.detail ? `${item.label} · ${item.detail}` : item.label}
-              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 text-xs font-semibold text-ink shadow-[0_2px_6px_-2px_rgba(29,62,66,0.06)] transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] dark:border-white/[0.09] dark:border-b-2 dark:border-b-black/45 dark:bg-[#1d2131] dark:text-[#e4e8f5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:min-h-[28px] sm:rounded-lg sm:px-2 sm:text-[11.5px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-hairline-strong [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
+              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 text-xs font-semibold text-ink shadow-[0_2px_6px_-2px_rgba(29,62,66,0.06)] transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] dark:border-white/[0.09] dark:border-b-2 dark:border-b-black/45 dark:bg-surface dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:min-h-[28px] sm:rounded-lg sm:px-2 sm:text-[11.5px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-hairline-strong [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
             >
               {item.icon && (
                 <span aria-hidden="true" className="shrink-0">

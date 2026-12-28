@@ -312,7 +312,7 @@ export function SegmentedTabs<T extends string>({
                   className={`shrink-0 transition-colors ${
                     isDenseMobile ? 'hidden sm:inline-flex' : ''
                   } ${
-                    isActive ? 'text-brand-teal dark:text-[#ffb627]' : 'text-ink-muted'
+                    isActive ? 'text-brand-teal dark:text-amber-accent' : 'text-ink-muted'
                   }`}
                 >
                   {item.icon}

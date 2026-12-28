@@ -54,7 +54,7 @@ import {
   formatClockMs,
   primeAudioContext,
   testTimerChime,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 
 export interface SidebarFocusPlayerProps {
   state: PomodoroState;
@@ -203,7 +203,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
               cy="20"
               r={ringRadius}
               fill="none"
-              className="stroke-[#1D3E42]/12 dark:stroke-white/12"
+              className="stroke-brand-teal/12 dark:stroke-white/12"
               strokeWidth="2.4"
             />
             {progressPercent > 0 && (
@@ -233,10 +233,10 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
             }
             className={`relative flex h-7 w-7 items-center justify-center rounded-full transition active:scale-95 ${
               isRunning
-                ? 'bg-[#3E7F68] text-white dark:border dark:border-[#beffee]/45 dark:border-b-2 dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
+                ? 'bg-[#3E7F68] text-white dark:border dark:border-[#beffee]/45 dark:border-b-2 dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[var(--ink-dark)] hover:brightness-105'
                 : isCompleted
                   ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
-                  : 'bg-[#1D3E42] text-white dark:border dark:border-[#E07A5F]/40 dark:border-b-2 dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-105'
+                  : 'bg-brand-teal text-white dark:border dark:border-[#E07A5F]/40 dark:border-b-2 dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-105'
             }`}
           >
             {isRunning ? (
@@ -283,7 +283,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
   return (
     <div className="px-2.5 py-2">
       <div
-        className={`rounded-2xl border bg-well p-2.5 transition-colors dark:border-b-[3px] dark:border-b-black/55 dark:bg-[#1d202e] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] ${
+        className={`rounded-2xl border bg-well p-2.5 transition-colors dark:border-b-[3px] dark:border-b-black/55 dark:bg-surface dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] ${
           hasSyncError
             ? 'border-coral-accent/45'
             : isRunning
@@ -312,10 +312,10 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
             }
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
               isRunning
-                ? 'bg-[#3E7F68] text-white shadow-[0_4px_10px_-3px_rgba(62,127,104,0.4)] dark:border dark:border-[#beffee]/45 dark:border-b-[3px] dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[#081e18] hover:brightness-105'
+                ? 'bg-[#3E7F68] text-white shadow-[0_4px_10px_-3px_rgba(62,127,104,0.4)] dark:border dark:border-[#beffee]/45 dark:border-b-[3px] dark:border-b-[#12785d] dark:bg-gradient-to-b dark:from-[#3de0b6] dark:to-[#22bd94] dark:text-[var(--ink-dark)] hover:brightness-105'
                 : isCompleted
                   ? 'bg-[#EDF4F0] text-[#2B6650] dark:border dark:border-[#2dd4a8]/40 dark:bg-[#173b33] dark:text-[#3de0b6]'
-                  : 'bg-[#1D3E42] text-white shadow-[0_4px_10px_-3px_rgba(29,62,66,0.35)] dark:border dark:border-[#E07A5F]/40 dark:border-b-[3px] dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-107'
+                  : 'bg-brand-teal text-white shadow-[0_4px_10px_-3px_rgba(29,62,66,0.35)] dark:border dark:border-[#E07A5F]/40 dark:border-b-[3px] dark:border-b-[#7A2F1D] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] hover:brightness-107'
             }`}
           >
             {isRunning ? (
@@ -452,7 +452,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           title={`${elapsedMetaText} · 点击打开专注番茄钟面板`}
           className="mt-2 block w-full py-0.5 text-left"
         >
-          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-hairline bg-[#1D3E42]/[0.08] dark:bg-[#131621]">
+          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-hairline bg-brand-teal/[0.08] dark:bg-well">
             <span
               className={`block h-full rounded-full transition-[width] duration-300 ease-linear ${
                 isRunning || isCompleted

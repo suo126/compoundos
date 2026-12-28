@@ -20,7 +20,7 @@ import {
   VOCAB_DECK_META,
   VOCAB_DECK_ORDER,
   parseVocabCardsRawText,
-} from './vocab-utils';
+} from '@/lib/vocab-utils';
 
 type ImportMode = 'bulk' | 'single';
 

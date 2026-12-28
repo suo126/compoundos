@@ -2,8 +2,8 @@
 
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import type { BadgeTone } from '@/lib/v10-discoverability';
-import { V12_PASTEL_TONES, type PastelBentoTone } from '@/lib/v12-pages';
+import type { BadgeTone } from '@/lib/pillar-badges';
+import { V12_PASTEL_TONES, type PastelBentoTone } from '@/lib/page-registry';
 
 // ============================================================================
 // Seamless 3D WebP Icon Thumbnail (Zero-Border Pastel Blend in Light, Studio Tile in Dark)
@@ -56,7 +56,7 @@ export const V12IconThumb = memo(function V12IconThumb({
         alt=""
         width={dim.px}
         height={dim.px}
-        loading="eager"
+        loading="lazy"
         decoding="async"
         className="v12-icon-img h-full w-full scale-[1.06] select-none object-cover"
       />
@@ -93,14 +93,14 @@ export interface BentoCardProps {
 
 const BENTO_BADGE_CLASSES: Record<BadgeTone, string> = {
   default:
-    'border-[#1D3E42]/14 bg-white/85 text-[#2C3E40] dark:border-white/[0.12] dark:bg-white/[0.09] dark:text-[#dce3f5]',
+    'border-brand-teal/14 bg-white/85 text-ink dark:border-white/[0.12] dark:bg-white/[0.09] dark:text-ink',
   amber:
-    'border-[#C98E2E]/35 bg-white/88 text-[#734B0B] dark:border-[#ffb627]/32 dark:bg-[#ffb627]/16 dark:text-[#ffd57e]',
-  mint: 'border-[#4B8B73]/35 bg-white/88 text-[#235A45] dark:border-[#2dd4a8]/32 dark:bg-[#2dd4a8]/16 dark:text-[#7bf2d5]',
+    'border-amber-accent/35 bg-white/88 text-amber-ink dark:border-amber-accent/32 dark:bg-amber-accent/16',
+  mint: 'border-mint-accent/35 bg-white/88 text-mint-ink dark:border-mint-accent/32 dark:bg-mint-accent/16',
   alert:
-    'border-[#C96045]/35 bg-white/88 text-[#983921] dark:border-[#E07A5F]/36 dark:bg-[#E07A5F]/18 dark:text-[#ffb5a0]',
+    'border-coral-accent/35 bg-white/88 text-coral-ink dark:border-coral-accent/36 dark:bg-coral-accent/18',
   muted:
-    'border-[#1D3E42]/12 bg-white/80 text-[#475859] dark:border-white/[0.10] dark:bg-white/[0.07] dark:text-[#b8c2dc]',
+    'border-brand-teal/12 bg-white/80 text-ink-muted dark:border-white/[0.10] dark:bg-white/[0.07] dark:text-ink-2',
 };
 
 export const BentoCard = memo(function BentoCard({
@@ -171,7 +171,7 @@ export const BentoCard = memo(function BentoCard({
     </div>
   );
 
-  const sharedClass = `v12-bento-card group flex w-full min-w-0 cursor-pointer touch-manipulation select-none rounded-[18px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D3E42]/55 dark:focus-visible:ring-[#ffb627]/70 sm:rounded-[20px] ${
+  const sharedClass = `v12-bento-card group flex w-full min-w-0 cursor-pointer touch-manipulation select-none rounded-[18px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:rounded-[20px] ${
     spacious
       ? 'min-h-[84px] px-3 py-2.5 sm:min-h-[96px] sm:px-4 sm:py-3 wide:min-h-[114px] wide:px-5 wide:py-3.5'
       : compact

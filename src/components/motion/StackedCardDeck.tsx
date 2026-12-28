@@ -1,7 +1,16 @@
 'use client';
 
-import { type ReactNode } from 'react';
-import { computeDeckLayerStyle } from '@/lib/motion';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { computeDeckLayerStyle, shouldReduceMotion } from '@/lib/motion';
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mq.addEventListener?.('change', onStoreChange);
+  return () => mq.removeEventListener?.('change', onStoreChange);
+}
 
 export interface StackedCardDeckProps<T> {
   items: readonly T[];
@@ -18,7 +27,7 @@ export interface StackedCardDeckProps<T> {
  * - 0 items: returns null
  * - 1 item: renders cleanly as a single card (data-v13-deck="single")
  * - >=2 items: shows 1–2 recessed backing cards peeking upward with soft depth shadow,
- *   and smoothly promotes the next card on exit.
+ *   honoring prefers-reduced-motion via useSyncExternalStore without hydration mismatch.
  */
 export function StackedCardDeck<T>({
   items,
@@ -29,6 +38,12 @@ export function StackedCardDeck<T>({
   ariaLabel,
   className = '',
 }: StackedCardDeckProps<T>) {
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    shouldReduceMotion,
+    () => false,
+  );
+
   if (items.length === 0) return null;
 
   const isStacked = items.length >= 2;
@@ -39,7 +54,7 @@ export function StackedCardDeck<T>({
   const backTopClass = backItems.length >= 2 ? 'top-3.5' : 'top-2';
 
   return (
-    <div
+    <section
       aria-label={ariaLabel}
       data-v13-deck={isStacked ? 'stacked' : 'single'}
       className={`relative ${topSpaceClass} ${className}`}
@@ -47,7 +62,7 @@ export function StackedCardDeck<T>({
       {/* Peeking Back Depth Layers (Rendered back-to-front so index 2 sits behind index 1) */}
       {[...backItems].reverse().map((item, revIdx) => {
         const depthIndex = backItems.length - revIdx;
-        const layer = computeDeckLayerStyle(depthIndex, items.length, false);
+        const layer = computeDeckLayerStyle(depthIndex, items.length, reducedMotion);
         if (!layer.visible) return null;
 
         return (
@@ -60,7 +75,7 @@ export function StackedCardDeck<T>({
               opacity: layer.opacity,
               zIndex: layer.zIndex,
             }}
-            className={`v13-deck-back-card pointer-events-none absolute inset-x-0 ${backTopClass} h-11 max-h-11 overflow-hidden origin-top rounded-2xl border border-[#1D3E42]/[0.08] bg-[#F2F5F2] px-4 py-2.5 shadow-[0_6px_16px_-8px_rgba(29,62,66,0.18),inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.09] dark:bg-[#181c2a] dark:shadow-[0_10px_24px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.08)]`}
+            className={`v13-deck-back-card pointer-events-none absolute inset-x-0 ${backTopClass} h-11 max-h-11 overflow-hidden origin-top rounded-2xl border border-brand-teal/[0.08] bg-well px-4 py-2.5 shadow-[0_6px_16px_-8px_rgba(29,62,66,0.18),inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.09] dark:bg-subtle dark:shadow-[0_10px_24px_-10px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.08)]`}
           >
             {renderBackPreview ? (
               renderBackPreview(item, depthIndex)
@@ -85,6 +100,6 @@ export function StackedCardDeck<T>({
       >
         {renderFront(frontItem)}
       </div>
-    </div>
+    </section>
   );
 }

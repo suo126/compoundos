@@ -33,7 +33,7 @@ import {
 } from '@/lib/preferences';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import type { SidebarContextData } from '@/components/sidebar/useSidebarContext';
-import { PILLAR_META } from '@/components/ui-meta';
+import { PILLAR_META } from '@/lib/ui-meta';
 
 interface AtomicHabitsCockpitProps {
   dashboard: DashboardData;
@@ -352,6 +352,7 @@ export function AtomicHabitsCockpit({
                       }
                       onBlur={(e) => handleSaveCue(pKey, e.target.value)}
                       onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           handleSaveCue(pKey, e.currentTarget.value);
@@ -456,6 +457,7 @@ export function AtomicHabitsCockpit({
                   }}
                   onBlur={(e) => handleSaveCue(pKey, e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleSaveCue(pKey, e.currentTarget.value);

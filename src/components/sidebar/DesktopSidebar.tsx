@@ -27,7 +27,7 @@ import type {
   SyncChannelResult,
   SyncStatus,
 } from '@/types/compound';
-import { SPLIT_META } from '@/components/fitness/split-meta';
+import { SPLIT_META } from '@/lib/fitness-split-meta';
 import type { PomodoroState } from '@/lib/pomodoro-store';
 import { CompoundBrandGlyph, FlameStreakSvg } from '@/components/TactileIcons';
 import { ThemeToggleButton } from '@/components/ThemeToggleButton';
@@ -35,7 +35,7 @@ import {
   PILLAR_META,
   getSidebarPillarStatText,
   type TodayXpSummary,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import { SidebarFocusPlayer } from './SidebarFocusPlayer';
 import type { SidebarContextData } from './useSidebarContext';
 
@@ -518,14 +518,14 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     title={collapsedTooltip}
                     className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
                       isActive
-                        ? 'border border-[#1D3E42] bg-[#1D3E42] text-white shadow-[0_4px_10px_-4px_rgba(29,62,66,0.35)] dark:border-white/[0.1] dark:border-b-2 dark:border-b-black/50 dark:bg-[#1d202e] dark:text-[#f7f8fc] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        ? 'border border-brand-teal bg-brand-teal text-white shadow-[0_4px_10px_-4px_rgba(29,62,66,0.35)] dark:border-white/[0.1] dark:border-b-2 dark:border-b-black/50 dark:bg-surface dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'border border-transparent text-ink-muted hover:bg-[var(--surface-tint-hover)] hover:text-ink'
                     }`}
                   >
                     <Icon
                       className={`h-4 w-4 ${
                         isActive
-                          ? 'text-[#E6A94D] dark:text-[#ffb627]'
+                          ? 'text-[var(--brand-amber)] dark:text-amber-accent'
                           : ''
                       }`}
                       strokeWidth={isActive ? 2.1 : 1.75}
@@ -550,7 +550,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   aria-current={isActive ? 'page' : undefined}
                   className={`group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-[4.5px] text-left text-[12.5px] transition-colors ${
                     isActive
-                      ? 'border border-[#1D3E42] bg-[#1D3E42] font-semibold text-white shadow-[0_4px_12px_-4px_rgba(29,62,66,0.3)] dark:border-white/[0.1] dark:border-b-2 dark:border-b-black/50 dark:bg-[#1d202e] dark:text-[#f7f8fc] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      ? 'border border-brand-teal bg-brand-teal font-semibold text-white shadow-[0_4px_12px_-4px_rgba(29,62,66,0.3)] dark:border-white/[0.1] dark:border-b-2 dark:border-b-black/50 dark:bg-surface dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                       : 'border border-transparent font-medium text-ink-2 hover:bg-[var(--surface-tint-hover)] hover:text-ink'
                   }`}
                 >
@@ -558,7 +558,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     <Icon
                       className={`h-4 w-4 shrink-0 transition-colors ${
                         isActive
-                          ? 'text-[#E6A94D] dark:text-[#ffb627]'
+                          ? 'text-[var(--brand-amber)] dark:text-amber-accent'
                           : 'text-ink-muted group-hover:text-ink'
                       }`}
                       strokeWidth={isActive ? 2.1 : 1.75}
@@ -939,7 +939,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 cy="10"
                 r={xpRingRadius}
                 fill="none"
-                className="stroke-[#1D3E42]/15 dark:stroke-white/15"
+                className="stroke-brand-teal/15 dark:stroke-white/15"
                 strokeWidth="2.2"
               />
               <circle
@@ -1031,7 +1031,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     cy="10"
                     r={xpRingRadius}
                     fill="none"
-                    className="stroke-[#1D3E42]/15 dark:stroke-white/15"
+                    className="stroke-brand-teal/15 dark:stroke-white/15"
                     strokeWidth="2.3"
                   />
                   <circle

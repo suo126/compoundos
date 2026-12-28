@@ -40,6 +40,34 @@ function isSafeKey(key: string): boolean {
   return Boolean(key) && !FORBIDDEN_KEYS.has(key);
 }
 
+export function sanitizeLearningLoopHttpUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().slice(0, 500);
+  if (!trimmed) return '';
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:(?!\d+(?:[/?#]|$))/.test(trimmed) &&
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return '';
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password &&
+      Boolean(parsed.hostname) &&
+      parsed.hostname.includes('.')
+    ) {
+      return parsed.toString().slice(0, 500);
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function parseIsoTimestampMs(iso: unknown): number {
   if (typeof iso !== 'string' || !iso.trim()) return 0;
   const ms = Date.parse(iso);
@@ -224,6 +252,10 @@ export function sanitizeCodingCompanionState(raw: unknown): CodingCompanionState
 
   const deletedNoteIds = sanitizeTombstoneRecord(obj.deletedNoteIds);
   const deletedMilestoneUrls = sanitizeTombstoneRecord(obj.deletedMilestoneUrls);
+  const milestoneSourceUrlUpdatedAt = sanitizeTombstoneRecord(
+    obj.milestoneSourceUrlUpdatedAt,
+    MAX_BOOK_META_ENTRIES,
+  );
 
   const notes: CodingMicroNote[] = Array.isArray(obj.notes)
     ? obj.notes
@@ -286,6 +318,9 @@ export function sanitizeCodingCompanionState(raw: unknown): CodingCompanionState
     ...(Object.keys(deletedNoteIds).length > 0 ? { deletedNoteIds } : {}),
     ...(Object.keys(deletedMilestoneUrls).length > 0
       ? { deletedMilestoneUrls }
+      : {}),
+    ...(Object.keys(milestoneSourceUrlUpdatedAt).length > 0
+      ? { milestoneSourceUrlUpdatedAt }
       : {}),
   };
 }
@@ -354,8 +389,19 @@ export function mergeCodingCompanionState(
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .slice(-200);
 
-  // Merge milestoneSourceUrls respecting tombstones & timestamps
+  // Merge milestoneSourceUrls respecting tombstones & per-URL timestamps
+  // 优先读取单条 URL 的独立 updatedAt，防止修改 activeTopic/notes 时误复活另一设备已删的里程碑链接
   const mergedUrls: Record<string, string> = {};
+  const mergedUrlUpdatedAt: Record<string, string> = {};
+  const hasLocalPerUrlMap = Boolean(
+    local.milestoneSourceUrlUpdatedAt &&
+      Object.keys(local.milestoneSourceUrlUpdatedAt).length > 0,
+  );
+  const hasRemotePerUrlMap = Boolean(
+    remote.milestoneSourceUrlUpdatedAt &&
+      Object.keys(remote.milestoneSourceUrlUpdatedAt).length > 0,
+  );
+
   const allUrlKeys = new Set<string>([
     ...Object.keys(remote.milestoneSourceUrls),
     ...Object.keys(local.milestoneSourceUrls),
@@ -365,22 +411,40 @@ export function mergeCodingCompanionState(
     const deletedMs = parseIsoTimestampMs(mergedDeletedMilestoneUrls[key]);
     const lVal = local.milestoneSourceUrls[key];
     const rVal = remote.milestoneSourceUrls[key];
+
+    const lUrlIso = local.milestoneSourceUrlUpdatedAt?.[key];
+    const rUrlIso = remote.milestoneSourceUrlUpdatedAt?.[key];
+    const lUrlTs =
+      parseIsoTimestampMs(lUrlIso) || (hasLocalPerUrlMap ? 0 : localTs);
+    const rUrlTs =
+      parseIsoTimestampMs(rUrlIso) || (hasRemotePerUrlMap ? 0 : remoteTs);
+
     if (deletedMs > 0) {
-      const localRevived = Boolean(lVal) && localTs > deletedMs;
-      const remoteRevived = Boolean(rVal) && remoteTs > deletedMs;
-      if (localRevived && (!remoteRevived || localTs >= remoteTs)) {
+      const localRevived = Boolean(lVal) && lUrlTs > deletedMs;
+      const remoteRevived = Boolean(rVal) && rUrlTs > deletedMs;
+      if (localRevived && (!remoteRevived || lUrlTs >= rUrlTs)) {
         mergedUrls[key] = lVal!;
+        if (lUrlIso) mergedUrlUpdatedAt[key] = lUrlIso;
       } else if (remoteRevived) {
         mergedUrls[key] = rVal!;
+        if (rUrlIso) mergedUrlUpdatedAt[key] = rUrlIso;
       }
       continue;
     }
     if (lVal && rVal) {
-      mergedUrls[key] = remoteTs > localTs ? rVal : lVal;
+      if (rUrlTs > lUrlTs) {
+        mergedUrls[key] = rVal;
+        if (rUrlIso) mergedUrlUpdatedAt[key] = rUrlIso;
+      } else {
+        mergedUrls[key] = lVal;
+        if (lUrlIso) mergedUrlUpdatedAt[key] = lUrlIso;
+      }
     } else if (lVal) {
       mergedUrls[key] = lVal;
+      if (lUrlIso) mergedUrlUpdatedAt[key] = lUrlIso;
     } else if (rVal) {
       mergedUrls[key] = rVal;
+      if (rUrlIso) mergedUrlUpdatedAt[key] = rUrlIso;
     }
   }
 
@@ -414,6 +478,9 @@ export function mergeCodingCompanionState(
       : {}),
     ...(Object.keys(mergedDeletedMilestoneUrls).length > 0
       ? { deletedMilestoneUrls: mergedDeletedMilestoneUrls }
+      : {}),
+    ...(Object.keys(mergedUrlUpdatedAt).length > 0
+      ? { milestoneSourceUrlUpdatedAt: mergedUrlUpdatedAt }
       : {}),
   };
 

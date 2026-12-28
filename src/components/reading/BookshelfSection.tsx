@@ -19,6 +19,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import {
   matchChapterByProgress,
@@ -35,8 +36,8 @@ import type {
 } from '@/types/compound';
 import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V13_ASSETS } from '@/lib/v12-pages';
+import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
+import { V13_ASSETS } from '@/lib/page-registry';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
@@ -49,7 +50,7 @@ import {
   suggestNextChapterLabel,
   type BookChapterSnapshot,
   type PatchBookExtendedResponse,
-} from './types';
+} from '@/lib/reading-domain';
 
 type InputUnitMode = 'page' | 'percent';
 type ShelfFilter = 'reading' | 'wishlist' | 'finished' | 'all';
@@ -139,7 +140,7 @@ function PhysicalBookCover({
             : book.category || book.author || 'BOOK'}
         </span>
         {isFinished && (
-          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-mint-accent text-[#081e18] shadow-sm">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-mint-accent text-[var(--ink-dark)] shadow-sm">
             <Check className="h-2.5 w-2.5 stroke-[3]" />
           </span>
         )}
@@ -507,7 +508,10 @@ function BookRowCard({
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('book-quick'),
+        },
         body: JSON.stringify({
           mode: 'quick_loot',
           pillar: 'reading',
@@ -740,7 +744,10 @@ function BookRowCard({
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('book-chapter'),
+        },
         body: JSON.stringify({
           mode: 'quick_loot',
           pillar: 'reading',
@@ -1124,7 +1131,7 @@ function BookRowCard({
                 <div
                   className={`h-full rounded-full transition-[width] duration-200 ${
                     book.status === 'finished' || draftPct >= 100
-                      ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                      ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                       : 'progress-fill'
                   }`}
                   style={{ width: `${visualBarPct}%` }}

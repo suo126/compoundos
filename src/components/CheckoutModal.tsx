@@ -31,6 +31,7 @@ import {
   parseSmartCheckoutText,
   type SmartCheckoutParseMode,
 } from '@/lib/parser';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
 import { ModalShell } from './ModalShell';
 import { InAppAiInterrogator } from './InAppAiInterrogator';
@@ -39,7 +40,7 @@ import {
   buildPrompt,
   type InterrogationPillar,
 } from '@/lib/prompts';
-import type { GetVocabDecksResponse } from '@/components/english/vocab-utils';
+import type { GetVocabDecksResponse } from '@/lib/vocab-utils';
 import {
   ALL_PILLARS,
   type ApiErrorResponse,
@@ -55,7 +56,7 @@ import {
   PILLAR_META,
   copyTextToClipboard,
   getTodaySGT,
-} from './ui-meta';
+} from '@/lib/ui-meta';
 
 export type CheckoutTab = 'gemini_json' | 'quick_loot';
 type ModalTab = CheckoutTab | 'gemini_prompt';
@@ -362,6 +363,7 @@ export function CheckoutModal({
   const [copiedCheckoutPrompt, setCopiedCheckoutPrompt] = useState(false);
   const progressPanelRef = useRef<HTMLDivElement | null>(null);
   const quickSummaryRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSubmitKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const generatedInterrogationPrompt = useMemo(() => {
     let vocabWords: string[] | undefined;
@@ -398,17 +400,6 @@ export function CheckoutModal({
       onSyncingChange?.(false);
     };
   }, [onSyncingChange]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onClose]);
 
   useEffect(() => {
     if (!submitting) return;
@@ -712,7 +703,7 @@ export function CheckoutModal({
   }
 
   function handleQuickSummaryKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    if (!e.nativeEvent.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       void submitQuickLoot();
     }
@@ -726,11 +717,23 @@ export function CheckoutModal({
     setSubmitError(null);
     onSyncingChange?.(true);
 
+    const serializedBody = JSON.stringify(body);
+    if (pendingSubmitKeyRef.current?.fingerprint !== serializedBody) {
+      pendingSubmitKeyRef.current = {
+        fingerprint: serializedBody,
+        key: createIdempotencyKey('checkout'),
+      };
+    }
+    const idempotencyKey = pendingSubmitKeyRef.current.key;
+
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: serializedBody,
       });
 
       if (res.status === 401) {
@@ -752,6 +755,7 @@ export function CheckoutModal({
         return;
       }
 
+      pendingSubmitKeyRef.current = null;
       setLastElapsedMs(Math.max(1, Date.now() - startedAt));
       setResult(data);
       await onCheckoutSuccess(data);

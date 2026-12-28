@@ -19,6 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import { buildReadingInboxPrompt } from '@/lib/prompts';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
@@ -32,15 +33,15 @@ import type {
   ReadingInboxItem,
   ReadingInboxSourceType,
 } from '@/types/compound';
-import { copyTextToClipboard } from '@/components/ui-meta';
-import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V12_ASSETS } from '@/lib/v12-pages';
+import { copyTextToClipboard } from '@/lib/ui-meta';
+import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
+import { V12_ASSETS } from '@/lib/page-registry';
 import {
   INBOX_CAPTURE_XP,
   INBOX_SOURCE_META,
   formatCompactTimestamp,
   type CreateReadingInboxExtendedResponse,
-} from './types';
+} from '@/lib/reading-domain';
 
 interface InsightInboxProps {
   items: ReadingInboxItem[];
@@ -335,7 +336,10 @@ export function InsightInbox({
       // 1) 直接以标准思维模型载荷写入 /api/checkout（+30 XP，立即进入思维模型陈列墙）
       const checkoutRes = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('inbox-promote'),
+        },
         body: JSON.stringify({
           mode: 'gemini_json',
           payload,
@@ -700,7 +704,7 @@ export function InsightInbox({
             <kbd
               className={`hidden rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none sm:inline ${
                 hasDraftContent
-                  ? 'border border-[#181207]/25 bg-[#181207]/12 text-[#181207]'
+                  ? 'border border-[#181207]/25 bg-[#181207]/12 text-[var(--ink-dark)]'
                   : 'border border-hairline-strong bg-[var(--surface-tint-soft)] text-ink-2'
               }`}
             >
@@ -768,7 +772,7 @@ export function InsightInbox({
                     <span
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition ${
                         selected
-                          ? 'bg-amber-accent text-[#181207] shadow-[0_1px_4px_rgba(255,182,39,0.45)]'
+                          ? 'bg-amber-accent text-[var(--ink-dark)] shadow-[0_1px_4px_rgba(255,182,39,0.45)]'
                           : 'border border-hairline-strong bg-well text-transparent group-hover:border-hairline-strong'
                       }`}
                     >

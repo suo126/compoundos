@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { enqueueOfflineWrite } from '@/lib/offline-outbox';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import {
   type ApiErrorResponse,
@@ -29,7 +30,7 @@ import {
   primeAudioContext,
   resumeAudioContextIfNeeded,
   triggerTimerVibration,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import {
   PUSH_TAG_POMODORO,
   buildPomodoroPushNotification,
@@ -339,7 +340,10 @@ export function usePomodoroTimer({
 
         const res = await fetch('/api/pomodoro', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `pomo-${pending.sessionId}`,
+          },
           body: JSON.stringify(body),
         });
 
@@ -589,19 +593,24 @@ export function usePomodoroTimer({
     return () => window.removeEventListener('storage', handleStorage);
   }, [hydrated]);
 
-  // Auto-retry unsynced session when the browser regains network connectivity
+  // Auto-retry unsynced session on mount (if online) and when network connectivity returns
   useEffect(() => {
     if (!hydrated) return;
 
-    const handleOnline = () => {
+    const tryFlushPending = () => {
       const pending = stateRef.current.pendingSettlement;
-      if (pending && !inFlightSettlementRef.current) {
+      if (
+        pending &&
+        !inFlightSettlementRef.current &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false)
+      ) {
         void executeSettlementPost(pending);
       }
     };
 
-    window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    tryFlushPending();
+    window.addEventListener('online', tryFlushPending);
+    return () => window.removeEventListener('online', tryFlushPending);
   }, [hydrated, executeSettlementPost]);
 
   // Single completion alarm + visibilitychange/focus/pageshow recovery (countdown mode only)
@@ -801,6 +810,21 @@ export function usePomodoroTimer({
         return;
       }
 
+      if (current.pendingSettlement) {
+        void enqueueOfflineWrite({
+          url: '/api/pomodoro',
+          method: 'POST',
+          idempotencyKey: `pomo-${current.pendingSettlement.sessionId}`,
+          label: `未同步专注结算 (${current.pendingSettlement.durationMinutes}m)`,
+          body: {
+            pillar: current.pendingSettlement.pillar,
+            duration_minutes: current.pendingSettlement.durationMinutes,
+            started_at: current.pendingSettlement.startedAt,
+            completed_at: current.pendingSettlement.completedAt,
+          },
+        });
+      }
+
       primeAudioContext();
       setLastSettled(null);
       settledSessionIdRef.current = null;
@@ -964,7 +988,24 @@ export function usePomodoroTimer({
     });
   }, [onNotify, settleCompletedSession]);
 
+  const preserveUnsyncedPending = useCallback((pending: PendingPomodoroSettlement | null | undefined) => {
+    if (!pending) return;
+    void enqueueOfflineWrite({
+      url: '/api/pomodoro',
+      method: 'POST',
+      idempotencyKey: `pomo-${pending.sessionId}`,
+      label: `未同步专注结算 (${pending.durationMinutes}m)`,
+      body: {
+        pillar: pending.pillar,
+        duration_minutes: pending.durationMinutes,
+        started_at: pending.startedAt,
+        completed_at: pending.completedAt,
+      },
+    });
+  }, []);
+
   const dismissCompleted = useCallback(() => {
+    preserveUnsyncedPending(stateRef.current.pendingSettlement);
     setLastSettled(null);
     settledSessionIdRef.current = null;
     setState((prev) => {
@@ -987,7 +1028,7 @@ export function usePomodoroTimer({
       savePersistedState(next);
       return next;
     });
-  }, []);
+  }, [preserveUnsyncedPending]);
 
   const setMode = useCallback((mode: PomodoroMode) => {
     if (
@@ -1028,6 +1069,7 @@ export function usePomodoroTimer({
   }, []);
 
   const reset = useCallback((newDurationMinutes?: number) => {
+    preserveUnsyncedPending(stateRef.current.pendingSettlement);
     setLastSettled(null);
     settledSessionIdRef.current = null;
     setState((prev) => {
@@ -1052,7 +1094,7 @@ export function usePomodoroTimer({
       savePersistedState(next);
       return next;
     });
-  }, []);
+  }, [preserveUnsyncedPending]);
 
   const setPillar = useCallback((pillar: Pillar) => {
     const defaultMinutes =
@@ -1115,11 +1157,14 @@ export function usePomodoroTimer({
     });
   }, []);
 
+  const getState = useCallback(() => stateRef.current, []);
+
   const syncError = state.syncError ?? null;
 
   return useMemo(
     () => ({
       state,
+      getState,
       settling,
       lastSettled,
       syncError,
@@ -1136,6 +1181,7 @@ export function usePomodoroTimer({
     }),
     [
       state,
+      getState,
       settling,
       lastSettled,
       syncError,
