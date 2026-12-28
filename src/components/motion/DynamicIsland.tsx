@@ -73,6 +73,8 @@ export interface DynamicIslandProps {
   modalOpen?: boolean;
   /** Suppresses idle mini-capsule on mobile viewports where another fixed bottom bar (e.g. Fitness RestTimer) occupies the slot */
   suppressIdle?: boolean;
+  /** P0-20: On mobile (< lg), yields the single bottom activity slot when Fitness RestTimer owns it (desktop lg+ unaffected) */
+  hideOnMobile?: boolean;
   /** Centers desktop fixed capsule cleanly within the main workspace pane */
   sidebarCollapsed?: boolean;
 }
@@ -95,6 +97,7 @@ export const DynamicIsland = memo(function DynamicIsland({
   onFinishEarly,
   modalOpen,
   suppressIdle = false,
+  hideOnMobile = false,
   sidebarCollapsed = false,
 }: DynamicIslandProps) {
   const isMobileViewport = useIsMobileViewport();
@@ -244,7 +247,9 @@ export const DynamicIsland = memo(function DynamicIsland({
   return (
     <div
       data-island-expanded={morphState !== 'idle' ? 'true' : 'false'}
-      className={`mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 lg:right-0 ${
+      className={`mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 justify-center px-3 lg:right-0 ${
+        hideOnMobile ? 'hidden lg:flex' : 'flex'
+      } ${
         sidebarCollapsed ? 'lg:left-[64px]' : 'lg:left-[244px]'
       }`}
     >

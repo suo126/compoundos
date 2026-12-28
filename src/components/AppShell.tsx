@@ -75,8 +75,15 @@ import {
   enqueueOfflineWrite,
   flushOfflineOutbox,
   listOfflineOutbox,
+  listQuarantinedOutbox,
   subscribeOutboxCount,
+  subscribeOutboxQuarantine,
 } from '@/lib/offline-outbox';
+import {
+  resolveMobileBottomActivitySlot,
+  useGlobalRestTimer,
+} from '@/lib/rest-timer-store';
+import { GlobalMobileRestBar } from './fitness/GlobalMobileRestBar';
 import type { CheckoutTab } from './CheckoutModal';
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
@@ -282,6 +289,7 @@ export function AppShell() {
   }, []);
   const [isOffline, setIsOffline] = useState(false);
   const [outboxCount, setOutboxCount] = useState(0);
+  const [quarantinedCount, setQuarantinedCount] = useState(0);
   const [flushingOutbox, setFlushingOutbox] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [pendingVocab, setPendingVocab] = useState<VocabQueueRecord[]>([]);
@@ -626,17 +634,24 @@ export function AppShell() {
       }
     };
     const rafId = window.requestAnimationFrame(() => {
-      void listOfflineOutbox().then((items) => setOutboxCount(items.length));
+      void listOfflineOutbox().then((items) => {
+        setOutboxCount(items.length);
+        setQuarantinedCount(listQuarantinedOutbox().length);
+      });
       updateOnline();
     });
     const unsubscribeOutbox = subscribeOutboxCount((count) => {
       setOutboxCount(count);
+    });
+    const unsubscribeQuarantine = subscribeOutboxQuarantine((items) => {
+      setQuarantinedCount(items.length);
     });
     window.addEventListener('online', updateOnline);
     window.addEventListener('offline', updateOnline);
     return () => {
       window.cancelAnimationFrame(rafId);
       unsubscribeOutbox();
+      unsubscribeQuarantine();
       window.removeEventListener('online', updateOnline);
       window.removeEventListener('offline', updateOnline);
     };
@@ -739,6 +754,17 @@ export function AppShell() {
     },
     [fetchDashboard, pushToast],
   );
+
+  const handleGlobalRestFinished = useCallback(() => {
+    pushToast({
+      message: '组间休息结束，准备下一组',
+      tone: 'success',
+    });
+  }, [pushToast]);
+
+  const globalRestTimer = useGlobalRestTimer({
+    onFinished: handleGlobalRestFinished,
+  });
 
   const pomodoro = usePomodoroTimer({
     onSettled: handlePomodoroSettled,
@@ -1065,7 +1091,9 @@ export function AppShell() {
         message:
           action === 'remembered'
             ? '旧知巩固完成，复习间隔已推进'
-            : '已标记为模糊，明天再次抽检',
+            : action === 'hard'
+              ? '已标记为模糊，缩短间隔近期巩固'
+              : '已标记为忘记，明天再次抽检',
         xp: xpEarned,
         tone: 'success',
       });
@@ -1221,6 +1249,15 @@ export function AppShell() {
     pomodoro.state.status === 'running' || pomodoro.state.status === 'paused';
   const showFloatingCapsule =
     isTimerActive || pomodoro.state.status === 'completed';
+  const isRestTimerActive =
+    globalRestTimer.state.status === 'running' ||
+    globalRestTimer.state.status === 'paused' ||
+    globalRestTimer.state.status === 'done';
+  const mobileTimerSlot = resolveMobileBottomActivitySlot({
+    activeTab,
+    pomodoroActive: showFloatingCapsule,
+    restStatus: globalRestTimer.state.status,
+  });
 
   const activeNavMeta =
     DESKTOP_NAV_ITEMS.find((item) => item.id === activeTab) ??
@@ -1439,10 +1476,14 @@ export function AppShell() {
   const shellStyle = useMemo(
     () =>
       ({
-        '--floating-capsule-offset': showFloatingCapsule ? '68px' : '0px',
-        '--desktop-capsule-offset': showFloatingCapsule ? '80px' : '0px',
+        '--floating-capsule-offset':
+          showFloatingCapsule || isRestTimerActive || activeTab === 'fitness'
+            ? '68px'
+            : '0px',
+        // P0-13: 桌面端灵动岛无论空闲(28px+6px)还是运行/完成(58px+14px)均提供足够底部安全留白
+        '--desktop-capsule-offset': showFloatingCapsule ? '88px' : '48px',
       }) as CSSProperties,
-    [showFloatingCapsule],
+    [activeTab, isRestTimerActive, showFloatingCapsule],
   );
 
   // ==========================================================================
@@ -1645,12 +1686,12 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-3 wide:pb-5 ${
+            className={`pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
             <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-2.5">
-              {(isOffline || outboxCount > 0) && (
+              {(isOffline || outboxCount > 0 || quarantinedCount > 0) && (
                 <div
                   role="status"
                   className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-accent/35 bg-amber-accent/12 px-3.5 py-2.5 text-xs font-medium text-amber-ink"
@@ -1660,22 +1701,33 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                     <span>
                       {isOffline
                         ? `当前处于离线/弱网模式${outboxCount > 0 ? ` · ${outboxCount} 条待同步` : ' · 已启用本地快照与离线写队列'}`
-                        : `离线队列中有 ${outboxCount} 条暂存记录待同步到云端`}
+                        : outboxCount > 0
+                          ? `离线队列中有 ${outboxCount} 条暂存记录待同步到云端${quarantinedCount > 0 ? `（另有 ${quarantinedCount} 条在失败箱）` : ''}`
+                          : `本机离线失败箱有 ${quarantinedCount} 条校验异常记录待处理`}
                     </span>
                   </span>
-                  {!isOffline && outboxCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!isOffline && outboxCount > 0 && (
+                      <button
+                        type="button"
+                        disabled={flushingOutbox}
+                        onClick={() => void handleFlushOutbox(false)}
+                        className="btn-mango inline-flex min-h-[34px] items-center gap-1 rounded-lg px-3 text-[11px] font-bold"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${flushingOutbox ? 'animate-spin' : ''}`}
+                        />
+                        <span>{flushingOutbox ? '同步中…' : '立即同步'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      disabled={flushingOutbox}
-                      onClick={() => void handleFlushOutbox(false)}
-                      className="btn-mango inline-flex min-h-[34px] items-center gap-1 rounded-lg px-3 text-[11px] font-bold"
+                      onClick={handleOpenIntegrationsSettings}
+                      className="btn-secondary inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold text-ink"
                     >
-                      <RefreshCw
-                        className={`h-3 w-3 ${flushingOutbox ? 'animate-spin' : ''}`}
-                      />
-                      <span>{flushingOutbox ? '同步中…' : '立即同步'}</span>
+                      <span>同步与离线失败箱</span>
                     </button>
-                  )}
+                  </div>
                 </div>
               )}
               {activeTab === 'today' && (
@@ -1772,8 +1824,19 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
             onFinishEarly={pomodoro.finishEarly}
             modalOpen={pomodoroOpen}
             suppressIdle={activeTab === 'fitness'}
+            hideOnMobile={mobileTimerSlot === 'rest'}
             sidebarCollapsed={sidebarCollapsed}
           />
+
+          {/* P0-20: Top-level mobile Fitness Rest Timer bar sharing the single bottom slot */}
+          {mobileTimerSlot === 'rest' && (
+            <GlobalMobileRestBar
+              restState={globalRestTimer.state}
+              pomodoroState={pomodoro.state}
+              onOpenPomodoroModal={handleOpenPomodoroModal}
+              onToast={handleTabToast}
+            />
+          )}
 
           {/* ============================================================== */}
           {/* MOBILE FLOATING CAPSULE DOCK — 7-COL SYMMETRIC + FLOATING +    */}

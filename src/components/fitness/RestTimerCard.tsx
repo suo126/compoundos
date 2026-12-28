@@ -1,11 +1,8 @@
 'use client';
 
-import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef } from 'react';
 import {
   BellRing,
-  ChevronDown,
-  ChevronUp,
-  Maximize2,
   Minus,
   Pause,
   Play,
@@ -16,27 +13,18 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { ModalShell } from '@/components/ModalShell';
-import {
-  getClientWorkbenchPreferences,
-  useWorkbenchPreferences,
-} from '@/lib/preferences';
-import {
-  playGentleChime,
-  primeAudioContext,
-  resumeAudioContextIfNeeded,
-  testTimerChime,
-  triggerTimerVibration,
-} from '@/lib/ui-meta';
-import {
-  PUSH_TAG_FITNESS_REST,
-  buildRestPushNotification,
-  cancelTimerPush,
-  scheduleTimerPush,
-} from '@/lib/push-client';
+import { useWorkbenchPreferences } from '@/lib/preferences';
+import { testTimerChime } from '@/lib/ui-meta';
 import { formatRestClockMs } from '@/lib/fitness-meta';
+import {
+  consumeGlobalRestTrigger,
+  syncGlobalRestRecommendedSeconds,
+  useGlobalRestTimer,
+  type RestTimerTrigger,
+} from '@/lib/rest-timer-store';
 
-const REST_STORAGE_KEY = 'compoundos_fitness_rest_timer_v1';
+export type { RestTimerTrigger };
+
 const REST_PRESETS_SECONDS = [60, 90, 120, 180] as const;
 
 const DIAL_CENTER = 100;
@@ -69,136 +57,17 @@ const CHRONOGRAPH_TICKS: readonly DialTick[] = Array.from({ length: 60 }, (_, in
   };
 });
 
-type RestStatus = 'idle' | 'running' | 'paused' | 'done';
-
-interface PersistedRestState {
-  status: RestStatus;
-  presetSeconds: number;
-  totalSeconds: number;
-  endTimestamp: number | null;
-  remainingMs: number;
-  muted: boolean;
-  notifiedEndTimestamp: number | null;
-}
-
-function buildDefaultRestState(defaultSeconds = 90): PersistedRestState {
-  const safeSec = Math.max(15, Math.min(600, Math.round(defaultSeconds)));
-  return {
-    status: 'idle',
-    presetSeconds: safeSec,
-    totalSeconds: safeSec,
-    endTimestamp: null,
-    remainingMs: safeSec * 1000,
-    muted: false,
-    notifiedEndTimestamp: null,
-  };
-}
-
-const DEFAULT_REST_STATE: PersistedRestState = buildDefaultRestState(90);
-
-function savePersistedRest(state: PersistedRestState): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(REST_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function loadPersistedRest(fallbackPresetSeconds = 90): PersistedRestState {
-  const fallbackState = buildDefaultRestState(fallbackPresetSeconds);
-  if (typeof window === 'undefined') return fallbackState;
-  try {
-    const raw = window.localStorage.getItem(REST_STORAGE_KEY);
-    if (!raw) return fallbackState;
-    const rawParsed = JSON.parse(raw) as unknown;
-    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
-      return fallbackState;
-    }
-    const parsed = rawParsed as Partial<PersistedRestState>;
-
-    const presetSeconds =
-      typeof parsed.presetSeconds === 'number' &&
-      parsed.presetSeconds >= 15 &&
-      parsed.presetSeconds <= 600
-        ? Math.round(parsed.presetSeconds)
-        : fallbackState.presetSeconds;
-
-    const totalSeconds =
-      typeof parsed.totalSeconds === 'number' &&
-      parsed.totalSeconds >= 5 &&
-      parsed.totalSeconds <= 900
-        ? Math.round(parsed.totalSeconds)
-        : presetSeconds;
-
-    const muted = Boolean(parsed.muted);
-    const notifiedEndTimestamp =
-      typeof parsed.notifiedEndTimestamp === 'number'
-        ? parsed.notifiedEndTimestamp
-        : null;
-
-    const status: RestStatus =
-      parsed.status === 'running' ||
-      parsed.status === 'paused' ||
-      parsed.status === 'done'
-        ? parsed.status
-        : 'idle';
-
-    if (status === 'running' && typeof parsed.endTimestamp === 'number') {
-      const remaining = Math.max(0, parsed.endTimestamp - Date.now());
-      return {
-        status: 'running',
-        presetSeconds,
-        totalSeconds,
-        endTimestamp: parsed.endTimestamp,
-        remainingMs: remaining,
-        muted,
-        notifiedEndTimestamp,
-      };
-    }
-
-    const remainingMs =
-      typeof parsed.remainingMs === 'number' && parsed.remainingMs >= 0
-        ? parsed.remainingMs
-        : presetSeconds * 1000;
-
-    return {
-      status: status === 'running' ? 'idle' : status,
-      presetSeconds,
-      totalSeconds,
-      endTimestamp: null,
-      remainingMs,
-      muted,
-      notifiedEndTimestamp,
-    };
-  } catch {
-    return fallbackState;
-  }
-}
-
-function triggerRestCompleteAlert(muted: boolean): void {
-  const prefs = getClientWorkbenchPreferences();
-  if (!muted && prefs.timer_sound_enabled) {
-    playGentleChime();
-  }
-  if (prefs.timer_vibration_enabled) {
-    triggerTimerVibration();
-  }
-}
-
-export interface RestTimerTrigger {
-  id: number;
-  seconds?: number;
-}
-
 interface RestTimerCardProps {
   externalTrigger?: RestTimerTrigger | null;
   recommendedSeconds?: number | null;
   recommendedExerciseName?: string | null;
   autoRestAfterLog: boolean;
   compact?: boolean;
-  /** 手机端 (< lg) 呈现吸底紧凑计时条，点开弹出完整 60 刻度表盘；桌面端保持完整卡片 */
+  /** 手机端 (< lg) 由 AppShell 顶层单一活动位 GlobalMobileRestBar 承载，桌面端呈现完整 60 刻度表盘 */
   mobileStickyBar?: boolean;
+  /** 是否在弹窗中渲染（供 GlobalMobileRestBar 展开完整表盘使用） */
+  inModal?: boolean;
+  onCloseModal?: () => void;
   onToggleAutoRest: () => void;
   onRestFinished?: () => void;
 }
@@ -210,6 +79,8 @@ export const RestTimerCard = memo(function RestTimerCard({
   autoRestAfterLog,
   compact = false,
   mobileStickyBar = false,
+  inModal = false,
+  onCloseModal,
   onToggleAutoRest,
   onRestFinished,
 }: RestTimerCardProps) {
@@ -224,423 +95,35 @@ export const RestTimerCard = memo(function RestTimerCard({
   const mintGradId = `chrono-mint-${uid}`;
   const mangoGradId = `chrono-mango-${uid}`;
 
-  const [state, setState] = useState<PersistedRestState>(DEFAULT_REST_STATE);
-  const [hydrated, setHydrated] = useState(false);
-  const [mobileDialOpen, setMobileDialOpen] = useState(false);
-  const [mobileBarMinimized, setMobileBarMinimized] = useState(false);
+  const {
+    state,
+    togglePauseResume: handlePauseOrResume,
+    reset: handleReset,
+    adjustSeconds: handleAdjustSeconds,
+    selectPreset: handleSelectPreset,
+    toggleMute: handleToggleMute,
+  } = useGlobalRestTimer({ onFinished: onRestFinished });
 
-  const stateRef = useRef<PersistedRestState>(state);
-  const defaultRestSecondsRef = useRef<number>(defaultRestSeconds);
-  const lastExternalTriggerIdRef = useRef<number | null>(null);
   const lastSyncedRecRef = useRef<string | null>(null);
-  const onRestFinishedRef = useRef(onRestFinished);
 
   useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
+    if (!externalTrigger) return;
+    consumeGlobalRestTrigger(externalTrigger);
+  }, [externalTrigger]);
 
+  // 切换动作时，同步该动作推荐休息秒数到全局 Store（运行/暂停态不打断当前倒计时）
   useEffect(() => {
-    defaultRestSecondsRef.current = defaultRestSeconds;
-  }, [defaultRestSeconds]);
-
-  useEffect(() => {
-    onRestFinishedRef.current = onRestFinished;
-  }, [onRestFinished]);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      const loaded = loadPersistedRest(defaultRestSecondsRef.current);
-      setState(loaded);
-      setHydrated(true);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  const startCountdown = useCallback((seconds: number, keepAsPreset = true) => {
-    primeAudioContext();
-    const safeSec = Math.max(5, Math.min(900, Math.round(seconds)));
-    const remainingMs = safeSec * 1000;
-    const endTimestamp = Date.now() + remainingMs;
-
-    setState((prev) => {
-      const next: PersistedRestState = {
-        ...prev,
-        status: 'running',
-        presetSeconds: keepAsPreset ? safeSec : prev.presetSeconds,
-        totalSeconds: safeSec,
-        endTimestamp,
-        remainingMs,
-        notifiedEndTimestamp: null,
-      };
-      savePersistedRest(next);
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated || !externalTrigger) return;
-    if (lastExternalTriggerIdRef.current === externalTrigger.id) return;
-    lastExternalTriggerIdRef.current = externalTrigger.id;
-    const targetSec = externalTrigger.seconds ?? stateRef.current.presetSeconds;
-    const id = window.setTimeout(() => {
-      startCountdown(targetSec, false);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [hydrated, externalTrigger, startCountdown]);
-
-  // 切换动作时，若计时器处于空闲/已完成态，自动将预设同步为该动作推荐休息秒数；
-  // 当 recommendedSeconds 为 null 且计时器处于 idle 态时，使用全局偏好 prefs.fitness_default_rest_seconds。
-  useEffect(() => {
-    if (!hydrated) return;
-
-    if (recommendedSeconds) {
-      const syncKey = `rec::${recommendedExerciseName ?? ''}::${recommendedSeconds}`;
-      if (lastSyncedRecRef.current === syncKey) return;
-      lastSyncedRecRef.current = syncKey;
-
-      const safeSec = Math.max(15, Math.min(600, Math.round(recommendedSeconds)));
-      const id = window.setTimeout(() => {
-        setState((prev) => {
-          if (prev.status === 'running' || prev.status === 'paused') {
-            if (prev.presetSeconds === safeSec) return prev;
-            const next: PersistedRestState = {
-              ...prev,
-              presetSeconds: safeSec,
-            };
-            savePersistedRest(next);
-            return next;
-          }
-
-          if (
-            prev.presetSeconds === safeSec &&
-            prev.totalSeconds === safeSec &&
-            prev.remainingMs === safeSec * 1000 &&
-            prev.status === 'idle'
-          ) {
-            return prev;
-          }
-
-          const next: PersistedRestState = {
-            ...prev,
-            status: 'idle',
-            presetSeconds: safeSec,
-            totalSeconds: safeSec,
-            endTimestamp: null,
-            remainingMs: safeSec * 1000,
-            notifiedEndTimestamp: null,
-          };
-          savePersistedRest(next);
-          return next;
-        });
-      }, 0);
-
-      return () => window.clearTimeout(id);
-    }
-
-    const defaultSyncKey = `default::${defaultRestSeconds}`;
-    if (lastSyncedRecRef.current === defaultSyncKey) return;
-    lastSyncedRecRef.current = defaultSyncKey;
-
-    const id = window.setTimeout(() => {
-      setState((prev) => {
-        if (prev.status !== 'idle') return prev;
-        if (
-          prev.presetSeconds === defaultRestSeconds &&
-          prev.totalSeconds === defaultRestSeconds &&
-          prev.remainingMs === defaultRestSeconds * 1000
-        ) {
-          return prev;
-        }
-        const next: PersistedRestState = {
-          ...prev,
-          status: 'idle',
-          presetSeconds: defaultRestSeconds,
-          totalSeconds: defaultRestSeconds,
-          endTimestamp: null,
-          remainingMs: defaultRestSeconds * 1000,
-          notifiedEndTimestamp: null,
-        };
-        savePersistedRest(next);
-        return next;
-      });
-    }, 0);
-
-    return () => window.clearTimeout(id);
-  }, [
-    hydrated,
-    recommendedSeconds,
-    recommendedExerciseName,
-    defaultRestSeconds,
-  ]);
-
-  useEffect(() => {
-    if (!hydrated || state.status !== 'running' || !state.endTimestamp) return;
-
-    const syncClock = () => {
-      const current = stateRef.current;
-      if (current.status !== 'running' || !current.endTimestamp) return;
-
-      const remaining = Math.max(0, current.endTimestamp - Date.now());
-      if (remaining <= 0) {
-        const endTs = current.endTimestamp;
-        const alreadyNotified = current.notifiedEndTimestamp === endTs;
-        const next: PersistedRestState = {
-          ...current,
-          status: 'done',
-          endTimestamp: null,
-          remainingMs: 0,
-          notifiedEndTimestamp: endTs,
-        };
-        stateRef.current = next;
-        savePersistedRest(next);
-        setState(next);
-
-        if (!alreadyNotified) {
-          triggerRestCompleteAlert(current.muted);
-          onRestFinishedRef.current?.();
-        }
-      } else {
-        setState((prev) =>
-          Math.ceil(prev.remainingMs / 1000) === Math.ceil(remaining / 1000)
-            ? prev
-            : { ...prev, remainingMs: remaining },
-        );
-      }
-    };
-
-    syncClock();
-    const intervalId = window.setInterval(syncClock, 500);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        resumeAudioContextIfNeeded();
-        syncClock();
-      }
-    };
-    const onFocusOrShow = () => {
-      resumeAudioContextIfNeeded();
-      syncClock();
-    };
-    window.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', onFocusOrShow);
-    window.addEventListener('pageshow', onFocusOrShow);
-
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', onFocusOrShow);
-      window.removeEventListener('pageshow', onFocusOrShow);
-    };
-  }, [hydrated, state.status, state.endTimestamp]);
-
-  // Background Web Push sync: schedule on run/resume/adjust, cancel ONLY when previously scheduled.
-  const hasScheduledPushRef = useRef(false);
-  useEffect(() => {
-    if (!hydrated) return;
-
-    if (
-      state.status === 'running' &&
-      state.endTimestamp &&
-      state.endTimestamp > Date.now() + 500
-    ) {
-      hasScheduledPushRef.current = true;
-      void scheduleTimerPush({
-        ...buildRestPushNotification(state.totalSeconds, recommendedExerciseName),
-        endAt: state.endTimestamp,
-      });
-      return;
-    }
-
-    if (hasScheduledPushRef.current) {
-      hasScheduledPushRef.current = false;
-      void cancelTimerPush(PUSH_TAG_FITNESS_REST);
-    }
-  }, [
-    hydrated,
-    state.status,
-    state.endTimestamp,
-    state.totalSeconds,
-    recommendedExerciseName,
-  ]);
-
-  // Listen for Settings "重置计时缓存" event to immediately reset mounted card & cancel pending rest push.
-  useEffect(() => {
-    const handleResetTimersEvent = () => {
-      lastSyncedRecRef.current = null;
-      const fresh = buildDefaultRestState(defaultRestSecondsRef.current);
-      stateRef.current = fresh;
-      setState(fresh);
-      hasScheduledPushRef.current = false;
-      void cancelTimerPush(PUSH_TAG_FITNESS_REST);
-    };
-
-    window.addEventListener('compoundos:reset-timers', handleResetTimersEvent);
-    return () => {
-      window.removeEventListener(
-        'compoundos:reset-timers',
-        handleResetTimersEvent,
-      );
-    };
-  }, []);
-
-  const handleAdjustSeconds = useCallback((deltaSeconds: number) => {
-    primeAudioContext();
-    setState((prev) => {
-      const deltaMs = deltaSeconds * 1000;
-
-      if (prev.status === 'running' && prev.endTimestamp) {
-        const currentRemaining = Math.max(0, prev.endTimestamp - Date.now());
-        const nextRemaining = Math.max(
-          5000,
-          Math.min(900_000, currentRemaining + deltaMs),
-        );
-        const nextEnd = Date.now() + nextRemaining;
-        const nextTotal = Math.max(
-          prev.totalSeconds,
-          Math.ceil(nextRemaining / 1000),
-        );
-        const next: PersistedRestState = {
-          ...prev,
-          totalSeconds: nextTotal,
-          endTimestamp: nextEnd,
-          remainingMs: nextRemaining,
-          notifiedEndTimestamp: null,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      if (prev.status === 'paused') {
-        const nextRemaining = Math.max(
-          5000,
-          Math.min(900_000, prev.remainingMs + deltaMs),
-        );
-        const nextTotal = Math.max(
-          prev.totalSeconds,
-          Math.ceil(nextRemaining / 1000),
-        );
-        const next: PersistedRestState = {
-          ...prev,
-          totalSeconds: nextTotal,
-          remainingMs: nextRemaining,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      if (deltaSeconds > 0) {
-        const startMs = deltaSeconds * 1000;
-        const next: PersistedRestState = {
-          ...prev,
-          status: 'running',
-          totalSeconds: deltaSeconds,
-          endTimestamp: Date.now() + startMs,
-          remainingMs: startMs,
-          notifiedEndTimestamp: null,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      return prev;
-    });
-  }, []);
-
-  const handlePauseOrResume = useCallback(() => {
-    primeAudioContext();
-    setState((prev) => {
-      if (prev.status === 'running' && prev.endTimestamp) {
-        const remainingMs = Math.max(0, prev.endTimestamp - Date.now());
-        const next: PersistedRestState = {
-          ...prev,
-          status: 'paused',
-          endTimestamp: null,
-          remainingMs,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      if (prev.status === 'paused' && prev.remainingMs > 0) {
-        const next: PersistedRestState = {
-          ...prev,
-          status: 'running',
-          endTimestamp: Date.now() + prev.remainingMs,
-          notifiedEndTimestamp: null,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      const startMs = prev.presetSeconds * 1000;
-      const next: PersistedRestState = {
-        ...prev,
-        status: 'running',
-        totalSeconds: prev.presetSeconds,
-        endTimestamp: Date.now() + startMs,
-        remainingMs: startMs,
-        notifiedEndTimestamp: null,
-      };
-      savePersistedRest(next);
-      return next;
-    });
-  }, []);
-
-  const handleReset = useCallback(() => {
-    setState((prev) => {
-      const next: PersistedRestState = {
-        ...prev,
-        status: 'idle',
-        totalSeconds: prev.presetSeconds,
-        endTimestamp: null,
-        remainingMs: prev.presetSeconds * 1000,
-        notifiedEndTimestamp: null,
-      };
-      savePersistedRest(next);
-      return next;
-    });
-  }, []);
-
-  const handleSelectPreset = useCallback((seconds: number) => {
-    primeAudioContext();
-    const safeSec = Math.max(5, Math.min(900, Math.round(seconds)));
-    const ms = safeSec * 1000;
-
-    setState((prev) => {
-      if (prev.status === 'running') {
-        const next: PersistedRestState = {
-          ...prev,
-          presetSeconds: safeSec,
-          totalSeconds: safeSec,
-          endTimestamp: Date.now() + ms,
-          remainingMs: ms,
-          notifiedEndTimestamp: null,
-        };
-        savePersistedRest(next);
-        return next;
-      }
-
-      const next: PersistedRestState = {
-        ...prev,
-        status: 'idle',
-        presetSeconds: safeSec,
-        totalSeconds: safeSec,
-        endTimestamp: null,
-        remainingMs: ms,
-        notifiedEndTimestamp: null,
-      };
-      savePersistedRest(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleMute = useCallback(() => {
-    primeAudioContext();
-    setState((prev) => {
-      const next = { ...prev, muted: !prev.muted };
-      savePersistedRest(next);
-      return next;
-    });
-  }, []);
+    const syncKey = recommendedSeconds
+      ? `rec::${recommendedExerciseName ?? ''}::${recommendedSeconds}`
+      : `default::${defaultRestSeconds}`;
+    if (lastSyncedRecRef.current === syncKey) return;
+    lastSyncedRecRef.current = syncKey;
+    syncGlobalRestRecommendedSeconds(
+      recommendedSeconds,
+      recommendedExerciseName,
+      defaultRestSeconds,
+    );
+  }, [recommendedSeconds, recommendedExerciseName, defaultRestSeconds]);
 
   const totalMs = Math.max(1000, state.totalSeconds * 1000);
   const isRunning = state.status === 'running';
@@ -772,10 +255,10 @@ export const RestTimerCard = memo(function RestTimerCard({
             </span>
           </button>
 
-          {inModal && (
+          {inModal && onCloseModal && (
             <button
               type="button"
-              onClick={() => setMobileDialOpen(false)}
+              onClick={onCloseModal}
               aria-label="关闭组间休息表盘"
               className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[10px] text-ink-2 hover:text-ink"
             >
@@ -1074,178 +557,9 @@ export const RestTimerCard = memo(function RestTimerCard({
     </section>
   );
 
-  if (!mobileStickyBar) {
-    return renderFullCard(false);
+  if (mobileStickyBar) {
+    return <div className="hidden lg:block">{renderFullCard(false)}</div>;
   }
 
-  return (
-    <>
-      {/* Desktop (>= lg): Full Chronograph Card */}
-      <div className="hidden lg:block">{renderFullCard(false)}</div>
-
-      {/* Mobile (< lg): Sticky-Bottom Compact Rest Bar (Above Tab Bar & Safe Area) */}
-      {mobileBarMinimized ? (
-        <div
-          role="region"
-          aria-label="组间休息快捷计时条"
-          className={`mobile-rest-bar surface-elevated fixed right-3 z-[35] flex items-center gap-1.5 rounded-full bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-surface/95 lg:hidden ${
-            isDone
-              ? 'border-mint-accent/60 ring-1 ring-mint-accent/45'
-              : isFinalTenSeconds
-                ? 'border-amber-accent/60 ring-1 ring-amber-accent/45'
-                : 'border-hairline-strong'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={handlePauseOrResume}
-            aria-label={isRunning ? '暂停组间休息' : '开始组间休息'}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-extrabold ${
-              isRunning ? 'btn-mint' : 'btn-primary'
-            }`}
-          >
-            {isRunning ? (
-              <Pause className="h-3.5 w-3.5 fill-current" />
-            ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
-            )}
-            <span className="font-mono text-sm tabular-nums">
-              {formatRestClockMs(state.remainingMs)}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileBarMinimized(false)}
-            aria-label="展开组间休息计时条"
-            title="展开计时条"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-ink-2"
-          >
-            <ChevronUp className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        <div
-          role="region"
-          aria-label="组间休息快捷计时条"
-          className={`mobile-rest-bar surface-elevated fixed inset-x-3 z-[35] flex items-center justify-between gap-1.5 rounded-2xl bg-surface/[0.96] px-2.5 py-1.5 backdrop-blur-md dark:bg-surface/95 lg:hidden ${
-            isDone
-              ? 'border-mint-accent/60 ring-1 ring-mint-accent/45'
-              : isFinalTenSeconds
-                ? 'border-amber-accent/60 ring-1 ring-amber-accent/45'
-                : 'border-hairline-strong'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setMobileDialOpen(true)}
-            aria-label="展开组间休息完整表盘"
-            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1 text-left"
-          >
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                isDone
-                  ? 'bg-mint-accent'
-                  : isRunning
-                    ? isFinalTenSeconds
-                      ? 'live-pulse-dot bg-amber-accent text-amber-ink'
-                      : 'live-pulse-dot bg-coral-accent text-coral-ink'
-                    : isPaused
-                      ? 'bg-amber-accent'
-                      : 'bg-mint-accent/75'
-              }`}
-            />
-            <span
-              className={`font-mono text-lg font-extrabold leading-none tracking-tight tabular-nums ${
-                isDone
-                  ? 'text-mint-ink'
-                  : isFinalTenSeconds
-                    ? 'text-amber-ink'
-                    : 'text-ink'
-              }`}
-            >
-              {formatRestClockMs(state.remainingMs)}
-            </span>
-            <span className="truncate text-[11px] font-semibold text-ink-muted">
-              {isDone
-                ? '开下一组'
-                : isRunning
-                  ? '休息中'
-                  : isPaused
-                    ? '已暂停'
-                    : recommendedSeconds
-                      ? `推${recommendedSeconds}s`
-                      : '组间休息'}
-            </span>
-          </button>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={handlePauseOrResume}
-              aria-label={isRunning ? '暂停组间休息' : '开始组间休息'}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold ${
-                isRunning ? 'btn-mint' : 'btn-primary'
-              }`}
-            >
-              {isRunning ? (
-                <>
-                  <Pause className="h-3.5 w-3.5 fill-current" />
-                  <span>暂停</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  <span>{isPaused ? '继续' : '开始'}</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReset}
-              aria-label="重置组间休息倒计时"
-              title="重置"
-              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileDialOpen(true)}
-              aria-label="打开完整组间休息表盘"
-              title="完整表盘与预设"
-              className="btn-secondary flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-amber-ink"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileBarMinimized(true)}
-              aria-label="折叠组间休息计时条"
-              title="折叠为迷你胶囊"
-              className="btn-tertiary flex min-h-[40px] min-w-[36px] items-center justify-center rounded-xl text-ink-muted"
-            >
-              <ChevronDown className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Full Chronograph Sheet */}
-      {mobileDialOpen && (
-        <ModalShell
-          open={mobileDialOpen}
-          onClose={() => setMobileDialOpen(false)}
-          ariaLabel="组间休息完整表盘"
-          panelClassName="surface-elevated w-full max-w-md overflow-hidden rounded-t-3xl sm:rounded-2xl"
-        >
-          {renderFullCard(true)}
-        </ModalShell>
-      )}
-    </>
-  );
+  return renderFullCard(inModal);
 });

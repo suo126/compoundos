@@ -98,10 +98,8 @@ import {
   type SplitPresetScheme,
   type UpsertFitnessDailyExtendedResponse,
 } from '@/lib/fitness-meta';
-import {
-  RestTimerCard,
-  type RestTimerTrigger,
-} from '@/components/fitness/RestTimerCard';
+import { RestTimerCard } from '@/components/fitness/RestTimerCard';
+import { startGlobalRestTimer } from '@/lib/rest-timer-store';
 import { LiftPRLogger } from '@/components/fitness/LiftPRLogger';
 import { BodyAndSuppsCard } from '@/components/fitness/BodyAndSuppsCard';
 
@@ -182,7 +180,6 @@ export const FitnessTab = memo(function FitnessTab({
   const [savingSupps, setSavingSupps] = useState(false);
   const [savingWeight, setSavingWeight] = useState(false);
 
-  const [restTrigger, setRestTrigger] = useState<RestTimerTrigger | null>(null);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [libraryMuscle, setLibraryMuscle] = useState<
@@ -333,26 +330,29 @@ export const FitnessTab = memo(function FitnessTab({
     );
   }, [onToast, prefs.fitness_auto_rest]);
 
-  const triggerRestTimer = useCallback((scrollIntoView = false) => {
-    setRestTrigger({ id: Date.now() });
-    if (
-      scrollIntoView &&
-      restSectionRef.current &&
-      restSectionRef.current.offsetHeight > 0
-    ) {
-      const reduceMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)',
-      ).matches;
-      restSectionRef.current.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'nearest',
+  const triggerRestTimer = useCallback(
+    (scrollIntoView = false) => {
+      // P0-20: 直接写入顶层全局 Store（不留陈旧 restTrigger 状态，切子标签/主栏目零重放、不断电）
+      startGlobalRestTimer(activeExerciseInfo.spec?.restSeconds ?? undefined, {
+        keepAsPreset: false,
+        exerciseName: activeExerciseInfo.name,
       });
-    }
-  }, []);
-
-  const handleRestFinished = useCallback(() => {
-    onToast('组间休息结束，准备下一组');
-  }, [onToast]);
+      if (
+        scrollIntoView &&
+        restSectionRef.current &&
+        restSectionRef.current.offsetHeight > 0
+      ) {
+        const reduceMotion = window.matchMedia(
+          '(prefers-reduced-motion: reduce)',
+        ).matches;
+        restSectionRef.current.scrollIntoView({
+          behavior: reduceMotion ? 'auto' : 'smooth',
+          block: 'nearest',
+        });
+      }
+    },
+    [activeExerciseInfo.name, activeExerciseInfo.spec?.restSeconds],
+  );
 
   const handleStartRestTimer = useCallback(() => {
     triggerRestTimer(true);
@@ -1320,7 +1320,6 @@ export const FitnessTab = memo(function FitnessTab({
                 <RestTimerCard
                   compact
                   mobileStickyBar
-                  externalTrigger={restTrigger}
                   recommendedSeconds={
                     loading && !overview
                       ? null
@@ -1333,7 +1332,6 @@ export const FitnessTab = memo(function FitnessTab({
                   }
                   autoRestAfterLog={autoRestAfterLog}
                   onToggleAutoRest={handleToggleAutoRest}
-                  onRestFinished={handleRestFinished}
                 />
               </div>
 

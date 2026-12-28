@@ -1861,9 +1861,10 @@ html[data-theme="dark"] .v13-dock-fab {
   }
 }
 
+/* Single merged mobile bottom activity slot directly above floating dock (zero double-stacking) */
 .mobile-rest-bar {
   bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 8px
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 8px
   );
 }
 
@@ -1875,13 +1876,13 @@ html[data-theme="dark"] .v13-dock-fab {
 
 @media (min-width: 1024px) {
   .pb-mobile-shell {
-    padding-bottom: 1.25rem;
+    padding-bottom: calc(1.25rem + var(--desktop-capsule-offset, 0px));
   }
 }
 
-/* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar & floating dock */
+/* Extra bottom clearance for mobile fitness workout panel above single merged bottom bar & floating dock */
 .pb-mobile-fitness-workout {
-  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
