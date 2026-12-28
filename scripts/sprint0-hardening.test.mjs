@@ -298,6 +298,17 @@ test('P0-04: isChunkLoadError detects Webpack/Next dynamic chunk errors and all 
   const swSrc = readRepoFile('public/sw.js');
   assert.match(swSrc, /\/_next\/static\//);
   assert.match(swSrc, /Promise\.allSettled/);
+
+  // Regression: the asset discovery regex must use a real whitespace class (\s).
+  // A double-escaped [\\s] also excludes the letter "s", truncating every
+  // /_next/static/chunks/... path mid-word so nothing is ever precached.
+  const reMatch = swSrc.match(/const assetRe = (\/.*\/g);/);
+  assert.ok(reMatch, 'assetRe literal must exist in public/sw.js');
+  const assetRe = new Function(`return ${reMatch[1]}`)();
+  const sampleHtml =
+    '<script src="/_next/static/chunks/main-app-a1b2.js"></script><link href="/_next/static/css/app-9.css">';
+  const firstMatch = assetRe.exec(sampleHtml)?.[0];
+  assert.equal(firstMatch, '/_next/static/chunks/main-app-a1b2.js');
 });
 
 // ============================================================================

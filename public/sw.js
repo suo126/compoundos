@@ -37,7 +37,7 @@ self.addEventListener('install', (event) => {
           // 预热首页 HTML 引用的首屏 /_next/static/* 资源，避免首次访问断网重刷白屏
           const html = await rootRes.text().catch(() => '');
           const assetPaths = new Set();
-          const assetRe = /\/_next\/static\/[^"'\\s<>)]+/g;
+          const assetRe = /\/_next\/static\/[^"'\s<>)]+/g;
           let m;
           while ((m = assetRe.exec(html)) !== null && assetPaths.size < 40) {
             assetPaths.add(m[0]);
