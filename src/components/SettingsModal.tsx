@@ -1160,6 +1160,16 @@ export function SettingsModal({
                   void probeSystemHealth(false);
                 }}
                 onCopyEnvKeys={handleCopyEnvKeys}
+                onUnauthorized={onUnauthorized}
+                onNotify={onNotify}
+                onSyncResolved={() => {
+                  invalidateApiCache([
+                    API_CACHE_KEYS.dashboard,
+                    API_CACHE_KEYS.reviews,
+                    '/api/vault',
+                  ]);
+                  void onSettingsSaved();
+                }}
               />
             )}
 

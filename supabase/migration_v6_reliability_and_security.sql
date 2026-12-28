@@ -496,4 +496,22 @@ GRANT EXECUTE ON FUNCTION public.checkout_log_and_xp_atomic(TEXT, DATE, TEXT, TE
 REVOKE ALL ON FUNCTION public.pomodoro_session_and_xp_atomic(TEXT, DATE, TEXT, INTEGER, INTEGER, TIMESTAMPTZ, BOOLEAN, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pomodoro_session_and_xp_atomic(TEXT, DATE, TEXT, INTEGER, INTEGER, TIMESTAMPTZ, BOOLEAN, INTEGER) TO service_role;
 
+-- ============================================================================
+-- 9. 扩展 sync_outbox 状态约束以支持 processing 原子重放行锁（幂等）
+-- ============================================================================
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'sync_outbox'
+  ) THEN
+    ALTER TABLE public.sync_outbox DROP CONSTRAINT IF EXISTS sync_outbox_status_check;
+    ALTER TABLE public.sync_outbox
+      ADD CONSTRAINT sync_outbox_status_check
+      CHECK (status IN ('pending', 'processing', 'resolved', 'abandoned'));
+  END IF;
+END
+$$;
+
 NOTIFY pgrst, 'reload schema';

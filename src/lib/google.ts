@@ -1,4 +1,5 @@
 import type { CheckoutPayload, SyncChannelResult } from '@/types/compound';
+import { hasMatchingSheetsRow } from '@/lib/sync-outbox-helpers';
 
 // ============================================================================
 // 1. 零依赖 Google Service Account Web Crypto RS256 鉴权（Edge / Workers 原生）
@@ -381,6 +382,8 @@ export interface GoogleSheetsAppendMeta {
   createdAt: string;
   xpEarned: number;
   durationMinutes?: number;
+  /** 重放死信时先查重，避免同一笔结账重复追加两行 */
+  dedupeBeforeAppend?: boolean;
 }
 
 /**
@@ -407,6 +410,31 @@ export async function appendToGoogleSheets(
     }
 
     await ensureSheetTabsExist(accessToken, spreadsheetId);
+
+    if (meta.dedupeBeforeAppend) {
+      try {
+        const existingData = await googleApiJson<{ values?: unknown[][] }>(
+          `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${DAILY_LOGS_SHEET}!A:E`)}`,
+          accessToken,
+        );
+        if (
+          Array.isArray(existingData.values) &&
+          hasMatchingSheetsRow(existingData.values, {
+            logDate: meta.logDate,
+            createdAt: meta.createdAt,
+            title: payload.title,
+          })
+        ) {
+          return {
+            status: 'ok',
+            error: null,
+            ref: `${DAILY_LOGS_SHEET} (deduplicated)`,
+          };
+        }
+      } catch {
+        // 查重读取异常时不阻塞正常补发，依赖上层 daily_logs 幂等标记与行锁
+      }
+    }
 
     const tagsJoined = payload.tags.join(', ');
     const takeawaysJoined = payload.takeaways.join(' | ');

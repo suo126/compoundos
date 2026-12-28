@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { SyncChannel, SystemDiagnostics } from '@/types/compound';
 import { INTEGRATION_CHANNELS, type ChannelBadge } from './constants';
+import { SyncOutboxManager } from './SyncOutboxManager';
 
 export interface SettingsIntegrationsSectionProps {
   diagnostics: SystemDiagnostics | null;
@@ -18,6 +19,12 @@ export interface SettingsIntegrationsSectionProps {
   resolveChannelBadge: (id: 'supabase' | SyncChannel) => ChannelBadge;
   onProbe: () => void;
   onCopyEnvKeys: (envKeys: string) => Promise<void>;
+  onUnauthorized?: () => void;
+  onNotify?: (payload: {
+    message: string;
+    tone?: 'success' | 'info' | 'error';
+  }) => void;
+  onSyncResolved?: () => void;
 }
 
 export function SettingsIntegrationsSection({
@@ -27,6 +34,9 @@ export function SettingsIntegrationsSection({
   resolveChannelBadge,
   onProbe,
   onCopyEnvKeys,
+  onUnauthorized,
+  onNotify,
+  onSyncResolved,
 }: SettingsIntegrationsSectionProps) {
   return (
     <div className="space-y-4">
@@ -134,6 +144,13 @@ export function SettingsIntegrationsSection({
           </span>
         </div>
       )}
+
+      {/* P0-08: 同步死信与本机离线失败箱统一管理区 */}
+      <SyncOutboxManager
+        onUnauthorized={onUnauthorized}
+        onNotify={onNotify}
+        onSyncResolved={onSyncResolved}
+      />
     </div>
   );
 }
