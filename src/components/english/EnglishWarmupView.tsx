@@ -146,16 +146,16 @@ export function EnglishWarmupView({
       <div
         className={
           allCardsCount > 0
-            ? 'grid grid-cols-1 gap-3.5 xl:grid-cols-2 xl:items-start'
-            : 'space-y-3.5'
+            ? 'grid grid-cols-1 gap-3 xl:grid-cols-2 xl:items-stretch'
+            : 'space-y-2.5'
         }
       >
         {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
         <section
           aria-label="今日 2 分钟语境热身"
-          className="tactile-hero-card flex min-w-0 flex-col justify-between gap-3 rounded-[20px] p-4 wide:p-5"
+          className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-[20px] p-3 wide:gap-3 wide:p-3"
         >
-          <div className="space-y-2">
+          <div className="space-y-1.5 wide:space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
@@ -166,7 +166,7 @@ export function EnglishWarmupView({
               <button
                 type="button"
                 onClick={() => onStartFocus('english', 2)}
-                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px]"
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-3 text-[11px] font-extrabold sm:min-h-[30px]"
               >
                 <Play className="h-2.5 w-2.5 fill-current" />
                 <span>2m 破冰</span>
@@ -215,7 +215,7 @@ export function EnglishWarmupView({
         {allCardsCount > 0 && (
           <section
             aria-label="1 分钟即时翻卡冲刺"
-            className="tactile-card space-y-3 rounded-2xl p-3.5 sm:p-4"
+            className="tactile-card flex flex-col justify-between gap-2.5 rounded-[20px] p-3 wide:gap-3 wide:p-3"
           >
             {/* Widget Header: Title + Live Combo Badge + Session XP + Fullscreen Trigger */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -314,7 +314,7 @@ export function EnglishWarmupView({
                       ? '点击翻回单词正面'
                       : '点击翻开查看释义与例句'
                   }
-                  className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-xl border p-3.5 transition active:translate-y-[1px] ${
+                  className={`animate-card-enter tactile-well group cursor-pointer select-none rounded-lg border p-3 transition active:translate-y-[1px] ${
                     sprintFlipped
                       ? 'border-mint-accent/45 bg-tint-sky'
                       : 'border-hairline hover:border-sky-accent/45'
@@ -409,7 +409,7 @@ export function EnglishWarmupView({
                     type="button"
                     disabled={sprintSubmitting !== null || sprintSettling}
                     onClick={() => void onRateInlineSprint('forgot')}
-                    className="btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs text-coral-ink disabled:opacity-50 sm:h-9"
+                    className="btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs text-coral-ink disabled:opacity-50 sm:h-9"
                   >
                     {sprintSubmitting === 'forgot' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -423,7 +423,7 @@ export function EnglishWarmupView({
                     type="button"
                     disabled={sprintSubmitting !== null || sprintSettling}
                     onClick={() => void onRateInlineSprint('know')}
-                    className="btn-mint flex min-h-[40px] items-center justify-center gap-1.5 px-3 text-xs disabled:opacity-50 sm:h-9"
+                    className="btn-mint flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs disabled:opacity-50 sm:h-9"
                   >
                     {sprintSubmitting === 'know' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -461,12 +461,12 @@ export function EnglishWarmupView({
         <form
           onSubmit={(e) => void onQuickLogBbdc(e)}
           aria-label="不背单词今日快记"
-          className="tactile-card flex flex-col gap-3 rounded-[20px] p-4 lg:flex-row lg:items-center lg:justify-between"
+          className="tactile-card flex flex-col gap-2.5 rounded-[20px] p-3 lg:flex-row lg:items-center lg:justify-between wide:gap-3 wide:p-3"
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 wide:gap-3">
             <span
               aria-hidden="true"
-              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint-amber"
+              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tint-amber"
             >
               <Clock3 className="h-4 w-4 text-amber-ink" />
             </span>
@@ -604,7 +604,7 @@ export function EnglishWarmupView({
             <button
               type="submit"
               disabled={submittingBbdc}
-              className="btn-primary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-4 text-xs disabled:opacity-50 sm:h-9 sm:min-h-[36px] sm:w-auto"
+              className="btn-primary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg px-4 text-xs disabled:opacity-50 sm:h-9 sm:min-h-[36px] sm:w-auto"
             >
               {submittingBbdc ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

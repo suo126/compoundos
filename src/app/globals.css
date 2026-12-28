@@ -720,13 +720,23 @@ html[data-theme="dark"] .tactile-well {
 /* ============================================================================
    Button System — Calm Architectural Deep Pine (Light) & Tactile Keycaps (Dark)
    ============================================================================ */
+@layer components {
+  .btn-primary,
+  .btn-secondary,
+  .btn-tertiary,
+  .btn-mint,
+  .btn-sky,
+  .btn-mango {
+    border-radius: 12px;
+  }
+}
+
 .btn-primary,
 .btn-secondary,
 .btn-tertiary,
 .btn-mint,
 .btn-sky,
 .btn-mango {
-  border-radius: 12px;
   font-weight: 700;
   transition:
     transform 120ms var(--ease-spring),
@@ -1141,9 +1151,14 @@ html[data-theme="dark"] .v13-tonal-chip {
 }
 
 /* V13 AI Brand Tonal Chips (AA >= 7:1 in both Light & Dark themes) */
+@layer components {
+  .v13-ai-chip {
+    border-radius: 12px;
+  }
+}
+
 .v13-ai-chip {
   border: 0;
-  border-radius: 12px;
   font-weight: 700;
   box-shadow:
     0 1px 2px rgba(29, 62, 66, 0.05),
@@ -1862,10 +1877,10 @@ html[data-theme="dark"] .v13-dock-fab {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
 }
 
-/* Mobile idle docks as a quiet top-rim ear flush on the floating dock (0px extra occlusion);
+/* Mobile idle collapses cleanly (0px occlusion on any scroll position);
    active/completed lifts cleanly into the center activity slot above the dock. */
 .mobile-floating-capsule {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   transition: bottom 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1892,7 +1907,7 @@ html[data-theme="dark"] .v13-dock-fab {
 
 .pb-mobile-shell {
   padding-bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 2.75rem
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 1rem
   );
 }
 

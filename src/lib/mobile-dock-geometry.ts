@@ -286,7 +286,7 @@ export function computeToastVsIslandLayout(
     islandState === 'idle'
       ? isDesktopLayout
         ? 128
-        : 76
+        : 0
       : islandState === 'completed'
         ? viewportWidth >= 640
           ? 356
@@ -298,7 +298,7 @@ export function computeToastVsIslandLayout(
     islandState === 'idle'
       ? isDesktopLayout
         ? 28
-        : 20
+        : 0
       : islandState === 'completed'
         ? 60
         : 56;
@@ -308,22 +308,14 @@ export function computeToastVsIslandLayout(
   // Matches globals.css `.mobile-floating-capsule` + DynamicIsland.tsx
   const sidebarOffset = isDesktopLayout ? (input.sidebarWidth ?? 240) : 0;
   const islandPaneWidth = Math.max(0, viewportWidth - sidebarOffset);
-  const mobileDockWidth = Math.min(
-    viewportWidth - MOBILE_DOCK_CONFIG.dockInsetX * 2,
-    MOBILE_DOCK_CONFIG.dockMaxWidth,
-  );
-  const mobileDockRight = (viewportWidth + mobileDockWidth) / 2;
-  const islandLeft =
-    !isDesktopLayout && !isExpanded
-      ? mobileDockRight - 28 - islandWidth
-      : sidebarOffset + (islandPaneWidth - islandWidth) / 2;
+  const islandLeft = sidebarOffset + (islandPaneWidth - islandWidth) / 2;
   const islandBottomOffset = isDesktopLayout
     ? isExpanded
       ? 16
       : 8
     : isExpanded
       ? 104 + safeAreaBottom + 8 // --mobile-tabbar-height (104px) + safe-area + 8px
-      : safeAreaBottom + 70; // Docked flush onto mobile dock upper-right shoulder (top y=722px, strictly below FAB crown y=721px)
+      : safeAreaBottom + 12; // Mobile idle collapsed to 0x0 inside viewport bottom safe zone (zero occlusion)
   const islandBottom = viewportHeight - islandBottomOffset;
   const islandRect: Rect2D = {
     left: islandLeft,

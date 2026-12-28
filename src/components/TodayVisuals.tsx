@@ -57,7 +57,7 @@ interface PillarIllustrationBadgeProps {
 const BADGE_SIZE_MAP = {
   sm: { box: 'h-8 w-8 rounded-lg', px: 32 },
   md: { box: 'h-11 w-11 rounded-xl', px: 44 },
-  lg: { box: 'h-14 w-14 sm:h-15 sm:w-15 rounded-xl', px: 60 },
+  lg: { box: 'h-14 w-14 sm:h-15 sm:w-15 rounded-lg', px: 60 },
 } as const;
 
 export const PillarIllustrationBadge = memo(function PillarIllustrationBadge({
@@ -150,7 +150,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
       />
 
       {/* Foreground Content (Constrained left-side measure so right 3D composition breathes) */}
-      <div className="relative z-10 flex min-h-[144px] flex-col justify-between gap-2 px-4 py-3 sm:min-h-[120px] sm:max-w-[72%] sm:px-5 sm:py-3 lg:max-w-[66%]">
+      <div className="relative z-10 flex min-h-[124px] flex-col justify-between gap-1.5 px-4 py-2.5 sm:min-h-[108px] sm:max-w-[72%] sm:gap-2 sm:px-5 sm:py-2.5 lg:max-w-[66%] wide:min-h-[120px] wide:py-3">
         {/* Top Row: Single Level Pill + Quiet Borderless Streak/Shield Meta + Weekly Review */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span
@@ -309,7 +309,7 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
   return (
     <section
       aria-label="四支柱进度圆环与本周打卡节律"
-      className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch"
+      className="grid grid-cols-1 gap-2 sm:gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch wide:gap-3"
     >
       {/* Left: 4-Color SVG Progress Rings (Always 4-across even at 375px; concentric 20 - 8 = 12px) */}
       <div className="tactile-card grid grid-cols-4 gap-1 rounded-[20px] p-1.5 sm:gap-2 sm:p-2">
@@ -437,7 +437,7 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
       {/* Right: Compact 7-Day Check-In Dots Card (Mon–Sun) */}
       <div
         aria-label={`本周打卡节律：已活跃 ${activeWeekCount}/7 天`}
-        className="tactile-card flex items-center justify-between gap-3 rounded-[20px] px-4 py-2 lg:min-w-[264px] lg:flex-col lg:justify-center lg:gap-1.5"
+        className="tactile-card flex items-center justify-between gap-3 rounded-[20px] px-4 py-1.5 lg:min-w-[264px] lg:flex-col lg:justify-center lg:gap-1.5 wide:py-2"
       >
         <div className="flex shrink-0 items-center gap-1.5 lg:w-full lg:justify-between">
           <span className="text-[11.5px] font-bold text-ink">本周打卡</span>

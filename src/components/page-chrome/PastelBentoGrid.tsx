@@ -18,15 +18,15 @@ interface V12IconThumbProps {
 
 const THUMB_SIZE_MAP = {
   sm: {
-    box: 'h-11 w-11 sm:h-12 sm:w-12 wide:h-[52px] wide:w-[52px] rounded-[12px]',
-    px: 52,
+    box: 'h-10 w-10 sm:h-10 sm:w-10 wide:h-[48px] wide:w-[48px] rounded-lg',
+    px: 48,
   },
   md: {
-    box: 'h-12 w-12 sm:h-[56px] sm:w-[56px] wide:h-[60px] wide:w-[60px] rounded-[12px]',
-    px: 60,
+    box: 'h-12 w-12 sm:h-[52px] sm:w-[52px] wide:h-[56px] wide:w-[56px] rounded-lg',
+    px: 56,
   },
   lg: {
-    box: 'h-16 w-16 sm:h-[68px] sm:w-[68px] wide:h-[72px] wide:w-[72px] rounded-[12px]',
+    box: 'h-16 w-16 sm:h-[68px] sm:w-[68px] wide:h-[72px] wide:w-[72px] rounded-lg',
     px: 72,
   },
 } as const;
@@ -173,10 +173,10 @@ export const BentoCard = memo(function BentoCard({
 
   const sharedClass = `v12-bento-card group flex w-full min-w-0 cursor-pointer touch-manipulation select-none rounded-[20px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 ${
     spacious
-      ? 'min-h-[84px] p-3 sm:min-h-[96px] sm:p-4 wide:min-h-[112px] wide:px-5 wide:py-4'
+      ? 'min-h-[84px] p-3 sm:min-h-[96px] sm:p-3.5 wide:min-h-[112px] wide:px-4 wide:py-3.5'
       : compact
-        ? 'min-h-[58px] px-3 py-2 sm:min-h-[56px] sm:px-3 sm:py-1.5 wide:min-h-[64px] wide:px-4 wide:py-2'
-        : 'min-h-[80px] p-3 sm:min-h-[76px] sm:px-3 sm:py-2.5 wide:min-h-[88px] wide:px-4 wide:py-3'
+        ? 'min-h-[54px] px-3 py-1.5 sm:min-h-[48px] sm:px-3 sm:py-1 wide:min-h-[56px] wide:px-3.5 wide:py-1.5'
+        : 'min-h-[76px] p-3 sm:min-h-[72px] sm:px-3 sm:py-2 wide:min-h-[84px] wide:px-3.5 wide:py-2.5'
   } ${toneSpec.cardClass} ${className}`;
 
   if (href) {
@@ -298,12 +298,12 @@ export const V12EmptyStateCard = memo(function V12EmptyStateCard({
 
   return (
     <div
-      className={`flex flex-col justify-center gap-3 rounded-[20px] border ${
+      className={`flex flex-col justify-center gap-2.5 rounded-[20px] border sm:gap-3 ${
         spacious
-          ? 'p-4 sm:px-6 sm:py-5 lg:min-h-[144px] wide:min-h-[184px] wide:px-6 wide:py-6'
+          ? 'p-3.5 sm:px-6 sm:py-5 lg:min-h-[144px] wide:min-h-[184px] wide:px-6 wide:py-6'
           : compact
-            ? 'p-4'
-            : 'p-5'
+            ? 'p-3.5'
+            : 'p-4 sm:p-5'
       } ${toneSpec.cardClass} ${className}`}
     >
       <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">

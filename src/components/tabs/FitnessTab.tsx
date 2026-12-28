@@ -1227,11 +1227,11 @@ export const FitnessTab = memo(function FitnessTab({
                   >
                     <span className="truncate">{meta.label}</span>
                     {hasSetsToday ? (
-                      <span className="rounded bg-mint-accent/20 px-1 py-0 font-mono text-[9.5px] font-bold tabular-nums text-mint-ink">
+                      <span className="rounded-full bg-mint-accent/20 px-1.5 py-0 font-mono text-[9.5px] font-bold tabular-nums text-mint-ink">
                         {splitSetsToday}
                       </span>
                     ) : isRecommendedToday ? (
-                      <span className="rounded bg-amber-accent/20 px-1 py-0 text-[9px] font-bold text-amber-ink">
+                      <span className="rounded-full bg-amber-accent/20 px-1.5 py-0 text-[9px] font-bold text-amber-ink">
                         推
                       </span>
                     ) : null}
@@ -1352,7 +1352,7 @@ export const FitnessTab = memo(function FitnessTab({
               {!(loading && !overview) && (
                 <div
                   aria-label="快捷补剂打卡与身体数据入口"
-                  className="tactile-card flex items-center gap-1.5 rounded-[20px] p-2"
+                  className="tactile-card flex items-center gap-1.5 rounded-[20px] p-1.5 wide:p-2"
                 >
                   <button
                     type="button"
@@ -1360,7 +1360,7 @@ export const FitnessTab = memo(function FitnessTab({
                     aria-checked={proteinTaken}
                     disabled={savingSupps}
                     onClick={() => void handleToggleSupplement('protein_taken')}
-                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition active:translate-y-[1px] disabled:opacity-60 lg:h-9 lg:min-h-0 ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition active:translate-y-[1px] disabled:opacity-60 lg:h-8 lg:min-h-0 wide:h-9 ${
                       proteinTaken
                         ? 'bg-tint-mint text-ink ring-1 ring-mint-accent/55'
                         : 'btn-secondary text-ink-2'
@@ -1384,7 +1384,7 @@ export const FitnessTab = memo(function FitnessTab({
                     aria-checked={creatineTaken}
                     disabled={savingSupps}
                     onClick={() => void handleToggleSupplement('creatine_taken')}
-                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition active:translate-y-[1px] disabled:opacity-60 lg:h-9 lg:min-h-0 ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition active:translate-y-[1px] disabled:opacity-60 lg:h-8 lg:min-h-0 wide:h-9 ${
                       creatineTaken
                         ? 'bg-tint-mint text-ink ring-1 ring-mint-accent/55'
                         : 'btn-secondary text-ink-2'
@@ -1411,12 +1411,66 @@ export const FitnessTab = memo(function FitnessTab({
                         window.scrollTo({ top: 0, behavior: 'instant' });
                       }
                     }}
-                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-ink lg:h-9 lg:min-h-0"
+                    className="btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-ink lg:h-8 lg:min-h-0 wide:h-9"
                   >
                     <span className="truncate">动作百科 / PR</span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
                   </button>
                 </div>
+              )}
+
+              {/* Desktop Left-Column Recent Log Summary (balances left & right column heights without adding right-column overflow) */}
+              {!(loading && !overview) && todayLogs.length > 0 && (
+                <section
+                  aria-label="今日已记训练速览"
+                  className="tactile-card hidden rounded-[20px] p-2.5 lg:block"
+                >
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <span className="text-xs font-bold text-ink">
+                      今日已记{' '}
+                      <span className="font-mono tabular-nums text-mint-ink">
+                        {todayLogs.length}
+                      </span>{' '}
+                      条 ·{' '}
+                      <span className="font-mono tabular-nums text-ink-2">
+                        {todayTotalSets} 组
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSubView('report')}
+                      className="inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-amber-ink transition hover:bg-[var(--surface-tint-hover)]"
+                    >
+                      <span>看战报</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <ul className="mt-1.5 space-y-1">
+                    {todayLogs.slice(0, 3).map((log, idx) => (
+                      <li
+                        key={log.id}
+                        className={`tactile-well items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11.5px] ${
+                          idx === 2 ? 'hidden wide:flex' : 'flex'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-semibold text-ink">
+                            {log.exercise_name}
+                          </span>
+                          {log.is_pr && (
+                            <span className="shrink-0 rounded-full bg-amber-accent/18 px-1.5 py-0 font-mono text-[9.5px] font-bold text-amber-ink">
+                              PR
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
+                          {formatLiftDisplay(log.weight_kg, log.reps)}
+                          {log.sets > 1 ? ` ×${log.sets}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
             </div>
           </div>

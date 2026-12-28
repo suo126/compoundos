@@ -46,7 +46,7 @@ export function SubViewQuickDock({
   return (
     <nav
       aria-label={ariaLabel}
-      className={`tactile-well flex flex-wrap items-center gap-2 rounded-2xl p-2 sm:px-3 sm:py-2 ${className}`}
+      className={`tactile-well flex flex-wrap items-center gap-2 rounded-2xl p-1.5 sm:px-3 sm:py-1.5 wide:py-2 ${className}`}
     >
       <span className="shrink-0 text-[11px] font-semibold text-ink-muted">
         {prefixLabel}

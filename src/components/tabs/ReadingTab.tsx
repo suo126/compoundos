@@ -1198,7 +1198,7 @@ export const ReadingTab = memo(function ReadingTab({
           {/* 今日进度推进卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
             aria-label="今日 2 分钟接续与进度推进"
-            className="tactile-hero-card space-y-2.5 rounded-[20px] p-3.5 sm:p-4 wide:space-y-3 wide:p-5"
+            className="tactile-hero-card space-y-2 rounded-[20px] p-3 wide:space-y-2.5 wide:p-3.5"
           >
             {/* Top Row: Active Book + Chapter/Page + TOC shortcut */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1227,7 +1227,7 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="button"
                   onClick={() => onStartFocus('reading', 2)}
-                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[11px] font-bold sm:min-h-[30px]"
+                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold sm:min-h-[30px]"
                 >
                   <Timer className="h-3 w-3" />
                   <span>2m 破冰读 1 页</span>
@@ -1235,7 +1235,7 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="button"
                   onClick={() => setSectionView('toc')}
-                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl px-2.5 text-[11px] sm:min-h-[30px]"
+                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] sm:min-h-[30px]"
                 >
                   {activeBookToc.length > 0
                     ? `目录 ${activeBookToc.length} 章`
@@ -1310,9 +1310,9 @@ export const ReadingTab = memo(function ReadingTab({
               </div>
             </form>
 
-            {/* Matched TOC Result Strip */}
+            {/* Matched TOC Result Strip (concentric rounded-lg inside 20px card with 12-14px pad) */}
             <div
-              className={`tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${
+              className={`tactile-well flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-xs ${
                 progressInputMissedToc
                   ? 'border border-amber-accent/45 bg-amber-accent/10'
                   : ''

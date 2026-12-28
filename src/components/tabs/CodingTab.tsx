@@ -1095,6 +1095,7 @@ export const CodingTab = memo(function CodingTab({
       {/* 1. V12 EDITORIAL HERO BANNER (hero-coding.webp)                    */}
       {/* ================================================================== */}
       <PageHeroBanner
+        compact
         theme={V12_HERO_THEMES.coding}
         ariaLabel="编程实战主视觉总览"
         title="编程实战"
@@ -1184,6 +1185,7 @@ export const CodingTab = memo(function CodingTab({
       {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
       {/* ================================================================== */}
       <PillarMetricStrip
+        compact
         ariaLabel="编程实战四维节奏圆环"
         tone="sage"
         items={codingRings}
@@ -1297,6 +1299,8 @@ export const CodingTab = memo(function CodingTab({
           />
 
           <PastelBentoGrid
+            compact
+            sectionLabel={null}
             ariaLabel="编程工作台其他视图直达"
             columns={4}
             items={[

@@ -464,7 +464,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-[20px] px-4 py-2.5 transition-shadow sm:gap-3 ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-[20px] px-3.5 py-2 transition-shadow sm:gap-3 wide:px-4 wide:py-2.5 ${
           highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
@@ -542,7 +542,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-[20px] px-4 py-2.5 transition-shadow ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-[20px] px-3.5 py-2 transition-shadow wide:px-4 wide:py-2.5 ${
           highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >

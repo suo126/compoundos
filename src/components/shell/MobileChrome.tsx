@@ -159,12 +159,12 @@ export function MobileFloatingDock({
             aria-label={item.title}
             title={item.title}
             aria-current={isActive ? 'page' : undefined}
-            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-[20px] ${
               isActive ? 'text-white' : 'text-white/75 hover:text-white'
             }`}
           >
             <span
-              className={`relative flex h-8 w-9 items-center justify-center rounded-xl transition-colors ${
+              className={`relative flex h-8 w-9 items-center justify-center rounded-2xl transition-colors ${
                 isActive ? 'bg-white/[0.16]' : 'bg-transparent'
               }`}
             >
@@ -224,12 +224,12 @@ export function MobileFloatingDock({
             aria-label={item.title}
             title={item.title}
             aria-current={isActive ? 'page' : undefined}
-            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+            className={`v13-jelly relative z-[1] flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-[20px] ${
               isActive ? 'text-white' : 'text-white/75 hover:text-white'
             }`}
           >
             <span
-              className={`relative flex h-8 w-9 items-center justify-center rounded-xl transition-colors ${
+              className={`relative flex h-8 w-9 items-center justify-center rounded-2xl transition-colors ${
                 isActive ? 'bg-white/[0.16]' : 'bg-transparent'
               }`}
             >

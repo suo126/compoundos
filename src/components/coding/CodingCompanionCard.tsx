@@ -411,10 +411,10 @@ export function CodingCompanionCard({
   // VIEW 1: 伴学开工紧凑首屏 ('start')
   // ==========================================================================
   return (
-    <div className="space-y-2 wide:space-y-2.5">
+    <div className="space-y-1.5 wide:space-y-2.5">
       <section
         aria-label="编程伴学开工卡"
-        className="tactile-hero-card space-y-2 rounded-[20px] p-3 wide:space-y-2.5 wide:p-4"
+        className="tactile-hero-card space-y-2 rounded-[20px] p-2.5 wide:space-y-2.5 wide:p-3"
       >
         {/* Top Row: Title + Quiet Guidance Pill + 2m Icebreaker */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -444,7 +444,7 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => onStartFocus('coding', 2)}
-              className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+              className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
             >
               <Play className="h-2.5 w-2.5 fill-current" />
               <span>2m 破冰</span>
@@ -535,8 +535,8 @@ export function CodingCompanionCard({
           />
         )}
 
-        {/* Multi-AI Start Companion Bar (header + preview share 1 row to keep 1280x800 <= 1 screen) */}
-        <div className="tactile-well rounded-xl p-2.5 wide:p-3">
+        {/* Multi-AI Start Companion Bar (header + preview share 1 row; rounded-lg = 20 - 12 concentric) */}
+        <div className="tactile-well rounded-lg p-2 wide:p-2.5">
           <AiLaunchBar
             prompt={startPrompt}
             pillar="coding"
@@ -553,7 +553,7 @@ export function CodingCompanionCard({
       {/* Compact 1-Row Quick Micro-Note Composer + 1-2 Recent Preview */}
       <section
         aria-label="快捷微笔记"
-        className="tactile-card space-y-2 rounded-[20px] p-3 wide:p-3.5"
+        className="tactile-card space-y-1.5 rounded-[20px] p-2.5 wide:space-y-2 wide:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -598,12 +598,12 @@ export function CodingCompanionCard({
             placeholder={`随手丢 1 句${getCodingNoteTagLabel(noteTag)}，回车记录，收尾打包交 AI 复盘…`}
             aria-label="快捷微笔记输入"
             maxLength={400}
-            className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-8 wide:h-9"
+            className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-lg px-3 text-xs sm:h-8 wide:h-9"
           />
           <button
             type="submit"
             disabled={!noteDraft.trim()}
-            className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-3 text-xs font-bold disabled:opacity-45 sm:min-h-0 sm:h-8 wide:h-9"
+            className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-bold disabled:opacity-45 sm:min-h-0 sm:h-8 wide:h-9"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>记 1 句</span>

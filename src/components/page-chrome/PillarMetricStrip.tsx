@@ -110,7 +110,7 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
     <section
       aria-label={ariaLabel}
       className={`tactile-card grid grid-cols-4 gap-1 rounded-[20px] p-1.5 sm:gap-2 sm:p-2 ${
-        compact ? 'sm:py-1.5' : 'sm:py-2'
+        compact ? 'sm:py-1 wide:py-1.5' : 'sm:py-2'
       } ${className}`}
     >
       {items.map((item) => {
@@ -209,7 +209,9 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
           </>
         );
 
-        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:min-h-[44px] sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-1 wide:gap-2.5 wide:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-1 wide:gap-2.5 wide:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+          compact ? 'sm:min-h-[38px] wide:min-h-[44px]' : 'sm:min-h-[44px]'
+        } ${
           item.active ? activeRingClass : ''
         }`;
 

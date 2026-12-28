@@ -160,7 +160,7 @@ export function AiLaunchBar({
               title={`复制提示词并打开 ${provider.name}`}
               className={`v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 ${
                 compact
-                  ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                  ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
                   : 'sm:min-h-[36px]'
               } ${
                 isJustLaunched
@@ -197,7 +197,7 @@ export function AiLaunchBar({
           title={`复制「${label}」`}
           className={`v13-ai-chip v13-ai-copy v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 ${
             compact
-              ? 'sm:min-h-[32px] wide:min-h-[36px]'
+              ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
               : 'sm:min-h-[36px]'
           }`}
         >
@@ -215,7 +215,7 @@ export function AiLaunchBar({
             onClick={() => onOpenCheckout(pillar, undefined, 'gemini_json')}
             className={`btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold ${
               compact
-                ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
                 : 'sm:min-h-[36px]'
             }`}
           >

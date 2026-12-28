@@ -165,10 +165,10 @@ export const PageHeroBanner = memo(function PageHeroBanner({
 
         {/* Foreground Editorial Content (Constrained left measure so right 3D scene breathes) */}
         <div
-          className={`relative z-10 flex flex-col justify-between px-4 sm:max-w-[66%] sm:px-5 lg:max-w-[60%] ${
+          className={`relative z-10 flex flex-col justify-between px-4 sm:max-w-[66%] lg:max-w-[60%] ${
             compact
-              ? 'min-h-[88px] gap-1.5 py-2 sm:min-h-[76px] sm:gap-1.5 sm:py-2 wide:min-h-[84px] wide:gap-1.5 wide:py-2'
-              : 'min-h-[112px] gap-2 py-3 sm:min-h-[100px] sm:gap-2 sm:py-2.5 wide:min-h-[112px] wide:gap-2 wide:py-3'
+              ? 'min-h-[82px] gap-1 py-2 sm:min-h-[68px] sm:gap-1 sm:py-1.5 wide:min-h-[80px] wide:gap-1.5 wide:py-2'
+              : 'min-h-[108px] gap-2 py-2.5 sm:min-h-[96px] sm:gap-2 sm:py-2.5 wide:min-h-[108px] wide:gap-2 wide:py-2.5'
           }`}
         >
           {/* Row 1: Title + Single Protagonist Metric + Quiet Status Capsule */}

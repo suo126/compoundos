@@ -171,7 +171,7 @@ export function TodayTab({
   });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5 wide:space-y-3">
       {/* ====================================================== */}
       {/* 1. CLEAN TOP ROW: DATE + THEME TOGGLE + TABS           */}
       {/* ====================================================== */}
@@ -231,7 +231,7 @@ export function TodayTab({
             role="tabpanel"
             id="today-view-panel-action"
             aria-labelledby="today-view-tab-action"
-            className="space-y-2.5 wide:space-y-3"
+            className="space-y-2 wide:space-y-3"
           >
             {/* 0. Compact Weekly If-Then Commitments Top Ribbon (renders null when empty; collapsed single row when populated) */}
             <WeeklyCommitmentsBar mode="compact" onToast={onTabToast} />
@@ -333,7 +333,7 @@ export function TodayTab({
                     key={pillarKey}
                     onMouseEnter={() => onPrefetchTab(pillarKey)}
                     onTouchStart={() => onPrefetchTab(pillarKey)}
-                    className={`group relative flex min-w-0 flex-col justify-between rounded-[20px] border p-3 shadow-[0_1px_2px_rgba(29,62,66,0.035),0_6px_18px_-10px_rgba(29,62,66,0.09)] transition-[border-color,box-shadow] duration-150 sm:p-3.5 dark:border-b-[3px] dark:border-b-black/48 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_28px_-14px_rgba(4,6,14,0.64)] ${spec.cardClass} ${
+                    className={`group relative flex min-w-0 flex-col justify-between rounded-[20px] border p-2.5 shadow-[0_1px_2px_rgba(29,62,66,0.035),0_6px_18px_-10px_rgba(29,62,66,0.09)] transition-[border-color,box-shadow] duration-150 sm:p-3 wide:p-3.5 dark:border-b-[3px] dark:border-b-black/48 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_28px_-14px_rgba(4,6,14,0.64)] ${spec.cardClass} ${
                       isThisTimerActive
                         ? 'ring-2 ring-[var(--brand-amber)]/70 dark:ring-amber-accent/55'
                         : ''
@@ -347,7 +347,7 @@ export function TodayTab({
                     >
                       {/* Header + Seamless 3D Clay Illustration */}
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-[13.5px] font-bold tracking-tight text-ink">
                               {meta.shortLabel}
@@ -388,7 +388,7 @@ export function TodayTab({
                       </div>
 
                       {/* Sleek Progress Track */}
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-teal/[0.08] dark:bg-well">
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-brand-teal/[0.08] wide:mt-2 dark:bg-well">
                         <div
                           className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${meta.barColor}`}
                           style={{
@@ -398,7 +398,7 @@ export function TodayTab({
                       </div>
 
                       {/* 1-Glance Next Action + Hidden Items Telemetry */}
-                      <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="mt-1.5 flex items-center justify-between gap-1.5 wide:mt-2 wide:gap-2">
                         <p
                           title={pillarPreviews[pillarKey].nextAction}
                           className="min-w-0 flex-1 truncate text-[11px] font-normal text-ink-2"
@@ -427,7 +427,7 @@ export function TodayTab({
                     </button>
 
                     {/* Footer Actions: Subtle Hairline Separation + Enter ↗ + 2m Quick Start */}
-                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2 dark:border-white/[0.06]">
+                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-1.5 wide:mt-2 wide:pt-2 dark:border-white/[0.06]">
                       <button
                         type="button"
                         onClick={() => onSelectTab(pillarKey)}
