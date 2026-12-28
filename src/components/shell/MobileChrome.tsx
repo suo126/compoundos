@@ -60,7 +60,7 @@ export function MobileTopHeader({
           {activeTab !== 'today' && (
             <span
               title={`4 大支柱达成 ${clampedProgress}%`}
-              className={`shrink-0 rounded-lg border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+              className={`shrink-0 rounded-full bg-[var(--v13-tonal-bg)] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                 isPerfect ? 'text-mint-ink' : 'text-amber-ink'
               }`}
             >
@@ -70,7 +70,7 @@ export function MobileTopHeader({
         </div>
 
         {/* Right: >=40px Theme Toggle, Vault Icon & Settings Icon */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggleButton variant="compact" />
 
           <button
@@ -81,10 +81,10 @@ export function MobileTopHeader({
             aria-label="打开复利资产库与周复盘"
             aria-current={activeTab === 'vault' ? 'page' : undefined}
             title="复利资产库与周复盘"
-            className={`flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl border transition ${
+            className={`v13-jelly flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl transition ${
               activeTab === 'vault'
-                ? 'border-brand-teal bg-brand-teal text-white dark:border-amber-accent/45 dark:bg-amber-accent/18 dark:text-amber-ink'
-                : 'btn-secondary text-ink-2 hover:text-ink'
+                ? 'bg-brand-teal text-white shadow-[0_4px_12px_-4px_rgba(29,62,66,0.35)] dark:bg-amber-accent/20 dark:text-amber-ink'
+                : 'v13-icon-btn text-ink-2 hover:text-ink'
             }`}
           >
             <Library className="h-4 w-4" />
@@ -95,7 +95,7 @@ export function MobileTopHeader({
             onClick={() => onOpenSettings('targets')}
             aria-label="打开设置与同步状态"
             title="系统设置与同步状态"
-            className="btn-secondary relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl text-ink-2 hover:text-ink"
+            className="v13-icon-btn v13-jelly relative flex h-10 w-10 min-h-[40px] items-center justify-center rounded-xl text-ink-2 hover:text-ink"
           >
             <Settings className="h-4 w-4" />
             {(syncHasError || syncHasOk) && (

@@ -44,7 +44,7 @@ export const V11_PILLAR_ASSETS: Readonly<
     ringTrackLightHex: '#D7E5F2',
     ringTrackDarkCss: 'rgba(94, 139, 181, 0.24)',
     cardClass:
-      'bg-[#EAF0F4] border-[#5E8BB5]/22 dark:bg-[#1d202e] dark:border-[#4da6ff]/22',
+      'bg-[#EAF0F4] border-black/[0.045] dark:bg-[#1d202e] dark:border-[#4da6ff]/20',
     artContainerClass: 'bg-[#EAF0F4]',
   },
   coding: {
@@ -57,7 +57,7 @@ export const V11_PILLAR_ASSETS: Readonly<
     ringTrackLightHex: '#D3E6DC',
     ringTrackDarkCss: 'rgba(75, 139, 115, 0.28)',
     cardClass:
-      'bg-[#DCE4DE] border-[#4B8B73]/22 dark:bg-[#1d202e] dark:border-[#a78bfa]/22',
+      'bg-[#DCE4DE] border-black/[0.045] dark:bg-[#1d202e] dark:border-[#a78bfa]/20',
     artContainerClass: 'bg-[#DAE3DC]',
   },
   reading: {
@@ -70,7 +70,7 @@ export const V11_PILLAR_ASSETS: Readonly<
     ringTrackLightHex: '#EFE3C8',
     ringTrackDarkCss: 'rgba(230, 169, 77, 0.24)',
     cardClass:
-      'bg-[#F9F1E5] border-[#C98E2E]/24 dark:bg-[#1d202e] dark:border-[#ffb627]/22',
+      'bg-[#F9F1E5] border-black/[0.045] dark:bg-[#1d202e] dark:border-[#ffb627]/20',
     artContainerClass: 'bg-[#F9F1E5]',
   },
   fitness: {
@@ -83,7 +83,7 @@ export const V11_PILLAR_ASSETS: Readonly<
     ringTrackLightHex: '#EED8CF',
     ringTrackDarkCss: 'rgba(224, 122, 95, 0.24)',
     cardClass:
-      'bg-[#F4E6E0] border-[#C96045]/22 dark:bg-[#1d202e] dark:border-[#E07A5F]/24',
+      'bg-[#F4E6E0] border-black/[0.045] dark:bg-[#1d202e] dark:border-[#E07A5F]/22',
     artContainerClass: 'bg-[#F3E4DE]',
   },
 };

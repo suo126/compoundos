@@ -829,7 +829,7 @@ export function InsightInbox({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span
-                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition ${
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded transition ${
                         selected
                           ? 'bg-amber-accent text-[var(--ink-dark)] shadow-[0_1px_4px_rgba(255,182,39,0.45)]'
                           : 'border border-hairline-strong bg-well text-transparent group-hover:border-hairline-strong'

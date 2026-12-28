@@ -39,7 +39,7 @@ export function ModalShell({
   ariaLabel,
   ariaLabelledBy,
   backdropClassName = 'fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] backdrop-blur-[2px] p-0 sm:items-center sm:p-4',
-  panelClassName = 'surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-[22px]',
+  panelClassName = 'surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-[24px]',
   children,
 }: ModalShellProps) {
   const modalId = useId();

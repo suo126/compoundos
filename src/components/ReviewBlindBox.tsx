@@ -28,6 +28,7 @@ import type {
   ToastTone,
 } from '@/types/compound';
 import { PILLAR_META, getReviewStageLabel, isValidHttpUrl } from '@/lib/ui-meta';
+import { humanizeServiceWarning } from '@/lib/humanize-ui-copy';
 import { StackedCardDeck } from './motion/StackedCardDeck';
 
 interface ReviewBlindBoxProps {
@@ -463,12 +464,12 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 transition-shadow sm:gap-3 sm:px-4 ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2 rounded-[20px] px-4 py-2.5 transition-shadow sm:gap-3 ${
           highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/25 bg-amber-accent/12 text-amber-ink">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-accent/12 text-amber-ink">
             <Brain className="h-3.5 w-3.5" />
           </span>
           <span className="shrink-0 text-xs font-semibold text-ink">
@@ -481,7 +482,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               </span>
             ) : isUnconfiguredBoth ? (
               <span className="hidden sm:inline">
-                接入 Supabase 或 Notion 后自动按遗忘曲线推送回忆卡
+                连接云端知识库后自动按遗忘曲线推送回忆卡
               </span>
             ) : localPoolCount > 0 ? (
               `已排期 ${localPoolCount} 张 · ${
@@ -490,7 +491,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                   : '今日暂无到期'
               }`
             ) : warning ? (
-              warning
+              humanizeServiceWarning(warning, 'vault')
             ) : (
               '今日暂无到期复习卡片'
             )}
@@ -502,7 +503,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenVault}
-              className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <Library className="h-3.5 w-3.5 text-amber-ink" />
               <span>复利库</span>
@@ -512,7 +513,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] h-10 items-center rounded-lg px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
             >
               <span className="sm:hidden">配置</span>
               <span className="hidden sm:inline">配置指引</span>
@@ -523,7 +524,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             onClick={() => void handleRefresh()}
             title="刷新旧知盲盒"
             aria-label="刷新旧知盲盒"
-            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] h-10 items-center justify-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] h-10 items-center justify-center gap-1 rounded-lg px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2 sm:text-[11px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">刷新</span>
@@ -541,12 +542,12 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       <section
         id={sectionId}
         aria-label="3 分钟旧知盲盒"
-        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 transition-shadow ${
+        className={`tactile-card scroll-mt-6 flex items-center justify-between gap-2.5 rounded-[20px] px-4 py-2.5 transition-shadow ${
           highlighted ? 'ring-2 ring-amber-accent/55' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/30 bg-amber-accent/14 text-amber-ink">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-accent/14 text-amber-ink">
             <Brain className="h-3.5 w-3.5" />
           </span>
           <span className="shrink-0 text-xs font-bold text-ink">
@@ -563,7 +564,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             type="button"
             onClick={() => setExpanded(true)}
             aria-expanded={false}
-            className="btn-mango inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-3 text-xs font-extrabold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
+            className="btn-mango inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-xs font-bold sm:min-h-0 sm:h-8 sm:px-2.5 sm:text-[11px]"
           >
             <span>展开</span>
             <ChevronDown className="h-3.5 w-3.5" />
@@ -572,7 +573,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             <button
               type="button"
               onClick={onOpenVault}
-              className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <Library className="h-3.5 w-3.5 text-amber-ink" />
               <span>复利库</span>
@@ -600,13 +601,13 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-accent/30 bg-amber-accent/14 text-amber-ink">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-accent/14 text-amber-ink">
             <Brain className="h-4 w-4" />
           </span>
           <h2 className="text-sm font-bold tracking-tight text-ink">
             3 分钟旧知盲盒
           </h2>
-          <span className="rounded-lg border border-amber-accent/28 bg-amber-accent/14 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink">
+          <span className="rounded-lg bg-amber-accent/12 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-ink">
             {currentStep} / {slotTotal}
           </span>
         </div>
@@ -617,7 +618,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
               type="button"
               onClick={() => setExpanded(false)}
               aria-expanded={true}
-              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
+              className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-xs sm:min-h-0 sm:h-8 sm:text-[11px]"
             >
               <span>收起</span>
               <ChevronUp className="h-3.5 w-3.5" />
@@ -629,7 +630,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
             disabled={loading}
             title="刷新今日盲盒"
             aria-label="刷新今日盲盒"
-            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-[10px] px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
+            className="btn-tertiary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg px-2 text-xs sm:min-h-0 sm:min-w-0 sm:h-8 sm:text-[11px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">刷新</span>
@@ -781,7 +782,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                       type="button"
                       disabled={submittingAction !== null}
                       onClick={() => void handleAction('forgot')}
-                      className="btn-secondary v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-semibold disabled:opacity-50 sm:h-10"
+                      className="btn-secondary v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold disabled:opacity-50 sm:h-10"
                     >
                       {submittingAction === 'forgot' ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -798,7 +799,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                       type="button"
                       disabled={submittingAction !== null}
                       onClick={() => void handleAction('remembered')}
-                      className="btn-mint v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-bold disabled:opacity-50 sm:h-10"
+                      className="btn-mint v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold disabled:opacity-50 sm:h-10"
                     >
                       {submittingAction === 'remembered' ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

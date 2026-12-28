@@ -9,7 +9,7 @@ import type { Pillar, VocabDeckKey } from '@/types/compound';
 export function CompoundBrandGlyph({ className = 'h-7 w-7' }: { className?: string }) {
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-[11px] border border-brand-teal/20 bg-brand-teal shadow-[0_3px_10px_-3px_rgba(29,62,66,0.35)] dark:border-white/14 dark:border-b-[3px] dark:border-b-black/60 dark:bg-gradient-to-b dark:from-[#2c324a] dark:to-[#1d2134] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-xl border border-brand-teal/20 bg-brand-teal shadow-[0_3px_10px_-3px_rgba(29,62,66,0.35)] dark:border-white/14 dark:border-b-[3px] dark:border-b-black/60 dark:bg-gradient-to-b dark:from-[#2c324a] dark:to-[#1d2134] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${className}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[62%] w-[62%]" fill="none">

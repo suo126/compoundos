@@ -13,7 +13,7 @@ export default function GlobalError({
   return (
     <html lang="zh-CN">
       <body className="flex min-h-screen items-center justify-center bg-[#F6F7F4] px-4 text-[#1C2A2B]">
-        <div className="w-full max-w-md rounded-[22px] border border-[#1D3E42]/10 bg-white p-6 text-center shadow-[0_12px_32px_rgba(29,62,66,0.1)]">
+        <div className="w-full max-w-md rounded-[24px] border border-[#1D3E42]/10 bg-white p-6 text-center shadow-[0_12px_32px_rgba(29,62,66,0.1)]">
           <h1 className="text-lg font-bold">CompoundOS 根容器发生异常</h1>
           <p className="mt-2 text-xs leading-relaxed text-[#5E6D6E]">
             {error.message || '页面发生未预期错误，请点击下方按钮恢复。'}

@@ -682,32 +682,33 @@ export function VaultTab({
         badge={
           isWeeklyMode
             ? '周复盘 · 14 日透视'
-            : displayDueCount > 0
-              ? `${displayDueCount} 张待复习`
-              : '今日已清空'
+            : !configured
+              ? '本地演示'
+              : displayDueCount > 0
+                ? `${displayDueCount} 张待复习`
+                : '今日已清空'
         }
+        heroMetric={isWeeklyMode ? `${weeklyFocusMinutes}m` : `${displayDueCount} 张`}
+        heroMetricLabel={isWeeklyMode ? '本周累计专注' : '今日待复习'}
         summary={
           <>
             <span>
-              今日待复习 <strong className="font-extrabold text-white">{displayDueCount}</strong>
+              档案总数 <strong className="font-bold text-white">{archiveTotalCount}</strong>
             </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
+            <span aria-hidden="true" className="text-white/40">·</span>
             <span>
-              档案总数 <strong className="font-extrabold text-white">{archiveTotalCount}</strong>
-            </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
-            <span>
-              本周活跃 <strong className="font-extrabold text-white">{weeklyAddedCount}</strong>
+              本周活跃 <strong className="font-bold text-white">{weeklyAddedCount}</strong> 天
             </span>
           </>
         }
         warningText={warning && viewMode !== 'weekly' ? warning : null}
+        warningScope="vault"
         actions={
           <>
             <button
               type="button"
               onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-bold sm:h-9 sm:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               <span>记一条卡片</span>
@@ -718,7 +719,7 @@ export function VaultTab({
               onClick={handleManualRefresh}
               aria-label="刷新复利档案库"
               title="刷新数据"
-              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
+              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_12px_-6px_rgba(0,0,0,0.3)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -812,12 +813,12 @@ export function VaultTab({
               tone="indigo"
               title={
                 !configured
-                  ? '尚未接入云端数据库'
+                  ? '云端档案库暂未连接'
                   : '今日暂无到期复习卡片'
               }
               description={
                 !configured
-                  ? '配置 Supabase 后，结账与随手记将按本地 SRS 遗忘曲线自动推送复习卡片。'
+                  ? '连接云端数据服务后，结账与随手记将按遗忘曲线自动推送复习卡片。'
                   : '所有到期卡片均已清空，可打开周复盘审视 14 日趋势，或新记一条复利知识卡片。'
               }
               actions={
@@ -1088,11 +1089,11 @@ export function VaultTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Calendar className="h-4 w-4 text-amber-ink" />
-                  <span className="font-mono text-sm font-bold text-ink">
+                  <span className="font-mono text-sm font-bold tabular-nums text-ink">
                     正在回放 {selectedDate}
                   </span>
                   {totalDaySessionMinutes > 0 && (
-                    <span className="rounded-md border border-mint-accent/30 bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold text-mint-ink">
+                    <span className="rounded-lg bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                       专注 {totalDaySessionMinutes}m
                     </span>
                   )}
@@ -1119,7 +1120,7 @@ export function VaultTab({
                       >
                         <Clock className="h-3 w-3" />
                         <span>{pMeta.shortLabel}</span>
-                        <span className="font-bold">{s.duration_minutes}m</span>
+                        <span className="font-bold tabular-nums">{s.duration_minutes}m</span>
                       </span>
                     );
                   })}
@@ -1219,7 +1220,7 @@ export function VaultTab({
                 }`}
               >
                 <span>全部</span>
-                <span className="font-mono text-[10px] opacity-80">
+                <span className="font-mono text-[10px] tabular-nums opacity-80">
                   {allPillarCount}
                 </span>
               </button>
@@ -1240,7 +1241,7 @@ export function VaultTab({
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                     <span>{pMeta.shortLabel}</span>
-                    <span className="font-mono text-[10px] opacity-80">
+                    <span className="font-mono text-[10px] tabular-nums opacity-80">
                       {pillarCounts[p] ?? 0}
                     </span>
                   </button>
@@ -1269,7 +1270,7 @@ export function VaultTab({
                       }`}
                     >
                       <span>#{t.tag}</span>
-                      <span className="font-mono text-[10px] opacity-75">
+                      <span className="font-mono text-[10px] tabular-nums opacity-75">
                         {t.count}
                       </span>
                     </button>
@@ -1295,7 +1296,7 @@ export function VaultTab({
               tone="indigo"
               title={
                 !configured
-                  ? '尚未接入云端数据库'
+                  ? '云端档案库暂未连接'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||
@@ -1305,7 +1306,7 @@ export function VaultTab({
               }
               description={
                 !configured
-                  ? '配置 Supabase 后，所有结账卡片与随手记将自动沉淀于此。'
+                  ? '连接云端数据服务后，所有结账卡片与随手记将自动沉淀于此。'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||

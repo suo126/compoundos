@@ -55,9 +55,9 @@ interface PillarIllustrationBadgeProps {
 }
 
 const BADGE_SIZE_MAP = {
-  sm: { box: 'h-8 w-8 rounded-[10px]', px: 32 },
-  md: { box: 'h-11 w-11 rounded-[14px]', px: 44 },
-  lg: { box: 'h-14 w-14 sm:h-15 sm:w-15 rounded-[14px]', px: 60 },
+  sm: { box: 'h-8 w-8 rounded-lg', px: 32 },
+  md: { box: 'h-11 w-11 rounded-xl', px: 44 },
+  lg: { box: 'h-14 w-14 sm:h-15 sm:w-15 rounded-xl', px: 60 },
 } as const;
 
 export const PillarIllustrationBadge = memo(function PillarIllustrationBadge({
@@ -129,7 +129,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
     <section
       aria-label="今日复利焦点总览"
       data-dark-surface="true"
-      className="v11-hero-card relative overflow-hidden rounded-[22px] text-white"
+      className="v11-hero-card relative overflow-hidden rounded-[24px] text-white"
     >
       {/* Custom 3D Study Illustration — Right-aligned, left negative space */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -150,22 +150,22 @@ export const TodayHeroCard = memo(function TodayHeroCard({
       />
 
       {/* Foreground Content (Constrained left-side measure so right 3D composition breathes) */}
-      <div className="relative z-10 flex min-h-[154px] flex-col justify-between gap-2 px-4 py-3 sm:min-h-[122px] sm:max-w-[72%] sm:px-5 sm:py-3 lg:max-w-[66%]">
-        {/* Top Badges Row: Level + Streak + Shield + Weekly Review */}
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="relative z-10 flex min-h-[144px] flex-col justify-between gap-2 px-4 py-3 sm:min-h-[120px] sm:max-w-[72%] sm:px-5 sm:py-3 lg:max-w-[66%]">
+        {/* Top Row: Single Level Pill + Quiet Borderless Streak/Shield Meta + Weekly Review */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span
             title={`当前等级进度 ${xpPercent}% · 累计 ${dashboard.stats.total_xp.toLocaleString()} XP`}
-            className="inline-flex items-center rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/20 px-2.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#F8D48B]"
+            className="inline-flex items-center rounded-full bg-[#E6A94D]/22 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#F8D48B]"
           >
             Lv.{level}
           </span>
 
           <span
             title={`连胜 ${dashboard.stats.current_streak} 天 · 最佳 ${dashboard.stats.best_streak} 天`}
-            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tabular-nums text-white/85"
           >
             <FlameStreakSvg className="h-3 w-3 shrink-0" />
-            <span>{dashboard.stats.current_streak} 天</span>
+            <span>连胜 {dashboard.stats.current_streak} 天</span>
           </span>
 
           <span
@@ -174,10 +174,8 @@ export const TodayHeroCard = memo(function TodayHeroCard({
                 ? `持有 ${shieldRemaining} 枚连胜护盾`
                 : '当前暂无可用护盾'
             }
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-              shieldActive
-                ? 'border-[#74D8B3]/35 bg-[#4B8B73]/30 text-[#CFF4E5]'
-                : 'border-white/14 bg-white/[0.08] text-white/80'
+            className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold tabular-nums ${
+              shieldActive ? 'text-[#CFF4E5]' : 'text-white/70'
             }`}
           >
             <Shield className="h-3 w-3 shrink-0" />
@@ -188,7 +186,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
             type="button"
             onClick={onOpenWeeklyReview}
             title="打开 14 天环比周复盘透视"
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-[11px] font-bold text-white transition hover:border-[#E6A94D]/60 hover:bg-white/20 active:scale-[0.97] sm:min-h-[26px]"
+            className="v13-jelly inline-flex min-h-[32px] items-center gap-1 rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-semibold text-white transition hover:bg-white/22 sm:min-h-[24px]"
           >
             <BarChart3 className="h-3 w-3 shrink-0 text-[var(--brand-amber)]" />
             <span>周复盘</span>
@@ -197,8 +195,8 @@ export const TodayHeroCard = memo(function TodayHeroCard({
 
         {/* Center Headline & Pillar Dots Summary */}
         <div className="space-y-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h2 className="text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-[21px]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2 className="text-[19px] font-bold leading-tight tracking-[-0.02em] text-white sm:text-[21px]">
               {isPerfect
                 ? '今日四柱全满贯'
                 : completedPillarsCount > 0
@@ -311,10 +309,10 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
   return (
     <section
       aria-label="四支柱进度圆环与本周打卡节律"
-      className="grid grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch"
+      className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch"
     >
-      {/* Left: 4-Color SVG Progress Rings (Always 4-across even at 375px) */}
-      <div className="tactile-card grid grid-cols-4 gap-1 rounded-[20px] px-2 py-1.5 sm:gap-2 sm:px-3">
+      {/* Left: 4-Color SVG Progress Rings (Always 4-across even at 375px; concentric 20 - 8 = 12px) */}
+      <div className="tactile-card grid grid-cols-4 gap-1 rounded-[20px] p-1.5 sm:gap-2 sm:p-2">
         {pillarMetrics.map(({ pillarKey, metric }) => {
           const spec = V11_PILLAR_ASSETS[pillarKey];
           const meta = PILLAR_META[pillarKey];
@@ -358,7 +356,7 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               }
               title={`${meta.label} · ${pct}%${statusTitleSuffix}`}
               aria-label={`${meta.label}：${ariaStatusPrefix}${pct}%（${metric.primaryValue}${metric.primaryUnit}），点击进入专栏`}
-              className="v13-jelly group flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 hover:bg-[var(--surface-tint-hover)] sm:flex-row sm:gap-2 sm:px-2"
+              className="v13-jelly group flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 hover:bg-[var(--surface-tint-hover)] sm:flex-row sm:gap-2 sm:px-2"
             >
               <span className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center sm:h-[42px] sm:w-[42px]">
                 <svg
@@ -408,22 +406,22 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               </span>
 
               <span className="flex min-w-0 flex-col items-center text-center sm:items-start sm:text-left">
-                <span className="flex items-center gap-0.5 sm:gap-1.5">
+                <span className="flex items-center gap-1 sm:gap-1.5">
                   <span
                     aria-hidden="true"
                     data-v13-ring-icon={TODAY_RING_ICONS[pillarKey]}
-                    className={`inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[6px] ring-1 ring-inset sm:h-[21px] sm:w-[21px] sm:rounded-[7px] ${TODAY_RING_ICON_CLASS[pillarKey]}`}
+                    className={`inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-lg ring-1 ring-inset sm:h-[21px] sm:w-[21px] ${TODAY_RING_ICON_CLASS[pillarKey]}`}
                   >
                     <MetricIcon
                       name={TODAY_RING_ICONS[pillarKey]}
                       className="h-[13.5px] w-[13.5px] sm:h-[15.5px] sm:w-[15.5px]"
                     />
                   </span>
-                  <span className="truncate text-[10.5px] font-bold leading-tight text-ink sm:text-[11.5px]">
+                  <span className="truncate text-[10.5px] font-bold leading-tight text-ink sm:text-[12px] sm:font-semibold">
                     {meta.shortLabel}
                   </span>
                 </span>
-                <span className="hidden truncate pl-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted wide:inline">
+                <span className="hidden truncate font-mono text-[10.5px] font-medium tabular-nums text-ink-muted wide:inline">
                   {isTimeGoalCompleted
                     ? '已达标'
                     : isIcebreakerOnly
@@ -439,7 +437,7 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
       {/* Right: Compact 7-Day Check-In Dots Card (Mon–Sun) */}
       <div
         aria-label={`本周打卡节律：已活跃 ${activeWeekCount}/7 天`}
-        className="tactile-card flex items-center justify-between gap-3 rounded-[20px] px-3.5 py-1.5 lg:min-w-[264px] lg:flex-col lg:justify-center lg:gap-1"
+        className="tactile-card flex items-center justify-between gap-3 rounded-[20px] px-4 py-2 lg:min-w-[264px] lg:flex-col lg:justify-center lg:gap-1.5"
       >
         <div className="flex shrink-0 items-center gap-1.5 lg:w-full lg:justify-between">
           <span className="text-[11.5px] font-bold text-ink">本周打卡</span>

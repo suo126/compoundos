@@ -204,21 +204,21 @@ export const DynamicIsland = memo(function DynamicIsland({
     }
   }
 
-  // Idle mini-capsule stays visible on desktop (>=lg) and on non-fitness mobile tabs
-  // right above the floating dock (21px clear of the center '+' button).
-  // On mobile Fitness tab (`suppressIdle=true`), idle hides so `.mobile-rest-bar` owns the slot,
-  // while active/completed always morph in cleanly and push rest bar upward via `--floating-capsule-offset`.
+  // Mobile (< lg) idle docks as a quiet top-rim ear flush onto the floating dock's right shoulder
+  // (0px extra vertical occlusion above the center '+' FAB crown), while desktop (>= lg) preserves
+  // the centered floating mini-capsule. Active & completed morph smoothly into the full center island.
   const isIdleHiddenOnMobile =
     morphState === 'idle' && suppressIdle && isMobileViewport;
+  const isMobileIdleDocked = morphState === 'idle';
 
   const islandSizeClass =
     morphState === 'idle'
       ? suppressIdle
-        ? 'h-[30px] lg:h-[28px] w-[124px] sm:w-[128px] rounded-full opacity-0 pointer-events-none lg:opacity-100 lg:pointer-events-auto'
-        : 'h-[30px] lg:h-[28px] w-[124px] sm:w-[128px] rounded-full opacity-100 pointer-events-auto'
+        ? 'h-[20px] w-[76px] rounded-t-lg rounded-b-none opacity-0 pointer-events-none lg:h-[28px] lg:w-[128px] lg:rounded-full lg:opacity-100 lg:pointer-events-auto'
+        : 'h-[20px] w-[76px] rounded-t-lg rounded-b-none opacity-100 pointer-events-auto lg:h-[28px] lg:w-[128px] lg:rounded-full'
       : morphState === 'completed'
-        ? 'h-[58px] w-[332px] sm:w-[356px] rounded-[22px] opacity-100 pointer-events-auto'
-        : 'h-[54px] w-[312px] sm:w-[344px] rounded-[20px] opacity-100 pointer-events-auto';
+        ? 'h-[60px] w-[332px] sm:w-[356px] rounded-[20px] opacity-100 pointer-events-auto'
+        : 'h-[56px] w-[312px] sm:w-[344px] rounded-[20px] opacity-100 pointer-events-auto';
 
   const islandSurfaceClass =
     morphState === 'completed'
@@ -226,7 +226,7 @@ export const DynamicIsland = memo(function DynamicIsland({
         ? 'border border-[#FFB5A0]/22 bg-[#3B1E1B] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_38px_-12px_rgba(59,30,27,0.72)]'
         : 'border border-[#86F2C9]/22 bg-[#19382F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_18px_38px_-12px_rgba(25,56,47,0.72)]'
       : morphState === 'idle'
-        ? 'border border-white/[0.15] bg-[rgba(24,38,40,0.92)] dark:bg-[rgba(21,26,41,0.94)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_22px_-8px_rgba(12,20,24,0.52)] hover:bg-[rgba(24,38,40,0.98)] dark:hover:bg-[rgba(27,33,52,0.98)]'
+        ? 'border border-b-0 border-white/[0.12] bg-[rgba(28,42,43,0.95)] dark:bg-[rgba(20,24,38,0.95)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] lg:border-b lg:border-white/[0.15] lg:bg-[rgba(24,38,40,0.92)] dark:lg:bg-[rgba(21,26,41,0.94)] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_22px_-8px_rgba(12,20,24,0.52)] hover:bg-[rgba(28,42,43,0.99)] dark:hover:bg-[rgba(27,33,52,0.98)]'
         : 'border border-white/[0.14] bg-[rgba(24,38,40,0.95)] dark:bg-[rgba(19,23,36,0.96)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_38px_-12px_rgba(12,20,24,0.68)]';
 
   const srStatusAnnouncement =
@@ -247,10 +247,14 @@ export const DynamicIsland = memo(function DynamicIsland({
   return (
     <div
       data-island-expanded={morphState !== 'idle' ? 'true' : 'false'}
-      className={`mobile-floating-capsule pointer-events-none fixed inset-x-0 z-40 justify-center px-3 lg:right-0 ${
+      className={`mobile-floating-capsule pointer-events-none fixed z-40 ${
+        isMobileIdleDocked
+          ? 'inset-x-3 mx-auto max-w-md justify-end pr-7 lg:inset-x-0 lg:mx-0 lg:max-w-none lg:justify-center lg:px-3'
+          : 'inset-x-0 justify-center px-3'
+      } lg:right-0 ${
         hideOnMobile ? 'hidden lg:flex' : 'flex'
       } ${
-        sidebarCollapsed ? 'lg:left-[64px]' : 'lg:left-[244px]'
+        sidebarCollapsed ? 'lg:left-[64px]' : 'lg:left-[240px]'
       }`}
     >
       {/* 仅在离散状态切换时播报，避免 1Hz 倒计时每秒轰炸读屏器 */}
@@ -259,6 +263,7 @@ export const DynamicIsland = memo(function DynamicIsland({
       </span>
       <div
         data-v13-morph-state={morphState}
+        data-v13-mobile-docked={isMobileIdleDocked ? 'true' : 'false'}
         data-v13-idle-suppressed={suppressIdle && morphState === 'idle' ? 'mobile' : 'false'}
         data-dark-surface="true"
         data-testid="v13-dynamic-island"
@@ -272,13 +277,14 @@ export const DynamicIsland = memo(function DynamicIsland({
             aria-label="打开专注番茄钟"
             title="点击展开专注番茄钟"
             onClick={onExpand}
-            className="v13-jelly flex h-full w-full items-center justify-center gap-1.5 px-3 text-[11px] font-bold tracking-[0.01em] text-white"
+            className="v13-jelly flex h-full w-full items-center justify-center gap-1.5 px-2 text-[10px] font-semibold tracking-[0.01em] text-white/90 lg:px-3 lg:text-[11px] lg:font-bold lg:text-white"
           >
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E6A94D] shadow-[0_0_6px_rgba(230,169,77,0.75)]"
             />
-            <span className="whitespace-nowrap">专注就绪</span>
+            <span className="whitespace-nowrap lg:hidden">专注</span>
+            <span className="hidden whitespace-nowrap lg:inline">专注就绪</span>
           </button>
         ) : morphState === 'completed' ? (
           <div className="flex w-full items-center justify-between gap-2 px-3">

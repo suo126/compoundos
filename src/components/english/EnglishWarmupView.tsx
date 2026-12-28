@@ -153,20 +153,20 @@ export function EnglishWarmupView({
         {/* Sentence Mining + Shadowing 2-Min Warmup Card */}
         <section
           aria-label="今日 2 分钟语境热身"
-          className="tactile-hero-card flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border-amber-accent/32 p-3 sm:p-3.5 wide:gap-3.5 wide:p-5"
+          className="tactile-hero-card flex min-w-0 flex-col justify-between gap-3 rounded-[20px] p-4 wide:p-5"
         >
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
-                <h2 className="text-sm font-extrabold text-ink">
+                <h2 className="text-sm font-bold text-ink">
                   今日 2 分钟语境热身
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onStartFocus('english', 2)}
-                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-3 text-[11px] font-extrabold sm:min-h-[30px]"
               >
                 <Play className="h-2.5 w-2.5 fill-current" />
                 <span>2m 破冰</span>
@@ -181,15 +181,15 @@ export function EnglishWarmupView({
                   <span
                     key={c.id}
                     title={c.example || c.meaning || c.word}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
                       c.example
-                        ? 'border-mint-accent/35 bg-mint-accent/12 text-mint-ink'
-                        : 'border-hairline bg-well text-ink-2'
+                        ? 'bg-mint-accent/14 text-mint-ink'
+                        : 'bg-[var(--v13-tonal-well)] text-ink-2'
                     }`}
                   >
                     <span>{c.word}</span>
                     {c.example && (
-                      <span className="text-[9.5px] font-normal text-mint-ink">
+                      <span className="text-[10px] font-normal text-mint-ink">
                         含原句
                       </span>
                     )}
@@ -203,6 +203,7 @@ export function EnglishWarmupView({
             prompt={sentenceWarmupPrompt}
             pillar="english"
             label="语境造句拷问提示词"
+            headerText="选择 AI 平台一键复制提示词并开口造句"
             compact
             onOpenCheckout={onOpenCheckout}
             onToast={onToast}
@@ -460,17 +461,17 @@ export function EnglishWarmupView({
         <form
           onSubmit={(e) => void onQuickLogBbdc(e)}
           aria-label="不背单词今日快记"
-          className="tactile-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between wide:p-4"
+          className="tactile-card flex flex-col gap-3 rounded-[20px] p-4 lg:flex-row lg:items-center lg:justify-between"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <span
               aria-hidden="true"
-              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-amber-accent/30 bg-tint-violet"
+              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint-amber"
             >
               <Clock3 className="h-4 w-4 text-amber-ink" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-xs font-extrabold text-ink sm:text-sm">
+              <h2 className="text-xs font-bold text-ink sm:text-sm">
                 不背单词 · 3 秒速记打卡
               </h2>
               <p className="truncate text-[11px] text-ink-muted">
@@ -485,7 +486,7 @@ export function EnglishWarmupView({
               <div
                 role="group"
                 aria-label="背词数量调整"
-                className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1"
+                className="tactile-well inline-flex items-center justify-between gap-1 rounded-xl p-1"
               >
                 <button
                   type="button"
@@ -501,7 +502,7 @@ export function EnglishWarmupView({
                       ),
                     )
                   }
-                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-surface text-ink shadow-[0_1px_2px_rgba(29,62,66,0.06)] transition hover:bg-surface-hover dark:bg-surface-raised sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -534,7 +535,7 @@ export function EnglishWarmupView({
                       ),
                     )
                   }
-                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-surface text-ink shadow-[0_1px_2px_rgba(29,62,66,0.06)] transition hover:bg-surface-hover dark:bg-surface-raised sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -544,7 +545,7 @@ export function EnglishWarmupView({
               <div
                 role="group"
                 aria-label="学习分钟调整"
-                className="tactile-well inline-flex items-center justify-between gap-0.5 rounded-xl p-1"
+                className="tactile-well inline-flex items-center justify-between gap-1 rounded-xl p-1"
               >
                 <button
                   type="button"
@@ -560,7 +561,7 @@ export function EnglishWarmupView({
                       ),
                     )
                   }
-                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-surface text-ink shadow-[0_1px_2px_rgba(29,62,66,0.06)] transition hover:bg-surface-hover dark:bg-surface-raised sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -593,7 +594,7 @@ export function EnglishWarmupView({
                       ),
                     )
                   }
-                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-raised text-ink sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-surface text-ink shadow-[0_1px_2px_rgba(29,62,66,0.06)] transition hover:bg-surface-hover dark:bg-surface-raised sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>

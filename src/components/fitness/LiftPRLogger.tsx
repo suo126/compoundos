@@ -62,15 +62,15 @@ const TACTILE_REP_STYLE: Record<
 > = {
   heavy: {
     label: '大重量低次',
-    badgeClass: 'border-coral-accent/45 bg-coral-accent/16 text-coral-ink',
+    badgeClass: 'bg-coral-accent/14 text-coral-ink',
   },
   hypertrophy: {
     label: '增肌',
-    badgeClass: 'border-amber-accent/45 bg-amber-accent/16 text-amber-ink',
+    badgeClass: 'bg-amber-accent/14 text-amber-ink',
   },
   pump: {
     label: '泵感',
-    badgeClass: 'border-sky-accent/45 bg-sky-accent/16 text-sky-ink',
+    badgeClass: 'bg-sky-accent/14 text-sky-ink',
   },
 };
 
@@ -607,7 +607,7 @@ export function LiftPRLogger({
       {/* Studio Lift Input & Anatomical Telemetry Panel */}
       <section
         aria-label="王牌动作顶组与 PR 记录器"
-        className={`tactile-hero-card rounded-2xl ${compact ? 'p-2.5 lg:p-2 wide:p-3' : 'p-4 sm:p-5'}`}
+        className={`tactile-hero-card rounded-[20px] ${compact ? 'p-2.5 wide:p-3' : 'p-4 sm:p-5'}`}
       >
         {/* Clean Tactile Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -615,7 +615,7 @@ export function LiftPRLogger({
             <h2 className="text-xs font-bold tracking-tight text-ink sm:text-sm">
               王牌动作 &amp; PR 记录
             </h2>
-            <span className="rounded-lg border border-hairline bg-well px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-2 sm:px-2 sm:text-[11px]">
+            <span className="rounded-lg bg-[var(--v13-tonal-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-ink-2 sm:text-[11px]">
               {splitMeta.label}日
             </span>
           </div>
@@ -625,7 +625,7 @@ export function LiftPRLogger({
               今日 <strong className="font-bold text-ink">{todayTotalSets}</strong> 组
             </span>
             {todayPrCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-accent/45 bg-amber-accent/16 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-accent/14 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
                 <FlameStreakSvg className="h-3 w-3" />
                 {todayPrCount} PR
               </span>
@@ -718,8 +718,8 @@ export function LiftPRLogger({
                         : 'min-h-[40px] min-w-[40px] sm:h-8 sm:min-h-0 sm:min-w-0'
                     } ${
                       active
-                        ? 'border border-amber-accent/55 border-b-[2px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
-                        : 'border border-hairline bg-well text-ink-2 hover:border-hairline-strong hover:text-ink'
+                        ? 'bg-amber-accent/16 text-amber-ink ring-1 ring-amber-accent/45'
+                        : 'bg-[var(--v13-tonal-bg)] text-ink-2 hover:bg-[var(--v13-tonal-hover)] hover:text-ink'
                     }`}
                   >
                     {tab.label}
@@ -801,10 +801,10 @@ export function LiftPRLogger({
                     } ${
                       hasLoggedToday
                         ? isSelected
-                          ? 'border border-mint-accent/70 border-b-[2.5px] dark:border-b-[#12785d] bg-tint-mint text-ink'
-                          : 'border border-mint-accent/40 border-b-2 dark:border-b-[#12785d]/80 bg-tint-mint text-mint-ink hover:bg-tint-mint'
+                          ? 'bg-tint-mint text-ink ring-1 ring-mint-accent/55'
+                          : 'bg-tint-mint text-mint-ink hover:brightness-95'
                         : isSelected
-                          ? 'border border-coral-accent/65 border-b-[2.5px] dark:border-b-[#841b24] bg-tint-coral text-ink'
+                          ? 'bg-tint-coral text-ink ring-1 ring-coral-accent/50'
                           : 'btn-secondary text-ink-2'
                     }`}
                   >
@@ -839,14 +839,14 @@ export function LiftPRLogger({
         <div
           className={`tactile-well rounded-2xl ${compact ? 'mt-1.5 p-2 lg:mt-1 lg:p-1.5 wide:mt-1.5 wide:p-2' : 'mt-3.5 p-3.5'}`}
         >
-          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-2 wide:gap-2.5">
+          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:gap-2.5">
             {/* Left: Interactive Muscle Anatomy SVG (Always visible on lg+; collapsible on mobile in compact mode) */}
             <div
               className={
                 compact
                   ? `${
                       anatomyOpenMobile ? 'block' : 'hidden'
-                    } mx-auto w-[148px] shrink-0 lg:mx-0 lg:block lg:w-[82px] wide:w-[114px]`
+                    } mx-auto w-[124px] shrink-0 lg:mx-0 lg:block lg:w-[96px] wide:w-[108px]`
                   : 'mx-auto w-full max-w-[216px] shrink-0 sm:mx-0 sm:w-[196px]'
               }
             >
@@ -863,8 +863,8 @@ export function LiftPRLogger({
             </div>
 
             {/* Right: Exercise Telemetry, Muscle Pills & PR Strip */}
-            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 wide:gap-1.5">
-              <div className="space-y-1 wide:space-y-1.5">
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-[13.5px] font-bold tracking-tight text-ink sm:text-sm">
@@ -874,17 +874,17 @@ export function LiftPRLogger({
                     {activeExerciseSpec ? (
                       <>
                         <span
-                          className={`hidden shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums sm:inline-flex ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
+                          className={`hidden shrink-0 items-center rounded-lg px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums sm:inline-flex ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
                         >
                           {TACTILE_REP_STYLE[activeExerciseSpec.repStyle].label}{' '}
                           {activeExerciseSpec.repRange}
                         </span>
-                        <span className="hidden shrink-0 items-center rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2 sm:inline-flex">
+                        <span className="hidden shrink-0 items-center rounded-lg bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ink-2 sm:inline-flex">
                           休 {activeExerciseSpec.restSeconds}s
                         </span>
                       </>
                     ) : (
-                      <span className="inline-flex shrink-0 items-center rounded-md border border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">
+                      <span className="inline-flex shrink-0 items-center rounded-lg bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">
                         {EXERCISE_MUSCLE_GROUP_META[activeMuscleGroupFallback].label}
                       </span>
                     )}
@@ -964,7 +964,7 @@ export function LiftPRLogger({
                           className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-ink sm:min-h-[30px]"
                         >
                           <span>{alt.name}</span>
-                          <span className="font-mono text-[10px] font-medium text-ink-muted">
+                          <span className="font-mono text-[10px] font-medium tabular-nums text-ink-muted">
                             {alt.repRange}
                           </span>
                         </button>
@@ -977,18 +977,18 @@ export function LiftPRLogger({
                 {activeExerciseSpec ? (
                   <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap">
                     <span
-                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums sm:hidden ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
+                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums sm:hidden ${TACTILE_REP_STYLE[activeExerciseSpec.repStyle].badgeClass}`}
                     >
                       {activeExerciseSpec.repRange}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-coral-accent/40 bg-coral-accent/14 px-2 py-0.5 text-[10.5px] font-semibold text-coral-ink sm:text-[11px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-coral-accent/12 px-2 py-0.5 text-[10.5px] font-semibold text-coral-ink sm:text-[11px]">
                       <span
                         aria-hidden="true"
                         className="h-1.5 w-1.5 shrink-0 rounded-full bg-coral-accent"
                       />
                       <span>主练·{activeExerciseSpec.primaryMuscle}</span>
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-amber-accent/38 bg-amber-accent/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-ink sm:text-[11px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-amber-accent/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-ink sm:text-[11px]">
                       <span
                         aria-hidden="true"
                         className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-accent"
@@ -1080,72 +1080,70 @@ export function LiftPRLogger({
                 </div>
               )}
 
-              {/* Live 1RM & Historical PR Telemetry Bar (On mobile compact mode without history, Reps well already shows 1RM) */}
-              <div
-                className={`${
-                  compact && !activeHistory ? 'hidden sm:flex' : 'flex'
-                } flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1 text-xs wide:py-1.5 ${
-                  willBreakPR
-                    ? 'border-amber-accent/50 bg-amber-accent/14 text-amber-ink'
-                    : 'border-hairline bg-surface text-ink-2'
-                }`}
-              >
-                {activeHistory ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums">
-                      <span>
-                        {overloadTarget?.referenceLabel === '上次训练' &&
-                        activeHistory.previous_session
-                          ? '今日最近'
-                          : '上次'}{' '}
-                        <strong className="font-bold text-ink">
-                          {formatLiftDisplay(
-                            activeHistory.last.weight_kg,
-                            activeHistory.last.reps,
-                          )}
-                        </strong>
+              {/* Live 1RM & Historical PR Telemetry Row (Hidden in compact mode when no history, since Reps well already shows 1RM) */}
+              {(!compact || activeHistory) && (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-1.5 border-t border-hairline/80 pt-1.5 text-xs ${
+                    willBreakPR ? 'text-amber-ink' : 'text-ink-2'
+                  }`}
+                >
+                  {activeHistory ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums">
+                        <span>
+                          {overloadTarget?.referenceLabel === '上次训练' &&
+                          activeHistory.previous_session
+                            ? '今日最近'
+                            : '上次'}{' '}
+                          <strong className="font-bold text-ink">
+                            {formatLiftDisplay(
+                              activeHistory.last.weight_kg,
+                              activeHistory.last.reps,
+                            )}
+                          </strong>
+                        </span>
+                        <span className="text-[var(--divider-dot)]">·</span>
+                        <span>
+                          PR{' '}
+                          <strong className="font-bold text-amber-ink">
+                            {formatLiftDisplay(
+                              activeHistory.best_pr.weight_kg,
+                              activeHistory.best_pr.reps,
+                            )}
+                          </strong>
+                        </span>
+                        {activeHistory.best_pr.estimated_1rm > 0 && (
+                          <span className="text-[11px] text-ink-muted">
+                            1RM {activeHistory.best_pr.estimated_1rm}kg
+                          </span>
+                        )}
+                      </div>
+
+                      {willBreakPR ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-accent/18 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
+                          <FlameStreakSvg className="h-3.5 w-3.5" />
+                          <span>预计破 PR</span>
+                        </span>
+                      ) : liveEst1RM > 0 ? (
+                        <span className="font-mono text-[11px] font-semibold tabular-nums text-mint-ink">
+                          本组 1RM {liveEst1RM}kg
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-ink-2">
+                        首次记录「{exerciseName.trim() || '自定义动作'}」
                       </span>
-                      <span className="text-[var(--divider-dot)]">·</span>
-                      <span>
-                        PR{' '}
-                        <strong className="font-bold text-amber-ink">
-                          {formatLiftDisplay(
-                            activeHistory.best_pr.weight_kg,
-                            activeHistory.best_pr.reps,
-                          )}
-                        </strong>
-                      </span>
-                      {activeHistory.best_pr.estimated_1rm > 0 && (
-                        <span className="text-[11px] text-ink-muted">
-                          1RM {activeHistory.best_pr.estimated_1rm}kg
+                      {liveEst1RM > 0 && (
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-mint-ink">
+                          估算 1RM {liveEst1RM}kg
                         </span>
                       )}
                     </div>
-
-                    {willBreakPR ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-accent/20 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
-                        <FlameStreakSvg className="h-3.5 w-3.5" />
-                        <span>预计破 PR</span>
-                      </span>
-                    ) : liveEst1RM > 0 ? (
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-mint-ink">
-                        本组 1RM {liveEst1RM}kg
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-ink-2">
-                      首次记录「{exerciseName.trim() || '自定义动作'}」
-                    </span>
-                    {liveEst1RM > 0 && (
-                      <span className="font-mono text-[11px] font-bold tabular-nums text-mint-ink">
-                        估算 1RM {liveEst1RM}kg
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1155,7 +1153,7 @@ export function LiftPRLogger({
           onSubmit={handleSubmit}
           className={
             compact
-              ? 'mt-1.5 space-y-1.5 wide:mt-2 wide:space-y-2'
+              ? 'mt-1 space-y-1 wide:mt-1.5 wide:space-y-1.5'
               : 'mt-2 space-y-2'
           }
         >
@@ -1353,11 +1351,11 @@ export function LiftPRLogger({
                   type="button"
                   onClick={() => setSets(count)}
                   aria-pressed={sets === count}
-                  className={`min-h-[40px] min-w-[40px] rounded-[10px] px-1.5 font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-[42px] sm:px-2.5 ${
+                  className={`min-h-[40px] min-w-[40px] rounded-lg px-1.5 font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-[42px] sm:px-2.5 ${
                     compact ? 'sm:h-7 wide:h-8' : 'sm:h-8'
                   } ${
                     sets === count
-                      ? 'border border-amber-accent/60 border-b-[2.5px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
+                      ? 'bg-amber-accent/16 text-amber-ink ring-1 ring-amber-accent/45'
                       : 'btn-secondary text-ink-2'
                   }`}
                 >
@@ -1413,7 +1411,7 @@ export function LiftPRLogger({
                 )}
                 <span className="flex min-w-0 flex-col items-start text-left sm:flex-row sm:items-center sm:gap-1.5">
                   <span className="leading-tight">复制上一组 / +1 组完成</span>
-                  <span className="font-mono text-[11px] font-bold leading-tight opacity-90">
+                  <span className="font-mono text-[11px] font-bold leading-tight tabular-nums opacity-90">
                     {latestRepeatCandidate.exercise_name}{' '}
                     {formatLiftDisplay(
                       latestRepeatCandidate.weight_kg,

@@ -323,7 +323,7 @@ export const TodayActionDock = memo(function TodayActionDock({
   return (
     <section
       aria-label="3 秒起手极速记账"
-      className="tactile-card rounded-2xl p-3 sm:p-3.5"
+      className="tactile-card rounded-[20px] p-3 sm:p-4"
     >
       {/* Compact Single-Card 10-Second Quick Checkin Bar (No duplicate 4 cards by default) */}
       <form
@@ -536,7 +536,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onStartFocus(item.id, 10)}
                       title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-ink"
                     >
                       <Play
                         className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
@@ -548,7 +548,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onOpenQuickCapture(item.id)}
                       title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-ink"
                     >
                       <Zap className="h-3 w-3 shrink-0 text-amber-ink" />
                       <span className="truncate">3 秒直记</span>

@@ -600,7 +600,7 @@ export const WeeklyCommitmentsBar = memo(function WeeklyCommitmentsBar({
             {weekTarget === 'next' ? '下周 If-Then 行为承诺' : '本周 If-Then 行为承诺'}
           </h2>
           {activeWeekKey && (
-            <span className="rounded-md border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-ink-muted">
+            <span className="rounded-md bg-well px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-ink-muted">
               {activeWeekKey}
             </span>
           )}

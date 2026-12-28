@@ -281,18 +281,18 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
 
   // Expanded Focus Player Module
   return (
-    <div className="px-2.5 py-2">
+    <div className="px-3 py-2">
       <div
-        className={`rounded-2xl border bg-well p-2.5 transition-colors dark:border-b-[3px] dark:border-b-black/55 dark:bg-surface dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] ${
+        className={`tactile-well rounded-2xl p-3 transition-colors dark:border dark:border-b-[3px] dark:border-b-black/55 dark:bg-surface dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(4,6,14,0.65)] ${
           hasSyncError
-            ? 'border-coral-accent/45'
+            ? 'ring-1 ring-inset ring-coral-accent/40'
             : isRunning
-              ? 'border-mint-accent/40'
+              ? 'ring-1 ring-inset ring-mint-accent/35'
               : isCompleted && !hasPendingSettlement
-                ? 'border-mint-accent/45'
+                ? 'ring-1 ring-inset ring-mint-accent/40'
                 : isPaused || hasPendingSettlement
-                  ? 'border-amber-accent/40'
-                  : 'border-hairline hover:border-hairline-strong'
+                  ? 'ring-1 ring-inset ring-amber-accent/35'
+                  : ''
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -452,7 +452,7 @@ export const SidebarFocusPlayer = memo(function SidebarFocusPlayer({
           title={`${elapsedMetaText} · 点击打开专注番茄钟面板`}
           className="mt-2 block w-full py-0.5 text-left"
         >
-          <span className="block h-1.5 w-full overflow-hidden rounded-full border border-hairline bg-brand-teal/[0.08] dark:bg-well">
+          <span className="block h-1.5 w-full overflow-hidden rounded-full bg-brand-teal/[0.09] dark:bg-well">
             <span
               className={`block h-full rounded-full transition-[width] duration-300 ease-linear ${
                 isRunning || isCompleted

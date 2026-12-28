@@ -1316,16 +1316,18 @@ export const EnglishTab = memo(function EnglishTab({
         theme={V12_HERO_THEMES.english}
         ariaLabel="英语实战主视觉总览"
         title="英语实战"
+        heroMetric={`${focusedMinutes}/${targetMinutes}m`}
+        heroMetricLabel="今日专注"
         badge={focusCompleted ? '今日达标' : `目标 ${targetMinutes}m`}
         extraBadges={
           <>
             {totalDueCount > 0 && (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/20 px-2 py-0.5 font-mono text-[11px] font-bold leading-tight tabular-nums text-[#FCE1A6]">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[#E6A94D]/22 px-2.5 py-0.5 font-mono text-[11px] font-semibold leading-tight tabular-nums text-[#FCE1A6]">
                 {totalDueCount} 词待刷
               </span>
             )}
             {focusCompleted && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#74D8B3]/40 bg-[#4B8B73]/30 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#D4F7E8]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#4B8B73]/30 px-2.5 py-0.5 text-[11px] font-semibold leading-tight text-[#D4F7E8]">
                 <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
                 <span>已完成</span>
               </span>
@@ -1333,23 +1335,23 @@ export const EnglishTab = memo(function EnglishTab({
           </>
         }
         summary={
-          <>
-            <span>
-              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
-            </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
-            <span>
-              待复习 <strong className="font-extrabold text-white">{totalDueCount}</strong> 词
-            </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
-            <span>
-              词库总数 <strong className="font-extrabold text-white">{totalVocabCount}</strong>
-            </span>
-          </>
+          totalVocabCount > 0 ? (
+            <>
+              <span>词库 {totalVocabCount} 词</span>
+              {totalDueCount > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-white/40">·</span>
+                  <span>待复习 {totalDueCount} 词</span>
+                </>
+              )}
+            </>
+          ) : (
+            <span>载入词包或开 2 分钟语境热身</span>
+          )
         }
         progressPercent={focusPercent}
-        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
         warningText={loadError || decksData?.warning || null}
+        warningScope="english"
         actions={
           <>
             <button

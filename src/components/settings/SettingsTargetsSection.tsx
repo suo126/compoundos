@@ -90,7 +90,7 @@ export function SettingsTargetsSection({
             return (
               <div
                 key={pillar}
-                className={`tactile-well rounded-xl border p-3 ${meta.accentBorder}`}
+                className="tactile-well rounded-xl p-3"
               >
                 <label
                   htmlFor={`target-${pillar}`}
@@ -145,7 +145,7 @@ export function SettingsTargetsSection({
                 周基准 {Math.round((totalDailyMinutes * 7) / 60)}h
               </span>
             </div>
-            <div className="mt-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface p-[1px]">
+            <div className="mt-2 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface p-0.5">
               {CORE_PILLAR_ORDER.map((pillar) => {
                 const pct = (liveTargets[pillar] / totalDailyMinutes) * 100;
                 return (
@@ -162,7 +162,7 @@ export function SettingsTargetsSection({
               {CORE_PILLAR_ORDER.map((pillar) => (
                 <span key={pillar} className="inline-flex items-center gap-1.5">
                   <span
-                    className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                    className={`h-2 w-2 rounded-sm ${PILLAR_BAR_COLORS[pillar]}`}
                   />
                   <span>{PILLAR_META[pillar].shortLabel}</span>
                   <span className="font-mono text-ink-muted">

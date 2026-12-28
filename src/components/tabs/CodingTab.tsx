@@ -1098,6 +1098,8 @@ export const CodingTab = memo(function CodingTab({
         theme={V12_HERO_THEMES.coding}
         ariaLabel="编程实战主视觉总览"
         title="编程实战"
+        heroMetric={`${focusedMinutes}/${targetMinutes}m`}
+        heroMetricLabel="今日专注"
         badge={
           isAllCleared
             ? '路线满星'
@@ -1107,30 +1109,26 @@ export const CodingTab = memo(function CodingTab({
         }
         extraBadges={
           isAllCleared ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/22 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#FCE1A6]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E6A94D]/22 px-2.5 py-0.5 text-[11px] font-semibold leading-tight text-[#FCE1A6]">
               <Crown className="h-3 w-3" aria-hidden="true" />
               <span>满星</span>
             </span>
           ) : null
         }
         summary={
-          <>
-            <span>
-              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
+          activeBoss ? (
+            <span className="max-w-[240px] truncate">
+              当前课题：{activeBoss.title}
             </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
+          ) : (
             <span>
-              路线图 <strong className="font-extrabold text-white">{summary.done}</strong>/{summary.total}
+              踩坑图鉴 {totalCardsCount} 条
             </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
-            <span>
-              踩坑 <strong className="font-extrabold text-white">{totalCardsCount}</strong> 条
-            </span>
-          </>
+          )
         }
         progressPercent={codingFocusPercent}
-        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
         warningText={warning && sectionView !== 'roadmap' ? warning : null}
+        warningScope="coding"
         actions={
           <>
             <button

@@ -62,7 +62,7 @@ function MentalModelGlyphSvg({
     // Violet / Mango Faceted Prism (First Principles)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-violet-accent/32 border-b-[2px] dark:border-b-[#2c1f59] bg-tint-violet dark:shadow-[inset_0_1px_0_rgba(220,206,255,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tint-violet dark:shadow-[inset_0_1px_0_rgba(220,206,255,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -89,7 +89,7 @@ function MentalModelGlyphSvg({
     // Mango / Sky Interlocking Lens (Cross-Disciplinary Synthesis)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-amber-accent/32 border-b-[2px] dark:border-b-[#543705] bg-tint-amber dark:shadow-[inset_0_1px_0_rgba(255,228,165,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tint-amber dark:shadow-[inset_0_1px_0_rgba(255,228,165,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -120,7 +120,7 @@ function MentalModelGlyphSvg({
     // Sky / Mint Feedback Orbit (Compounding Loops)
     return (
       <span
-        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-sky-accent/32 border-b-[2px] dark:border-b-[#143157] bg-tint-sky dark:shadow-[inset_0_1px_0_rgba(182,222,255,0.2)]"
+        className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tint-sky dark:shadow-[inset_0_1px_0_rgba(182,222,255,0.2)]"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">
@@ -142,7 +142,7 @@ function MentalModelGlyphSvg({
   // Coral / Mango Fulcrum Balance (Asymmetric Leverage)
   return (
     <span
-      className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-coral-accent/32 border-b-[2px] dark:border-b-[#59151d] bg-tint-coral dark:shadow-[inset_0_1px_0_rgba(255,192,196,0.2)]"
+      className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tint-coral dark:shadow-[inset_0_1px_0_rgba(255,192,196,0.2)]"
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none">

@@ -1048,9 +1048,11 @@ export const ReadingTab = memo(function ReadingTab({
               ? `进度 ${activeBookPercent}%`
               : `目标 ${targetMinutes}m`
         }
+        heroMetric={`${focusedMinutes}/${targetMinutes}m`}
+        heroMetricLabel="今日阅读专注"
         extraBadges={
           focusCompleted ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#74D8B3]/40 bg-[#4B8B73]/30 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#D4F7E8]">
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#4B8B73]/30 px-2 py-0.5 text-[11px] font-semibold leading-tight text-[#D4F7E8]">
               <Check className="h-3 w-3 stroke-[2.8]" aria-hidden="true" />
               <span>已完成</span>
             </span>
@@ -1060,27 +1062,27 @@ export const ReadingTab = memo(function ReadingTab({
           <>
             {activeBook ? (
               <>
-                <span className="max-w-[200px] truncate font-bold text-white sm:max-w-[260px]">
+                <span className="max-w-[200px] truncate font-semibold text-white sm:max-w-[260px]">
                   《{activeBook.title}》
                 </span>
-                <span className="font-mono text-white/90">
+                <span className="font-mono tabular-nums text-white/85">
                   p.{activeBook.current_page}/{activeBook.total_pages}（{activeBookPercent}%）
                 </span>
-                <span aria-hidden="true" className="text-white/45">·</span>
+                <span aria-hidden="true" className="text-white/40">·</span>
               </>
             ) : null}
             <span>
-              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
+              闪记 <strong className="font-bold text-white">{inbox.length}</strong> 条
             </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
+            <span aria-hidden="true" className="text-white/40">·</span>
             <span>
-              闪记 <strong className="font-extrabold text-white">{inbox.length}</strong> 条
+              思维模型 <strong className="font-bold text-white">{distilledModelsCount}</strong> 枚
             </span>
           </>
         }
         progressPercent={focusPercent}
-        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
         warningText={!error && warning ? warning : null}
+        warningScope="reading"
         actions={
           <>
             <button
@@ -1088,7 +1090,7 @@ export const ReadingTab = memo(function ReadingTab({
               onClick={() =>
                 setBookModalState({ open: true, editingBook: null })
               }
-              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-bold sm:h-9 sm:min-h-[36px]"
             >
               <BookPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>添书</span>
@@ -1098,7 +1100,7 @@ export const ReadingTab = memo(function ReadingTab({
               type="button"
               onClick={() => onStartFocus('reading', 2)}
               title="开启 2 分钟接续阅读倒计时"
-              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold tabular-nums text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
+              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-semibold tabular-nums text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_12px_-6px_rgba(0,0,0,0.3)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <Timer className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
               <span>2 分钟接续</span>
@@ -1193,23 +1195,20 @@ export const ReadingTab = memo(function ReadingTab({
           aria-labelledby="reading-view-tab-today"
           className="min-w-0 space-y-2 wide:space-y-3"
         >
-          {/* 今日 2 分钟接续卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
+          {/* 今日进度推进卡 + 行内快速更新进度 + 命中结果 + AI 伴读直达 */}
           <section
             aria-label="今日 2 分钟接续与进度推进"
-            className="tactile-hero-card space-y-2.5 rounded-2xl border-amber-accent/32 p-3 sm:p-3.5 wide:space-y-3.5 wide:p-5"
+            className="tactile-hero-card space-y-2.5 rounded-[20px] p-3.5 sm:p-4 wide:space-y-3 wide:p-5"
           >
-            {/* Top Row: Active Book + Chapter/Page + 2m Icebreaker */}
+            {/* Top Row: Active Book + Chapter/Page + TOC shortcut */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="rounded-full border border-amber-accent/35 bg-amber-accent/14 px-2 py-0.5 text-[11px] font-bold text-amber-ink">
-                  今日 2 分钟接续
-                </span>
                 {activeBook ? (
                   <>
-                    <h2 className="truncate text-sm font-extrabold text-ink">
+                    <h2 className="truncate text-sm font-bold text-ink">
                       《{activeBook.title}》
                     </h2>
-                    <span className="rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
+                    <span className="rounded-lg bg-[var(--v13-tonal-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-2">
                       {activeBookChapter
                         ? activeBookChapter
                         : activeBook.current_page > 0
@@ -1218,8 +1217,8 @@ export const ReadingTab = memo(function ReadingTab({
                     </span>
                   </>
                 ) : (
-                  <h2 className="text-sm font-extrabold text-ink">
-                    输入书名与进度，立刻开本章 AI 伴读
+                  <h2 className="text-sm font-bold text-ink">
+                    输入书名与进度，开启本章 AI 伴读
                   </h2>
                 )}
               </div>
@@ -1228,7 +1227,7 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="button"
                   onClick={() => onStartFocus('reading', 2)}
-                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap px-2.5 text-[11px] font-extrabold sm:min-h-[30px]"
+                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[11px] font-bold sm:min-h-[30px]"
                 >
                   <Timer className="h-3 w-3" />
                   <span>2m 破冰读 1 页</span>
@@ -1236,7 +1235,7 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="button"
                   onClick={() => setSectionView('toc')}
-                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap px-2.5 text-[11px] sm:min-h-[30px]"
+                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl px-2.5 text-[11px] sm:min-h-[30px]"
                 >
                   {activeBookToc.length > 0
                     ? `目录 ${activeBookToc.length} 章`
@@ -1359,20 +1358,16 @@ export const ReadingTab = memo(function ReadingTab({
             </div>
 
             {/* Prominent Chapter AI Companion Launch Bar */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-ink-2">
-                本章 AI 苏格拉底伴读（自动带入书名、命中章节与关键词）：
-              </p>
-              <AiLaunchBar
-                prompt={activeChapterPrompt}
-                pillar="reading"
-                label="本章定制拷问提示词"
-                compact
-                onOpenCheckout={onOpenCheckout}
-                onToast={onToast}
-                checkoutLabel="粘回 JSON 结账"
-              />
-            </div>
+            <AiLaunchBar
+              prompt={activeChapterPrompt}
+              pillar="reading"
+              label="本章定制拷问提示词"
+              headerText="本章 AI 苏格拉底伴读（自动带入书名、命中章节与关键词）"
+              compact
+              onOpenCheckout={onOpenCheckout}
+              onToast={onToast}
+              checkoutLabel="粘回 JSON 结账"
+            />
           </section>
 
           {/* Post-Progress 2-Minute Output Launch Card (when triggered) */}
@@ -1604,7 +1599,7 @@ export const ReadingTab = memo(function ReadingTab({
                           {ch.title}
                         </span>
                         {ch.startPage !== null && (
-                          <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">
+                          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
                             p.{ch.startPage}
                             {ch.endPage !== null && ch.endPage !== ch.startPage
                               ? `–${ch.endPage}`

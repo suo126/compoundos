@@ -55,7 +55,7 @@ export class TabErrorBoundary extends Component<
     return (
       <section
         role="alert"
-        className="tactile-card mx-auto my-6 max-w-lg rounded-[22px] border-coral-accent/35 p-6 text-center"
+        className="tactile-card mx-auto my-6 max-w-lg rounded-[24px] border-coral-accent/35 p-6 text-center"
       >
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-coral-accent/15 text-coral-ink">
           {isOfflineChunk ? (
