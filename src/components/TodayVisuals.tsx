@@ -220,12 +220,19 @@ export const TodayHeroCard = memo(function TodayHeroCard({
               aria-label={`四支柱完成状态：${completedPillarsCount}/4`}
             >
               {CORE_PILLAR_ORDER.map((pKey) => {
-                const done = Boolean(dashboard.pillars[pKey]?.completed);
+                const pProg = dashboard.pillars[pKey];
+                const done = Boolean(pProg?.completed);
+                const timeGoalDone =
+                  pProg?.time_goal_completed ??
+                  (pProg?.focused_minutes ?? 0) >=
+                    Math.max(1, pProg?.target_minutes ?? 60);
                 const spec = V11_PILLAR_ASSETS[pKey];
                 return (
                   <span
                     key={pKey}
-                    title={`${PILLAR_META[pKey].shortLabel}：${done ? '已达标' : '进行中'}`}
+                    title={`${PILLAR_META[pKey].shortLabel}：${
+                      timeGoalDone ? '已达标' : done ? '已破冰' : '进行中'
+                    }`}
                     className={`inline-flex h-2.5 w-2.5 rounded-full transition-transform ${
                       done
                         ? 'ring-2 ring-white/75'
@@ -313,11 +320,26 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
           const prog = dashboard.pillars[pillarKey];
           const pct = computePillarRingPercent(prog);
           const dashOffset = RING_CIRCUMFERENCE * (1 - pct / 100);
-          const centerText = metric.completed
-            ? '✓'
-            : pillarKey === 'fitness'
-              ? `${metric.primaryValue}`
+          const isTimeGoalCompleted = metric.timeGoalCompleted;
+          const isIcebreakerOnly =
+            !isTimeGoalCompleted &&
+            (metric.icebreakerCompleted || Boolean(prog?.completed));
+          const centerText =
+            pillarKey === 'fitness' &&
+            metric.primaryUnit.includes('组') &&
+            Number(metric.primaryValue) > 0
+              ? `${metric.primaryValue}组`
               : `${prog?.focused_minutes ?? 0}m`;
+          const statusTitleSuffix = isTimeGoalCompleted
+            ? ' · 已达标'
+            : isIcebreakerOnly
+              ? ' · 已破冰'
+              : '';
+          const ariaStatusPrefix = isTimeGoalCompleted
+            ? '已达标，'
+            : isIcebreakerOnly
+              ? '已破冰，'
+              : '';
 
           return (
             <button
@@ -326,8 +348,15 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               onMouseEnter={() => onPrefetchTab?.(pillarKey)}
               onTouchStart={() => onPrefetchTab?.(pillarKey)}
               onClick={() => onSelectTab(pillarKey)}
-              title={`${meta.label} · ${pct}%`}
-              aria-label={`${meta.label}：${pct}%（${metric.primaryValue}${metric.primaryUnit}），点击进入专栏`}
+              data-pillar-status={
+                isTimeGoalCompleted
+                  ? 'goal'
+                  : isIcebreakerOnly
+                    ? 'icebreaker'
+                    : 'idle'
+              }
+              title={`${meta.label} · ${pct}%${statusTitleSuffix}`}
+              aria-label={`${meta.label}：${ariaStatusPrefix}${pct}%（${metric.primaryValue}${metric.primaryUnit}），点击进入专栏`}
               className="v13-jelly group flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 hover:bg-[var(--surface-tint-hover)] sm:flex-row sm:gap-2 sm:px-2"
             >
               <span className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center sm:h-[42px] sm:w-[42px]">
@@ -366,7 +395,7 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
                   )}
                 </svg>
                 <span className="absolute flex items-center justify-center font-mono text-[10.5px] font-extrabold leading-none tabular-nums text-ink">
-                  {metric.completed ? (
+                  {isTimeGoalCompleted ? (
                     <Check
                       className="h-3.5 w-3.5 stroke-[3]"
                       style={{ color: spec.accentHex }}
@@ -393,8 +422,12 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
                     {meta.shortLabel}
                   </span>
                 </span>
-                <span className="hidden pl-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted wide:inline">
-                  {pct}%
+                <span className="hidden truncate pl-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted wide:inline">
+                  {isTimeGoalCompleted
+                    ? '已达标'
+                    : isIcebreakerOnly
+                      ? `已破冰 · ${pct}%`
+                      : `${pct}%`}
                 </span>
               </span>
             </button>

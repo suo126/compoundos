@@ -19,6 +19,7 @@ const {
   toLocalDateString,
 } = await import('../src/lib/supabase.ts');
 const { getPillarMetricDisplay } = await import('../src/lib/ui-meta.ts');
+const { computePillarRingPercent } = await import('../src/lib/today-visuals.ts');
 const { computeRatioRingPercent, computeReadingRings } = await import(
   '../src/lib/page-registry.ts'
 );
@@ -681,6 +682,78 @@ test('P1-06: getPillarMetricDisplay & computeRatioRingPercent never inflate 0m i
     modelsCount: 3,
   });
   assert.equal(readingRings[0].percent, 0);
+});
+
+test('P1-06: computePillarRingPercent and TodayVisuals top 4 rings decouple 0m icebreaker from 100% checkmark', () => {
+  assert.equal(
+    computePillarRingPercent({
+      pillar: 'reading',
+      focused_minutes: 0,
+      target_minutes: 60,
+      completion_percent: 0,
+      completed: true,
+      icebreaker_completed: true,
+      time_goal_completed: false,
+      logs_count: 1,
+    }),
+    0,
+  );
+  assert.equal(
+    computePillarRingPercent({
+      pillar: 'reading',
+      focused_minutes: 30,
+      target_minutes: 60,
+      completion_percent: 50,
+      completed: true,
+      icebreaker_completed: true,
+      time_goal_completed: false,
+      logs_count: 1,
+    }),
+    50,
+  );
+  assert.equal(
+    computePillarRingPercent({
+      pillar: 'reading',
+      focused_minutes: 60,
+      target_minutes: 60,
+      completion_percent: 100,
+      completed: true,
+      icebreaker_completed: true,
+      time_goal_completed: true,
+      logs_count: 1,
+    }),
+    100,
+  );
+  // Stale cached payload guard: 0m icebreaker with legacy completion_percent: 100 still yields 0
+  assert.equal(
+    computePillarRingPercent({
+      pillar: 'reading',
+      focused_minutes: 0,
+      target_minutes: 60,
+      completion_percent: 100,
+      completed: true,
+      logs_count: 1,
+    }),
+    0,
+  );
+
+  const visualsSrc = readSource('src/components/TodayVisuals.tsx');
+  assert.ok(
+    !visualsSrc.includes('metric.completed'),
+    'TodayVisuals must not use metric.completed to render ✓ or full status',
+  );
+  assert.ok(
+    visualsSrc.includes('metric.timeGoalCompleted') &&
+      /isTimeGoalCompleted\s*\?\s*\(\s*<Check/.test(visualsSrc),
+    'TodayVisuals top 4 rings must render <Check /> only when metric.timeGoalCompleted is true',
+  );
+  assert.ok(
+    visualsSrc.includes('已破冰') &&
+      visualsSrc.includes('已达标') &&
+      visualsSrc.includes('v13-jelly') &&
+      visualsSrc.includes('data-v13-ring-icon'),
+    'TodayVisuals must distinguish 已破冰 vs 已达标 while preserving V13 markers',
+  );
 });
 
 test('P1-06 & P1-08: GET /api/dashboard merges thinking logs into reading icebreaker while preserving thinking breakdown and returns timezone', async () => {

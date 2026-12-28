@@ -196,8 +196,13 @@ export function computePillarRingPercent(
   progress: PillarDailyProgress | undefined,
 ): number {
   if (!progress) return 0;
-  if (progress.completed) return 100;
+  if (progress.time_goal_completed === true) return 100;
+  const focused = Math.max(0, Number(progress.focused_minutes) || 0);
+  const target = Math.max(1, Number(progress.target_minutes) || 60);
   const raw = Number(progress.completion_percent);
-  if (!Number.isFinite(raw)) return 0;
-  return Math.max(0, Math.min(100, Math.round(raw)));
+  if (Number.isFinite(raw)) {
+    if (focused === 0 && raw === 100) return 0;
+    return Math.max(0, Math.min(100, Math.round(raw)));
+  }
+  return Math.max(0, Math.min(100, Math.round((focused / target) * 100)));
 }
