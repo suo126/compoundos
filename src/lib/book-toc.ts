@@ -7,6 +7,19 @@ import { CHECKOUT_PROTOCOL_BLOCK } from '@/lib/prompts';
 // ============================================================================
 
 /**
+ * 空书架尚未输入书名时，行内目录编辑框的草稿占位键（防止未填书名时输入被吞字清空）
+ */
+export const BOOK_TOC_DRAFT_KEY = '__draft__';
+
+/**
+ * 统一生成以书籍主键 book.id 为核心的目录 / 章节索引键，避免改书名导致数据孤儿化。
+ */
+export function getBookIdStorageKey(bookId: string): string {
+  const cleanId = bookId.trim().toLowerCase();
+  return cleanId ? `id:${cleanId}` : '';
+}
+
+/**
  * 统一标准化书籍目录地图键名（读写两端共用，剥离书名号、折叠空白并转小写）
  */
 export function normalizeBookTocKey(rawKey: string): string {
@@ -16,6 +29,109 @@ export function normalizeBookTocKey(rawKey: string): string {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .slice(0, 120);
+}
+
+const CHINESE_DIGIT_MAP: Record<string, number> = {
+  零: 0,
+  〇: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+const CHINESE_UNIT_MAP: Record<string, number> = {
+  十: 10,
+  百: 100,
+  千: 1000,
+};
+
+/**
+ * 共用中文数字 / 阿拉伯数字解析器（支持 "四"->4、"十"->10、"十二"->12、"二十三"->23、"一百零五"->105、"12"->12）
+ */
+export function parseChineseNumeral(raw: string | null | undefined): number | null {
+  const clean = (raw ?? '').trim();
+  if (!clean) return null;
+
+  if (/^\d{1,5}$/.test(clean)) {
+    const num = Number(clean);
+    return Number.isFinite(num) && num > 0 ? num : null;
+  }
+
+  let total = 0;
+  let currentDigit: number | null = null;
+  let hasAnyToken = false;
+
+  for (const ch of clean) {
+    if (ch in CHINESE_DIGIT_MAP) {
+      const val = CHINESE_DIGIT_MAP[ch]!;
+      hasAnyToken = true;
+      if (val === 0) {
+        currentDigit = null;
+      } else {
+        currentDigit = currentDigit === null ? val : currentDigit * 10 + val;
+      }
+      continue;
+    }
+
+    if (ch in CHINESE_UNIT_MAP) {
+      const unit = CHINESE_UNIT_MAP[ch]!;
+      hasAnyToken = true;
+      const multiplier = currentDigit === null ? 1 : currentDigit;
+      total += multiplier * unit;
+      currentDigit = null;
+      continue;
+    }
+
+    return null;
+  }
+
+  if (currentDigit !== null) {
+    total += currentDigit;
+  }
+
+  if (!hasAnyToken || !Number.isFinite(total) || total <= 0) {
+    return null;
+  }
+  return total;
+}
+
+/**
+ * 从章节标签中提取正整数章节号（兼容 "第 4 章"、"第四章"、"第十二节"、"Ch 3"、"Chapter 10" 等）
+ */
+export function extractChapterNumberFromLabel(
+  label: string | null | undefined,
+): number | null {
+  const clean = (label ?? '').trim();
+  if (!clean) return null;
+
+  const cnMatch = clean.match(
+    /第\s*([0-9一二三四五六七八九十百千零〇两]+)\s*[章节讲回篇部]/,
+  );
+  if (cnMatch?.[1]) {
+    const parsed = parseChineseNumeral(cnMatch[1]);
+    if (parsed !== null) return parsed;
+  }
+
+  const enMatch = clean.match(/ch(?:apter)?\.?\s*(\d{1,4})/i);
+  if (enMatch?.[1]) {
+    const num = Number(enMatch[1]);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+
+  const arabicMatch = clean.match(/(\d{1,4})/);
+  if (arabicMatch?.[1]) {
+    const num = Number(arabicMatch[1]);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+
+  return parseChineseNumeral(clean);
 }
 
 function isLikelyYear(num: number): boolean {
@@ -212,7 +328,7 @@ export function parseBookTocInput(rawText: string): BookTocChapter[] {
     let title = mainPart.replace(/[\s·—–:：-]+$/, '').trim();
 
     const cnChapterMatch = title.match(
-      /^(第\s*[0-9一二三四五六七八九十百]+\s*[章节讲回篇部])\s*[·\-—:：\s]*(.*)$/,
+      /^(第\s*[0-9一二三四五六七八九十百千零〇两]+\s*[章节讲回篇部])\s*[·\-—:：\s]*(.*)$/,
     );
     const enChapterMatch = title.match(
       /^(ch(?:apter)?\.?\s*\d+)\s*[·\-—:：\s]*(.*)$/i,
@@ -266,11 +382,12 @@ export function parseReadingProgressQuery(input: string): ParsedProgressQuery {
   let chapterNumber: number | null = null;
 
   const chapterMatch = rawText.match(
-    /(?:第\s*(\d{1,3})\s*[章节讲回篇部]|ch(?:apter)?\.?\s*(\d{1,3}))/i,
+    /(?:第\s*([0-9一二三四五六七八九十百千零〇两]+)\s*[章节讲回篇部]|ch(?:apter)?\.?\s*(\d{1,3}))/i,
   );
   if (chapterMatch) {
-    const num = Number(chapterMatch[1] ?? chapterMatch[2]);
-    if (Number.isFinite(num) && num > 0) chapterNumber = num;
+    const token = chapterMatch[1] ?? chapterMatch[2];
+    const num = token ? parseChineseNumeral(token) : null;
+    if (num !== null && num > 0) chapterNumber = num;
   }
 
   const rangeMatch = rawText.match(
@@ -319,11 +436,9 @@ export function parseReadingProgressQuery(input: string): ParsedProgressQuery {
   return { startPage, endPage, chapterNumber, rawText };
 }
 
-function extractChapterNumFromLabel(label: string): number | null {
-  const m = label.match(/(\d{1,3})/);
-  if (!m?.[1]) return null;
-  const num = Number(m[1]);
-  return Number.isFinite(num) && num > 0 ? num : null;
+export interface MatchChapterByProgressOptions {
+  /** 书籍总页数；末章未指定 endPage 时作为上界（缺省或小于末章起始页时取 Infinity） */
+  totalPages?: number | null;
 }
 
 /**
@@ -332,6 +447,7 @@ function extractChapterNumFromLabel(label: string): number | null {
 export function matchChapterByProgress(
   toc: readonly BookTocChapter[] | undefined,
   query: string | { startPage?: number | null; endPage?: number | null; chapter?: string | null },
+  options?: MatchChapterByProgressOptions,
 ): BookTocChapter[] {
   if (!toc || toc.length === 0) return [];
 
@@ -342,7 +458,7 @@ export function matchChapterByProgress(
           startPage: toPositivePage(query.startPage),
           endPage: toPositivePage(query.endPage ?? query.startPage),
           chapterNumber: query.chapter
-            ? extractChapterNumFromLabel(query.chapter)
+            ? extractChapterNumberFromLabel(query.chapter)
             : null,
           rawText: (query.chapter ?? '').trim(),
         };
@@ -351,19 +467,31 @@ export function matchChapterByProgress(
   if (parsed.startPage !== null) {
     const qStart = parsed.startPage;
     const qEnd = parsed.endPage ?? qStart;
-    const overlaps = toc.filter((ch) => {
+    const totalPagesUpper = toPositivePage(options?.totalPages);
+    const overlaps = toc.filter((ch, idx) => {
       if (ch.startPage === null) return false;
       const cStart = ch.startPage;
-      const cEnd = ch.endPage ?? cStart;
+      let cEnd: number;
+      if (ch.endPage !== null) {
+        cEnd = ch.endPage;
+      } else if (idx === toc.length - 1) {
+        cEnd =
+          totalPagesUpper !== null && totalPagesUpper >= cStart
+            ? totalPagesUpper
+            : Infinity;
+      } else {
+        const nextStart = toc[idx + 1]?.startPage ?? null;
+        cEnd = nextStart !== null && nextStart > cStart ? nextStart - 1 : cStart;
+      }
       return cStart <= qEnd && cEnd >= qStart;
     });
     if (overlaps.length > 0) return overlaps;
   }
 
-  // 2) Chapter number matching
+  // 2) Chapter number matching (cross-matches Arabic & Chinese numerals)
   if (parsed.chapterNumber !== null) {
     const byNum = toc.filter(
-      (ch) => extractChapterNumFromLabel(ch.chapter) === parsed.chapterNumber,
+      (ch) => extractChapterNumberFromLabel(ch.chapter) === parsed.chapterNumber,
     );
     if (byNum.length > 0) return byNum;
   }

@@ -32,7 +32,9 @@ import type {
   RecentSplitDay,
 } from '@/lib/fitness-meta';
 import {
-  normalizeBookKey,
+  loadLocalBookChapters,
+  mergeBookChapterMaps,
+  resolveBookChapterSnapshot,
   type ReadingOverviewResponse,
 } from '@/lib/reading-domain';
 
@@ -412,8 +414,12 @@ export function useSidebarContext({
         const books = Array.isArray(readingData.books) ? readingData.books : [];
         const topReading = books.find((b) => b.status === 'reading') ?? null;
         setActiveBook(topReading);
-        if (topReading && readingData.book_chapters) {
-          const snap = readingData.book_chapters[normalizeBookKey(topReading.title)];
+        if (topReading) {
+          const mergedChapters = mergeBookChapterMaps(
+            readingData.book_chapters,
+            loadLocalBookChapters(),
+          );
+          const snap = resolveBookChapterSnapshot(mergedChapters, topReading);
           setActiveBookChapter(snap?.chapter ?? null);
         } else {
           setActiveBookChapter(null);

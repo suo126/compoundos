@@ -35,7 +35,8 @@ interface BookFormModalProps {
   ) => void;
   onChapterLogged?: (
     snapshot: BookChapterSnapshot,
-    res: CheckoutResponse,
+    res?: CheckoutResponse,
+    bookId?: string,
   ) => void;
   onDeleted: (bookId: string) => void;
   onUnauthorized: () => void;
@@ -222,7 +223,7 @@ export function BookFormModal({
           summary: cleanSummary,
           updated_at: new Date().toISOString(),
         };
-        saveLocalBookChapter(snapshot);
+        saveLocalBookChapter(snapshot, savedBook.id);
 
         if (willLogChapterCheckout) {
           const tags = [
@@ -263,6 +264,7 @@ export function BookFormModal({
               onChapterLogged?.(
                 { ...snapshot, log_id: checkoutData.log.id },
                 checkoutData,
+                savedBook.id,
               );
               onSaved(
                 savedBook,
@@ -274,6 +276,8 @@ export function BookFormModal({
               return;
             }
           }
+        } else {
+          onChapterLogged?.(snapshot, undefined, savedBook.id);
         }
       }
 

@@ -38,8 +38,11 @@ import {
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import {
+  BOOK_TOC_DRAFT_KEY,
   buildBookTocWarmupPrompt,
   buildChapterSocraticPrompt,
+  extractChapterNumberFromLabel,
+  getBookIdStorageKey,
   matchChapterByProgress,
   parseBookTocInput,
   parseReadingProgressQuery,
@@ -85,8 +88,12 @@ import {
   isQuickReadingLogCard,
   loadLocalBookChapters,
   mergeBookChapterMaps,
+  migrateBookChapterOnRename,
   normalizeBookKey,
+  resolveBookChapterSnapshot,
+  resolveBookTocChapters,
   saveLocalBookChapter,
+  saveLocalBookChaptersMap,
   sortBookshelf,
   type BookChapterSnapshot,
   type CreateReadingInboxExtendedResponse,
@@ -118,14 +125,6 @@ function extractHostname(rawUrl: string): string | null {
   }
 }
 
-function extractChapterNumber(chapterLabel: string | undefined): number | null {
-  if (!chapterLabel) return null;
-  const match = chapterLabel.match(/(\d+)/);
-  if (!match?.[1]) return null;
-  const num = Number(match[1]);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
-
 function serializeChaptersToText(chapters: readonly BookTocChapter[]): string {
   return chapters
     .map((ch) => {
@@ -151,7 +150,7 @@ export const ReadingTab = memo(function ReadingTab({
   onToast,
 }: TabCommonProps) {
   const prefs = useWorkbenchPreferences();
-  const { bookTocMap, saveBookToc } = useBookTocStore();
+  const { bookTocMap, saveBookToc, migrateBookTocKey } = useBookTocStore();
   const initialCached = getCachedApiData<ReadingOverviewResponse>(
     API_CACHE_KEYS.readingOverview,
   );
@@ -341,15 +340,23 @@ export const ReadingTab = memo(function ReadingTab({
   }, [books, readingBooks, selectedBookId]);
 
   const activeBookTitle = activeBook?.title ?? customBookTitle.trim();
-  const activeBookKey = activeBookTitle ? normalizeBookKey(activeBookTitle) : '';
-  const activeBookChapter = activeBookKey
-    ? bookChapters[activeBookKey]?.chapter ?? null
-    : null;
+  const activeBookStorageKey = activeBook
+    ? getBookIdStorageKey(activeBook.id)
+    : activeBookTitle
+      ? normalizeBookKey(activeBookTitle)
+      : '';
+  const activeBookChapter = useMemo(
+    () =>
+      resolveBookChapterSnapshot(bookChapters, activeBook ?? activeBookTitle)
+        ?.chapter ?? null,
+    [activeBook, activeBookTitle, bookChapters],
+  );
   const activeBookToc = useMemo(
-    () => (activeBookKey ? bookTocMap[activeBookKey] ?? [] : []),
-    [activeBookKey, bookTocMap],
+    () => resolveBookTocChapters(bookTocMap, activeBook ?? activeBookTitle),
+    [activeBook, activeBookTitle, bookTocMap],
   );
 
+  const hasProgressInput = progressInput.trim().length > 0;
   const parsedProgress = useMemo(
     () => parseReadingProgressQuery(progressInput),
     [progressInput],
@@ -357,35 +364,63 @@ export const ReadingTab = memo(function ReadingTab({
 
   const matchedChapters = useMemo(() => {
     if (activeBookToc.length === 0) return [];
-    if (progressInput.trim()) {
-      const fromInput = matchChapterByProgress(activeBookToc, parsedProgress);
-      if (fromInput.length > 0) return fromInput;
+    const matchOptions = { totalPages: activeBook?.total_pages ?? null };
+    if (hasProgressInput) {
+      // 用户显式输入页码/章节时严格按该输入匹配；未命中返回空数组，绝不静默回退旧章节
+      return matchChapterByProgress(activeBookToc, parsedProgress, matchOptions);
     }
     if (activeBookChapter) {
-      const byChapter = matchChapterByProgress(activeBookToc, {
-        chapter: activeBookChapter,
-      });
+      const byChapter = matchChapterByProgress(
+        activeBookToc,
+        { chapter: activeBookChapter },
+        matchOptions,
+      );
       if (byChapter.length > 0) return byChapter;
     }
     if (activeBook && activeBook.current_page > 0) {
-      return matchChapterByProgress(activeBookToc, {
-        startPage: activeBook.current_page,
-        chapter: activeBookChapter,
-      });
+      return matchChapterByProgress(
+        activeBookToc,
+        {
+          startPage: activeBook.current_page,
+          chapter: activeBookChapter,
+        },
+        matchOptions,
+      );
     }
     return [];
   }, [
     activeBook,
     activeBookChapter,
     activeBookToc,
+    hasProgressInput,
     parsedProgress,
-    progressInput,
   ]);
+
+  const progressInputMissedToc =
+    hasProgressInput && activeBookToc.length > 0 && matchedChapters.length === 0;
 
   const activeKeywords = useMemo(
     () => Array.from(new Set(matchedChapters.flatMap((c) => c.keywords))),
     [matchedChapters],
   );
+
+  const resolvedPageRangeLabel = useMemo(() => {
+    if (parsedProgress.startPage !== null) {
+      return parsedProgress.endPage !== null &&
+        parsedProgress.endPage !== parsedProgress.startPage
+        ? `第 ${parsedProgress.startPage}–${parsedProgress.endPage} 页`
+        : `第 ${parsedProgress.startPage} 页`;
+    }
+    if (!hasProgressInput && activeBook && activeBook.current_page > 0) {
+      return `第 ${activeBook.current_page}/${activeBook.total_pages} 页`;
+    }
+    return undefined;
+  }, [
+    activeBook,
+    hasProgressInput,
+    parsedProgress.endPage,
+    parsedProgress.startPage,
+  ]);
 
   const resolvedChapterLabel = useMemo(() => {
     if (matchedChapters.length > 0) {
@@ -396,22 +431,19 @@ export const ReadingTab = memo(function ReadingTab({
     if (parsedProgress.chapterNumber !== null) {
       return `第 ${parsedProgress.chapterNumber} 章`;
     }
+    if (hasProgressInput) {
+      return resolvedPageRangeLabel || progressInput.trim();
+    }
     if (activeBookChapter) return activeBookChapter;
     return '当前在读章节';
-  }, [activeBookChapter, matchedChapters, parsedProgress.chapterNumber]);
-
-  const resolvedPageRangeLabel = useMemo(() => {
-    if (parsedProgress.startPage !== null) {
-      return parsedProgress.endPage !== null &&
-        parsedProgress.endPage !== parsedProgress.startPage
-        ? `第 ${parsedProgress.startPage}–${parsedProgress.endPage} 页`
-        : `第 ${parsedProgress.startPage} 页`;
-    }
-    if (activeBook && activeBook.current_page > 0) {
-      return `第 ${activeBook.current_page}/${activeBook.total_pages} 页`;
-    }
-    return undefined;
-  }, [activeBook, parsedProgress.endPage, parsedProgress.startPage]);
+  }, [
+    activeBookChapter,
+    hasProgressInput,
+    matchedChapters,
+    parsedProgress.chapterNumber,
+    progressInput,
+    resolvedPageRangeLabel,
+  ]);
 
   const activeChapterPrompt = useMemo(
     () =>
@@ -442,15 +474,23 @@ export const ReadingTab = memo(function ReadingTab({
     [activeBook?.author, activeBookTitle],
   );
 
+  const tocDraftSlotKey = activeBookStorageKey || BOOK_TOC_DRAFT_KEY;
+
   const tocEditorText = useMemo(() => {
-    if (!activeBookKey) return '';
-    if (activeBookKey in tocDraftByKey) {
-      return tocDraftByKey[activeBookKey] ?? '';
+    if (tocDraftSlotKey in tocDraftByKey) {
+      return tocDraftByKey[tocDraftSlotKey] ?? '';
+    }
+    if (
+      tocDraftSlotKey !== BOOK_TOC_DRAFT_KEY &&
+      BOOK_TOC_DRAFT_KEY in tocDraftByKey &&
+      activeBookToc.length === 0
+    ) {
+      return tocDraftByKey[BOOK_TOC_DRAFT_KEY] ?? '';
     }
     return activeBookToc.length > 0
       ? serializeChaptersToText(activeBookToc)
       : '';
-  }, [activeBookKey, activeBookToc, tocDraftByKey]);
+  }, [activeBookToc, tocDraftByKey, tocDraftSlotKey]);
 
   const parsedInlineToc = useMemo(
     () => parseBookTocInput(tocEditorText),
@@ -474,7 +514,7 @@ export const ReadingTab = memo(function ReadingTab({
     let chapterTrackedCount = 0;
 
     for (const book of readingBooks) {
-      const snapshot = bookChapters[normalizeBookKey(book.title)];
+      const snapshot = resolveBookChapterSnapshot(bookChapters, book);
       if (snapshot?.chapter) {
         chapterTrackedCount += 1;
       }
@@ -484,7 +524,7 @@ export const ReadingTab = memo(function ReadingTab({
           book.total_pages,
         );
       } else if (snapshot?.chapter) {
-        const chNum = extractChapterNumber(snapshot.chapter);
+        const chNum = extractChapterNumberFromLabel(snapshot.chapter);
         sumPct += chNum ? Math.min(85, chNum * 10) : 15;
       }
     }
@@ -601,8 +641,8 @@ export const ReadingTab = memo(function ReadingTab({
         summary: quickThoughts.trim() || `阅读推进：${chapterText}`,
         updated_at: new Date().toISOString(),
       };
-      saveLocalBookChapter(snapshot);
-      handleChapterLogged(snapshot);
+      saveLocalBookChapter(snapshot, activeBook?.id);
+      handleChapterLogged(snapshot, undefined, activeBook?.id);
 
       setOutputLaunchCtx({
         bookTitle: title,
@@ -625,15 +665,25 @@ export const ReadingTab = memo(function ReadingTab({
   }
 
   function handleSaveInlineToc() {
-    if (!activeBookKey) {
-      onToast('请先选择书籍或输入书名，再保存目录地图');
+    if (!activeBookStorageKey) {
+      onToast('请先选择书籍或输入书名，再保存目录地图（已保留下方草稿内容）');
       return;
     }
     if (tocEditorText.trim() && parsedInlineToc.length === 0) {
       onToast('未能解析出章节，请检查每行格式或直接粘贴 AI 返回的 JSON');
       return;
     }
-    saveBookToc(activeBookKey, parsedInlineToc);
+    saveBookToc(
+      activeBookStorageKey,
+      parsedInlineToc,
+      activeBook ? normalizeBookKey(activeBook.title) : null,
+    );
+    setTocDraftByKey((prev) => {
+      const next = { ...prev };
+      delete next[activeBookStorageKey];
+      delete next[BOOK_TOC_DRAFT_KEY];
+      return next;
+    });
     onToast(
       parsedInlineToc.length > 0
         ? `已保存《${activeBookTitle}》目录地图（${parsedInlineToc.length} 章）`
@@ -663,6 +713,49 @@ export const ReadingTab = memo(function ReadingTab({
     justFinished?: boolean,
   ) {
     invalidateApiCache([API_CACHE_KEYS.readingOverview]);
+    const previousBook = books.find((b) => b.id === savedBook.id) ?? null;
+    const idKey = getBookIdStorageKey(savedBook.id);
+
+    if (mode === 'edit' && previousBook) {
+      const oldTitle = previousBook.title;
+      const newTitle = savedBook.title;
+      // 原子迁移目录地图与章节快照，改书名后仍按 book.id 延续而不孤儿化
+      migrateBookTocKey({ bookId: savedBook.id, oldTitle, newTitle });
+
+      setBookChapters((prev) => {
+        const res = migrateBookChapterOnRename(prev, {
+          bookId: savedBook.id,
+          oldTitle,
+          newTitle,
+        });
+        if (res.migrated) {
+          saveLocalBookChaptersMap(res.chapters);
+        }
+        return res.chapters;
+      });
+
+      const oldTitleKey = normalizeBookKey(oldTitle);
+      setTocDraftByKey((prev) => {
+        if (!oldTitleKey || !(oldTitleKey in prev) || oldTitleKey === idKey) {
+          return prev;
+        }
+        const next = { ...prev };
+        if (!(idKey in next)) {
+          next[idKey] = next[oldTitleKey] ?? '';
+        }
+        delete next[oldTitleKey];
+        return next;
+      });
+    } else if (mode === 'create' && idKey) {
+      // 若空书架时在草稿箱粘贴过目录，添书后自动衔接给新书
+      setTocDraftByKey((prev) => {
+        if (!(BOOK_TOC_DRAFT_KEY in prev) || idKey in prev) return prev;
+        const next = { ...prev, [idKey]: prev[BOOK_TOC_DRAFT_KEY] ?? '' };
+        delete next[BOOK_TOC_DRAFT_KEY];
+        return next;
+      });
+    }
+
     setBooks((prev) => {
       const exists = prev.some((b) => b.id === savedBook.id);
       const next = exists
@@ -692,10 +785,19 @@ export const ReadingTab = memo(function ReadingTab({
   function handleChapterLogged(
     snapshot: BookChapterSnapshot,
     res?: CheckoutResponse,
+    bookId?: string,
   ) {
-    const key = normalizeBookKey(snapshot.book_title);
-    if (key) {
-      setBookChapters((prev) => ({ ...prev, [key]: snapshot }));
+    const idKey = bookId ? getBookIdStorageKey(bookId) : '';
+    const titleKey = normalizeBookKey(snapshot.book_title);
+    const primaryKey = idKey || titleKey;
+    if (primaryKey) {
+      setBookChapters((prev) => {
+        const next = { ...prev, [primaryKey]: snapshot };
+        if (idKey && titleKey && titleKey !== idKey && titleKey in next) {
+          delete next[titleKey];
+        }
+        return next;
+      });
     }
     if (!res) return;
     invalidateApiCache([
@@ -715,7 +817,7 @@ export const ReadingTab = memo(function ReadingTab({
     const book = targetBook ?? readingBooks[0] ?? null;
     const chapter =
       targetChapter ??
-      (book ? bookChapters[normalizeBookKey(book.title)]?.chapter : null);
+      (book ? resolveBookChapterSnapshot(bookChapters, book)?.chapter : null);
     const prompt = buildInterrogationPrompt('reading', {
       sourceName: book?.title,
       chapter,
@@ -1199,9 +1301,19 @@ export const ReadingTab = memo(function ReadingTab({
             </form>
 
             {/* Matched TOC Result Strip */}
-            <div className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
+            <div
+              className={`tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${
+                progressInputMissedToc
+                  ? 'border border-amber-accent/45 bg-amber-accent/10'
+                  : ''
+              }`}
+            >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                <BookOpenCheck className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
+                {progressInputMissedToc ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
+                ) : (
+                  <BookOpenCheck className="h-3.5 w-3.5 shrink-0 text-amber-ink" />
+                )}
                 {matchedChapters.length > 0 ? (
                   <>
                     <span className="font-bold text-amber-ink">
@@ -1216,6 +1328,10 @@ export const ReadingTab = memo(function ReadingTab({
                       </span>
                     ))}
                   </>
+                ) : progressInputMissedToc ? (
+                  <span className="font-semibold text-amber-ink" role="status">
+                    未在目录中命中「{progressInput.trim()}」（共 {activeBookToc.length} 章）— 将按你的输入「{resolvedChapterLabel}」记录，不会回退旧章节
+                  </span>
                 ) : (
                   <span className="truncate text-ink-muted">
                     {activeBookToc.length > 0
@@ -1406,13 +1522,16 @@ export const ReadingTab = memo(function ReadingTab({
                 >
                   2. 粘贴目录 JSON 或章节文本
                 </label>
-                {tocEditorText && activeBookKey && (
+                {tocEditorText && (
                   <button
                     type="button"
                     onClick={() =>
                       setTocDraftByKey((prev) => ({
                         ...prev,
-                        [activeBookKey]: '',
+                        [tocDraftSlotKey]: '',
+                        ...(tocDraftSlotKey !== BOOK_TOC_DRAFT_KEY
+                          ? { [BOOK_TOC_DRAFT_KEY]: '' }
+                          : {}),
                       }))
                     }
                     className="btn-tertiary inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-[11px] text-ink-muted sm:min-h-[28px]"
@@ -1428,10 +1547,9 @@ export const ReadingTab = memo(function ReadingTab({
                 rows={5}
                 value={tocEditorText}
                 onChange={(e) => {
-                  const key = activeBookKey || 'custom';
                   setTocDraftByKey((prev) => ({
                     ...prev,
-                    [key]: e.target.value,
+                    [tocDraftSlotKey]: e.target.value,
                   }));
                 }}
                 placeholder={[
@@ -1767,10 +1885,14 @@ export const ReadingTab = memo(function ReadingTab({
             key={tocModalBook.id}
             open={Boolean(tocModalBook)}
             book={tocModalBook}
-            existingChapters={bookTocMap[normalizeBookKey(tocModalBook.title)] ?? []}
+            existingChapters={resolveBookTocChapters(bookTocMap, tocModalBook)}
             onClose={() => setTocModalBook(null)}
             onSave={(chapters) =>
-              saveBookToc(normalizeBookKey(tocModalBook.title), chapters)
+              saveBookToc(
+                getBookIdStorageKey(tocModalBook.id),
+                chapters,
+                normalizeBookKey(tocModalBook.title),
+              )
             }
             onToast={onToast}
           />
@@ -1791,8 +1913,10 @@ export const ReadingTab = memo(function ReadingTab({
             editingBook={bookModalState.editingBook}
             initialChapter={
               bookModalState.editingBook
-                ? bookChapters[normalizeBookKey(bookModalState.editingBook.title)]
-                    ?.chapter
+                ? resolveBookChapterSnapshot(
+                    bookChapters,
+                    bookModalState.editingBook,
+                  )?.chapter
                 : null
             }
             onClose={() =>

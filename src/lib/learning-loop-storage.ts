@@ -11,6 +11,7 @@ import type {
   LearningLoopPayload,
 } from '@/types/compound';
 import { normalizeBookTocKey } from '@/lib/book-toc';
+import { migrateBookTocOnRename } from '@/lib/reading-domain';
 import {
   DEFAULT_CODING_COMPANION_STATE,
   mergeBookTocState,
@@ -463,30 +464,61 @@ export function useBookTocStore() {
     void hydrateFromRemoteOnce();
   }, []);
 
-  const saveBookToc = useCallback((bookKey: string, chapters: BookTocChapter[]) => {
-    const cleanKey = normalizeBookTocKey(bookKey);
-    if (!cleanKey) return;
-    const nowIso = new Date().toISOString();
-    const current = readLocalToc();
-    const currentMeta = readLocalTocMeta();
-    const next: BookTocMap = { ...current };
-    const nextMeta: BookTocMetaMap = { ...currentMeta };
+  const saveBookToc = useCallback(
+    (
+      bookKey: string,
+      chapters: BookTocChapter[],
+      legacyTitleKeyToClear?: string | null,
+    ) => {
+      const cleanKey = normalizeBookTocKey(bookKey);
+      if (!cleanKey) return;
+      const nowIso = new Date().toISOString();
+      const current = readLocalToc();
+      const currentMeta = readLocalTocMeta();
+      const next: BookTocMap = { ...current };
+      const nextMeta: BookTocMetaMap = { ...currentMeta };
 
-    if (chapters.length === 0) {
-      delete next[cleanKey];
-      nextMeta[cleanKey] = { updatedAt: nowIso, deleted: true };
-    } else {
-      next[cleanKey] = chapters.slice(0, 200);
-      nextMeta[cleanKey] = { updatedAt: nowIso };
-    }
-    writeLocalToc(next, nextMeta);
-    scheduleLearningLoopPatch(
-      { book_toc: next, book_toc_meta: nextMeta },
-      200,
-    );
-  }, []);
+      if (chapters.length === 0) {
+        delete next[cleanKey];
+        nextMeta[cleanKey] = { updatedAt: nowIso, deleted: true };
+      } else {
+        next[cleanKey] = chapters.slice(0, 200);
+        nextMeta[cleanKey] = { updatedAt: nowIso };
+      }
 
-  return { bookTocMap, saveBookToc };
+      const cleanLegacy = legacyTitleKeyToClear
+        ? normalizeBookTocKey(legacyTitleKeyToClear)
+        : '';
+      if (cleanLegacy && cleanLegacy !== cleanKey && cleanLegacy in next) {
+        delete next[cleanLegacy];
+        nextMeta[cleanLegacy] = { updatedAt: nowIso, deleted: true };
+      }
+
+      writeLocalToc(next, nextMeta);
+      scheduleLearningLoopPatch(
+        { book_toc: next, book_toc_meta: nextMeta },
+        200,
+      );
+    },
+    [],
+  );
+
+  const migrateBookTocKey = useCallback(
+    (params: { bookId: string; oldTitle: string; newTitle: string }) => {
+      const current = readLocalToc();
+      const currentMeta = readLocalTocMeta();
+      const res = migrateBookTocOnRename(current, currentMeta, params);
+      if (!res.migrated) return;
+      writeLocalToc(res.toc, res.meta);
+      scheduleLearningLoopPatch(
+        { book_toc: res.toc, book_toc_meta: res.meta },
+        200,
+      );
+    },
+    [],
+  );
+
+  return { bookTocMap, saveBookToc, migrateBookTocKey };
 }
 
 export function useCodingCompanionStore(options?: { enabled?: boolean }) {

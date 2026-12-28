@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
     }
 
     const rawLogs = (logsRes.data ?? []) as DailyLogRecord[];
-    const bookChapters = extractBookChaptersFromLogs(rawLogs);
+    const bookChapters = extractBookChaptersFromLogs(rawLogs, books);
     const models = rawLogs
       .filter((row) => !isInternalReadingMicroLog(row))
       .map((row) => extractMentalModelFromLog(row));

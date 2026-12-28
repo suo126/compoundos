@@ -1,13 +1,28 @@
 import type {
   BookItem,
   BookStatus,
+  BookTocChapter,
+  BookTocMetaMap,
   DailyLogRecord,
   Pillar,
   ReadingInboxItem,
   ReadingInboxSourceType,
 } from '@/types/compound';
-import { normalizeBookTocKey } from '@/lib/book-toc';
+import {
+  BOOK_TOC_DRAFT_KEY,
+  extractChapterNumberFromLabel,
+  getBookIdStorageKey,
+  normalizeBookTocKey,
+  parseChineseNumeral,
+} from '@/lib/book-toc';
 import { sanitizeBookChaptersRecord } from '@/lib/storage-hygiene';
+
+export {
+  BOOK_TOC_DRAFT_KEY,
+  extractChapterNumberFromLabel,
+  getBookIdStorageKey,
+  parseChineseNumeral,
+};
 
 // ============================================================================
 // Reading & Thinking V2.0 Shared Domain Types (Within Allowed Boundary)
@@ -394,7 +409,175 @@ export function normalizeBookKey(title: string): string {
 }
 
 /**
- * 智能递增章节名：如「第 3 章 承诺与一致」->「第 4 章」，「Ch 2」->「Ch 3」，无记录则默认「第 1 章」。
+ * 优先按 book.id 主键（`id:<bookId>`）读取书籍目录，兼容历史按标准化书名索引的旧条目。
+ */
+export function resolveBookTocChapters(
+  tocMap: Record<string, BookTocChapter[]> | undefined,
+  bookOrTitle: Pick<BookItem, 'id' | 'title'> | string | null | undefined,
+): BookTocChapter[] {
+  if (!tocMap || !bookOrTitle) return [];
+  if (typeof bookOrTitle === 'string') {
+    const titleKey = normalizeBookKey(bookOrTitle);
+    return titleKey ? (tocMap[titleKey] ?? []) : [];
+  }
+  const idKey = getBookIdStorageKey(bookOrTitle.id);
+  if (idKey && tocMap[idKey] && tocMap[idKey].length > 0) {
+    return tocMap[idKey];
+  }
+  const titleKey = normalizeBookKey(bookOrTitle.title);
+  if (titleKey && tocMap[titleKey] && tocMap[titleKey].length > 0) {
+    return tocMap[titleKey];
+  }
+  return [];
+}
+
+/**
+ * 优先按 book.id 主键（`id:<bookId>`）读取书籍当前章节快照，兼容历史书名键。
+ */
+export function resolveBookChapterSnapshot(
+  chaptersMap: Record<string, BookChapterSnapshot> | undefined,
+  bookOrTitle: Pick<BookItem, 'id' | 'title'> | string | null | undefined,
+): BookChapterSnapshot | null {
+  if (!chaptersMap || !bookOrTitle) return null;
+  if (typeof bookOrTitle === 'string') {
+    const titleKey = normalizeBookKey(bookOrTitle);
+    return titleKey ? (chaptersMap[titleKey] ?? null) : null;
+  }
+  const idKey = getBookIdStorageKey(bookOrTitle.id);
+  const byId = idKey ? chaptersMap[idKey] : undefined;
+  const titleKey = normalizeBookKey(bookOrTitle.title);
+  const byTitle = titleKey ? chaptersMap[titleKey] : undefined;
+  if (byId && byTitle) {
+    const idTs = Date.parse(byId.updated_at) || 0;
+    const titleTs = Date.parse(byTitle.updated_at) || 0;
+    return idTs >= titleTs ? byId : byTitle;
+  }
+  return byId ?? byTitle ?? null;
+}
+
+/**
+ * 书籍改名时原子迁移目录地图与同步元数据：
+ * 将旧书名键（或已有 `id:<bookId>` 键）收敛至 `id:<bookId>`，并清理旧书名键（加墓碑防多端回流）。
+ */
+export function migrateBookTocOnRename(
+  tocMap: Record<string, BookTocChapter[]>,
+  metaMap: BookTocMetaMap,
+  params: {
+    bookId: string;
+    oldTitle: string;
+    newTitle: string;
+    nowIso?: string;
+  },
+): {
+  toc: Record<string, BookTocChapter[]>;
+  meta: BookTocMetaMap;
+  migrated: boolean;
+} {
+  const idKey = getBookIdStorageKey(params.bookId);
+  const oldTitleKey = normalizeBookKey(params.oldTitle);
+  const newTitleKey = normalizeBookKey(params.newTitle);
+  const nowIso = params.nowIso ?? new Date().toISOString();
+
+  if (!idKey) {
+    return { toc: { ...tocMap }, meta: { ...metaMap }, migrated: false };
+  }
+
+  const nextToc: Record<string, BookTocChapter[]> = { ...tocMap };
+  const nextMeta: BookTocMetaMap = { ...metaMap };
+
+  const existingChapters =
+    (nextToc[idKey] && nextToc[idKey].length > 0 ? nextToc[idKey] : undefined) ??
+    (oldTitleKey && nextToc[oldTitleKey]?.length ? nextToc[oldTitleKey] : undefined) ??
+    (newTitleKey && nextToc[newTitleKey]?.length ? nextToc[newTitleKey] : undefined);
+
+  let migrated = false;
+
+  if (existingChapters && existingChapters.length > 0) {
+    if (!nextToc[idKey] || nextToc[idKey].length === 0) {
+      nextToc[idKey] = existingChapters.slice(0, 200);
+      nextMeta[idKey] = { updatedAt: nowIso };
+      migrated = true;
+    }
+  }
+
+  for (const legacyKey of [oldTitleKey, newTitleKey]) {
+    if (legacyKey && legacyKey !== idKey && legacyKey in nextToc) {
+      delete nextToc[legacyKey];
+      nextMeta[legacyKey] = { updatedAt: nowIso, deleted: true };
+      migrated = true;
+    }
+  }
+
+  return { toc: nextToc, meta: nextMeta, migrated };
+}
+
+/**
+ * 书籍改名时原子迁移当前章节快照：收敛到 `id:<bookId>` 并同步更新 `book_title`，同时删除旧书名键。
+ */
+export function migrateBookChapterOnRename(
+  chaptersMap: Record<string, BookChapterSnapshot>,
+  params: {
+    bookId: string;
+    oldTitle: string;
+    newTitle: string;
+  },
+): {
+  chapters: Record<string, BookChapterSnapshot>;
+  migrated: boolean;
+} {
+  const idKey = getBookIdStorageKey(params.bookId);
+  const oldTitleKey = normalizeBookKey(params.oldTitle);
+  const newTitleKey = normalizeBookKey(params.newTitle);
+  const cleanNewTitle = params.newTitle.trim() || params.oldTitle.trim();
+
+  if (!idKey) {
+    return { chapters: { ...chaptersMap }, migrated: false };
+  }
+
+  const next: Record<string, BookChapterSnapshot> = { ...chaptersMap };
+  const candidates = [
+    next[idKey],
+    oldTitleKey ? next[oldTitleKey] : undefined,
+    newTitleKey ? next[newTitleKey] : undefined,
+  ].filter((item): item is BookChapterSnapshot => Boolean(item));
+
+  if (candidates.length === 0) {
+    return { chapters: next, migrated: false };
+  }
+
+  candidates.sort(
+    (a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0),
+  );
+  const latest = candidates[0]!;
+  let migrated = false;
+
+  const updatedSnapshot: BookChapterSnapshot = {
+    ...latest,
+    book_title: cleanNewTitle,
+  };
+
+  if (
+    !next[idKey] ||
+    next[idKey].book_title !== cleanNewTitle ||
+    next[idKey].chapter !== updatedSnapshot.chapter
+  ) {
+    next[idKey] = updatedSnapshot;
+    migrated = true;
+  }
+
+  for (const legacyKey of [oldTitleKey, newTitleKey]) {
+    if (legacyKey && legacyKey !== idKey && legacyKey in next) {
+      delete next[legacyKey];
+      migrated = true;
+    }
+  }
+
+  return { chapters: next, migrated };
+}
+
+/**
+ * 智能递增章节名：如「第 3 章 承诺与一致」->「第 4 章」、「第四章」->「第 5 章」、
+ * 「第十二章」->「第 13 章」、「Ch 2」->「Ch 3」，无记录则默认「第 1 章」。
  */
 export function suggestNextChapterLabel(
   currentChapter: string | null | undefined,
@@ -402,22 +585,26 @@ export function suggestNextChapterLabel(
   const clean = (currentChapter ?? '').trim();
   if (!clean) return '第 1 章';
 
-  const cnArabic = clean.match(/^(第\s*)(\d+)(\s*[章节讲回篇部])/);
-  if (cnArabic) {
-    const nextNum = Number(cnArabic[2]) + 1;
-    return `${cnArabic[1]}${nextNum}${cnArabic[3]}`;
+  const cnMatch = clean.match(
+    /^(第\s*)([0-9一二三四五六七八九十百千零〇两]+)(\s*[章节讲回篇部])/,
+  );
+  if (cnMatch && cnMatch[2]) {
+    const currentNum = parseChineseNumeral(cnMatch[2]);
+    if (currentNum !== null) {
+      const unit = (cnMatch[3] ?? '章').trim();
+      return `第 ${currentNum + 1} ${unit}`;
+    }
   }
 
   const enMatch = clean.match(/^(ch(?:apter)?\.?\s*)(\d+)/i);
-  if (enMatch) {
+  if (enMatch && enMatch[2]) {
     const nextNum = Number(enMatch[2]) + 1;
     return `${enMatch[1]}${nextNum}`;
   }
 
-  const bareNum = clean.match(/(\d+)/);
-  if (bareNum) {
-    const nextNum = Number(bareNum[1]) + 1;
-    return `第 ${nextNum} 章`;
+  const extracted = extractChapterNumberFromLabel(clean);
+  if (extracted !== null) {
+    return `第 ${extracted + 1} 章`;
   }
 
   return '第 1 章';
@@ -430,8 +617,17 @@ export function suggestNextChapterLabel(
  */
 export function extractBookChaptersFromLogs(
   logs: readonly DailyLogRecord[],
+  books?: readonly Pick<BookItem, 'id' | 'title'>[],
 ): Record<string, BookChapterSnapshot> {
   const map: Record<string, BookChapterSnapshot> = {};
+  const bookIdByTitleKey = new Map<string, string>();
+  if (books) {
+    for (const book of books) {
+      const tk = normalizeBookKey(book.title);
+      const ik = getBookIdStorageKey(book.id);
+      if (tk && ik) bookIdByTitleKey.set(tk, ik);
+    }
+  }
 
   for (const log of logs) {
     const raw =
@@ -472,7 +668,7 @@ export function extractBookChaptersFromLogs(
     if (!chapter) {
       const afterBook = titleText.replace(/^《[^》]+》\s*[·\-—:：]?\s*/, '').trim();
       const chapterInTitle = afterBook.match(
-        /^((?:第\s*\d+\s*[章节讲回篇部]|ch(?:apter)?\.?\s*\d+)[^\n]{0,28})/i,
+        /^((?:第\s*[0-9一二三四五六七八九十百千零〇两]+\s*[章节讲回篇部]|ch(?:apter)?\.?\s*\d+)[^\n]{0,28})/i,
       );
       if (chapterInTitle?.[1]) {
         chapter = chapterInTitle[1].trim();
@@ -481,7 +677,8 @@ export function extractBookChaptersFromLogs(
 
     if (!bookTitle || !chapter) continue;
 
-    const key = normalizeBookKey(bookTitle);
+    const titleKey = normalizeBookKey(bookTitle);
+    const key = (titleKey ? bookIdByTitleKey.get(titleKey) : undefined) ?? titleKey;
     if (!key || map[key]) continue; // logs 已按最新倒序排列
 
     map[key] = {
@@ -525,13 +722,32 @@ export function loadLocalBookChapters(): Record<string, BookChapterSnapshot> {
   }
 }
 
-export function saveLocalBookChapter(snapshot: BookChapterSnapshot): void {
+export function saveLocalBookChaptersMap(
+  map: Record<string, BookChapterSnapshot>,
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_BOOK_CHAPTERS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function saveLocalBookChapter(
+  snapshot: BookChapterSnapshot,
+  bookId?: string | null,
+): void {
   if (typeof window === 'undefined') return;
   try {
     const existing = loadLocalBookChapters();
-    const key = normalizeBookKey(snapshot.book_title);
-    if (!key) return;
-    existing[key] = snapshot;
+    const idKey = bookId ? getBookIdStorageKey(bookId) : '';
+    const titleKey = normalizeBookKey(snapshot.book_title);
+    const primaryKey = idKey || titleKey;
+    if (!primaryKey) return;
+    existing[primaryKey] = snapshot;
+    if (idKey && titleKey && titleKey !== idKey && titleKey in existing) {
+      delete existing[titleKey];
+    }
     window.localStorage.setItem(LOCAL_BOOK_CHAPTERS_KEY, JSON.stringify(existing));
   } catch {
     // Ignore storage errors
