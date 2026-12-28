@@ -30,6 +30,7 @@ import { TWO_MINUTE_ICEBREAKERS } from '@/lib/atomic-habits';
 import {
   MAX_STOPWATCH_MINUTES,
   MAX_STOPWATCH_MS,
+  canShowIcebreakerContinuation,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   getLiveElapsedMs,
@@ -38,6 +39,7 @@ import {
   usePomodoroRemainingMs,
   usePomodoroTimer,
   type LastSettledSession,
+  type PendingFocusSwitchTarget,
   type PendingPomodoroSettlement,
   type PomodoroMode,
   type PomodoroState,
@@ -143,6 +145,10 @@ export interface PomodoroTimerProps {
   onDismissCompleted?: () => void;
   onChangeMode?: (mode: PomodoroMode) => void;
   onLootSaved?: () => void;
+  /** 计时冲突时从外部触发的待切换目标支柱与时长 */
+  pendingSwitchTarget?: PendingFocusSwitchTarget | null;
+  onConfirmSwitchTarget?: (target: PendingFocusSwitchTarget) => void;
+  onDismissSwitchTarget?: () => void;
   onNotify?: (payload: {
     message: string;
     xp?: number;
@@ -173,6 +179,9 @@ export function PomodoroTimer({
   onDismissCompleted,
   onChangeMode,
   onLootSaved,
+  pendingSwitchTarget = null,
+  onConfirmSwitchTarget,
+  onDismissSwitchTarget,
   onNotify,
 }: PomodoroTimerProps) {
   const prefs = useWorkbenchPreferences();
@@ -180,6 +189,8 @@ export function PomodoroTimer({
   const [customMinutesDraft, setCustomMinutesDraft] = useState<string | null>(
     null,
   );
+  const [inlineSwitchTarget, setInlineSwitchTarget] =
+    useState<PendingFocusSwitchTarget | null>(null);
   const [quickNote, setQuickNote] = useState('');
   const [savingLoot, setSavingLoot] = useState(false);
   const [lootError, setLootError] = useState<string | null>(null);
@@ -199,6 +210,7 @@ export function PomodoroTimer({
     (settling || Boolean(effectiveSyncError) || hasPendingSettlement);
 
   const handleCloseModal = useCallback(() => {
+    setInlineSwitchTarget(null);
     setQuickNote('');
     setLootError(null);
     onClose();
@@ -472,8 +484,29 @@ export function PomodoroTimer({
                 <button
                   key={p}
                   type="button"
-                  disabled={isRunning || isCompleted}
-                  onClick={() => onChangePillar(p)}
+                  disabled={isCompleted}
+                  onClick={() => {
+                    if (isRunning) {
+                      if (p === state.pillar) {
+                        setInlineSwitchTarget(null);
+                        onDismissSwitchTarget?.();
+                      } else {
+                        setInlineSwitchTarget({
+                          pillar: p,
+                          minutes: prefs.focus_defaults[p],
+                        });
+                      }
+                      return;
+                    }
+                    setInlineSwitchTarget(null);
+                    onDismissSwitchTarget?.();
+                    onChangePillar(p);
+                  }}
+                  title={
+                    isRunning && !selected
+                      ? `点击可暂停当前计时并切换至「${pMeta.shortLabel}」`
+                      : pMeta.shortLabel
+                  }
                   className={`flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold transition disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-9 ${
                     selected
                       ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
@@ -489,6 +522,68 @@ export function PomodoroTimer({
             })}
           </div>
         </div>
+
+        {/* Conflict Switch Banner (Pause & Switch when another pillar is requested during active timer) */}
+        {(() => {
+          const activeSwitchTarget =
+            inlineSwitchTarget ??
+            (pendingSwitchTarget && pendingSwitchTarget.pillar !== state.pillar
+              ? pendingSwitchTarget
+              : null);
+          if (!isLocked || !activeSwitchTarget || activeSwitchTarget.pillar === state.pillar) {
+            return null;
+          }
+          const targetMeta = PILLAR_META[activeSwitchTarget.pillar];
+          return (
+            <div
+              role="alert"
+              className="mt-3 space-y-2.5 rounded-2xl border border-amber-accent/45 bg-amber-accent/12 p-3 text-xs"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-ink" />
+                <p className="leading-relaxed text-ink">
+                  当前正在进行「<span className="font-bold">{meta.shortLabel}</span>」计时，是否暂停并切换至「
+                  <span className="font-bold text-amber-ink">{targetMeta.shortLabel}</span>」
+                  <span className="font-mono font-bold tabular-nums">
+                    {activeSwitchTarget.minutes}m
+                  </span>
+                  ？
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = activeSwitchTarget;
+                    setInlineSwitchTarget(null);
+                    if (onConfirmSwitchTarget) {
+                      onConfirmSwitchTarget(target);
+                    } else {
+                      onPause();
+                      onStart(target.pillar, target.minutes);
+                    }
+                  }}
+                  className="btn-mango inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                >
+                  <Pause className="h-3 w-3" />
+                  <span>
+                    暂停并切换至「{targetMeta.shortLabel}」{activeSwitchTarget.minutes}m
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInlineSwitchTarget(null);
+                    onDismissSwitchTarget?.();
+                  }}
+                  className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center justify-center px-3 text-xs font-semibold text-ink sm:h-8 sm:min-h-0"
+                >
+                  继续当前
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 2-Minute Icebreaker Concrete Micro-Action Guide (Atomic Habits · Easy) */}
         {isTwoMinuteIcebreaker && !isCompleted && icebreakerSpec && (
@@ -759,27 +854,33 @@ export function PomodoroTimer({
               ) : null}
             </div>
 
-            {(state.durationMinutes <= 2 || settledMinutes <= 2) &&
-              pillarDefaultMinutes > 2 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickNote('');
-                    setLootError(null);
-                    onStart(state.pillar, pillarDefaultMinutes);
-                    onNotify?.({
-                      message: `已破冰！无缝续接 ${pillarDefaultMinutes}m 常规「${meta.shortLabel}」番茄钟`,
-                      tone: 'info',
-                    });
-                  }}
-                  className="btn-mango mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-10"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  <span>
-                    已破冰！顺势续接 {pillarDefaultMinutes}m 常规「{meta.shortLabel}」番茄钟
-                  </span>
-                </button>
-              )}
+            {canShowIcebreakerContinuation({
+              state,
+              settling,
+              syncError: effectiveSyncError,
+              isSynced,
+              settledMinutes,
+              pillarDefaultMinutes,
+            }) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickNote('');
+                  setLootError(null);
+                  onStart(state.pillar, pillarDefaultMinutes);
+                  onNotify?.({
+                    message: `已破冰！无缝续接 ${pillarDefaultMinutes}m 常规「${meta.shortLabel}」番茄钟`,
+                    tone: 'info',
+                  });
+                }}
+                className="btn-mango mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 px-3 text-xs font-extrabold sm:min-h-0 sm:h-10"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>
+                  已破冰！顺势续接 {pillarDefaultMinutes}m 常规「{meta.shortLabel}」番茄钟
+                </span>
+              </button>
+            )}
 
             {(effectiveSyncError || (!settling && !isSynced)) && (
               <div className="mt-2.5 space-y-2.5">

@@ -44,8 +44,10 @@ import {
   subscribeUnauthorized,
 } from '@/lib/client-cache';
 import {
+  resolveFocusStartAction,
   usePomodoroTimer,
   type LastSettledSession,
+  type PendingFocusSwitchTarget,
 } from '@/lib/pomodoro-store';
 import {
   getClientWorkbenchPreferences,
@@ -313,6 +315,8 @@ export function AppShell() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
+  const [pendingFocusSwitch, setPendingFocusSwitch] =
+    useState<PendingFocusSwitchTarget | null>(null);
   const [settingsState, setSettingsState] = useState<{
     open: boolean;
     section: SettingsSectionTab;
@@ -745,8 +749,27 @@ export function AppShell() {
   const {
     getState: getPomodoroState,
     start: startPomodoro,
+    pause: pausePomodoro,
     retrySettlement: retryPomodoroSettlement,
   } = pomodoro;
+
+  const handleConfirmFocusSwitch = useCallback(
+    (target: PendingFocusSwitchTarget) => {
+      primeAudioContext();
+      pausePomodoro();
+      startPomodoro(target.pillar, target.minutes);
+      setPendingFocusSwitch(null);
+      if (target.navigateToTab && target.pillar !== 'thinking') {
+        setActiveTab(target.pillar);
+        pushRouteToUrl(target.pillar);
+      }
+      pushToast({
+        message: `已暂停原计时并切换至「${PILLAR_META[target.pillar].shortLabel}」${target.minutes}m 专注`,
+        tone: 'info',
+      });
+    },
+    [pausePomodoro, pushToast, startPomodoro],
+  );
 
   const handleStartFocus = useCallback(
     (pillar: Pillar, minutes?: number, options?: StartFocusOptions) => {
@@ -759,21 +782,48 @@ export function AppShell() {
           : preferredDefault;
       const isTwoMinIcebreaker = effectiveMinutes === 2;
       const shouldOpenModal = options?.openModal ?? isTwoMinIcebreaker;
-
-      if (
+      const shouldNavigateToPillarTab =
         isTwoMinIcebreaker &&
         pillar !== 'thinking' &&
-        (activeTab === 'today' || activeTab === 'vault')
-      ) {
-        setActiveTab(pillar);
-        pushRouteToUrl(pillar);
-      }
+        (activeTab === 'today' || activeTab === 'vault');
 
       const currentPomo = getPomodoroState();
-      if (
-        currentPomo.status === 'idle' ||
-        currentPomo.status === 'completed'
-      ) {
+      const resolution = resolveFocusStartAction(currentPomo, pillar);
+
+      if (resolution === 'blocked_unsynced_settlement') {
+        setPendingFocusSwitch(null);
+        setPomodoroOpen(true);
+        pushToast({
+          message: '上一轮专注尚未同步入库，请先点击「重试同步」后再开启新一轮',
+          tone: 'error',
+        });
+        return;
+      }
+
+      if (resolution === 'conflict_active_pillar') {
+        // 先判冲突，绝不强切 Tab；把切换意图交给弹窗内「暂停并切换」
+        setPendingFocusSwitch({
+          pillar,
+          minutes: effectiveMinutes,
+          navigateToTab: shouldNavigateToPillarTab,
+        });
+        pushToast({
+          message: `当前正在进行「${PILLAR_META[currentPomo.pillar].shortLabel}」计时，可在弹窗内一键暂停并切换`,
+          tone: 'info',
+        });
+        if (options?.openModal !== false) {
+          setPomodoroOpen(true);
+        }
+        return;
+      }
+
+      setPendingFocusSwitch(null);
+
+      if (resolution === 'start_now') {
+        if (shouldNavigateToPillarTab) {
+          setActiveTab(pillar);
+          pushRouteToUrl(pillar);
+        }
         startPomodoro(pillar, effectiveMinutes);
         if (shouldOpenModal) {
           setPomodoroOpen(true);
@@ -788,14 +838,6 @@ export function AppShell() {
                 }m 专注计时`),
           tone: 'info',
         });
-      } else if (currentPomo.pillar !== pillar) {
-        pushToast({
-          message: `当前正在进行「${PILLAR_META[currentPomo.pillar].shortLabel}」计时，可在弹窗中切换`,
-          tone: 'info',
-        });
-        if (options?.openModal !== false) {
-          setPomodoroOpen(true);
-        }
       } else if (options?.toastMessage) {
         pushToast({
           message: `${options.toastMessage}（当前「${PILLAR_META[pillar].shortLabel}」计时继续进行）`,
@@ -1755,7 +1797,10 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
             <ModalErrorBoundary
               modalName="番茄专注计时器"
               open={pomodoroOpen}
-              onClose={() => setPomodoroOpen(false)}
+              onClose={() => {
+                setPendingFocusSwitch(null);
+                setPomodoroOpen(false);
+              }}
             >
               <PomodoroTimer
                 open={pomodoroOpen}
@@ -1765,7 +1810,10 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                 syncError={pomodoro.syncError}
                 onRetrySettlement={pomodoro.retrySettlement}
                 onUnauthorized={handleUnauthorized}
-                onClose={() => setPomodoroOpen(false)}
+                onClose={() => {
+                  setPendingFocusSwitch(null);
+                  setPomodoroOpen(false);
+                }}
                 onStart={pomodoro.start}
                 onPause={pomodoro.pause}
                 onReset={() => pomodoro.reset()}
@@ -1782,6 +1830,9 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                 onDismissCompleted={pomodoro.dismissCompleted}
                 onChangeMode={pomodoro.setMode}
                 onLootSaved={handlePomodoroLootSaved}
+                pendingSwitchTarget={pendingFocusSwitch}
+                onConfirmSwitchTarget={handleConfirmFocusSwitch}
+                onDismissSwitchTarget={() => setPendingFocusSwitch(null)}
                 onNotify={pushToast}
               />
             </ModalErrorBoundary>

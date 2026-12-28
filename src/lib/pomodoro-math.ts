@@ -425,3 +425,60 @@ export function formatElapsedClockMs(ms: number): string {
   const secs = totalSec % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
+
+export interface PendingFocusSwitchTarget {
+  pillar: Pillar;
+  minutes: number;
+  navigateToTab?: boolean;
+}
+
+export type FocusStartResolution =
+  | 'start_now'
+  | 'conflict_active_pillar'
+  | 'same_pillar_active'
+  | 'blocked_unsynced_settlement';
+
+/**
+ * 判定点击某个支柱启动/2m破冰时的状态机动作（先判冲突再决定是否切 Tab，避免强切 Tab 或覆盖未同步结算）。
+ */
+export function resolveFocusStartAction(
+  state: PomodoroState,
+  targetPillar: Pillar,
+): FocusStartResolution {
+  if (
+    state.status === 'completed' &&
+    (Boolean(state.pendingSettlement) || Boolean(state.syncError))
+  ) {
+    return 'blocked_unsynced_settlement';
+  }
+  if (state.status === 'idle' || state.status === 'completed') {
+    return 'start_now';
+  }
+  if (state.pillar !== targetPillar) {
+    return 'conflict_active_pillar';
+  }
+  return 'same_pillar_active';
+}
+
+/**
+ * 2 分钟破冰完成后的「顺势续接」按钮仅在已成功同步入库（无 syncError / pendingSettlement / settling）时可见，
+ * 杜绝同步失败态点击续接覆盖 pendingSettlement 吞掉未入库记录。
+ */
+export function canShowIcebreakerContinuation(params: {
+  state: PomodoroState;
+  settling: boolean;
+  syncError: string | null;
+  isSynced: boolean;
+  settledMinutes: number;
+  pillarDefaultMinutes: number;
+}): boolean {
+  if (params.state.status !== 'completed') return false;
+  if (params.settling) return false;
+  if (!params.isSynced) return false;
+  if (params.syncError || params.state.syncError) return false;
+  if (params.state.pendingSettlement) return false;
+  return (
+    (params.state.durationMinutes <= 2 || params.settledMinutes <= 2) &&
+    params.pillarDefaultMinutes > 2
+  );
+}

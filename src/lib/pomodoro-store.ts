@@ -14,12 +14,16 @@ import {
   INITIAL_POMODORO_STATE,
   MAX_STOPWATCH_MINUTES,
   MAX_STOPWATCH_MS,
+  canShowIcebreakerContinuation,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   getLiveElapsedMs,
   getLiveRemainingMs,
   hydratePomodoroState,
   parsePendingSettlement,
+  resolveFocusStartAction,
+  type FocusStartResolution,
+  type PendingFocusSwitchTarget,
   type PendingPomodoroSettlement,
   type PomodoroMode,
   type PomodoroState,
@@ -48,10 +52,14 @@ const STORAGE_KEY = 'compoundos_pomodoro_v1';
 export {
   MAX_STOPWATCH_MINUTES,
   MAX_STOPWATCH_MS,
+  canShowIcebreakerContinuation,
   formatElapsedClockMs,
   getElapsedWholeMinutes,
   getLiveElapsedMs,
   getLiveRemainingMs,
+  resolveFocusStartAction,
+  type FocusStartResolution,
+  type PendingFocusSwitchTarget,
   type PendingPomodoroSettlement,
   type PomodoroMode,
   type PomodoroState,
@@ -810,19 +818,16 @@ export function usePomodoroTimer({
         return;
       }
 
-      if (current.pendingSettlement) {
-        void enqueueOfflineWrite({
-          url: '/api/pomodoro',
-          method: 'POST',
-          idempotencyKey: `pomo-${current.pendingSettlement.sessionId}`,
-          label: `未同步专注结算 (${current.pendingSettlement.durationMinutes}m)`,
-          body: {
-            pillar: current.pendingSettlement.pillar,
-            duration_minutes: current.pendingSettlement.durationMinutes,
-            started_at: current.pendingSettlement.startedAt,
-            completed_at: current.pendingSettlement.completedAt,
-          },
+      // P0-11 防护：未同步入库的 pendingSettlement 绝不能被 start()/顺势续接静默覆盖
+      if (
+        current.status === 'completed' &&
+        (Boolean(current.pendingSettlement) || Boolean(current.syncError))
+      ) {
+        onNotify({
+          message: '上一轮专注尚未同步入库，请先点击「重试同步」确认入库后再开启新一轮',
+          tone: 'error',
         });
+        return;
       }
 
       primeAudioContext();
