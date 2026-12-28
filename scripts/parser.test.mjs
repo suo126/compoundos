@@ -117,3 +117,93 @@ test('strict parseCheckoutText rejects non-JSON prose cleanly', () => {
   const res = parseCheckoutText('今天读完了一章《原则》，收获很大');
   assert.equal(res.ok, false);
 });
+
+test('P0-07: parses checkout JSON whose full_notes embeds ```sql / ```go fences and trailing commas in code strings', () => {
+  const fullNotes = [
+    '## PostgreSQL 行锁死锁修复',
+    '',
+    '```sql',
+    'SELECT * FROM orders WHERE id IN (1, 2) ORDER BY id FOR UPDATE;',
+    '```',
+    '',
+    '```go',
+    'ids := []int{1, 2,}',
+    'cfg := map[string]int{"a": 1,}',
+    '```',
+  ].join('\n');
+
+  const payload = {
+    title: 'PostgreSQL 并发死锁排查与行锁排序',
+    pillar: 'coding',
+    takeaways: ['按主键升序加锁可消除环形等待'],
+    action_scenario: '批量更新订单状态接口',
+    review_question: '为什么交叉更新相同主键集合会触发死锁？',
+    loot_summary: '掌握 Postgres 死锁定位与排序加锁规避方案',
+    tags: ['PostgreSQL', '并发'],
+    source_type: 'coding',
+    full_notes: fullNotes,
+  };
+
+  // 1) Standard ```json fence wrapping JSON containing ```sql and ```go fences + trailing outer comma
+  const jsonWithTrailingOuterComma = JSON.stringify(payload, null, 2).replace(
+    /\n\}$/,
+    ',\n}',
+  );
+  const fencedInput = [
+    '好的，以下是本次编程复盘结账 JSON：',
+    '```json',
+    jsonWithTrailingOuterComma,
+    '```',
+    '祝学习顺利！',
+  ].join('\n');
+
+  const smartRes = parseSmartCheckoutText(fencedInput, { defaultPillar: 'english' });
+  assert.equal(smartRes.ok, true);
+  assert.equal(smartRes.mode, 'json');
+  assert.equal(smartRes.data.pillar, 'coding');
+  assert.equal(smartRes.data.title, payload.title);
+  assert.ok(smartRes.data.full_notes.includes('```sql'), 'Embedded ```sql fence must survive intact');
+  assert.ok(smartRes.data.full_notes.includes('```go'), 'Embedded ```go fence must survive intact');
+  assert.ok(
+    smartRes.data.full_notes.includes('ids := []int{1, 2,}'),
+    'Valid Go trailing comma inside string must NOT be corrupted',
+  );
+
+  // 2) Strict parseCheckoutText also succeeds on the same nested-fence input
+  const strictRes = parseCheckoutText(fencedInput, { defaultPillar: 'coding' });
+  assert.equal(strictRes.ok, true);
+  assert.equal(strictRes.data.full_notes, fullNotes);
+
+  // 3) Unfenced raw JSON containing ```sql must NOT strip backticks inside full_notes
+  const rawInput = JSON.stringify(payload);
+  const rawRes = parseSmartCheckoutText(rawInput, { defaultPillar: 'english' });
+  assert.equal(rawRes.ok, true);
+  assert.equal(rawRes.mode, 'json');
+  assert.equal(rawRes.data.full_notes, fullNotes);
+
+  // 4) Unescaped literal newlines + standalone inner ``` inside full_notes within ```json fence
+  const literalMultilineInput = [
+    '```json',
+    '{',
+    '  "title": "裸换行内嵌代码块恢复测试",',
+    '  "pillar": "coding",',
+    '  "takeaways": ["字符串感知括号配平可跨越内嵌围栏"],',
+    '  "action_scenario": "LLM 输出未转义换行代码复盘",',
+    '  "review_question": "为什么非贪婪正则会被内嵌 ``` 提前截断？",',
+    '  "loot_summary": "验证裸换行内嵌围栏免疫截断",',
+    '  "tags": ["Parser"],',
+    '  "source_type": "coding",',
+    '  "full_notes": "示例 SQL:',
+    '```sql',
+    'SELECT 1;',
+    '```',
+    '结束"',
+    '}',
+    '```',
+  ].join('\n');
+  const multilineRes = parseSmartCheckoutText(literalMultilineInput, { defaultPillar: 'english' });
+  assert.equal(multilineRes.ok, true);
+  assert.equal(multilineRes.mode, 'json');
+  assert.equal(multilineRes.data.pillar, 'coding');
+  assert.ok(multilineRes.data.full_notes.includes('```sql'));
+});

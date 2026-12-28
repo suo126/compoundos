@@ -16,6 +16,7 @@ const {
   clearPinFailures,
   createSessionToken,
   recordPinFailure,
+  requireAuth,
   resetPinRateLimitStoreForTests,
   setActiveSessionVersion,
   verifyPin,
@@ -272,11 +273,131 @@ test('100% of non-auth API route files enforce requireAuth (CI defense-in-depth)
     if (rel === 'auth/route.ts') continue;
     const src = fs.readFileSync(file, 'utf8');
     // Delegates like vocab/decks/route.ts call handleGetVocabDecks which calls requireAuth
-    const hasDirectGuard = /\brequireAuth\s*\(/.test(src);
+    const hasDirectGuard = /\bawait\s+requireAuth\s*\(/.test(src);
     const delegatesToAuthedService = /\bhandleGetVocabDecks\s*\(/.test(src);
     assert.ok(
       hasDirectGuard || delegatesToAuthedService,
-      `API route ${rel} must enforce requireAuth`,
+      `API route ${rel} must enforce awaited requireAuth`,
     );
+    // Ensure zero unawaited requireAuth(...) calls remain
+    const withoutAwaited = src.replace(/\bawait\s+requireAuth\s*\(/g, '');
+    assert.equal(
+      /\brequireAuth\s*\(/.test(withoutAwaited),
+      false,
+      `API route ${rel} has an unawaited requireAuth() call`,
+    );
+  }
+
+  // Backup high-risk route must force fresh session version sync bypassing TTL cache
+  const backupSrc = fs.readFileSync(path.join(apiDir, 'settings/backup/route.ts'), 'utf8');
+  const forceMatches = backupSrc.match(/forceSessionVersionSync\s*:\s*true/g) ?? [];
+  assert.ok(
+    forceMatches.length >= 2,
+    'GET and POST /api/settings/backup must enforce forceSessionVersionSync: true',
+  );
+});
+
+test('P0-03: requireAuth syncs persistent sessionVersion across cold Workers isolates & respects TTL/force', async () => {
+  const prevPin = process.env.APP_ACCESS_PIN;
+  const prevSecret = process.env.APP_SESSION_SECRET;
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const origFetch = globalThis.fetch;
+
+  resetPinRateLimitStoreForTests();
+  process.env.APP_ACCESS_PIN = '77889900';
+  process.env.APP_SESSION_SECRET = STRONG_SECRET;
+  process.env.SUPABASE_URL = 'https://mock-auth-sync.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-0123456789abcdef';
+
+  let remoteVersion = 2;
+  let dbLookups = 0;
+
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/rest/v1/app_settings') && url.includes('auth_session_version')) {
+      dbLookups += 1;
+      return new Response(JSON.stringify({ value: String(remoteVersion) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    // Cold isolate starts at activeSessionVersion = 1, while DB was already bumped to 2 by another isolate
+    const v1Token = createSessionToken('77889900', 1).token;
+    const v2Token = createSessionToken('77889900', 2).token;
+
+    const reqWithRevokedV1 = new Request('https://app.example.com/api/dashboard', {
+      headers: { authorization: `Bearer ${v1Token}` },
+    });
+    const res1 = await requireAuth(reqWithRevokedV1);
+    assert.ok(res1 !== null && res1.status === 401, 'Revoked v1 token must fail on cold isolate');
+    assert.equal(dbLookups, 1);
+
+    // Valid v2 token succeeds within TTL cache without extra DB round-trip
+    const reqWithV2 = new Request('https://app.example.com/api/dashboard', {
+      headers: { authorization: `Bearer ${v2Token}` },
+    });
+    const res2 = await requireAuth(reqWithV2);
+    assert.equal(res2, null);
+    assert.equal(dbLookups, 1, 'TTL cache should avoid redundant DB lookups within 20s');
+
+    // Another isolate revokes all devices -> bumps DB version to 3
+    remoteVersion = 3;
+
+    // High-risk routes with forceSessionVersionSync: true immediately reject v2 even inside TTL window
+    const resForced = await requireAuth(reqWithV2, { forceSessionVersionSync: true });
+    assert.ok(
+      resForced !== null && resForced.status === 401,
+      'Forced sessionVersion sync must immediately reject newly revoked v2 token',
+    );
+    assert.equal(dbLookups, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+    resetPinRateLimitStoreForTests();
+    if (prevPin === undefined) delete process.env.APP_ACCESS_PIN;
+    else process.env.APP_ACCESS_PIN = prevPin;
+    if (prevSecret === undefined) delete process.env.APP_SESSION_SECRET;
+    else process.env.APP_SESSION_SECRET = prevSecret;
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+  }
+});
+
+test('P0-06: production 503 lockout response guides APP_ACCESS_PIN + 32-char APP_SESSION_SECRET or ALLOW_PUBLIC_UNAUTHENTICATED=true', async () => {
+  const prevPin = process.env.APP_ACCESS_PIN;
+  const prevSecret = process.env.APP_SESSION_SECRET;
+  const prevEnv = process.env.NODE_ENV;
+  const prevPublic = process.env.ALLOW_PUBLIC_UNAUTHENTICATED;
+  delete process.env.APP_ACCESS_PIN;
+  delete process.env.APP_SESSION_SECRET;
+  delete process.env.ALLOW_PUBLIC_UNAUTHENTICATED;
+  process.env.NODE_ENV = 'production';
+
+  try {
+    const res = await requireAuth(new Request('https://app.example.com/api/dashboard'));
+    assert.ok(res !== null && res.status === 503);
+    const body = await res.json();
+    assert.equal(body.code, 'AUTH_NOT_CONFIGURED');
+    assert.match(body.error, /APP_ACCESS_PIN/);
+    assert.match(body.error, /APP_SESSION_SECRET/);
+    assert.match(body.error, /32/);
+    assert.match(body.error, /ALLOW_PUBLIC_UNAUTHENTICATED=true/);
+  } finally {
+    if (prevPin === undefined) delete process.env.APP_ACCESS_PIN;
+    else process.env.APP_ACCESS_PIN = prevPin;
+    if (prevSecret === undefined) delete process.env.APP_SESSION_SECRET;
+    else process.env.APP_SESSION_SECRET = prevSecret;
+    if (prevPublic === undefined) delete process.env.ALLOW_PUBLIC_UNAUTHENTICATED;
+    else process.env.ALLOW_PUBLIC_UNAUTHENTICATED = prevPublic;
+    process.env.NODE_ENV = prevEnv;
   }
 });

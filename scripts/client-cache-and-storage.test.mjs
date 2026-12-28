@@ -21,6 +21,13 @@ const {
 } = await import('../src/lib/learning-loop-storage.ts');
 
 const {
+  LOCAL_CORE_SETTINGS_KEY,
+  getLocalCoreSettingsOverride,
+  sanitizeLocalCoreSettingsOverride,
+  saveLocalCoreSettingsOverride,
+} = await import('../src/lib/preferences.ts');
+
+const {
   INITIAL_POMODORO_STATE,
   MAX_STOPWATCH_MS,
   formatElapsedClockMs,
@@ -34,6 +41,12 @@ const {
 function createMockStorage() {
   const store = new Map();
   return {
+    get length() {
+      return store.size;
+    },
+    key(idx) {
+      return Array.from(store.keys())[idx] ?? null;
+    },
     getItem(key) {
       return store.has(key) ? store.get(key) : null;
     },
@@ -334,4 +347,61 @@ test('hydratePomodoroState handles corrupt JSON, missing endTimestamp, and valid
     isEarly: false,
   });
   assert.equal(validPending?.durationMinutes, 25);
+});
+
+// ============================================================================
+// 4. P1-36: Session Snapshot Purge on Lock & Local Core URL Protocol Guard
+// ============================================================================
+
+test('P1-36: clearApiCache purges both core and dynamic compoundos_cache_v1:* snapshots from sessionStorage', async () => {
+  await withMockBrowserGlobals(({ sessionStorage }) => {
+    clearApiCache();
+    setCachedApiData(API_CACHE_KEYS.dashboard, { ok: true, privateNote: 'secret' });
+    sessionStorage.setItem('compoundos_cache_v1:/api/custom-dynamic', '{"secret":1}');
+    sessionStorage.setItem('unrelated_key', 'keep');
+
+    clearApiCache();
+
+    assert.equal(sessionStorage.getItem(`compoundos_cache_v1:${API_CACHE_KEYS.dashboard}`), null);
+    assert.equal(sessionStorage.getItem('compoundos_cache_v1:/api/custom-dynamic'), null);
+    assert.equal(sessionStorage.getItem('unrelated_key'), 'keep');
+  });
+});
+
+test('P1-36 & P0-05: local core settings override blocks javascript:/data: URLs and cleans corrupted storage', async () => {
+  assert.equal(
+    sanitizeLocalCoreSettingsOverride({ english_site_url: 'javascript:alert(1)' }),
+    null,
+  );
+  assert.equal(
+    sanitizeLocalCoreSettingsOverride({ english_site_url: 'data:text/html,<script>alert(1)</script>' }),
+    null,
+  );
+  assert.equal(
+    sanitizeLocalCoreSettingsOverride({ english_site_url: 'https://www.economist.com' })?.english_site_url,
+    'https://www.economist.com/',
+  );
+
+  await withMockBrowserGlobals(({ localStorage }) => {
+    // Direct poisoned write into localStorage is rejected and purged on read
+    localStorage.setItem(
+      LOCAL_CORE_SETTINGS_KEY,
+      JSON.stringify({ english_site_url: 'javascript:alert(document.cookie)' }),
+    );
+    assert.equal(getLocalCoreSettingsOverride(), null);
+    assert.equal(localStorage.getItem(LOCAL_CORE_SETTINGS_KEY), null);
+
+    // Malformed [null] in localStorage is also purged safely
+    localStorage.setItem(LOCAL_CORE_SETTINGS_KEY, '[null]');
+    assert.equal(getLocalCoreSettingsOverride(), null);
+
+    // saveLocalCoreSettingsOverride drops javascript: URL while preserving valid daily_targets
+    saveLocalCoreSettingsOverride({
+      english_site_url: 'javascript:alert(1)',
+      daily_targets: { english: 45, coding: 60, reading: 30, fitness: 40 },
+    });
+    const stored = getLocalCoreSettingsOverride();
+    assert.equal(stored?.english_site_url, undefined);
+    assert.equal(stored?.daily_targets?.english, 45);
+  });
 });

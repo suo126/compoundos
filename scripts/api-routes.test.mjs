@@ -5,7 +5,7 @@ import test from 'node:test';
 register(new URL('./ts-loader.mjs', import.meta.url));
 
 const { NextRequest } = await import('next/server');
-const { createSessionToken } = await import('../src/lib/auth.ts');
+const { createSessionToken, resetPinRateLimitStoreForTests } = await import('../src/lib/auth.ts');
 const { resetAiRateLimitStoreForTests } = await import('../src/lib/ai-safety.ts');
 
 const checkoutRoute = await import('../src/app/api/checkout/route.ts');
@@ -490,6 +490,298 @@ test('POST /api/ai/interrogate blocks SSRF base URLs, rejects oversized requests
     assert.match(okBody.reply, /反例/);
   } finally {
     globalThis.fetch = origFetch;
+    restoreEnv(saved);
+  }
+});
+
+// ============================================================================
+// 5. Sprint 0: P0-02, P0-03, P1-36 — Backup Round-Trip, Revocation & Auth Key Guard
+// ============================================================================
+
+test('P0-02 & P1-36: GET /api/settings/backup excludes auth_session_version & POST restores full 12-table snapshot with zero field loss', async () => {
+  resetPinRateLimitStoreForTests();
+  const saved = snapshotEnv([
+    'APP_ACCESS_PIN',
+    'APP_SESSION_SECRET',
+    'SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+  ]);
+  process.env.APP_ACCESS_PIN = TEST_PIN;
+  process.env.APP_SESSION_SECRET = TEST_SECRET;
+  process.env.SUPABASE_URL = MOCK_SUPABASE_URL;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = MOCK_SERVICE_KEY;
+
+  const origFetch = globalThis.fetch;
+  const capturedUpserts = {};
+  const sampleRows = {
+    app_settings: [
+      { key: 'english_site_url', value: 'https://www.economist.com', updated_at: '2026-12-27T00:00:00Z' },
+      { key: 'auth_session_version', value: '5', updated_at: '2026-12-27T00:00:00Z' },
+      { key: 'auth_pin_rl:deadbeef', value: '[]', updated_at: '2026-12-27T00:00:00Z' },
+    ],
+    user_stats: [
+      {
+        id: 1,
+        total_xp: 880,
+        current_streak: 7,
+        best_streak: 14,
+        shield_remaining: 1,
+        last_perfect_date: '2026-12-27',
+        updated_at: '2026-12-27T10:00:00Z',
+      },
+    ],
+    daily_logs: [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        log_date: '2026-12-27',
+        pillar: 'coding',
+        title: 'Nullable Raw Payload',
+        loot_summary: 'Summary',
+        xp_earned: 30,
+        notion_url: null,
+        doc_ref: null,
+        raw_payload: null,
+        idempotency_key: null,
+        created_at: '2026-12-27T10:00:00Z',
+      },
+    ],
+    focus_sessions: [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        pillar: 'english',
+        duration_minutes: 25,
+        xp_earned: 15,
+        idempotency_key: 'focus-1',
+        created_at: '2026-12-27T09:00:00Z',
+      },
+    ],
+    vocab_queue: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        word: 'resilient',
+        note: null,
+        practiced: false,
+        created_at: '2026-12-27T09:00:00Z',
+      },
+    ],
+    vocab_cards: [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        deck: 'coding',
+        word: 'idempotent',
+        phonetic: null,
+        meaning: null,
+        example: null,
+        stage: 2,
+        next_review_date: '2026-12-30',
+        created_at: '2026-12-27T09:00:00Z',
+      },
+    ],
+    coding_milestones: [
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        sort_order: 1,
+        phase: 'Phase 1',
+        title: 'Postgres Indexing',
+        description: 'Covering indexes',
+        status: 'done',
+        completed_at: '2026-12-27T11:00:00Z',
+        key_takeaway: 'Leftmost prefix rule + covering index eliminates heap fetches',
+        notion_url: 'https://www.notion.so/milestone-1',
+        source_url: 'https://www.postgresql.org/docs/current/indexes.html',
+      },
+    ],
+    books: [
+      {
+        id: '66666666-6666-4666-8666-666666666666',
+        title: 'DDIA',
+        author: 'Martin Kleppmann',
+        category: 'Engineering',
+        total_pages: 616,
+        current_page: 210,
+        status: 'reading',
+        toc_json: [{ index: 1, title: 'Reliable Systems', startPage: 3, endPage: 26 }],
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-27T11:00:00Z',
+      },
+    ],
+    reading_inbox: [
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        source_type: 'book',
+        source_title: 'DDIA',
+        content: 'Reliability means continuing to work correctly even when things go wrong.',
+        processed: false,
+        created_at: '2026-12-27T12:00:00Z',
+      },
+    ],
+    workout_logs: [
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        log_date: '2026-12-27',
+        split_type: 'push',
+        exercise_name: 'Bench Press',
+        weight_kg: 80,
+        reps: 0,
+        sets: 1,
+        is_pr: false,
+        notes: 'Failed attempt recorded as 0 reps',
+        created_at: '2026-12-27T13:00:00Z',
+      },
+    ],
+    fitness_daily: [
+      {
+        log_date: '2026-12-27',
+        bodyweight_kg: 72.5,
+        protein_taken: true,
+        creatine_taken: true,
+        split_type: 'push',
+        supplement_bonus_awarded: true,
+        updated_at: '2026-12-27T13:30:00Z',
+      },
+    ],
+    weekly_commitments: [
+      {
+        id: '99999999-9999-4999-8999-999999999999',
+        week_key: '2026-W52',
+        pillar: 'coding',
+        trigger_if: 'After dinner',
+        action_then: '25m focus session',
+        completed: true,
+        completed_at: '2026-12-27T14:00:00Z',
+        created_at: '2026-12-22T00:00:00Z',
+        updated_at: '2026-12-27T14:00:00Z',
+      },
+    ],
+  };
+
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const method = (init?.method ?? 'GET').toUpperCase();
+
+    if (method === 'GET' && url.includes('/rest/v1/app_settings') && url.includes('auth_session_version')) {
+      return jsonRes({ value: '1' });
+    }
+    if (method === 'GET' && url.includes('/rest/v1/')) {
+      const table = url.split('/rest/v1/')[1].split('?')[0];
+      return jsonRes(sampleRows[table] ?? []);
+    }
+    if (method === 'POST' && url.includes('/rest/v1/')) {
+      const table = url.split('/rest/v1/')[1].split('?')[0];
+      capturedUpserts[table] = JSON.parse(String(init?.body ?? '[]'));
+      return jsonRes([]);
+    }
+    return jsonRes([]);
+  };
+
+  try {
+    // 1) Export excludes forbidden auth_session_version & auth_pin_rl:* keys
+    const exportRes = await backupRoute.GET(
+      new NextRequest('https://app.example.com/api/settings/backup', {
+        headers: makeAuthHeaders(),
+      }),
+    );
+    assert.equal(exportRes.status, 200);
+    const exported = await exportRes.json();
+    assert.equal(exported.ok, true);
+    assert.deepEqual(
+      exported.data.app_settings.map((r) => r.key),
+      ['english_site_url'],
+      'Export must strip auth_session_version and auth_pin_rl:*',
+    );
+
+    // 2) Full exported snapshot restores cleanly with ZERO field loss
+    const restoreRes = await backupRoute.POST(
+      new NextRequest('https://app.example.com/api/settings/backup', {
+        method: 'POST',
+        headers: makeAuthHeaders(),
+        body: JSON.stringify({ dry_run: false, data: exported.data }),
+      }),
+    );
+    assert.equal(restoreRes.status, 200);
+    const restoreJson = await restoreRes.json();
+    assert.equal(restoreJson.ok, true);
+
+    assert.equal(
+      capturedUpserts.coding_milestones?.[0]?.key_takeaway,
+      sampleRows.coding_milestones[0].key_takeaway,
+    );
+    assert.equal(
+      capturedUpserts.coding_milestones?.[0]?.notion_url,
+      sampleRows.coding_milestones[0].notion_url,
+    );
+    assert.deepEqual(capturedUpserts.books?.[0]?.toc_json, sampleRows.books[0].toc_json);
+    assert.equal(capturedUpserts.reading_inbox?.[0]?.content, sampleRows.reading_inbox[0].content);
+    assert.equal(capturedUpserts.reading_inbox?.[0]?.processed, false);
+    assert.equal(capturedUpserts.daily_logs?.[0]?.raw_payload, null);
+    assert.equal(capturedUpserts.vocab_cards?.[0]?.meaning, null);
+    assert.equal(capturedUpserts.workout_logs?.[0]?.reps, 0);
+
+    // 3) Attempting to inject auth_session_version in POST restore is rejected with 400
+    const maliciousRestore = await backupRoute.POST(
+      new NextRequest('https://app.example.com/api/settings/backup', {
+        method: 'POST',
+        headers: makeAuthHeaders(),
+        body: JSON.stringify({
+          dry_run: false,
+          data: {
+            app_settings: [{ key: 'auth_session_version', value: '1' }],
+          },
+        }),
+      }),
+    );
+    assert.equal(maliciousRestore.status, 400);
+  } finally {
+    globalThis.fetch = origFetch;
+    resetPinRateLimitStoreForTests();
+    restoreEnv(saved);
+  }
+});
+
+test('P0-03: GET /api/settings/backup immediately rejects revoked token on another isolate bypassing TTL cache', async () => {
+  resetPinRateLimitStoreForTests();
+  const saved = snapshotEnv([
+    'APP_ACCESS_PIN',
+    'APP_SESSION_SECRET',
+    'SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+  ]);
+  process.env.APP_ACCESS_PIN = TEST_PIN;
+  process.env.APP_SESSION_SECRET = TEST_SECRET;
+  process.env.SUPABASE_URL = MOCK_SUPABASE_URL;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = MOCK_SERVICE_KEY;
+
+  const origFetch = globalThis.fetch;
+  let dbVersion = 1;
+
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/rest/v1/app_settings') && url.includes('auth_session_version')) {
+      return jsonRes({ value: String(dbVersion) });
+    }
+    return jsonRes([]);
+  };
+
+  try {
+    const v1Token = createSessionToken(TEST_PIN, 1).token;
+    const headers = { Authorization: `Bearer ${v1Token}` };
+
+    const firstRes = await backupRoute.GET(
+      new NextRequest('https://app.example.com/api/settings/backup', { headers }),
+    );
+    assert.equal(firstRes.status, 200);
+
+    // Simulate "Sign out all devices" on another Workers isolate bumping DB version to 2
+    dbVersion = 2;
+
+    // Immediately calling backup export must force-sync and return 401
+    const revokedRes = await backupRoute.GET(
+      new NextRequest('https://app.example.com/api/settings/backup', { headers }),
+    );
+    assert.equal(revokedRes.status, 401);
+  } finally {
+    globalThis.fetch = origFetch;
+    resetPinRateLimitStoreForTests();
     restoreEnv(saved);
   }
 });
