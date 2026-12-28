@@ -65,10 +65,21 @@ export interface RecentSplitDay {
   bodyweight_kg: number | null;
 }
 
+export interface MuscleLoadWindowSummary {
+  sets_by_group: Record<ExerciseMuscleGroup, number>;
+  total_sets: number;
+  window_start: string;
+  window_end: string;
+}
+
 export interface FitnessOverviewData extends GetFitnessOverviewResponse {
   exerciseHistoryMap: Record<string, ExerciseHistorySummary>;
   bodyweight_trend_30d: BodyweightPoint[];
   recent_splits_7d: RecentSplitDay[];
+  /** 服务端基于全量近 7 天日志聚合的 6 大肌群组数（不受 recent_logs 30 行展示截断影响） */
+  muscle_load_7d?: MuscleLoadWindowSummary;
+  /** 服务端基于全量近 14 天日志聚合的 6 大肌群组数 */
+  muscle_load_14d?: MuscleLoadWindowSummary;
   latest_bodyweight_kg: number | null;
   bodyweight_delta_30d: number | null;
   configured?: boolean;
@@ -743,6 +754,119 @@ export function getExercisesByMuscleGroup(
 
 export function normalizeExerciseKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function mapSplitToMuscleGroup(
+  split: WorkoutSplitType,
+): ExerciseMuscleGroup {
+  switch (split) {
+    case 'chest':
+    case 'push':
+      return 'chest';
+    case 'back':
+    case 'pull':
+      return 'back';
+    case 'legs':
+      return 'legs';
+    case 'shoulders_arms':
+      return 'shoulders';
+    case 'full':
+      return 'core';
+  }
+}
+
+export function createEmptyMuscleLoadSets(): Record<ExerciseMuscleGroup, number> {
+  return {
+    chest: 0,
+    back: 0,
+    legs: 0,
+    shoulders: 0,
+    arms: 0,
+    core: 0,
+  };
+}
+
+/**
+ * 纯函数聚合指定日期闭区间 [windowStart, windowEnd] 内的全量训练日志肌群负荷（总组数），
+ * 供服务端 /api/fitness/overview 与前端兜底共用，彻底杜绝 30 行 recent_logs 截断导致的负荷失真。
+ */
+export function aggregateMuscleLoadByDateWindow(
+  logs: readonly WorkoutLog[],
+  windowStart: string,
+  windowEnd: string,
+): MuscleLoadWindowSummary {
+  const sets_by_group = createEmptyMuscleLoadSets();
+  const seenIds = new Set<string>();
+  let total_sets = 0;
+
+  for (const log of logs) {
+    if (log.id) {
+      if (seenIds.has(log.id)) continue;
+      seenIds.add(log.id);
+    }
+    if (!log.log_date || log.log_date < windowStart || log.log_date > windowEnd) {
+      continue;
+    }
+    const group =
+      lookupExerciseSpec(log.exercise_name)?.muscleGroup ??
+      mapSplitToMuscleGroup(log.split_type);
+    const sets = Math.max(1, Math.round(Number(log.sets) || 1));
+    sets_by_group[group] += sets;
+    total_sets += sets;
+  }
+
+  return {
+    sets_by_group,
+    total_sets,
+    window_start: windowStart,
+    window_end: windowEnd,
+  };
+}
+
+export type ValidateWorkoutWeightResult =
+  | { ok: true; weightKg: number }
+  | { ok: false; error: string };
+
+/**
+ * 校验健身记组重量输入：
+ * - 开启「自重」开关时明确入库 0kg
+ * - 未开启自重开关时严禁把空字符串（Number("") === 0）或 0 静默当 0kg 入库
+ */
+export function validateWorkoutWeightInput(
+  rawWeight: string,
+  isBodyweight: boolean,
+): ValidateWorkoutWeightResult {
+  if (isBodyweight) {
+    return { ok: true, weightKg: 0 };
+  }
+
+  const trimmed = rawWeight.trim();
+  if (trimmed === '') {
+    return {
+      ok: false,
+      error: '请填写重量（kg）；若是自重动作请先开启「自重」开关',
+    };
+  }
+
+  const weightVal = Number(trimmed);
+  if (!Number.isFinite(weightVal) || weightVal < 0 || weightVal > 1000) {
+    return {
+      ok: false,
+      error: '重量需在 0 ~ 1000 kg 之间（自重动作请开启「自重」开关）',
+    };
+  }
+
+  if (weightVal === 0) {
+    return {
+      ok: false,
+      error: '负重动作重量需大于 0 kg；若是自重动作请开启「自重」开关',
+    };
+  }
+
+  return {
+    ok: true,
+    weightKg: Math.round(weightVal * 100) / 100,
+  };
 }
 
 export function formatKg(weightKg: number): string {

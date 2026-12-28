@@ -60,7 +60,6 @@ import type {
   FitnessDaily,
   SyncStatus,
   TabCommonProps,
-  WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
@@ -83,6 +82,7 @@ import {
   EXERCISE_MUSCLE_GROUP_ORDER,
   SPLIT_META,
   SPLIT_SCHEME_GROUPS,
+  aggregateMuscleLoadByDateWindow,
   calcEpley1RM,
   calcEpley1RMRaw,
   formatKg,
@@ -90,6 +90,7 @@ import {
   getSplitSchemeForType,
   isWorkoutSplitType,
   lookupExerciseSpec,
+  mapSplitToMuscleGroup,
   type CreateWorkoutLogExtendedResponse,
   type ExerciseMuscleGroup,
   type ExerciseSpec,
@@ -111,23 +112,6 @@ function getSevenDaysAgoDate(todayIso: string): string {
   if (parts.length !== 3 || parts.some(Number.isNaN)) return todayIso;
   const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 6));
   return dt.toISOString().slice(0, 10);
-}
-
-function mapSplitToMuscleGroup(split: WorkoutSplitType): ExerciseMuscleGroup {
-  switch (split) {
-    case 'chest':
-    case 'push':
-      return 'chest';
-    case 'back':
-    case 'pull':
-      return 'back';
-    case 'legs':
-      return 'legs';
-    case 'shoulders_arms':
-      return 'shoulders';
-    case 'full':
-      return 'core';
-  }
 }
 
 function mapMuscleGroupToSplit(
@@ -788,49 +772,37 @@ export const FitnessTab = memo(function FitnessTab({
   }, [overview, activeSchemeSplits, todayTotalSets]);
 
   // 7-Day Full-Body Muscle Load Aggregation across 6 ExerciseMuscleGroup buckets
+  // 优先消费服务端基于全量近 7 天日志聚合的 muscle_load_7d，彻底避免 recent_logs 30 行截断失真
   const muscleLoad7d = useMemo(() => {
-    const baseDate = overview?.date ?? getTodaySGT();
-    const sevenDaysAgoDate =
-      overview?.recent_splits_7d[0]?.date ?? getSevenDaysAgoDate(baseDate);
+    const serverSets = overview?.muscle_load_7d?.sets_by_group;
+    let setsMap: Record<ExerciseMuscleGroup, number>;
+    let totalSets7d: number;
 
-    const seenIds = new Set<string>();
-    const logs7d: WorkoutLog[] = [];
-
-    for (const log of todayLogs) {
-      if (log.id && seenIds.has(log.id)) continue;
-      if (log.id) seenIds.add(log.id);
-      if (log.log_date >= sevenDaysAgoDate) {
-        logs7d.push(log);
-      }
+    if (serverSets) {
+      setsMap = {
+        chest: serverSets.chest ?? 0,
+        back: serverSets.back ?? 0,
+        legs: serverSets.legs ?? 0,
+        shoulders: serverSets.shoulders ?? 0,
+        arms: serverSets.arms ?? 0,
+        core: serverSets.core ?? 0,
+      };
+      totalSets7d = EXERCISE_MUSCLE_GROUP_ORDER.reduce(
+        (acc, g) => acc + setsMap[g],
+        0,
+      );
+    } else {
+      const baseDate = overview?.date ?? getTodaySGT();
+      const sevenDaysAgoDate =
+        overview?.recent_splits_7d[0]?.date ?? getSevenDaysAgoDate(baseDate);
+      const fallback = aggregateMuscleLoadByDateWindow(
+        [...todayLogs, ...(overview?.recent_logs ?? [])],
+        sevenDaysAgoDate,
+        baseDate,
+      );
+      setsMap = fallback.sets_by_group;
+      totalSets7d = fallback.total_sets;
     }
-    for (const log of overview?.recent_logs ?? []) {
-      if (log.id && seenIds.has(log.id)) continue;
-      if (log.id) seenIds.add(log.id);
-      if (log.log_date >= sevenDaysAgoDate) {
-        logs7d.push(log);
-      }
-    }
-
-    const setsMap: Record<ExerciseMuscleGroup, number> = {
-      chest: 0,
-      back: 0,
-      legs: 0,
-      shoulders: 0,
-      arms: 0,
-      core: 0,
-    };
-
-    for (const log of logs7d) {
-      const group =
-        lookupExerciseSpec(log.exercise_name)?.muscleGroup ??
-        mapSplitToMuscleGroup(log.split_type);
-      setsMap[group] += Math.max(1, log.sets || 1);
-    }
-
-    const totalSets7d = EXERCISE_MUSCLE_GROUP_ORDER.reduce(
-      (acc, g) => acc + setsMap[g],
-      0,
-    );
 
     return {
       setsMap,
