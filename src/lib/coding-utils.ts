@@ -10,6 +10,11 @@ import type {
   PatchCodingMilestoneResponse,
   SyncChannelResult,
 } from '@/types/compound';
+import {
+  extractLineFencedBlocks,
+  findBalancedJsonRange,
+  parseJsonLenientSafe,
+} from '@/lib/json-extract';
 
 // ============================================================================
 // 1. 编程栏目扩展数据结构（严格兼容并扩展 src/types/compound.ts 契约）
@@ -328,35 +333,19 @@ export function computeRoadmapSummary(
 }
 
 // ============================================================================
-// 3. 历史课程批量 JSON 容错提取与标准化器（前后端共享）
+// 3. 历史课程批量 JSON 容错提取与标准化器（前后端共享，支持内嵌代码块）
 // ============================================================================
 
 function parseJsonLenient(
   slice: string,
 ): { ok: true; value: unknown } | { ok: false; error: string } {
-  try {
-    return { ok: true, value: JSON.parse(slice) };
-  } catch (firstErr) {
-    const cleaned = slice
-      .replace(/,\s*([}\]])/g, '$1')
-      .replace(/^\uFEFF/, '')
-      .trim();
-    try {
-      return { ok: true, value: JSON.parse(cleaned) };
-    } catch {
-      const message =
-        firstErr instanceof Error ? firstErr.message : '未知 JSON 语法错误';
-      return {
-        ok: false,
-        error: `JSON 语法解析失败，请检查引号或括号是否完整（${message}）。`,
-      };
-    }
-  }
+  return parseJsonLenientSafe(slice, 'JSON 语法解析失败，请检查引号或括号是否完整');
 }
 
 /**
  * 从粘贴文本中剥离 Markdown 围栏，容错提取 JSON 数组或单个 JSON 对象片段。
- * 支持：多个 ```json 块、纯数组 `[...]`、单条对象 `{...}`、包裹对象 `{ items: [...] }`。
+ * 支持：多个 ```json 块、纯数组 `[...]`、单条对象 `{...}`、包裹对象 `{ items: [...] }`，
+ * 且通过行首独立围栏与字符串感知括号配平，彻底免疫 `full_notes` 内嵌 ```sql / ```go 代码块。
  */
 export function extractHistoricalCodingCandidates(
   rawText: string,
@@ -380,16 +369,22 @@ export function extractHistoricalCodingCandidates(
     return [];
   };
 
-  // 1) 若存在一个或多个 Markdown 代码围栏块，逐块提取并合并
-  const fencedMatches = [
-    ...cleaned.matchAll(/```(?:json|jsonc|javascript|js)?\s*([\s\S]*?)```/gi),
-  ];
-  if (fencedMatches.length > 0) {
+  // 1) 行首独立围栏提取（仅处理 json / jsonc / js / javascript / 无标记围栏）
+  const fencedBlocks = extractLineFencedBlocks(cleaned).filter(
+    (b) =>
+      b.lang === '' ||
+      b.lang === 'json' ||
+      b.lang === 'jsonc' ||
+      b.lang === 'js' ||
+      b.lang === 'javascript',
+  );
+
+  if (fencedBlocks.length > 0) {
     const collected: unknown[] = [];
     let lastError: string | null = null;
 
-    for (const match of fencedMatches) {
-      const inner = (match[1] ?? '').trim();
+    for (const block of fencedBlocks) {
+      const inner = block.inner.trim();
       if (!inner) continue;
       const sliced = sliceOuterJsonContainer(inner);
       if (!sliced) continue;
@@ -409,13 +404,9 @@ export function extractHistoricalCodingCandidates(
     }
   }
 
-  // 2) 剥离残缺围栏标记后，根据首个 `[` 与 `{` 的相对位置切片
-  const stripped = cleaned
-    .replace(/```[a-zA-Z]*\s*/g, '')
-    .replace(/```/g, '')
-    .trim();
-
-  const outerSlice = sliceOuterJsonContainer(stripped);
+  // 2) 无外层围栏（或仅有残缺首尾围栏行）时，直接执行字符串感知括号配平提取，
+  //    绝不全局删除字符串内部合法的 ```sql / ```go 围栏。
+  const outerSlice = sliceOuterJsonContainer(cleaned);
   if (!outerSlice) {
     return {
       ok: false,
@@ -437,28 +428,8 @@ export function extractHistoricalCodingCandidates(
 }
 
 function sliceOuterJsonContainer(text: string): string | null {
-  const firstArr = text.indexOf('[');
-  const lastArr = text.lastIndexOf(']');
-  const firstObj = text.indexOf('{');
-  const lastObj = text.lastIndexOf('}');
-
-  const hasValidArr = firstArr !== -1 && lastArr > firstArr;
-  const hasValidObj = firstObj !== -1 && lastObj > firstObj;
-
-  if (hasValidArr && hasValidObj) {
-    // 若 `[` 出现在 `{` 之前且能成对闭合，优先按数组提取；否则按对象提取
-    if (firstArr < firstObj) {
-      return text.slice(firstArr, lastArr + 1);
-    }
-    return text.slice(firstObj, lastObj + 1);
-  }
-  if (hasValidArr) {
-    return text.slice(firstArr, lastArr + 1);
-  }
-  if (hasValidObj) {
-    return text.slice(firstObj, lastObj + 1);
-  }
-  return null;
+  const balanced = findBalancedJsonRange(text, { allowArray: true });
+  return balanced ? balanced.slice : null;
 }
 
 export function normalizeHistoricalCodingItem(

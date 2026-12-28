@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { globalModalStack } from '@/lib/modal-stack';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -26,9 +27,9 @@ interface ModalShellProps {
 
 /**
  * 统一无障碍弹窗壳：
- * - 打开时锁定 body 滚动并自动聚焦首个可交互元素
- * - 键盘 Tab / Shift+Tab 严格循环锁定在弹窗内（Focus Trap）
- * - Esc 键关闭弹窗（自动忽略中文输入法 isComposing 组字态），关闭后自动还原焦点到触发元素
+ * - 模块级 modalStack + 引用计数滚动锁：支持多弹窗叠放，绝不因乱序/并发关闭永久锁死滚动
+ * - 仅栈顶弹窗响应 Esc 与 Tab Focus Trap，按 1 次 Esc 只关闭最顶层弹窗（忽略 IME isComposing）
+ * - 关闭后自动还原焦点到触发元素
  */
 export function ModalShell({
   open,
@@ -41,6 +42,7 @@ export function ModalShell({
   panelClassName = 'surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-[22px]',
   children,
 }: ModalShellProps) {
+  const modalId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -59,12 +61,10 @@ export function ModalShell({
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    globalModalStack.push(modalId, document);
 
     const rafId = window.requestAnimationFrame(() => {
+      if (!globalModalStack.isTop(modalId)) return;
       const panel = panelRef.current;
       if (!panel) return;
       if (panel.contains(document.activeElement)) return;
@@ -78,12 +78,16 @@ export function ModalShell({
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // 仅栈顶弹窗处理键盘事件，防止按 1 次 Esc 连杀底层表单弹窗
+      if (!globalModalStack.isTop(modalId)) return;
+
       // 忽略中文/日文输入法组字期间的按键（防止按 Esc 取消拼音候选直接关闭整个弹窗）
       if (e.isComposing || e.keyCode === 229) return;
 
       if (e.key === 'Escape') {
         if (closeDisabledRef.current) return;
         e.preventDefault();
+        e.stopPropagation();
         if (onEscapeInterceptRef.current?.()) {
           return;
         }
@@ -122,14 +126,13 @@ export function ModalShell({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      globalModalStack.remove(modalId, document);
       const prev = previousFocusRef.current;
       if (prev && prev.isConnected) {
         prev.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, [open, modalId]);
 
   if (!open) return null;
 
@@ -137,7 +140,11 @@ export function ModalShell({
     <div
       className={`${backdropClassName} overscroll-contain`}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !closeDisabled) {
+        if (
+          e.target === e.currentTarget &&
+          !closeDisabled &&
+          globalModalStack.isTop(modalId)
+        ) {
           onClose();
         }
       }}

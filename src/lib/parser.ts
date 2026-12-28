@@ -7,6 +7,13 @@ import {
   type Pillar,
   type VocabImportItem,
 } from '@/types/compound';
+import {
+  extractLineFencedBlocks,
+  findBalancedJsonRange,
+  parseJsonLenientSafe,
+  stripJsonCommentsOutsideStrings,
+  type FencedCodeBlock,
+} from '@/lib/json-extract';
 
 // ============================================================================
 // 1. 枚举归一化辅助
@@ -183,119 +190,10 @@ export type ParseCheckoutResult =
   | { ok: false; error: string; details?: unknown };
 
 // ============================================================================
-// 3. 容错 JSON 提取器（剥离 Markdown 围栏 + 首 `{` 到尾 `}` 切片）
+// 3. 容错 JSON 提取器（行首围栏 + 字符串感知括号配平扫描，彻底免疫内嵌代码块）
 // ============================================================================
 
-/**
- * 在不破坏双引号字符串内容的前提下，剥离 JSONC 中的 `//` 行注释与 `/* ... *\/` 块注释。
- */
-function stripJsonComments(input: string): string {
-  let out = '';
-  let inString = false;
-  let i = 0;
-  const len = input.length;
-
-  while (i < len) {
-    const ch = input[i]!;
-    const next = input[i + 1];
-
-    if (inString) {
-      out += ch;
-      if (ch === '\\' && i + 1 < len) {
-        out += next!;
-        i += 2;
-        continue;
-      }
-      if (ch === '"') {
-        inString = false;
-      }
-      i += 1;
-      continue;
-    }
-
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-      i += 1;
-      continue;
-    }
-
-    if (ch === '/' && next === '/') {
-      i += 2;
-      while (i < len && input[i] !== '\n' && input[i] !== '\r') {
-        i += 1;
-      }
-      continue;
-    }
-
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < len && !(input[i] === '*' && input[i + 1] === '/')) {
-        i += 1;
-      }
-      if (i < len) {
-        i += 2;
-      }
-      continue;
-    }
-
-    out += ch;
-    i += 1;
-  }
-
-  return out;
-}
-
-/**
- * 在不破坏双引号字符串内容的前提下，剥离对象/数组末尾多余的尾随逗号（例如 `, }` 或 `, ]`）。
- */
-function stripTrailingCommasOutsideStrings(input: string): string {
-  let out = '';
-  let inString = false;
-  let i = 0;
-  const len = input.length;
-
-  while (i < len) {
-    const ch = input[i]!;
-
-    if (inString) {
-      out += ch;
-      if (ch === '\\' && i + 1 < len) {
-        out += input[i + 1]!;
-        i += 2;
-        continue;
-      }
-      if (ch === '"') {
-        inString = false;
-      }
-      i += 1;
-      continue;
-    }
-
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-      i += 1;
-      continue;
-    }
-
-    if (ch === ',') {
-      let j = i + 1;
-      while (j < len && /\s/.test(input[j]!)) {
-        j += 1;
-      }
-      if (j < len && (input[j] === '}' || input[j] === ']')) {
-        i += 1;
-        continue;
-      }
-    }
-
-    out += ch;
-    i += 1;
-  }
-
-  return out;
-}
+const stripJsonComments = stripJsonCommentsOutsideStrings;
 
 interface ExtractedJsonCandidate {
   slice: string;
@@ -305,30 +203,47 @@ interface ExtractedJsonCandidate {
   afterText: string;
 }
 
+function maskRanges(input: string, ranges: ReadonlyArray<{ start: number; end: number }>): string {
+  if (ranges.length === 0) return input;
+  const chars = Array.from(input);
+  for (const r of ranges) {
+    const start = Math.max(0, r.start);
+    const end = Math.min(chars.length, r.end);
+    for (let i = start; i < end; i += 1) {
+      if (chars[i] !== '\n' && chars[i] !== '\r') {
+        chars[i] = ' ';
+      }
+    }
+  }
+  return chars.join('');
+}
+
 function extractJsonCandidate(rawText: string): ExtractedJsonCandidate | null {
   const cleaned = rawText.replace(/^\uFEFF/, '').trim();
   if (!cleaned) return null;
 
-  // 1) 优先扫描所有完整的代码围栏块：json / jsonc / 无语言标记优先于 js / javascript
-  const fencedMatches = [...cleaned.matchAll(/```([a-zA-Z0-9_-]*)\s*([\s\S]*?)```/g)];
-  if (fencedMatches.length > 0) {
-    const explicitBlocks: Array<RegExpMatchArray> = [];
-    const untaggedBlocks: Array<RegExpMatchArray> = [];
-    const codeBlocks: Array<RegExpMatchArray> = [];
+  // 1) 行首独立围栏扫描：json / jsonc / 无语言标记优先于 js / javascript，
+  //    且绝不会被 JSON 字符串内嵌的 ```sql / ```go 围栏提前截断。
+  const fencedBlocks = extractLineFencedBlocks(cleaned);
+  const closedBlocks = fencedBlocks.filter((b) => b.closed);
 
-    for (const match of fencedMatches) {
-      const lang = (match[1] ?? '').trim().toLowerCase();
-      if (lang === 'json' || lang === 'jsonc') {
-        explicitBlocks.push(match);
-      } else if (!lang) {
-        untaggedBlocks.push(match);
-      } else if (lang === 'javascript' || lang === 'js') {
-        codeBlocks.push(match);
+  if (closedBlocks.length > 0) {
+    const explicitBlocks: FencedCodeBlock[] = [];
+    const untaggedBlocks: FencedCodeBlock[] = [];
+    const codeBlocks: FencedCodeBlock[] = [];
+
+    for (const block of closedBlocks) {
+      if (block.lang === 'json' || block.lang === 'jsonc') {
+        explicitBlocks.push(block);
+      } else if (!block.lang) {
+        untaggedBlocks.push(block);
+      } else if (block.lang === 'javascript' || block.lang === 'js') {
+        codeBlocks.push(block);
       }
     }
 
     const orderedGroups: Array<{
-      list: Array<RegExpMatchArray>;
+      list: FencedCodeBlock[];
       isExplicitJsonFence: boolean;
       isCodeFence: boolean;
     }> = [
@@ -339,21 +254,17 @@ function extractJsonCandidate(rawText: string): ExtractedJsonCandidate | null {
 
     for (const group of orderedGroups) {
       for (let i = group.list.length - 1; i >= 0; i -= 1) {
-        const match = group.list[i]!;
-        const inner = match[2] ?? '';
-        const inspectInner = group.isCodeFence ? inner : stripJsonComments(inner);
-        const firstBrace = inspectInner.indexOf('{');
-        const lastBrace = inspectInner.lastIndexOf('}');
-        const matchIndex = match.index ?? 0;
-        const matchEnd = matchIndex + match[0].length;
+        const block = group.list[i]!;
+        const inner = block.inner;
+        const balanced = findBalancedJsonRange(inner, { allowArray: false });
 
-        if (firstBrace !== -1 && lastBrace > firstBrace) {
+        if (balanced) {
           return {
-            slice: inspectInner.slice(firstBrace, lastBrace + 1),
+            slice: balanced.slice,
             isExplicitJsonFence: group.isExplicitJsonFence,
             isCodeFence: group.isCodeFence,
-            beforeText: `${cleaned.slice(0, matchIndex)}\n${inspectInner.slice(0, firstBrace)}`,
-            afterText: `${inspectInner.slice(lastBrace + 1)}\n${cleaned.slice(matchEnd)}`,
+            beforeText: `${cleaned.slice(0, block.start)}\n${inner.slice(0, balanced.start)}`,
+            afterText: `${inner.slice(balanced.end)}\n${cleaned.slice(block.end)}`,
           };
         }
 
@@ -363,8 +274,8 @@ function extractJsonCandidate(rawText: string): ExtractedJsonCandidate | null {
             slice: inner.trim(),
             isExplicitJsonFence: true,
             isCodeFence: false,
-            beforeText: cleaned.slice(0, matchIndex),
-            afterText: cleaned.slice(matchEnd),
+            beforeText: cleaned.slice(0, block.start),
+            afterText: cleaned.slice(block.end),
           };
         }
       }
@@ -372,78 +283,65 @@ function extractJsonCandidate(rawText: string): ExtractedJsonCandidate | null {
   }
 
   // 2) 检测未闭合的显式 ```json / ```jsonc 围栏（例如 AI 输出中途被截断）
-  const unclosedJsonFence = cleaned.match(/```(json|jsonc)\s*([\s\S]+)$/i);
-  if (unclosedJsonFence && unclosedJsonFence.index !== undefined) {
-    const inner = (unclosedJsonFence[2] ?? '').trim();
-    if (inner.length > 0) {
-      return {
-        slice: inner,
-        isExplicitJsonFence: true,
-        isCodeFence: false,
-        beforeText: cleaned.slice(0, unclosedJsonFence.index),
-        afterText: '',
-      };
-    }
+  const unclosedJsonBlock = fencedBlocks.find(
+    (b) => !b.closed && (b.lang === 'json' || b.lang === 'jsonc'),
+  );
+  if (unclosedJsonBlock && unclosedJsonBlock.inner.trim().length > 0) {
+    const inner = unclosedJsonBlock.inner.trim();
+    const balanced = findBalancedJsonRange(inner, { allowArray: false });
+    return {
+      slice: balanced ? balanced.slice : inner,
+      isExplicitJsonFence: true,
+      isCodeFence: false,
+      beforeText: cleaned.slice(0, unclosedJsonBlock.start),
+      afterText: '',
+    };
   }
 
-  // 3) 若存在非 JSON 语言代码围栏（如 ```ts / ```python），不要穿透其内部抓散落 `{...}` 当裸 JSON 覆盖检查
-  const withoutFenceMarkers = cleaned
-    .replace(/```[a-zA-Z0-9_-]*\s*/g, '')
-    .replace(/```/g, '')
-    .trim();
-
-  const firstBrace = withoutFenceMarkers.indexOf('{');
-  const lastBrace = withoutFenceMarkers.lastIndexOf('}');
-  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+  // 3) 裸 JSON（无外层围栏）：先屏蔽非 JSON 行首围栏（如 ```ts / ```python），
+  //    再做字符串感知括号配平扫描，避免把裸 JSON 字符串内的 ```sql 围栏删掉。
+  const nonJsonClosedBlocks = closedBlocks.filter(
+    (b) =>
+      b.lang !== '' &&
+      b.lang !== 'json' &&
+      b.lang !== 'jsonc' &&
+      b.lang !== 'js' &&
+      b.lang !== 'javascript',
+  );
+  const scanSource = maskRanges(cleaned, nonJsonClosedBlocks);
+  const bareBalanced = findBalancedJsonRange(scanSource, { allowArray: false });
+  if (!bareBalanced) {
     return null;
   }
 
   return {
-    slice: withoutFenceMarkers.slice(firstBrace, lastBrace + 1),
+    slice: cleaned.slice(bareBalanced.start, bareBalanced.end),
     isExplicitJsonFence: false,
     isCodeFence: false,
-    beforeText: withoutFenceMarkers.slice(0, firstBrace),
-    afterText: withoutFenceMarkers.slice(lastBrace + 1),
+    beforeText: cleaned.slice(0, bareBalanced.start),
+    afterText: cleaned.slice(bareBalanced.end),
   };
 }
 
 /**
  * 自动剥离 Markdown 代码围栏与前后解释文字，优先提取最后一个包含 JSON 对象的围栏块，
- * 兜底切片第一个 `{` 到最后一个 `}` 之间的 JSON 片段。
+ * 兜底通过字符串感知括号配平扫描提取裸 JSON 对象片段。
  */
 export function extractJsonObjectSlice(rawText: string): string | null {
   const candidate = extractJsonCandidate(rawText);
   if (!candidate) return null;
-  const firstBrace = candidate.slice.indexOf('{');
-  const lastBrace = candidate.slice.lastIndexOf('}');
-  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-    return null;
-  }
-  return candidate.slice.slice(firstBrace, lastBrace + 1);
+  const balanced = findBalancedJsonRange(candidate.slice, { allowArray: false });
+  return balanced ? balanced.slice : null;
 }
 
 /**
  * 解析可能带有 JSONC 注释（`//`、`/* ... *\/`）或轻微尾随逗号等 LLM 常见瑕疵的 JSON 字符串。
  */
 function parseJsonLenient(jsonSlice: string): { ok: true; value: unknown } | { ok: false; error: string } {
-  try {
-    return { ok: true, value: JSON.parse(jsonSlice) };
-  } catch (firstErr) {
-    // 二次兜底：清理零宽字符、安全剥离字符串外的 JSONC 注释与尾随逗号
-    const withoutZeroWidth = jsonSlice.replace(/[\u200B-\u200D\uFEFF]/g, '');
-    const withoutComments = stripJsonComments(withoutZeroWidth);
-    const sanitized = stripTrailingCommasOutsideStrings(withoutComments).trim();
-    try {
-      return { ok: true, value: JSON.parse(sanitized) };
-    } catch {
-      const message =
-        firstErr instanceof Error ? firstErr.message : '未知的 JSON 语法错误';
-      return {
-        ok: false,
-        error: `JSON 语法解析失败，请检查引号、逗号或花括号是否完整后直接在下方修改（${message}）。`,
-      };
-    }
-  }
+  return parseJsonLenientSafe(
+    jsonSlice,
+    'JSON 语法解析失败，请检查引号、逗号或花括号是否完整后直接在下方修改',
+  );
 }
 
 export interface ParseCheckoutOptions {
