@@ -41,6 +41,7 @@ import {
   cancelTimerPush,
   scheduleTimerPush,
 } from '@/lib/push-client';
+import { recordRecentPillarFocus } from '@/lib/checkout-drafts';
 
 // ============================================================================
 // Persistent Timestamp-Based Pomodoro Store (Countdown + Stopwatch)
@@ -429,6 +430,7 @@ export function usePomodoroTimer({
           };
           stateRef.current = syncedState;
           savePersistedState(syncedState);
+          recordRecentPillarFocus(pending.pillar);
           setState(syncedState);
           setLastSettled(settled);
           onSettled(settled);
@@ -565,6 +567,7 @@ export function usePomodoroTimer({
       };
       stateRef.current = completedState;
       savePersistedState(completedState);
+      recordRecentPillarFocus(snapshot.pillar);
       setLastSettled(null);
       setState(completedState);
 

@@ -22,8 +22,10 @@ import {
   type PatchReviewResponse,
   type PatchVaultResponse,
   type Pillar,
+  type ReviewAction,
   type VaultItem,
 } from '@/types/compound';
+import { isVaultEditDirty } from '@/lib/checkout-drafts';
 import { formatVaultCardMarkdown } from '@/lib/local-srs';
 import {
   PILLAR_META,
@@ -40,6 +42,7 @@ interface VaultCardModalProps {
   onUpdated: (item: VaultItem) => void;
   onDeleted: (id: string, xpReverted: number) => void;
   onEnqueued: (itemId: string, nextReviewDate: string) => void;
+  onRated?: (itemId: string, res: PatchReviewResponse) => void;
   onOpenFitnessTab?: () => void;
   onUnauthorized: () => void;
   onToast: (msg: string, xp?: number) => void;
@@ -185,6 +188,7 @@ function VaultCardModalContent({
   onUpdated,
   onDeleted,
   onEnqueued,
+  onRated,
   onOpenFitnessTab,
   onUnauthorized,
   onToast,
@@ -192,7 +196,9 @@ function VaultCardModalContent({
   const [mode, setMode] = useState<'read' | 'edit'>('read');
   const [copied, setCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [discardPrompt, setDiscardPrompt] = useState<'close' | 'read' | null>(null);
   const [enqueuing, setEnqueuing] = useState(false);
+  const [ratingAction, setRatingAction] = useState<ReviewAction | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -209,6 +215,19 @@ function VaultCardModalContent({
   const [reviewQuestion, setReviewQuestion] = useState(item.review_question);
   const [fullNotes, setFullNotes] = useState(item.full_notes);
 
+  const editIsDirty =
+    mode === 'edit' &&
+    isVaultEditDirty(item, {
+      title,
+      pillar,
+      lootSummary,
+      tagsText,
+      takeawaysText,
+      actionScenario,
+      reviewQuestion,
+      fullNotes,
+    });
+
   const resetFormFromItem = () => {
     setTitle(item.title);
     setPillar(item.pillar);
@@ -220,9 +239,14 @@ function VaultCardModalContent({
     setFullNotes(item.full_notes);
   };
 
-  const switchMode = (nextMode: 'read' | 'edit') => {
+  const switchMode = (nextMode: 'read' | 'edit', force = false) => {
+    if (nextMode === 'read' && editIsDirty && !force) {
+      setDiscardPrompt('read');
+      return;
+    }
     setErrorMsg(null);
     setShowDeleteConfirm(false);
+    setDiscardPrompt(null);
     if (nextMode === 'edit') {
       resetFormFromItem();
     }
@@ -231,6 +255,64 @@ function VaultCardModalContent({
       bodyRef.current?.scrollTo({ top: 0 });
     });
   };
+
+  const requestCloseModal = () => {
+    if (saving || deleting) return;
+    if (editIsDirty) {
+      setDiscardPrompt('close');
+      return;
+    }
+    onClose();
+  };
+
+  async function handleRateFsrs(action: ReviewAction) {
+    if (!item || ratingAction || !configured) return;
+    setRatingAction(action);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          card_id: item.id,
+          action,
+          source: 'local',
+          current_stage: item.srs.stage,
+        }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as
+        | PatchReviewResponse
+        | ApiErrorResponse
+        | null;
+      if (!res.ok || !data || !data.ok) {
+        setErrorMsg(
+          data && !data.ok && data.error
+            ? data.error
+            : '提交 FSRS 复习评分失败，请重试',
+        );
+        return;
+      }
+      onRated?.(item.id, data);
+      const label =
+        action === 'remembered'
+          ? '记住'
+          : action === 'hard'
+            ? '模糊'
+            : '忘了';
+      onToast(
+        `已评为「${label}」· 下次复习 ${data.next_review_date}`,
+        data.xp_earned,
+      );
+    } catch {
+      setErrorMsg('网络异常，未能提交 FSRS 复习评分');
+    } finally {
+      setRatingAction(null);
+    }
+  }
 
   const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
 
@@ -384,11 +466,19 @@ function VaultCardModalContent({
   return (
     <ModalShell
       open={Boolean(item)}
-      onClose={onClose}
+      onClose={requestCloseModal}
       closeDisabled={saving || deleting}
       onEscapeIntercept={() => {
+        if (discardPrompt) {
+          setDiscardPrompt(null);
+          return true;
+        }
         if (showDeleteConfirm) {
           setShowDeleteConfirm(false);
+          return true;
+        }
+        if (editIsDirty) {
+          setDiscardPrompt('close');
           return true;
         }
         return false;
@@ -441,13 +531,50 @@ function VaultCardModalContent({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestCloseModal}
             aria-label="关闭详情弹窗"
             className="btn-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:text-ink sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* P0-09 Dirty Edit Discard Confirmation Bar */}
+        {discardPrompt && (
+          <div
+            role="alertdialog"
+            aria-label="确认放弃未保存的编辑"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-accent/35 bg-amber-accent/12 px-4 py-2.5 text-xs sm:px-5"
+          >
+            <span className="font-semibold text-amber-ink">
+              当前编辑内容尚未保存，确定放弃修改吗？
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDiscardPrompt(null)}
+                className="btn-secondary min-h-[34px] px-2.5 text-[11px] font-bold sm:min-h-[28px]"
+              >
+                继续编辑
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = discardPrompt;
+                  setDiscardPrompt(null);
+                  if (target === 'close') {
+                    onClose();
+                  } else {
+                    switchMode('read', true);
+                  }
+                }}
+                className="btn-primary min-h-[34px] px-2.5 text-[11px] font-bold sm:min-h-[28px]"
+              >
+                放弃修改
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Body */}
         <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
@@ -554,6 +681,55 @@ function VaultCardModalContent({
                       </li>
                     ))}
                   </ul>
+                )}
+
+                {/* P0-12 Inline FSRS Rating Bar (Remembered / Hard-Fuzzy / Forgot) */}
+                {configured && item.srs.eligible && (
+                  <div className="mt-3 border-t border-hairline pt-3">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-ink-2">
+                        FSRS 自测评分（直接回写下次复习间隔）
+                      </span>
+                      <span className="font-mono text-[10.5px] text-ink-muted">
+                        {item.srs.is_due ? '今日到期' : getReviewStageLabel(item.srs.stage)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(ratingAction)}
+                        onClick={() => void handleRateFsrs('forgot')}
+                        className="btn-secondary flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-coral-accent/35 text-xs font-bold text-coral-ink hover:bg-coral-accent/12 disabled:opacity-50 sm:min-h-[36px]"
+                      >
+                        {ratingAction === 'forgot' && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        <span>忘了</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(ratingAction)}
+                        onClick={() => void handleRateFsrs('hard')}
+                        className="btn-secondary flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-amber-accent/40 text-xs font-bold text-amber-ink hover:bg-amber-accent/12 disabled:opacity-50 sm:min-h-[36px]"
+                      >
+                        {ratingAction === 'hard' && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        <span>模糊</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(ratingAction)}
+                        onClick={() => void handleRateFsrs('remembered')}
+                        className="btn-mint flex min-h-[40px] items-center justify-center gap-1 rounded-xl text-xs font-extrabold disabled:opacity-50 sm:min-h-[36px]"
+                      >
+                        {ratingAction === 'remembered' && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        <span>记住</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
 

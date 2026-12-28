@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import type { CheckoutPayload } from '@/types/compound';
 import type { InterrogationPillar } from '@/lib/prompts';
+import {
+  clearByokChatState,
+  loadByokChatState,
+  saveByokChatState,
+} from '@/lib/checkout-drafts';
 import { PILLAR_META } from '@/lib/ui-meta';
 
 interface ChatMessage {
@@ -85,12 +90,27 @@ export function InAppAiInterrogator({
   const [config, setConfig] = useState<ByokConfig>(() => loadByokConfig());
   const [serverGeminiReady, setServerGeminiReady] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    () => loadByokChatState(pillar).messages,
+  );
+  const [draft, setDraft] = useState<string>(
+    () => loadByokChatState(pillar).draft,
+  );
+  const [trackedPillar, setTrackedPillar] = useState<InterrogationPillar>(pillar);
+  if (trackedPillar !== pillar) {
+    const restored = loadByokChatState(pillar);
+    setTrackedPillar(pillar);
+    setMessages(restored.messages);
+    setDraft(restored.draft);
+  }
   const [sending, setSending] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    saveByokChatState(pillar, { messages, draft });
+  }, [pillar, messages, draft]);
 
   useEffect(() => {
     let cancelled = false;
@@ -228,7 +248,11 @@ export function InAppAiInterrogator({
           {messages.length > 0 && (
             <button
               type="button"
-              onClick={() => setMessages([])}
+              onClick={() => {
+                setMessages([]);
+                setDraft('');
+                clearByokChatState(pillar);
+              }}
               title="清空当前对话"
               aria-label="清空当前对话"
               className="btn-tertiary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11px]"

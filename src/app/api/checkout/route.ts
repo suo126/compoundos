@@ -70,6 +70,7 @@ const geminiCheckoutSchema = z
     raw_json: z.string().max(100_000, 'raw_json 超过 100KB 上限').optional(),
     payload: z.unknown().optional(),
     duration_minutes: z.number().int().min(1).max(600).optional(),
+    skip_focus_session: z.boolean().optional(),
     log_date: dateStringSchema.optional(),
     practiced_vocab_ids: z.array(z.string().uuid()).max(100).optional(),
   })
@@ -86,6 +87,7 @@ const quickLootCheckoutSchema = z.object({
   title: z.string().trim().min(1, '标题不能为空').max(200),
   loot_summary: z.string().trim().min(1, '战利品摘要不能为空').max(500),
   duration_minutes: z.number().int().min(1).max(600).optional(),
+  skip_focus_session: z.boolean().optional(),
   tags: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
   notes: z.string().max(50_000, '笔记长度超过 50KB 上限').optional(),
   log_date: dateStringSchema.optional(),
@@ -315,7 +317,9 @@ export async function POST(request: NextRequest) {
   // 1) 标准化为严格 CheckoutPayload
   let payload: CheckoutPayload;
   let baseXp: number;
-  let effectiveDurationMinutes: number | undefined = input.duration_minutes;
+  let effectiveDurationMinutes: number | undefined = input.skip_focus_session
+    ? undefined
+    : input.duration_minutes;
 
   if (input.mode === 'gemini_json') {
     const parseResult =
@@ -338,10 +342,21 @@ export async function POST(request: NextRequest) {
     payload = parseResult.data;
     baseXp = XP_REWARDS.CHECKOUT;
     if (
+      !input.skip_focus_session &&
       effectiveDurationMinutes === undefined &&
       parseResult.extractedDurationMinutes
     ) {
-      effectiveDurationMinutes = parseResult.extractedDurationMinutes;
+      // P0-10 服务端兜底防双倍记时：若同支柱 20 分钟内已有专注记录，则不自动从文本提取时长二次写 focus_sessions
+      const twentyMinAgoIso = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+      const { data: recentSessions } = await supabase
+        .from('focus_sessions')
+        .select('id')
+        .eq('pillar', payload.pillar)
+        .gte('created_at', twentyMinAgoIso)
+        .limit(1);
+      if (!recentSessions || recentSessions.length === 0) {
+        effectiveDurationMinutes = parseResult.extractedDurationMinutes;
+      }
     }
   } else {
     const cleanTags =
