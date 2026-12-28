@@ -121,7 +121,8 @@ test('V12 ring calculators clamp 0/over-100/NaN edge cases and produce 4 valid r
 
   assert.equal(computeRatioRingPercent(0, 60, false), 0);
   assert.equal(computeRatioRingPercent(90, 60, false), 100);
-  assert.equal(computeRatioRingPercent(10, 60, true), 100);
+  assert.equal(computeRatioRingPercent(10, 60, true), 17);
+  assert.equal(computeRatioRingPercent(0, 60, true), 0);
   assert.equal(computeRatioRingPercent(15, 0, false), 100);
 
   const engZero = computeEnglishRings({

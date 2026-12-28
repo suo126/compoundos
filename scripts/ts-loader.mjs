@@ -28,7 +28,7 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === 'next/server') {
     const serverJs = path.join(ROOT_DIR, 'node_modules', 'next', 'server.js');
     if (fs.existsSync(serverJs)) {
-      return { url: pathToFileURL(serverJs).href, shortCircuit: true };
+      return { url: pathToFileURL(fs.realpathSync(serverJs)).href, shortCircuit: true };
     }
   }
   if (specifier.startsWith('@/')) {
