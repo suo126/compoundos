@@ -33,7 +33,7 @@ interface SubscriptionRow {
  * POST /api/push/test — 通过 companion Worker 立即发送一条测试推送
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

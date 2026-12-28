@@ -137,7 +137,7 @@ async function computeProjectedPomodoroAllCompleted(
  * POST /api/pomodoro — 番茄钟结算（单事务原子幂等 RPC，防多标签页竞态双记分）
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

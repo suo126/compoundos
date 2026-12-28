@@ -114,7 +114,7 @@ function tallyChannels(
  * 4) 若勾选 sync_to_roadmap，则在 coding_milestones 中自动插入/点亮对应的 done 节点
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

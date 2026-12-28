@@ -31,7 +31,7 @@ function safeRows<T>(res: { data: T[] | null; error: unknown }): T[] {
  * GET /api/insights/weekly — 14 天环比透视、四支柱强弱诊断、跨支柱里程碑与 Gemini 周复盘提示词
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();

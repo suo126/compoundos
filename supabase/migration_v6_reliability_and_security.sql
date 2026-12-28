@@ -84,8 +84,8 @@ WHERE a.id <> b.id
   AND a.deck = b.deck
   AND lower(trim(a.word)) = lower(trim(b.word))
   AND (
-    a.updated_at < b.updated_at
-    OR (a.updated_at = b.updated_at AND a.ctid < b.ctid)
+    a.created_at < b.created_at
+    OR (a.created_at = b.created_at AND a.ctid < b.ctid)
   );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_vocab_cards_deck_word_normalized
@@ -495,3 +495,5 @@ GRANT EXECUTE ON FUNCTION public.checkout_log_and_xp_atomic(TEXT, DATE, TEXT, TE
 
 REVOKE ALL ON FUNCTION public.pomodoro_session_and_xp_atomic(TEXT, DATE, TEXT, INTEGER, INTEGER, TIMESTAMPTZ, BOOLEAN, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pomodoro_session_and_xp_atomic(TEXT, DATE, TEXT, INTEGER, INTEGER, TIMESTAMPTZ, BOOLEAN, INTEGER) TO service_role;
+
+NOTIFY pgrst, 'reload schema';

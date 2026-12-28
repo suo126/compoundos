@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import {
   deduplicateVocabCardsForRestore,
   deduplicateVocabQueueForRestore,
+  isForbiddenBackupSettingKey,
   MAX_BACKUP_BYTES,
   restoreRequestSchema,
 } from '@/lib/backup-schema';
@@ -22,7 +23,7 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
  * 导出全站结构化 JSON 数据备份快照（全表分页突破 1000 行截断、显式暴露分表错误与截断状态、no-store 禁止缓存）。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request, { forceSessionVersionSync: true });
   if (authError) return authError;
 
   const exportedAt = new Date().toISOString();
@@ -218,8 +219,11 @@ export async function GET(request: NextRequest) {
       return res.rows;
     };
 
+    const rawAppSettings = checkPaged<{ key?: unknown }>('app_settings', settingsRes);
     const data = {
-      app_settings: checkPaged('app_settings', settingsRes),
+      app_settings: rawAppSettings.filter(
+        (row) => typeof row.key === 'string' && !isForbiddenBackupSettingKey(row.key),
+      ),
       user_stats: checkDirect('user_stats', statsRes),
       daily_logs: checkPaged('daily_logs', logsRes),
       focus_sessions: checkPaged('focus_sessions', sessionsRes),
@@ -293,7 +297,7 @@ export async function GET(request: NextRequest) {
  * 严格列白名单校验 + 规范化去重 + 大批次 upsert 恢复全站 JSON 备份快照（支持 dry_run 预览）。
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request, { forceSessionVersionSync: true });
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -445,7 +449,7 @@ export async function POST(request: NextRequest) {
   await upsertBatches('vocab_queue', safeVocabQueue, 'id');
   await upsertBatches('vocab_cards', safeVocabCards, 'id');
   await upsertBatches('coding_milestones', data.coding_milestones, 'id', ['source_url']);
-  await upsertBatches('books', data.books, 'id');
+  await upsertBatches('books', data.books, 'id', ['toc_json']);
   await upsertBatches('reading_inbox', data.reading_inbox, 'id');
   await upsertBatches('workout_logs', data.workout_logs, 'id');
   await upsertBatches('fitness_daily', data.fitness_daily, 'log_date', ['supplement_bonus_awarded']);

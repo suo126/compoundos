@@ -80,7 +80,7 @@ function isMissingVocabCardsTableError(error: { code?: string; message?: string 
  * 共享查询逻辑（供 /api/vocab/decks 与 /api/vocab/cards GET 复用，分页突破 PostgREST 1000 行截断）。
  */
 export async function handleGetVocabDecks(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const { searchParams } = new URL(request.url);

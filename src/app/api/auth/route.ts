@@ -6,6 +6,7 @@ import {
   buildSessionCookieConfig,
   checkRequestAuth,
   createSessionToken,
+  formatProductionLockoutError,
   getClientIp,
   getConfiguredPin,
   getProductionLockoutReason,
@@ -48,14 +49,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const lockoutReason = getProductionLockoutReason();
   if (lockoutReason) {
-    const errorMsg =
-      lockoutReason === 'MISSING_SESSION_SECRET'
-        ? '服务端生产环境尚未配置 ≥32 字符的 APP_SESSION_SECRET，已触发安全锁定。'
-        : '服务端生产环境尚未配置 APP_ACCESS_PIN，已触发安全锁定。';
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: errorMsg,
+        error: formatProductionLockoutError(lockoutReason),
         code: 'AUTH_NOT_CONFIGURED',
       },
       { status: 503 },

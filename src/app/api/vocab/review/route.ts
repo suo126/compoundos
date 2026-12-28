@@ -77,7 +77,7 @@ function normalizeVocabCard(row: Record<string, unknown>): VocabCard {
  * 每次复习发放 +5 XP（V2_XP_REWARDS.VOCAB_CARD_REVIEW）。
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -211,7 +211,7 @@ export async function PATCH(request: NextRequest) {
  * 避免每张词卡刷屏 daily_logs；单轮完成 >= 3 词额外发放完赛激励 +15 XP（V2_XP_REWARDS.VOCAB_DECK_BATCH）。
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

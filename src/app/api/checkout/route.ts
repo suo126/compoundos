@@ -255,7 +255,7 @@ async function computeProjectedAllCompleted(
  * 3. 非阻塞 5s 超时推送 n8n Webhook 旁路（零敏感 URL 回传）
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

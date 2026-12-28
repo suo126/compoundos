@@ -30,7 +30,7 @@ const interrogateRequestSchema = z.object({
  * GET /api/ai/interrogate — 检测服务端是否已预配默认 GEMINI_API_KEY（不暴露任何密钥）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   return NextResponse.json({
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
  * - OpenAI-Compatible 端点严格受 HTTPS 域名白名单与 redirect:'error' 约束
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const contentLength = Number(request.headers.get('content-length') ?? '0');

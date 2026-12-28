@@ -11,10 +11,15 @@ import {
 import {
   clampInt,
   parseWorkbenchPreferencesJson,
+  sanitizeOptionalHttpUrl,
   sanitizeWorkbenchPreferences,
 } from '@/lib/preferences-schema';
 
-export { parseWorkbenchPreferencesJson, sanitizeWorkbenchPreferences };
+export {
+  parseWorkbenchPreferencesJson,
+  sanitizeOptionalHttpUrl,
+  sanitizeWorkbenchPreferences,
+};
 
 export const WORKBENCH_PREFS_STORAGE_KEY = 'compoundos_workbench_prefs_v1';
 export const LOCAL_CORE_SETTINGS_KEY = 'compoundos_local_core_settings_v1';
@@ -181,6 +186,35 @@ function subscribeCoreOverride(callback: () => void): () => void {
   };
 }
 
+export function sanitizeLocalCoreSettingsOverride(
+  raw: unknown,
+): LocalCoreSettingsOverride | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const parsed = raw as Record<string, unknown>;
+  const override: LocalCoreSettingsOverride = {};
+  if (typeof parsed.english_site_url === 'string' && parsed.english_site_url.trim()) {
+    const safeUrl = sanitizeOptionalHttpUrl(parsed.english_site_url);
+    if (safeUrl) {
+      override.english_site_url = safeUrl;
+    }
+  }
+  if (
+    parsed.daily_targets &&
+    typeof parsed.daily_targets === 'object' &&
+    !Array.isArray(parsed.daily_targets)
+  ) {
+    const dt = parsed.daily_targets as Record<string, unknown>;
+    const targets: DailyTargets = { ...DEFAULT_DAILY_TARGETS };
+    for (const pillar of DAILY_CORE_PILLARS) {
+      targets[pillar] = clampInt(dt[pillar], 5, 300, DEFAULT_DAILY_TARGETS[pillar]);
+    }
+    override.daily_targets = targets;
+  }
+  return Object.keys(override).length > 0 ? override : null;
+}
+
 export function getLocalCoreSettingsOverride(): LocalCoreSettingsOverride | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -193,22 +227,23 @@ export function getLocalCoreSettingsOverride(): LocalCoreSettingsOverride | null
       cachedCoreSnapshot = null;
       return null;
     }
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const override: LocalCoreSettingsOverride = {};
-    if (typeof parsed.english_site_url === 'string' && parsed.english_site_url.trim()) {
-      override.english_site_url = parsed.english_site_url.trim();
-    }
-    if (parsed.daily_targets && typeof parsed.daily_targets === 'object') {
-      const dt = parsed.daily_targets as Record<string, unknown>;
-      const targets: DailyTargets = { ...DEFAULT_DAILY_TARGETS };
-      for (const pillar of DAILY_CORE_PILLARS) {
-        targets[pillar] = clampInt(dt[pillar], 5, 300, DEFAULT_DAILY_TARGETS[pillar]);
-      }
-      override.daily_targets = targets;
+    const parsed = JSON.parse(raw) as unknown;
+    const override = sanitizeLocalCoreSettingsOverride(parsed);
+    if (!override) {
+      window.localStorage.removeItem(LOCAL_CORE_SETTINGS_KEY);
+      cachedCoreRaw = null;
+      cachedCoreSnapshot = null;
+      return null;
     }
     cachedCoreSnapshot = override;
     return override;
   } catch {
+    try {
+      window.localStorage.removeItem(LOCAL_CORE_SETTINGS_KEY);
+    } catch {
+      // ignore
+    }
+    cachedCoreRaw = null;
     cachedCoreSnapshot = null;
     return null;
   }
@@ -230,11 +265,18 @@ export function saveLocalCoreSettingsOverride(
   next: LocalCoreSettingsOverride,
 ): void {
   if (typeof window === 'undefined') return;
+  const sanitized = sanitizeLocalCoreSettingsOverride(next);
   try {
-    const raw = JSON.stringify(next);
-    window.localStorage.setItem(LOCAL_CORE_SETTINGS_KEY, raw);
-    cachedCoreRaw = raw;
-    cachedCoreSnapshot = next;
+    if (!sanitized) {
+      window.localStorage.removeItem(LOCAL_CORE_SETTINGS_KEY);
+      cachedCoreRaw = null;
+      cachedCoreSnapshot = null;
+    } else {
+      const raw = JSON.stringify(sanitized);
+      window.localStorage.setItem(LOCAL_CORE_SETTINGS_KEY, raw);
+      cachedCoreRaw = raw;
+      cachedCoreSnapshot = sanitized;
+    }
   } catch {
     // Ignore storage quota errors
   }

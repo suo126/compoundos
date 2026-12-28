@@ -30,12 +30,14 @@ import {
 import { clearEnglishLabLocalAuth } from '@/lib/learning-loop-storage';
 import {
   API_CACHE_KEYS,
+  clearApiCache,
   fetchCachedJson,
   invalidateApiCache,
 } from '@/lib/client-cache';
 import {
   getClientWorkbenchPreferences,
   resetLocalTimersStorage,
+  sanitizeOptionalHttpUrl,
   sanitizeWorkbenchPreferences,
   saveLocalCoreSettingsOverride,
   saveLocalWorkbenchPreferences,
@@ -736,6 +738,21 @@ export function SettingsModal({
         return;
       }
 
+      const rawClientEnglishUrl =
+        typeof parsed.client_english_site_url === 'string'
+          ? parsed.client_english_site_url.trim()
+          : '';
+      const safeClientEnglishUrl = rawClientEnglishUrl
+        ? sanitizeOptionalHttpUrl(rawClientEnglishUrl)
+        : '';
+      if (rawClientEnglishUrl && !safeClientEnglishUrl) {
+        onNotify({
+          message: '备份中的 client_english_site_url 包含非法协议链接（仅允许 http:// 或 https://），已拒绝导入',
+          tone: 'error',
+        });
+        return;
+      }
+
       setRestorePreview({
         fileName: file.name,
         totalRows: preview.total_rows ?? 0,
@@ -743,10 +760,7 @@ export function SettingsModal({
         rawData: dataObj,
         clientPreferences: parsed.client_preferences,
         clientDailyTargets: parsed.client_daily_targets,
-        clientEnglishSiteUrl:
-          typeof parsed.client_english_site_url === 'string'
-            ? parsed.client_english_site_url
-            : undefined,
+        clientEnglishSiteUrl: safeClientEnglishUrl || undefined,
       });
     } catch {
       onNotify({ message: '读取备份 JSON 失败，请确认文件未损坏', tone: 'error' });
@@ -781,14 +795,15 @@ export function SettingsModal({
         saveLocalWorkbenchPreferences(sanitizedPrefs);
         setPrefsDraft(sanitizedPrefs);
       }
-      if (restorePreview.clientDailyTargets || restorePreview.clientEnglishSiteUrl) {
+      const safeEnglishUrl = restorePreview.clientEnglishSiteUrl
+        ? sanitizeOptionalHttpUrl(restorePreview.clientEnglishSiteUrl)
+        : '';
+      if (restorePreview.clientDailyTargets || safeEnglishUrl) {
         saveLocalCoreSettingsOverride({
           ...(restorePreview.clientDailyTargets
             ? { daily_targets: restorePreview.clientDailyTargets }
             : {}),
-          ...(restorePreview.clientEnglishSiteUrl
-            ? { english_site_url: restorePreview.clientEnglishSiteUrl }
-            : {}),
+          ...(safeEnglishUrl ? { english_site_url: safeEnglishUrl } : {}),
         });
       }
       invalidateApiCache();
@@ -884,6 +899,7 @@ export function SettingsModal({
     setLockingSession(true);
     try {
       await fetch('/api/auth?all=1', { method: 'DELETE' });
+      clearApiCache();
       clearEnglishLabLocalAuth();
       onClose();
       onLocked?.();

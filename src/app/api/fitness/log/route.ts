@@ -88,7 +88,7 @@ function escapeIlikeExact(value: string): string {
  * 并调用 recordCompoundActivity 写入今日健身战利品（新 PR +40 XP，普通 +20 XP）。
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
  * 删除误记的某条训练记录，并同步清理由该记录生成的 daily_logs 战利品，回退对应 XP。
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

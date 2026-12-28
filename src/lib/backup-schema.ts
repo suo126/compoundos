@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Enforces column allowlists, HTTP(S) URL safety, and vocab_queue normalized dedup.
  */
 
-function sanitizeBackupHttpUrl(raw: string): string | null {
+export function sanitizeBackupHttpUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   try {
@@ -26,8 +26,22 @@ function sanitizeBackupHttpUrl(raw: string): string | null {
 
 export const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
 
-const FORBIDDEN_SETTINGS_KEY_PREFIXES = ['auth_pin_rl:'];
-const FORBIDDEN_SETTINGS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const FORBIDDEN_SETTINGS_KEY_PREFIXES = ['auth_pin_rl:', 'auth_'] as const;
+export const FORBIDDEN_SETTINGS_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'auth_session_version',
+]);
+
+export function isForbiddenBackupSettingKey(key: string): boolean {
+  const trimmed = key.trim();
+  if (!trimmed) return true;
+  return (
+    FORBIDDEN_SETTINGS_KEYS.has(trimmed) ||
+    FORBIDDEN_SETTINGS_KEY_PREFIXES.some((p) => trimmed.startsWith(p))
+  );
+}
 
 const uuidSchema = z.string().uuid();
 const dateStrSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -56,14 +70,22 @@ const appSettingRowSchema = z
       .trim()
       .min(1)
       .max(200)
-      .refine(
-        (k) =>
-          !FORBIDDEN_SETTINGS_KEYS.has(k) &&
-          !FORBIDDEN_SETTINGS_KEY_PREFIXES.some((p) => k.startsWith(p)),
-        { message: '非法的 app_settings 键名' },
-      ),
+      .refine((k) => !isForbiddenBackupSettingKey(k), {
+        message: '非法的 app_settings 键名（禁止覆盖认证与系统保留键）',
+      }),
     value: z.string().max(500_000),
     updated_at: isoTsSchema.optional(),
+  })
+  .superRefine((row, ctx) => {
+    if (row.key === 'english_site_url' && row.value.trim() !== '') {
+      if (sanitizeBackupHttpUrl(row.value) === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['value'],
+          message: 'english_site_url 仅允许 http:// 或 https:// 链接',
+        });
+      }
+    }
   })
   .strip();
 
@@ -73,7 +95,7 @@ const userStatsRowSchema = z
     total_xp: z.number().int().min(0).max(100_000_000),
     current_streak: z.number().int().min(0).max(50_000),
     best_streak: z.number().int().min(0).max(50_000),
-    shield_remaining: z.number().int().min(0).max(10),
+    shield_remaining: z.number().int().min(0).max(100),
     last_perfect_date: dateStrSchema.nullable().optional(),
     updated_at: isoTsSchema.optional(),
   })
@@ -84,12 +106,12 @@ const dailyLogRowSchema = z
     id: uuidSchema,
     log_date: dateStrSchema,
     pillar: pillarSchema,
-    title: z.string().max(300),
-    loot_summary: z.string().max(2000),
+    title: z.string().max(500),
+    loot_summary: z.string().max(4000),
     xp_earned: z.number().int().min(0).max(10_000),
     notion_url: safeOptionalHttpUrlSchema,
     doc_ref: safeOptionalHttpUrlSchema,
-    raw_payload: z.record(z.string(), z.unknown()).optional(),
+    raw_payload: z.record(z.string(), z.unknown()).nullable().optional(),
     idempotency_key: z.string().max(128).nullable().optional(),
     created_at: isoTsSchema.optional(),
   })
@@ -122,18 +144,11 @@ const vocabCardRowSchema = z
     deck: z.string().trim().min(1).max(100),
     word: z.string().trim().min(1).max(200),
     phonetic: z.string().max(200).nullable().optional(),
-    meaning: z.string().max(2000),
+    meaning: z.string().max(2000).nullable().optional(),
     example: z.string().max(2000).nullable().optional(),
-    note: z.string().max(2000).nullable().optional(),
     stage: z.number().int().min(0).max(20).optional(),
     next_review_date: dateStrSchema.nullable().optional(),
-    review_count: z.number().int().min(0).max(100_000).optional(),
-    lapse_count: z.number().int().min(0).max(100_000).optional(),
-    fsrs_stability: z.number().min(0).max(100_000).nullable().optional(),
-    fsrs_difficulty: z.number().min(0).max(20).nullable().optional(),
-    last_reviewed_at: isoTsSchema.nullable().optional(),
     created_at: isoTsSchema.optional(),
-    updated_at: isoTsSchema.optional(),
   })
   .strip();
 
@@ -145,10 +160,10 @@ const codingMilestoneRowSchema = z
     description: z.string().max(4000).nullable().optional(),
     status: z.enum(['todo', 'in_progress', 'done']),
     sort_order: z.number().int().min(0).max(100_000),
+    key_takeaway: z.string().max(10_000).nullable().optional(),
+    notion_url: safeOptionalHttpUrlSchema,
     source_url: safeOptionalHttpUrlSchema,
     completed_at: isoTsSchema.nullable().optional(),
-    created_at: isoTsSchema.optional(),
-    updated_at: isoTsSchema.optional(),
   })
   .strip();
 
@@ -157,13 +172,11 @@ const bookRowSchema = z
     id: uuidSchema,
     title: z.string().trim().min(1).max(300),
     author: z.string().max(200).nullable().optional(),
-    status: z.enum(['reading', 'finished', 'wishlist', 'paused']),
+    category: z.string().max(100).nullable().optional(),
     total_pages: z.number().int().min(0).max(50_000).nullable().optional(),
     current_page: z.number().int().min(0).max(50_000).nullable().optional(),
-    rating: z.number().int().min(1).max(5).nullable().optional(),
-    category: z.string().max(100).nullable().optional(),
-    notes: z.string().max(20_000).nullable().optional(),
-    finished_at: isoTsSchema.nullable().optional(),
+    status: z.enum(['reading', 'finished', 'wishlist', 'paused']),
+    toc_json: z.array(z.record(z.string(), z.unknown())).max(500).nullable().optional(),
     created_at: isoTsSchema.optional(),
     updated_at: isoTsSchema.optional(),
   })
@@ -172,17 +185,11 @@ const bookRowSchema = z
 const readingInboxRowSchema = z
   .object({
     id: uuidSchema,
-    source_type: z.string().trim().min(1).max(60),
+    source_type: z.enum(['book', 'tweet', 'idea']),
     source_title: z.string().max(300).nullable().optional(),
-    book_id: uuidSchema.nullable().optional(),
-    chapter: z.string().max(200).nullable().optional(),
-    quote: z.string().max(10_000),
-    thought: z.string().max(10_000).nullable().optional(),
-    tags: z.array(z.string().max(64)).max(30).optional(),
-    status: z.string().max(40).optional(),
-    source_url: safeOptionalHttpUrlSchema,
+    content: z.string().trim().min(1).max(20_000),
+    processed: z.boolean().optional(),
     created_at: isoTsSchema.optional(),
-    updated_at: isoTsSchema.optional(),
   })
   .strip();
 
@@ -190,13 +197,13 @@ const workoutLogRowSchema = z
   .object({
     id: uuidSchema,
     log_date: dateStrSchema,
+    split_type: z
+      .enum(['chest', 'back', 'legs', 'shoulders_arms', 'push', 'pull', 'full'])
+      .optional(),
     exercise_name: z.string().trim().min(1).max(120),
-    split_type: z.string().max(60).nullable().optional(),
     weight_kg: z.number().min(0).max(1000),
-    reps: z.number().int().min(1).max(1000),
+    reps: z.number().int().min(0).max(1000),
     sets: z.number().int().min(1).max(100).optional(),
-    rpe: z.number().min(1).max(10).nullable().optional(),
-    estimated_1rm: z.number().min(0).max(2000).nullable().optional(),
     is_pr: z.boolean().optional(),
     notes: z.string().max(2000).nullable().optional(),
     created_at: isoTsSchema.optional(),
@@ -206,7 +213,7 @@ const workoutLogRowSchema = z
 const fitnessDailyRowSchema = z
   .object({
     log_date: dateStrSchema,
-    bodyweight_kg: z.number().min(20).max(300).nullable().optional(),
+    bodyweight_kg: z.number().min(0).max(500).nullable().optional(),
     protein_taken: z.boolean().optional(),
     creatine_taken: z.boolean().optional(),
     split_type: z.string().max(60).nullable().optional(),

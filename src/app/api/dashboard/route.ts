@@ -136,7 +136,7 @@ function buildEmptyDashboardResponse(today: string): DashboardResponse & {
  * GET /api/dashboard — 聚合返回今日进度、四大支柱状态、90 天热力图、近 7 天分布、今日战利品、英语站点与待练生词数
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();

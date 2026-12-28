@@ -258,7 +258,7 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
  * GET /api/learning-loop — 读取 V8 书籍目录地图与编程伴学状态（零 DB 迁移，复用 app_settings）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -320,7 +320,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/learning-loop — 持久化 V8 书籍目录地图与编程伴学状态
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

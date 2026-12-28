@@ -77,7 +77,7 @@ function buildEmptyOverview(today: string, warning?: string): FitnessOverviewDat
  * 近 30 天体重趋势数组及近 7 天训练分化记录。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();

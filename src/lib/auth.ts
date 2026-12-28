@@ -1,10 +1,13 @@
 import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { ApiErrorResponse } from '@/types/compound';
+import { getSupabaseClient } from '@/lib/supabase';
 
 export const AUTH_COOKIE_NAME = 'compoundos_session';
 export const PROD_AUTH_COOKIE_NAME = '__Host-compoundos_session';
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+export const SESSION_VERSION_SETTING_KEY = 'auth_session_version';
+export const SESSION_VERSION_CACHE_TTL_MS = 20_000; // 20s cross-isolate revocation TTL
 
 const TOKEN_NAMESPACE_V3 = 'compoundos-v3-session';
 const SESSION_EXPIRY_CLOCK_SKEW_MS = 60 * 1000;
@@ -22,6 +25,8 @@ const pinRateLimitStore = new Map<string, RateLimitBucket>();
 const devDerivedKeyCache = new Map<string, string>();
 
 let activeSessionVersion = 1;
+let lastSessionVersionSyncMs = 0;
+let inFlightSessionVersionSync: Promise<number> | null = null;
 
 export function getActiveSessionVersion(): number {
   return activeSessionVersion;
@@ -31,6 +36,71 @@ export function setActiveSessionVersion(version: number): void {
   if (Number.isInteger(version) && version >= 1) {
     activeSessionVersion = version;
   }
+}
+
+export function markSessionVersionSynced(version: number, now = Date.now()): void {
+  if (Number.isInteger(version) && version >= 1) {
+    activeSessionVersion = version;
+    lastSessionVersionSyncMs = now;
+  }
+}
+
+/**
+ * 从 Supabase app_settings 读取全局会话版本号（带 20s TTL 缓存 + 并发去重），
+ * 供跨 Workers Isolate / 冷启动后的所有业务 API 校验已吊销会话。
+ */
+export async function syncPersistentSessionVersion(force = false): Promise<number> {
+  const now = Date.now();
+  if (
+    !force &&
+    lastSessionVersionSyncMs > 0 &&
+    now - lastSessionVersionSyncMs < SESSION_VERSION_CACHE_TTL_MS
+  ) {
+    return activeSessionVersion;
+  }
+
+  if (!force && inFlightSessionVersionSync) {
+    return inFlightSessionVersionSync;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return activeSessionVersion;
+  }
+
+  const run = (async (): Promise<number> => {
+    try {
+      const { data, error } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', SESSION_VERSION_SETTING_KEY)
+        .maybeSingle();
+
+      if (!error) {
+        if (data?.value !== undefined && data?.value !== null) {
+          const parsed = Number.parseInt(String(data.value), 10);
+          if (Number.isInteger(parsed) && parsed >= 1) {
+            setActiveSessionVersion(parsed);
+          }
+        }
+        lastSessionVersionSyncMs = Date.now();
+      }
+    } catch {
+      // 降级保留当前内存版本号，且不刷新 TTL，便于下次请求重试
+    }
+    return activeSessionVersion;
+  })();
+
+  if (!force) {
+    inFlightSessionVersionSync = run;
+    void run.finally(() => {
+      if (inFlightSessionVersionSync === run) {
+        inFlightSessionVersionSync = null;
+      }
+    });
+  }
+
+  return run;
 }
 
 export function getConfiguredSessionSecret(): string | null {
@@ -77,6 +147,15 @@ export function getProductionLockoutReason(): ProductionLockoutReason {
 
 export function isProductionUnconfiguredLockout(): boolean {
   return getProductionLockoutReason() !== null;
+}
+
+export function formatProductionLockoutError(
+  reason: Exclude<ProductionLockoutReason, null>,
+): string {
+  if (reason === 'MISSING_SESSION_SECRET') {
+    return '服务端生产环境已配置 APP_ACCESS_PIN，但缺少至少 32 字符的 APP_SESSION_SECRET（已触发安全锁定）。请补充 ≥32 字符的随机 APP_SESSION_SECRET 后重启服务；若仅在本地受控环境无鉴权试用，可移除 PIN 并设置 ALLOW_PUBLIC_UNAUTHENTICATED=true。';
+  }
+  return '服务端生产环境尚未配置访问保护（已触发安全锁定）。请配置 APP_ACCESS_PIN 与至少 32 字符的 APP_SESSION_SECRET；若确认仅在受控本地/内网无鉴权运行，也可显式设置 ALLOW_PUBLIC_UNAUTHENTICATED=true。';
 }
 
 function getSigningSecret(pin: string): string {
@@ -181,6 +260,8 @@ export function clearPinFailures(ip: string): void {
 export function resetPinRateLimitStoreForTests(): void {
   pinRateLimitStore.clear();
   activeSessionVersion = 1;
+  lastSessionVersionSyncMs = 0;
+  inFlightSessionVersionSync = null;
 }
 
 /**
@@ -475,26 +556,58 @@ export function checkRequestAuth(request: NextRequest | Request): AuthCheckResul
   return { authenticated: false, pinRequired: true };
 }
 
+export interface RequireAuthOptions {
+  /** 强制绕过 20s TTL 缓存立即向 Supabase 核验最新会话版本号（用于全站备份导出/恢复等高危路由） */
+  forceSessionVersionSync?: boolean;
+}
+
+function requestCarriesSessionToken(request: NextRequest | Request): boolean {
+  const cookieToken = getSessionCookieValue(request);
+  if (cookieToken && cookieToken.trim().startsWith('v3.')) {
+    return true;
+  }
+  const headerToken = getHeaderToken(request);
+  if (headerToken && headerToken.trim().startsWith('v3.')) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * 业务 API 路由守卫：校验通过返回 null；未通过直接返回标准 401/429/503 ApiErrorResponse。
+ * 业务 API 路由守卫（异步）：
+ * - 当请求携带 v3 会话 Token 时，先同步跨 Workers Isolate 持久化的全局 sessionVersion（20s TTL 缓存，高危路由可 force=true）
+ * - 校验通过返回 null；未通过直接返回标准 401/429/503 ApiErrorResponse。
  */
-export function requireAuth(
+export async function requireAuth(
   request: NextRequest | Request,
-): NextResponse<ApiErrorResponse> | null {
+  options?: RequireAuthOptions,
+): Promise<NextResponse<ApiErrorResponse> | null> {
+  const lockoutReason = getProductionLockoutReason();
+  if (lockoutReason) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: formatProductionLockoutError(lockoutReason),
+        code: 'AUTH_NOT_CONFIGURED',
+      },
+      { status: 503 },
+    );
+  }
+
+  if (getConfiguredPin() !== null && requestCarriesSessionToken(request)) {
+    await syncPersistentSessionVersion(Boolean(options?.forceSessionVersionSync));
+  }
+
   const result = checkRequestAuth(request);
   if (result.authenticated) {
     return null;
   }
 
-  if (result.misconfigured) {
-    const errorMsg =
-      result.misconfiguredReason === 'MISSING_SESSION_SECRET'
-        ? '服务端生产环境尚未配置 ≥32 字符的 APP_SESSION_SECRET，已触发安全锁定。'
-        : '服务端生产环境尚未配置 APP_ACCESS_PIN，已触发安全锁定。';
+  if (result.misconfigured && result.misconfiguredReason) {
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: errorMsg,
+        error: formatProductionLockoutError(result.misconfiguredReason),
         code: 'AUTH_NOT_CONFIGURED',
       },
       { status: 503 },

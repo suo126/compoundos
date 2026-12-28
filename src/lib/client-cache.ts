@@ -125,8 +125,21 @@ function removeSessionSnapshot(key: string): void {
 function clearSessionSnapshots(): void {
   if (typeof window === 'undefined') return;
   try {
+    const storage = window.sessionStorage;
     for (const key of PERSISTABLE_SNAPSHOT_KEYS) {
-      window.sessionStorage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
+      storage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
+    }
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const dynamicKeys: string[] = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith(SESSION_SNAPSHOT_PREFIX)) {
+          dynamicKeys.push(k);
+        }
+      }
+      for (const k of dynamicKeys) {
+        storage.removeItem(k);
+      }
     }
   } catch {
     // ignore

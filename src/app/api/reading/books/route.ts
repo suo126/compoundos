@@ -67,7 +67,7 @@ const uuidSchema = z.string().uuid('书籍 ID 格式不正确');
  * GET /api/reading/books — 获取书架列表（在读置顶，按 updated_at 倒序）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
  * POST /api/reading/books — 新增一本书到书架
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
  * - 若推进至 100%（达到 total_pages），自动标记 status = 'finished' 并额外奖励 +50 XP（合计 +70 XP）
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -354,7 +354,7 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/reading/books — 删除书架中的指定书籍（支持 ?id= 或 JSON body { id }）
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

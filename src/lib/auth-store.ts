@@ -2,18 +2,16 @@ import crypto from 'node:crypto';
 import {
   AUTH_RATE_LIMIT_MAX_ATTEMPTS,
   AUTH_RATE_LIMIT_WINDOW_MS,
+  SESSION_VERSION_SETTING_KEY,
   checkPinRateLimit,
   clearPinFailures,
-  getActiveSessionVersion,
+  markSessionVersionSynced,
   recordPinFailure,
-  setActiveSessionVersion,
+  syncPersistentSessionVersion,
 } from '@/lib/auth';
 import { getSupabaseClient } from '@/lib/supabase';
 
-const SESSION_VERSION_SETTING_KEY = 'auth_session_version';
-const SESSION_VERSION_CACHE_TTL_MS = 30_000;
-
-let lastSessionVersionSyncMs = 0;
+export { syncPersistentSessionVersion };
 
 function hashClientIp(ip: string): string {
   const salt = process.env.APP_SESSION_SECRET?.trim() || 'compoundos-rl';
@@ -35,48 +33,12 @@ function isMissingRateLimitTableError(err: { code?: string; message?: string } |
 }
 
 /**
- * 从 Supabase app_settings 读取全局会话版本号（带 30s 缓存），同步至内存供同步校验读取。
- */
-export async function syncPersistentSessionVersion(force = false): Promise<number> {
-  const now = Date.now();
-  if (!force && now - lastSessionVersionSyncMs < SESSION_VERSION_CACHE_TTL_MS) {
-    return getActiveSessionVersion();
-  }
-
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return getActiveSessionVersion();
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', SESSION_VERSION_SETTING_KEY)
-      .maybeSingle();
-
-    if (!error && data?.value) {
-      const parsed = Number.parseInt(String(data.value), 10);
-      if (Number.isInteger(parsed) && parsed >= 1) {
-        setActiveSessionVersion(parsed);
-      }
-    }
-    lastSessionVersionSyncMs = now;
-  } catch {
-    // 降级保留当前内存版本号
-  }
-
-  return getActiveSessionVersion();
-}
-
-/**
  * 递增全局会话版本号（用于“退出所有设备”强制吊销全部旧 Token）。
  */
 export async function bumpPersistentSessionVersion(): Promise<number> {
   const current = await syncPersistentSessionVersion(true);
   const next = current + 1;
-  setActiveSessionVersion(next);
-  lastSessionVersionSyncMs = Date.now();
+  markSessionVersionSynced(next);
 
   const supabase = getSupabaseClient();
   if (supabase) {

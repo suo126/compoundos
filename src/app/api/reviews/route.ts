@@ -53,7 +53,7 @@ const patchReviewSchema = z.object({
  * - 二者均未配置时返回空数组 + configured: false，绝不 500 崩溃。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const { searchParams } = new URL(request.url);
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/reviews — 回写复习状态（间隔阶梯 [1, 3, 7, 14, 30] 天）或将本地卡片排入今日盲盒
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let rawBody: unknown;

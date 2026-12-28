@@ -29,7 +29,7 @@ function isMissingOutboxTable(err: { code?: string; message?: string } | null): 
  * GET /api/sync-outbox — 查看外部同步死信队列中待补发条目
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
  * POST /api/sync-outbox — 消费并重放 pending 状态的 Notion / Google Sheets / Docs 同步失败任务
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

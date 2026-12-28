@@ -51,3 +51,8 @@ workers/push-scheduler/.push-*.json
 # local verification & audit artifacts
 /audit-output/
 /verify/
+
+# local AI agent configs (never commit)
+.agents/
+.claude/
+.gemini/

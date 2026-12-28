@@ -46,7 +46,7 @@ const endpointSchema = z
  * POST /api/push/subscribe — 注册或刷新当前设备的 Web Push 订阅
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
  * DELETE /api/push/subscribe?endpoint=... — 取消当前设备订阅并清掉其待发定时推送
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

@@ -32,7 +32,7 @@ const vocabImportBodySchema = z
  * GET /api/vocab/import — 查询生词队列（默认返回未练习的前 10 个词，供前端注入英语提示词）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
  * POST /api/vocab/import — 批量导入生词（支持结构化 items 或换行/逗号/CSV 文本，自动按小写去重）
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

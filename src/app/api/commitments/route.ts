@@ -83,7 +83,7 @@ async function writeFallbackCommitments(
  * GET /api/commitments — 读取本周（或指定 week）的 If-Then 行为承诺列表
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();
@@ -144,7 +144,7 @@ export async function GET(request: NextRequest) {
  * POST /api/commitments — 新增一条 If-Then 周承诺并钉选至今日工作台
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -225,7 +225,7 @@ export async function POST(request: NextRequest) {
  * PATCH /api/commitments — 勾选完成或编辑一条 If-Then 周承诺
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -319,7 +319,7 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/commitments?id=<uuid> — 删除一条 If-Then 周承诺
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

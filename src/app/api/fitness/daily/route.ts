@@ -63,7 +63,7 @@ const patchFitnessDailySchema = z
  * 尚未执行 migration_v6 时自动降级兼容。
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

@@ -52,7 +52,7 @@ interface SubscriptionRow {
  * POST /api/push/schedule — 向 companion Worker 注册一条精准到秒的定时推送
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
  * DELETE /api/push/schedule?tag=pomodoro — 取消指定 tag 的定时推送
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let tag = request.nextUrl.searchParams.get('tag') ?? '';
