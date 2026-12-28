@@ -1,16 +1,43 @@
 /*
- * CompoundOS V8 Service Worker — iOS/Desktop PWA Web Push + Immutable Asset Cache.
+ * CompoundOS Service Worker — iOS/Desktop PWA Offline Shell + Bounded Asset Cache + Web Push.
  *
  * Cache policy:
- *   - HTML navigations & /api/* requests NEVER enter cache (instant new deployments, zero stale pages).
- *   - Immutable content-hashed Next.js static bundles (/_next/static/*) and static icons (/icons/*)
- *     use CacheFirst in a versioned cache bucket for fast cold-starts & offline shell resilience.
+ *   - /api/* NEVER enters SW cache (fresh auth & live server data).
+ *   - HTML navigations use NetworkFirst with cached App Shell ('/') offline fallback
+ *     so cold-launching the installed PWA offline boots cleanly and exposes offline-outbox.
+ *   - /manifest.json, /icons/*, /images/* use Stale-While-Revalidate (fast paint + background refresh).
+ *   - Content-hashed /_next/static/* uses CacheFirst with bounded entry pruning to protect Safari quota.
  */
 
-const STATIC_CACHE = 'compoundos-static-v8';
+const STATIC_CACHE = 'compoundos-static-v13';
+const SHELL_CACHE = 'compoundos-shell-v13';
+const MAX_STATIC_ENTRIES = 160;
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+async function pruneCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length > maxEntries) {
+      const excess = keys.slice(0, keys.length - maxEntries);
+      await Promise.all(excess.map((k) => cache.delete(k)));
+    }
+  } catch {
+    // ignore cache cleanup failures
+  }
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const shellCache = await caches.open(SHELL_CACHE);
+        await shellCache.add(new Request('/', { cache: 'reload' }));
+      } catch {
+        // tolerate offline install gracefully
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -19,9 +46,14 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((k) => k.startsWith('compoundos-static-') && k !== STATIC_CACHE)
+          .filter(
+            (k) =>
+              (k.startsWith('compoundos-static-') && k !== STATIC_CACHE) ||
+              (k.startsWith('compoundos-shell-') && k !== SHELL_CACHE),
+          )
           .map((k) => caches.delete(k)),
       );
+      await pruneCache(STATIC_CACHE, MAX_STATIC_ENTRIES);
       await self.clients.claim();
     })(),
   );
@@ -39,31 +71,91 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
-  const isImmutableAsset =
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname === '/manifest.json';
-
-  if (!isImmutableAsset) return;
-
-  event.respondWith(
-    (async () => {
-      const cache = await caches.open(STATIC_CACHE);
-      const cached = await cache.match(req);
-      if (cached) return cached;
-      try {
-        const fresh = await fetch(req);
-        if (fresh && fresh.ok && fresh.type === 'basic') {
-          cache.put(req, fresh.clone()).catch(() => undefined);
+  // 1) HTML 导航请求：NetworkFirst + App Shell 离线兜底（地铁/健身房离线冷启动可用）
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        const shellCache = await caches.open(SHELL_CACHE);
+        try {
+          const fresh = await fetch(req);
+          if (fresh && fresh.ok && fresh.type === 'basic') {
+            shellCache.put('/', fresh.clone()).catch(() => undefined);
+          }
+          return fresh;
+        } catch {
+          const cachedExact = await shellCache.match(req);
+          if (cachedExact) return cachedExact;
+          const cachedRoot = await shellCache.match('/');
+          if (cachedRoot) return cachedRoot;
+          return Response.error();
         }
-        return fresh;
-      } catch {
-        return cached || Response.error();
-      }
-    })(),
-  );
+      })(),
+    );
+    return;
+  }
+
+  // 2) 非哈希静态资源 (/manifest.json, /icons/*, /images/*)：Stale-While-Revalidate
+  const isRevalidatingAsset =
+    url.pathname === '/manifest.json' ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/images/');
+
+  if (isRevalidatingAsset) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        const cached = await cache.match(req);
+        const networkPromise = fetch(req)
+          .then((fresh) => {
+            if (fresh && fresh.ok && fresh.type === 'basic') {
+              cache.put(req, fresh.clone()).catch(() => undefined);
+            }
+            return fresh;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const fresh = await networkPromise;
+        return fresh || Response.error();
+      })(),
+    );
+    return;
+  }
+
+  // 3) 内容哈希不可变静态包 (/_next/static/*)：CacheFirst + 容量上限裁剪
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        try {
+          const fresh = await fetch(req);
+          if (fresh && fresh.ok && fresh.type === 'basic') {
+            await cache.put(req, fresh.clone()).catch(() => undefined);
+            event.waitUntil(pruneCache(STATIC_CACHE, MAX_STATIC_ENTRIES));
+          }
+          return fresh;
+        } catch {
+          return cached || Response.error();
+        }
+      })(),
+    );
+  }
 });
+
+function sanitizeSameOriginNotificationPath(raw) {
+  if (typeof raw !== 'string') return '/';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return '/';
+  }
+  return trimmed.slice(0, 512);
+}
 
 self.addEventListener('push', (event) => {
   let payload = {
@@ -90,10 +182,7 @@ self.addEventListener('push', (event) => {
             typeof parsed.tag === 'string' && parsed.tag.trim()
               ? parsed.tag.trim().slice(0, 64)
               : payload.tag,
-          url:
-            typeof parsed.url === 'string' && parsed.url.trim()
-              ? parsed.url.trim()
-              : '/',
+          url: sanitizeSameOriginNotificationPath(parsed.url),
         };
       }
     } catch {
@@ -106,10 +195,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const safeUrl =
-    payload.url.startsWith('/') || payload.url.startsWith('https://')
-      ? payload.url
-      : '/';
+  const safeUrl = sanitizeSameOriginNotificationPath(payload.url);
 
   event.waitUntil(
     self.registration.showNotification(payload.title, {
@@ -129,12 +215,8 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const rawUrl = event.notification.data && event.notification.data.url;
-  const targetUrl =
-    typeof rawUrl === 'string' && rawUrl.startsWith('/')
-      ? new URL(rawUrl, self.location.origin).href
-      : typeof rawUrl === 'string' && rawUrl.startsWith('https://')
-        ? rawUrl
-        : self.location.origin + '/';
+  const safePath = sanitizeSameOriginNotificationPath(rawUrl);
+  const targetUrl = new URL(safePath, self.location.origin).href;
 
   event.waitUntil(
     (async () => {

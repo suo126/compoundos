@@ -24,7 +24,7 @@
      BASE_URL=https://你的域名.vercel.app APP_ACCESS_PIN=你的PIN码 node scripts/smoke-test.mjs --strict
      ```
 
-> **全新部署用户提示**：如果是首次从零部署，请在下方 **第 1 步** 的 Supabase SQL Editor 中**先执行 `supabase/schema.sql`，再执行一次 `supabase/migration_v2.sql`** 即可一次性完成 V2.0 全量建表。
+> **全新部署 / 全量迁移提示**：完整数据库初始化与升级顺序请按 [`supabase/README.md`](supabase/README.md) 依次执行（`schema.sql` → `migration_v2.sql` → `migration_v3_push.sql` → `migration_v4_security_rls.sql` → `migration_v5_atomic_and_v8.sql` → `migration_v6_reliability_and_security.sql`，全部严格幂等）。
 
 ---
 
@@ -138,7 +138,9 @@ CompoundOS 使用 Google Service Account JWT 鉴权，**永久免刷新、不会
 | :--- | :---: | :--- |
 | `SUPABASE_URL` | **是** | 第 1 步 Supabase Project URL（`https://xxx.supabase.co`） |
 | `SUPABASE_SERVICE_ROLE_KEY` | **是** | 第 1 步 Supabase `service_role` 密钥 |
-| `APP_ACCESS_PIN` | **建议必填** | 自定义个人解锁口令（如 6~12 位密码）；线上部署强烈建议设置，未设置时默认放行 |
+| `APP_ACCESS_PIN` | **生产必填** | 自定义个人解锁口令（建议 ≥8 位）；生产环境未配置时默认 **Fail-Closed 拒绝访问** |
+| `APP_SESSION_SECRET` | **生产必填** | 至少 32 字符随机密钥（如 `openssl rand -hex 32`），用于签发 v3 HMAC 会话 Cookie；生产缺失将锁定（503） |
+| `APP_API_TOKEN` | 否 | 可选独立机器/脚本调用令牌（≥32 字符），用于 CI 冒烟脚本或自动化工具请求头认证（业务路由不再接受明文 PIN 请求头） |
 | `APP_TIMEZONE` | 否 | 统计每日进度的时区，默认 `Asia/Shanghai` |
 | `NOTION_TOKEN` | 否 | 第 2 步 Notion Integration Secret（`ntn_...`） |
 | `NOTION_DATABASE_ID` | 否 | 第 2 步 `Knowledge_Cards` 32 位数据库 ID |

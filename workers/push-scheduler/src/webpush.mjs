@@ -329,6 +329,7 @@ export async function sendWebPush(env, subscription, notification, options = {})
 
   const res = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}`,
       'Content-Encoding': 'aes128gcm',

@@ -35,14 +35,15 @@ jobs:
         run: npm run typecheck
 
       - name: Lint
-        run: npx eslint src
+        run: npx eslint src scripts workers
 
       - name: Unit tests
         run: npm test
 
   deploy:
     needs: verify
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -61,8 +62,15 @@ jobs:
       - name: Build for Cloudflare Workers (OpenNext)
         run: npm run build:cf
 
-      - name: Deploy to Cloudflare Workers
+      - name: Deploy main app to Cloudflare Workers
         run: npm run deploy:cf
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy companion push-scheduler Worker
+        if: hashFiles('workers/push-scheduler/wrangler.jsonc') != ''
+        run: npx wrangler deploy --config workers/push-scheduler/wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
