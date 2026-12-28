@@ -260,6 +260,7 @@ export const DynamicIsland = memo(function DynamicIsland({
       <div
         data-v13-morph-state={morphState}
         data-v13-idle-suppressed={suppressIdle && morphState === 'idle' ? 'mobile' : 'false'}
+        data-dark-surface="true"
         data-testid="v13-dynamic-island"
         className={`v13-dynamic-island relative flex max-w-[calc(100vw-24px)] items-center overflow-hidden backdrop-blur-md lg:backdrop-blur-xl ${islandSizeClass} ${islandSurfaceClass}`}
       >

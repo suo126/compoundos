@@ -33,7 +33,8 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 sm:top-auto sm:bottom-[calc(1.5rem+var(--desktop-capsule-offset,0px))] sm:items-end sm:px-6"
+      data-testid="toast-stack"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 lg:top-auto lg:bottom-[calc(1.5rem+var(--desktop-capsule-offset,0px))] lg:items-end lg:px-6"
     >
       {toasts.map((toast) => {
         const tone = resolveToastTone(toast.message, toast.xp, toast.tone);
@@ -136,7 +137,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               onClick={() => onDismiss(toast.id)}
               title="关闭通知"
               aria-label="关闭通知"
-              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7"
+              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink lg:h-7 lg:w-7 lg:min-h-0 lg:min-w-0"
             >
               <X className="h-3.5 w-3.5" />
             </button>

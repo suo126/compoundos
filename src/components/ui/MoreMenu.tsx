@@ -84,13 +84,17 @@ export function MoreMenu({
     if (!triggerEl || typeof window === 'undefined') return;
     const triggerRect = triggerEl.getBoundingClientRect();
     const menuEl = menuRef.current;
+    const viewportWidth = Math.min(
+      window.innerWidth,
+      document.documentElement.clientWidth || window.innerWidth,
+    );
     const menuWidth = menuEl?.offsetWidth || 216;
     const menuHeight = menuEl?.offsetHeight || Math.min(320, items.length * 42 + 12);
     const next = computeMoreMenuPosition({
       triggerRect,
       menuWidth,
       menuHeight,
-      viewportWidth: window.innerWidth,
+      viewportWidth,
       viewportHeight: window.innerHeight,
       menuAlign,
     });
@@ -98,6 +102,7 @@ export function MoreMenu({
       prev &&
       prev.top === next.top &&
       prev.left === next.left &&
+      prev.maxWidth === next.maxWidth &&
       prev.maxHeight === next.maxHeight &&
       prev.placement === next.placement
         ? prev
@@ -215,11 +220,12 @@ export function MoreMenu({
           ? {
               top: `${position.top}px`,
               left: `${position.left}px`,
+              maxWidth: `${position.maxWidth}px`,
               maxHeight: `${position.maxHeight}px`,
             }
           : { top: '-9999px', left: '-9999px' }
       }
-      className={`surface-elevated v13-spatial-fold overscroll-contain fixed z-[70] min-w-[216px] overflow-y-auto rounded-2xl p-1.5 text-ink ${
+      className={`surface-elevated v13-spatial-fold overscroll-contain fixed z-[70] min-w-[216px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl p-1.5 text-ink ${
         menuAlign === 'left'
           ? 'v13-spatial-fold-left'
           : 'v13-spatial-fold-right'

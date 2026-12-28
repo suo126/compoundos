@@ -128,6 +128,7 @@ export const TodayHeroCard = memo(function TodayHeroCard({
   return (
     <section
       aria-label="今日复利焦点总览"
+      data-dark-surface="true"
       className="v11-hero-card relative overflow-hidden rounded-[22px] text-white"
     >
       {/* Custom 3D Study Illustration — Right-aligned, left negative space */}
