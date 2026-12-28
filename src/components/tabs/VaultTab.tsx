@@ -22,7 +22,9 @@ import {
   type ApiErrorResponse,
   type FocusSessionRecord,
   type GetVaultResponse,
+  type PatchReviewResponse,
   type Pillar,
+  type ReviewAction,
   type TabCommonProps,
   type VaultItem,
   type VaultTagCount,
@@ -378,6 +380,98 @@ export function VaultTab({
     invalidateApiCache(['/api/vault', API_CACHE_KEYS.reviews]);
     onReviewsMutated?.();
   };
+
+  const [ratingDueState, setRatingDueState] = useState<{
+    id: string;
+    action: ReviewAction;
+  } | null>(null);
+
+  const handleItemRated = (itemId: string, res: PatchReviewResponse) => {
+    const wasDue = items.some((it) => it.id === itemId && it.srs.is_due);
+    const patch = (it: VaultItem): VaultItem =>
+      it.id === itemId
+        ? {
+            ...it,
+            srs: {
+              ...it.srs,
+              stage: res.new_stage,
+              next_review_date: res.next_review_date,
+              last_reviewed_at: new Date().toISOString(),
+              review_count: it.srs.review_count + 1,
+              is_due: false,
+            },
+          }
+        : it;
+    setItems((prev) => prev.map(patch));
+    setActiveItem((prev) => (prev ? patch(prev) : null));
+    if (wasDue) {
+      setDueCount((c) => Math.max(0, c - 1));
+    }
+    setDueDeckFlipped(false);
+    invalidateApiCache([
+      '/api/vault',
+      API_CACHE_KEYS.reviews,
+      API_CACHE_KEYS.dashboard,
+      API_CACHE_KEYS.weeklyInsights,
+    ]);
+    if (res.action === 'remembered') {
+      triggerParticleBurst(null, { count: 12, tone: 'mint' });
+    }
+    onReviewsMutated?.();
+    void onRefresh();
+  };
+
+  async function handleRateDeckItem(item: VaultItem, action: ReviewAction) {
+    if (!configured || ratingDueState || dueDeckSliding) return;
+    setRatingDueState({ id: item.id, action });
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          card_id: item.id,
+          action,
+          source: 'local',
+          current_stage: item.srs.stage,
+        }),
+      });
+      if (res.status === 401) {
+        onUnauthorized?.();
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as
+        | PatchReviewResponse
+        | ApiErrorResponse
+        | null;
+      if (!res.ok || !data || !data.ok) {
+        onToast(
+          data && !data.ok && data.error
+            ? data.error
+            : '提交 FSRS 复习评分失败，请重试',
+        );
+        return;
+      }
+
+      setDueDeckSliding(action === 'remembered' ? 'right' : 'left');
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      setDueDeckSliding(null);
+      handleItemRated(item.id, data);
+      const label =
+        action === 'remembered'
+          ? '记住'
+          : action === 'hard'
+            ? '模糊'
+            : '忘了';
+      onToast(
+        `已评为「${label}」· 下次复习 ${data.next_review_date}`,
+        data.xp_earned,
+      );
+    } catch {
+      onToast('网络异常，未能提交 FSRS 复习评分');
+    } finally {
+      setRatingDueState(null);
+    }
+  }
 
   const dueItems = useMemo(
     () => items.filter((item) => item.srs.is_due),
@@ -851,6 +945,50 @@ export function VaultTab({
                             : topItem.review_question || topItem.loot_summary}
                         </p>
                       </div>
+
+                      {/* P0-12: Direct FSRS rating controls right on the Vault Due Deck */}
+                      {configured && (
+                        <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2.5">
+                          <button
+                            type="button"
+                            disabled={Boolean(ratingDueState)}
+                            onClick={() => void handleRateDeckItem(topItem, 'forgot')}
+                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-coral-accent/35 text-xs font-bold text-coral-ink hover:bg-coral-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
+                          >
+                            {ratingDueState?.id === topItem.id &&
+                              ratingDueState.action === 'forgot' && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                            <span>忘了</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(ratingDueState)}
+                            onClick={() => void handleRateDeckItem(topItem, 'hard')}
+                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-amber-accent/40 text-xs font-bold text-amber-ink hover:bg-amber-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
+                          >
+                            {ratingDueState?.id === topItem.id &&
+                              ratingDueState.action === 'hard' && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                            <span>模糊</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(ratingDueState)}
+                            onClick={() =>
+                              void handleRateDeckItem(topItem, 'remembered')
+                            }
+                            className="btn-mint v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl text-xs font-extrabold disabled:opacity-50 sm:h-8 sm:min-h-0"
+                          >
+                            {ratingDueState?.id === topItem.id &&
+                              ratingDueState.action === 'remembered' && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                            <span>记住</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 }}
@@ -1277,6 +1415,7 @@ export function VaultTab({
         onUpdated={handleItemUpdated}
         onDeleted={handleItemDeleted}
         onEnqueued={handleItemEnqueued}
+        onRated={handleItemRated}
         onOpenFitnessTab={onOpenFitnessTab}
         onUnauthorized={() => onUnauthorized?.()}
         onToast={onToast}

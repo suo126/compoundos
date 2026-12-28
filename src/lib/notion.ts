@@ -88,6 +88,8 @@ export function computeNextReviewSchedule(
   currentStage: number,
   today: string = getTodayDateString(),
 ): { newStage: number; nextReviewDate: string } {
+  const safeCurrent = Number.isFinite(currentStage) ? Math.max(0, Math.floor(currentStage)) : 0;
+
   if (action === 'forgot') {
     return {
       newStage: 0,
@@ -95,7 +97,14 @@ export function computeNextReviewSchedule(
     };
   }
 
-  const safeCurrent = Number.isFinite(currentStage) ? Math.max(0, Math.floor(currentStage)) : 0;
+  if (action === 'hard') {
+    const days = safeCurrent === 0 ? 1 : Math.min(3, REVIEW_INTERVAL_DAYS[Math.min(safeCurrent, 1)] ?? 2);
+    return {
+      newStage: safeCurrent,
+      nextReviewDate: addDaysToDateString(today, days),
+    };
+  }
+
   const newStage = safeCurrent + 1;
   const ladderIndex = Math.min(newStage, REVIEW_INTERVAL_DAYS.length - 1);
   const days = REVIEW_INTERVAL_DAYS[ladderIndex] ?? 30;

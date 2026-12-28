@@ -35,8 +35,8 @@ const PILLAR_SET = new Set<string>(ALL_PILLARS);
 
 const patchReviewSchema = z.object({
   card_id: z.string({ error: '缺少 card_id' }).trim().min(1, 'card_id 不能为空'),
-  action: z.enum(['remembered', 'forgot', 'enqueue_today'], {
-    error: 'action 必须是 remembered、forgot 或 enqueue_today',
+  action: z.enum(['remembered', 'hard', 'forgot', 'enqueue_today'], {
+    error: 'action 必须是 remembered、hard、forgot 或 enqueue_today',
   }),
   source: z.enum(['notion', 'local']).optional().default('notion'),
   current_stage: z
