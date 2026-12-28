@@ -1,0 +1,39 @@
+// ============================================================================
+// CompoundOS Cloudflare Workers (OpenNext) — 脱敏自部署配置模板
+//
+// 使用方式：
+//   1. 复制本文件为 wrangler.jsonc（切勿将私人域名或密钥直接提交到公开仓库）：
+//        cp wrangler.example.jsonc wrangler.jsonc
+//   2. 将 vars.SUPABASE_URL 与 routes.pattern 替换为你自己的 Supabase 与域名。
+//   3. 通过 Cloudflare Secrets 注入服务端敏感凭据（绝不写入 wrangler.jsonc）：
+//        wrangler secret put APP_ACCESS_PIN
+//        wrangler secret put APP_SESSION_SECRET        # 至少 32 位随机字符：openssl rand -hex 32
+//        wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+//      （若仅在受控内网/本地评估运行，可不设 PIN 并配置 ALLOW_PUBLIC_UNAUTHENTICATED=true）
+// ============================================================================
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "compoundos",
+  "main": ".open-next/worker.js",
+  "workers_dev": true,
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "SUPABASE_URL": "https://your-project-ref.supabase.co",
+    "APP_TIMEZONE": "Asia/Shanghai"
+  },
+  // 绑定自定义域名时将 workers_dev 改为 false，并替换为你的域名：
+  // "routes": [
+  //   {
+  //     "pattern": "compoundos.your-domain.example",
+  //     "custom_domain": true
+  //   }
+  // ],
+  "observability": {
+    "enabled": true
+  }
+}

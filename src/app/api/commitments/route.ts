@@ -4,11 +4,14 @@ import { z } from 'zod';
 import type { ApiErrorResponse, Pillar } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import {
-  getIsoWeekKey,
   getSupabaseClient,
   getTodayDateString,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
+import {
+  getCommitmentWeekContext,
+  isValidIsoWeekKey,
+} from '@/lib/weekly-commitments';
 
 const SETTINGS_FALLBACK_KEY = 'weekly_commitments_v1';
 
@@ -32,6 +35,7 @@ const createCommitmentSchema = z.object({
 
 const patchCommitmentSchema = z.object({
   id: z.string().uuid('id 必须是有效 UUID'),
+  week_key: z.string().trim().regex(/^\d{4}-W\d{2}$/).optional(),
   completed: z.boolean().optional(),
   trigger_if: z.string().trim().min(1).max(200).optional(),
   action_then: z.string().trim().min(1).max(300).optional(),
@@ -80,41 +84,70 @@ async function writeFallbackCommitments(
 }
 
 /**
- * GET /api/commitments — 读取本周（或指定 week）的 If-Then 行为承诺列表
+ * GET /api/commitments — 读取本周（或指定 ?week=YYYY-Www）的 If-Then 行为承诺列表
+ * - 返回 current_week_key / next_week_key / prev_week_key / recommended_week_key / is_weekend
+ * - 查看本周时顺带返回上周未完成的 carryover_candidates，周一清晨绝不静默归零
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();
-  const currentWeek = getIsoWeekKey(today);
-  const weekParam = request.nextUrl.searchParams.get('week')?.trim() || currentWeek;
+  const weekCtx = getCommitmentWeekContext(today);
+  const rawWeekParam = request.nextUrl.searchParams.get('week')?.trim() ?? '';
+  if (rawWeekParam && !isValidIsoWeekKey(rawWeekParam)) {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: '无效的周参数 week，格式需为 YYYY-Www', code: 'VALIDATION_ERROR' },
+      { status: 400 },
+    );
+  }
+  const weekParam = rawWeekParam || weekCtx.currentWeekKey;
   const supabase = getSupabaseClient();
+
+  const weekMeta = {
+    week_key: weekParam,
+    current_week_key: weekCtx.currentWeekKey,
+    next_week_key: weekCtx.nextWeekKey,
+    prev_week_key: weekCtx.prevWeekKey,
+    recommended_week_key: weekCtx.recommendedWeekKey,
+    is_weekend: weekCtx.isWeekend,
+  };
 
   if (!supabase) {
     return NextResponse.json({
       ok: true,
-      week_key: weekParam,
+      ...weekMeta,
       commitments: [] as WeeklyCommitmentRecord[],
+      carryover_candidates: [] as WeeklyCommitmentRecord[],
       configured: false,
     });
   }
 
   try {
+    const queryWeeks =
+      weekParam === weekCtx.currentWeekKey
+        ? [weekParam, weekCtx.prevWeekKey]
+        : [weekParam];
+
     const { data, error } = await supabase
       .from('weekly_commitments')
       .select('id, week_key, pillar, trigger_if, action_then, completed, completed_at, created_at')
-      .eq('week_key', weekParam)
+      .in('week_key', queryWeeks)
       .order('completed', { ascending: true })
       .order('created_at', { ascending: true });
 
     if (isTableMissing(error)) {
       const all = await readFallbackCommitments(supabase);
       const filtered = all.filter((c) => c.week_key === weekParam);
+      const carryover =
+        weekParam === weekCtx.currentWeekKey
+          ? all.filter((c) => c.week_key === weekCtx.prevWeekKey && !c.completed)
+          : [];
       return NextResponse.json({
         ok: true,
-        week_key: weekParam,
+        ...weekMeta,
         commitments: filtered,
+        carryover_candidates: carryover,
         configured: true,
         storage: 'settings_fallback',
       });
@@ -124,10 +157,18 @@ export async function GET(request: NextRequest) {
       throw new Error(`读取本周承诺失败: ${error.message}`);
     }
 
+    const rows = (data ?? []) as WeeklyCommitmentRecord[];
+    const commitments = rows.filter((c) => c.week_key === weekParam);
+    const carryover =
+      weekParam === weekCtx.currentWeekKey
+        ? rows.filter((c) => c.week_key === weekCtx.prevWeekKey && !c.completed)
+        : [];
+
     return NextResponse.json({
       ok: true,
-      week_key: weekParam,
-      commitments: (data ?? []) as WeeklyCommitmentRecord[],
+      ...weekMeta,
+      commitments,
+      carryover_candidates: carryover,
       configured: true,
       storage: 'table',
     });
@@ -144,7 +185,7 @@ export async function GET(request: NextRequest) {
  * POST /api/commitments — 新增一条 If-Then 周承诺并钉选至今日工作台
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -175,7 +216,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const weekKey = parsed.data.week_key ?? getIsoWeekKey(getTodayDateString());
+  const weekKey =
+    parsed.data.week_key ?? getCommitmentWeekContext(getTodayDateString()).currentWeekKey;
   const nowIso = new Date().toISOString();
 
   try {
@@ -225,7 +267,7 @@ export async function POST(request: NextRequest) {
  * PATCH /api/commitments — 勾选完成或编辑一条 If-Then 周承诺
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -256,8 +298,9 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const { id, completed, trigger_if, action_then } = parsed.data;
+  const { id, week_key, completed, trigger_if, action_then } = parsed.data;
   const patch: Record<string, unknown> = {};
+  if (week_key !== undefined) patch.week_key = week_key;
   if (completed !== undefined) {
     patch.completed = completed;
     patch.completed_at = completed ? new Date().toISOString() : null;
@@ -284,6 +327,7 @@ export async function PATCH(request: NextRequest) {
       }
       const updated: WeeklyCommitmentRecord = {
         ...all[idx]!,
+        ...(week_key !== undefined ? { week_key } : {}),
         ...(completed !== undefined
           ? { completed, completed_at: completed ? new Date().toISOString() : null }
           : {}),
@@ -319,7 +363,7 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/commitments?id=<uuid> — 删除一条 If-Then 周承诺
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

@@ -1,13 +1,20 @@
 'use client';
 
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
+import {
+  computeMoreMenuPosition,
+  type MoreMenuPosition,
+} from '@/lib/more-menu-position';
 
 export interface MoreMenuItem {
   id: string;
@@ -44,6 +51,9 @@ const MENU_BADGE_CLASSES: Record<
   alert: 'bg-coral-accent/18 text-coral-ink',
 };
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export function MoreMenu({
   items,
   ariaLabel = '更多操作',
@@ -54,6 +64,7 @@ export function MoreMenu({
   className = '',
 }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<MoreMenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -68,12 +79,44 @@ export function MoreMenu({
     );
   };
 
+  const syncMenuPosition = useCallback(() => {
+    const triggerEl = triggerRef.current;
+    if (!triggerEl || typeof window === 'undefined') return;
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const menuEl = menuRef.current;
+    const menuWidth = menuEl?.offsetWidth || 216;
+    const menuHeight = menuEl?.offsetHeight || Math.min(320, items.length * 42 + 12);
+    const next = computeMoreMenuPosition({
+      triggerRect,
+      menuWidth,
+      menuHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      menuAlign,
+    });
+    setPosition((prev) =>
+      prev &&
+      prev.top === next.top &&
+      prev.left === next.left &&
+      prev.maxHeight === next.maxHeight &&
+      prev.placement === next.placement
+        ? prev
+        : next,
+    );
+  }, [items.length, menuAlign]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open) return;
+    syncMenuPosition();
+  }, [open, syncMenuPosition]);
+
   useEffect(() => {
     if (!open) return;
 
     const focusIntent = focusTargetOnOpenRef.current;
     focusTargetOnOpenRef.current = null;
     const rafId = window.requestAnimationFrame(() => {
+      syncMenuPosition();
       const enabled = getEnabledMenuItems();
       if (enabled.length === 0) return;
       if (focusIntent === 'last') {
@@ -84,27 +127,40 @@ export function MoreMenu({
     });
 
     const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node | null;
+      const insideTrigger = Boolean(rootRef.current?.contains(target));
+      const insideMenu = Boolean(menuRef.current?.contains(target));
+      if (!insideTrigger && !insideMenu) {
         setOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       } else if (e.key === 'Tab') {
         setOpen(false);
       }
     };
+    const onViewportChange = () => {
+      syncMenuPosition();
+    };
+
     document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
     return () => {
       window.cancelAnimationFrame(rafId);
       document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
     };
-  }, [open]);
+  }, [open, syncMenuPosition]);
 
   function handleTriggerKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
     if (e.key === 'ArrowDown') {
@@ -146,6 +202,106 @@ export function MoreMenu({
   const triggerCount =
     badgeCount === undefined ? (items.length > 1 ? items.length : null) : badgeCount;
 
+  const menuPanel = open ? (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={ariaLabel}
+      data-v13-fold="open"
+      data-menu-placement={position?.placement ?? 'bottom'}
+      onKeyDown={handleMenuKeyDown}
+      style={
+        position
+          ? {
+              top: `${position.top}px`,
+              left: `${position.left}px`,
+              maxHeight: `${position.maxHeight}px`,
+            }
+          : { top: '-9999px', left: '-9999px' }
+      }
+      className={`surface-elevated v13-spatial-fold overscroll-contain fixed z-[70] min-w-[216px] overflow-y-auto rounded-2xl p-1.5 text-ink ${
+        menuAlign === 'left'
+          ? 'v13-spatial-fold-left'
+          : 'v13-spatial-fold-right'
+      }`}
+    >
+      {items.map((item) => {
+        const toneClass =
+          item.tone === 'amber'
+            ? 'text-amber-ink hover:bg-amber-accent/14'
+            : item.tone === 'danger'
+              ? 'text-coral-ink hover:bg-coral-accent/14'
+              : 'text-ink hover:bg-[var(--surface-tint-hover)]';
+        const hasItemBadge =
+          item.badge !== undefined &&
+          item.badge !== null &&
+          item.badge !== '';
+        const itemBadgeClass =
+          MENU_BADGE_CLASSES[item.badgeTone ?? 'default'];
+
+        if (item.href) {
+          return (
+            <a
+              key={item.id}
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors ${toneClass}`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {item.icon && (
+                  <span className="shrink-0" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                )}
+                <span className="truncate">{item.label}</span>
+              </span>
+              {hasItemBadge && (
+                <span
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </a>
+          );
+        }
+
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            onClick={() => {
+              setOpen(false);
+              item.onClick?.();
+            }}
+            className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs font-semibold transition-colors disabled:opacity-45 ${toneClass}`}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {item.icon && (
+                <span className="shrink-0" aria-hidden="true">
+                  {item.icon}
+                </span>
+              )}
+              <span className="truncate">{item.label}</span>
+            </span>
+            {hasItemBadge && (
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   return (
     <div ref={rootRef} className={`relative inline-block ${className}`}>
       <button
@@ -181,95 +337,9 @@ export function MoreMenu({
         )}
       </button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={ariaLabel}
-          data-v13-fold="open"
-          onKeyDown={handleMenuKeyDown}
-          className={`surface-elevated v13-spatial-fold overscroll-contain absolute top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5 text-ink ${
-            menuAlign === 'left'
-              ? 'v13-spatial-fold-left left-0'
-              : 'v13-spatial-fold-right right-0'
-          }`}
-        >
-          {items.map((item) => {
-            const toneClass =
-              item.tone === 'amber'
-                ? 'text-amber-ink hover:bg-amber-accent/14'
-                : item.tone === 'danger'
-                  ? 'text-coral-ink hover:bg-coral-accent/14'
-                  : 'text-ink hover:bg-[var(--surface-tint-hover)]';
-            const hasItemBadge =
-              item.badge !== undefined &&
-              item.badge !== null &&
-              item.badge !== '';
-            const itemBadgeClass =
-              MENU_BADGE_CLASSES[item.badgeTone ?? 'default'];
-
-            if (item.href) {
-              return (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors ${toneClass}`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {item.icon && (
-                      <span className="shrink-0" aria-hidden="true">
-                        {item.icon}
-                      </span>
-                    )}
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {hasItemBadge && (
-                    <span
-                      className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </a>
-              );
-            }
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onClick?.();
-                }}
-                className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs font-semibold transition-colors disabled:opacity-45 ${toneClass}`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {item.icon && (
-                    <span className="shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                  )}
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {hasItemBadge && (
-                  <span
-                    className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${itemBadgeClass}`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {menuPanel && typeof document !== 'undefined'
+        ? createPortal(menuPanel, document.body)
+        : null}
     </div>
   );
 }

@@ -19,8 +19,10 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { API_CACHE_KEYS, invalidateApiCache } from '@/lib/client-cache';
 import {
+  extractChapterNumberFromLabel,
   matchChapterByProgress,
   parseReadingProgressQuery,
 } from '@/lib/book-toc';
@@ -35,8 +37,8 @@ import type {
 } from '@/types/compound';
 import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V13_ASSETS } from '@/lib/v12-pages';
+import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
+import { V13_ASSETS } from '@/lib/page-registry';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
@@ -44,12 +46,13 @@ import {
   computeBookProgressPercent,
   formatCompactTimestamp,
   getBookCoverTheme,
-  normalizeBookKey,
+  resolveBookChapterSnapshot,
+  resolveBookTocChapters,
   saveLocalBookChapter,
   suggestNextChapterLabel,
   type BookChapterSnapshot,
   type PatchBookExtendedResponse,
-} from './types';
+} from '@/lib/reading-domain';
 
 type InputUnitMode = 'page' | 'percent';
 type ShelfFilter = 'reading' | 'wishlist' | 'finished' | 'all';
@@ -67,6 +70,7 @@ interface BookshelfSectionProps {
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
     res?: CheckoutResponse,
+    bookId?: string,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -135,11 +139,14 @@ function PhysicalBookCover({
           style={{ color: theme.subInkColor }}
         >
           {chapterLabel
-            ? chapterLabel.replace(/^第\s*(\d+)\s*章.*/, 'Ch.$1')
+            ? (() => {
+                const chNum = extractChapterNumberFromLabel(chapterLabel);
+                return chNum !== null ? `Ch.${chNum}` : chapterLabel;
+              })()
             : book.category || book.author || 'BOOK'}
         </span>
         {isFinished && (
-          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-mint-accent text-[#081e18] shadow-sm">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-mint-accent text-[var(--ink-dark)] shadow-sm">
             <Check className="h-2.5 w-2.5 stroke-[3]" />
           </span>
         )}
@@ -407,6 +414,7 @@ interface BookRowCardProps {
   onChapterLogged: (
     snapshot: BookChapterSnapshot,
     res?: CheckoutResponse,
+    bookId?: string,
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
@@ -488,6 +496,7 @@ function BookRowCard({
           optionalPageInput.trim()
             ? optionalPageInput.trim()
             : chapterInput.trim() || chapterInfo?.chapter || String(book.current_page || ''),
+          { totalPages: book.total_pages },
         )
       : [];
 
@@ -507,7 +516,10 @@ function BookRowCard({
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('book-quick'),
+        },
         body: JSON.stringify({
           mode: 'quick_loot',
           pillar: 'reading',
@@ -543,7 +555,7 @@ function BookRowCard({
         updated_at: data.log.created_at || new Date().toISOString(),
         log_id: data.log.id,
       };
-      saveLocalBookChapter(snapshot);
+      saveLocalBookChapter(snapshot, book.id);
       if (data.sync_status) {
         savePersistedSyncStatus(data.sync_status);
       }
@@ -555,8 +567,10 @@ function BookRowCard({
         '/api/vault',
       ]);
       setLastSyncStatus(data.sync_status);
-      onChapterLogged(snapshot, data);
-      const nextMatched = matchChapterByProgress(tocChapters, nextLabel);
+      onChapterLogged(snapshot, data, book.id);
+      const nextMatched = matchChapterByProgress(tocChapters, nextLabel, {
+        totalPages: book.total_pages,
+      });
       onTriggerOutputLaunch?.({
         bookTitle: book.title,
         matchedChapters: nextMatched,
@@ -622,11 +636,15 @@ function BookRowCard({
         const rangeStart = Math.max(1, book.current_page + 1);
         const rangeEnd = data.book.current_page;
         const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
-        const matched = matchChapterByProgress(tocChapters, {
-          startPage: rangeStart,
-          endPage: rangeEnd,
-          chapter: chapterInfo?.chapter,
-        });
+        const matched = matchChapterByProgress(
+          tocChapters,
+          {
+            startPage: rangeStart,
+            endPage: rangeEnd,
+            chapter: chapterInfo?.chapter,
+          },
+          { totalPages: book.total_pages },
+        );
         onTriggerOutputLaunch?.({
           bookTitle: book.title,
           matchedChapters: matched,
@@ -713,6 +731,7 @@ function BookRowCard({
             chapter: cleanChapter || chapterInfo?.chapter,
           }
         : cleanChapter || chapterInfo?.chapter || '',
+      { totalPages: book.total_pages },
     );
     const matchedChapterTitle =
       matched.length > 0
@@ -740,7 +759,10 @@ function BookRowCard({
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('book-chapter'),
+        },
         body: JSON.stringify({
           mode: 'quick_loot',
           pillar: 'reading',
@@ -770,8 +792,8 @@ function BookRowCard({
           updated_at: new Date().toISOString(),
           log_id: `local-${Date.now()}`,
         };
-        saveLocalBookChapter(localSnapshot);
-        onChapterLogged(localSnapshot);
+        saveLocalBookChapter(localSnapshot, book.id);
+        onChapterLogged(localSnapshot, undefined, book.id);
         onTriggerOutputLaunch?.({
           bookTitle: book.title,
           matchedChapters: matched,
@@ -841,7 +863,7 @@ function BookRowCard({
         updated_at: data.log.created_at || new Date().toISOString(),
         log_id: data.log.id,
       };
-      saveLocalBookChapter(snapshot);
+      saveLocalBookChapter(snapshot, book.id);
       setLastSyncStatus(data.sync_status);
       onTriggerOutputLaunch?.({
         bookTitle: book.title,
@@ -854,7 +876,7 @@ function BookRowCard({
       setOptionalMinutesInput('');
       setOptionalPageInput('');
       setComposerOpen(false);
-      onChapterLogged(snapshot, data);
+      onChapterLogged(snapshot, data, book.id);
       onToast(`已记录《${book.title}》${resolvedChapter}`, data.xp_earned);
     } catch {
       onToast('网络异常，未能保存本章收获');
@@ -956,11 +978,15 @@ function BookRowCard({
         const rangeStart = Math.max(1, book.current_page + 1);
         const rangeEnd = data.book.current_page;
         const pageRangeLabel = `p.${rangeStart}–${rangeEnd}`;
-        const matched = matchChapterByProgress(tocChapters, {
-          startPage: rangeStart,
-          endPage: rangeEnd,
-          chapter: chapterInfo?.chapter,
-        });
+        const matched = matchChapterByProgress(
+          tocChapters,
+          {
+            startPage: rangeStart,
+            endPage: rangeEnd,
+            chapter: chapterInfo?.chapter,
+          },
+          { totalPages: book.total_pages },
+        );
         onTriggerOutputLaunch?.({
           bookTitle: book.title,
           matchedChapters: matched,
@@ -1124,7 +1150,7 @@ function BookRowCard({
                 <div
                   className={`h-full rounded-full transition-[width] duration-200 ${
                     book.status === 'finished' || draftPct >= 100
-                      ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                      ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                       : 'progress-fill'
                   }`}
                   style={{ width: `${visualBarPct}%` }}
@@ -1677,8 +1703,8 @@ export function BookshelfSection({
             <BookRowCard
               key={book.id}
               book={book}
-              chapterInfo={bookChapters[normalizeBookKey(book.title)] ?? null}
-              tocChapters={bookTocMap[normalizeBookKey(book.title)] ?? []}
+              chapterInfo={resolveBookChapterSnapshot(bookChapters, book)}
+              tocChapters={resolveBookTocChapters(bookTocMap, book)}
               onEdit={onEditBook}
               onOpenToc={onOpenTocModal}
               onTriggerOutputLaunch={onTriggerOutputLaunch}

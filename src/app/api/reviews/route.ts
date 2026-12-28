@@ -35,8 +35,8 @@ const PILLAR_SET = new Set<string>(ALL_PILLARS);
 
 const patchReviewSchema = z.object({
   card_id: z.string({ error: '缺少 card_id' }).trim().min(1, 'card_id 不能为空'),
-  action: z.enum(['remembered', 'forgot', 'enqueue_today'], {
-    error: 'action 必须是 remembered、forgot 或 enqueue_today',
+  action: z.enum(['remembered', 'hard', 'forgot', 'enqueue_today'], {
+    error: 'action 必须是 remembered、hard、forgot 或 enqueue_today',
   }),
   source: z.enum(['notion', 'local']).optional().default('notion'),
   current_stage: z
@@ -53,7 +53,7 @@ const patchReviewSchema = z.object({
  * - 二者均未配置时返回空数组 + configured: false，绝不 500 崩溃。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const { searchParams } = new URL(request.url);
@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
 
   const [notionResult, localQuery] = await Promise.all([
     notionConfigured
-      ? getDueNotionReviewCards(today, Math.min(10, limit))
+      ? getDueNotionReviewCards(today, Math.min(20, limit), pillarFilter ?? undefined)
       : Promise.resolve({ configured: false, cards: [] as ReviewCard[], warning: null }),
     supabase
       ? fetchAllRowsPaginated<DailyLogRecord>(
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/reviews — 回写复习状态（间隔阶梯 [1, 3, 7, 14, 30] 天）或将本地卡片排入今日盲盒
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let rawBody: unknown;
@@ -192,7 +192,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const { card_id, action, source, current_stage } = parsed.data;
+  const { card_id, action, source } = parsed.data;
   const today = getTodayDateString();
 
   if (source === 'notion') {
@@ -208,7 +208,6 @@ export async function PATCH(request: NextRequest) {
     }
 
     const notionRes = await updateNotionReviewStatus(card_id, action, {
-      currentStage: current_stage,
       today,
     });
 
@@ -226,29 +225,46 @@ export async function PATCH(request: NextRequest) {
     let totalXp: number = XP_REWARDS.REVIEW;
     const supabase = getSupabaseClient();
     if (supabase) {
-      // 同步回写关联本地 daily_logs._srs（若该 Notion 卡存在本地副本，消除 Vault 红标撕裂）
+      // 按 notion_url 精准检索并同步 Notion 计算出的真实排期（消除 [1,3,7,14,30] 与 FSRS 日期分叉）
       try {
         const cleanPageId = card_id.replace(/-/g, '').toLowerCase();
-        const { data: matchingLogs } = await supabase
-          .from('daily_logs')
-          .select('id, notion_url, raw_payload')
-          .not('notion_url', 'is', null)
-          .order('created_at', { ascending: false })
-          .limit(200);
-        const match = (matchingLogs ?? []).find((row) => {
-          const url = String(row.notion_url ?? '').replace(/-/g, '').toLowerCase();
-          return cleanPageId.length >= 12 && url.includes(cleanPageId);
-        });
-        if (match) {
-          const { nextRawPayload } = computeUpdatedSrsPayload(
-            match.raw_payload,
-            action,
-            today,
-          );
-          await supabase
+        if (cleanPageId.length >= 12) {
+          const { data: matchingLogs } = await supabase
             .from('daily_logs')
-            .update({ raw_payload: nextRawPayload })
-            .eq('id', match.id);
+            .select('id, notion_url, raw_payload')
+            .ilike('notion_url', `%${cleanPageId}%`)
+            .limit(5);
+          const match = (matchingLogs ?? []).find((row) => {
+            const url = String(row.notion_url ?? '').replace(/-/g, '').toLowerCase();
+            return url.includes(cleanPageId);
+          });
+          if (match) {
+            const basePayload =
+              match.raw_payload && typeof match.raw_payload === 'object' && !Array.isArray(match.raw_payload)
+                ? (match.raw_payload as Record<string, unknown>)
+                : {};
+            const prevSrs =
+              basePayload._srs && typeof basePayload._srs === 'object' && !Array.isArray(basePayload._srs)
+                ? (basePayload._srs as Record<string, unknown>)
+                : {};
+            const nextRawPayload = {
+              ...basePayload,
+              _srs: {
+                ...prevSrs,
+                stage: notionRes.newStage,
+                next_review_date: notionRes.nextReviewDate,
+                last_reviewed_at: new Date().toISOString(),
+                review_count: (Number(prevSrs.review_count) || 0) + 1,
+                ...(action === 'forgot'
+                  ? { lapse_count: (Number(prevSrs.lapse_count) || 0) + 1 }
+                  : {}),
+              },
+            };
+            await supabase
+              .from('daily_logs')
+              .update({ raw_payload: nextRawPayload })
+              .eq('id', match.id);
+          }
         }
       } catch {
         // 最佳努力同步本地副本，不影响 Notion 复习结果

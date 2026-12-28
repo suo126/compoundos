@@ -28,7 +28,11 @@ export function loadDailyReviewPushPref(): DailyReviewPushPref {
   try {
     const raw = window.localStorage.getItem(DAILY_REVIEW_PUSH_PREF_KEY);
     if (!raw) return { enabled: false, time: '20:30' };
-    const parsed = JSON.parse(raw) as Partial<DailyReviewPushPref>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      return { enabled: false, time: '20:30' };
+    }
+    const parsed = rawParsed as Partial<DailyReviewPushPref>;
     const validTime =
       typeof parsed.time === 'string' && /^\d{2}:\d{2}$/.test(parsed.time)
         ? parsed.time
@@ -692,7 +696,10 @@ export async function cancelTimerPush(tag: string): Promise<void> {
   if (typeof window === 'undefined') return;
   if (!isPushSchedulingActive()) return;
   try {
-    await fetch(`/api/push/schedule?tag=${encodeURIComponent(tag)}`, {
+    const subId = getLocalSubscriptionId();
+    const qs = new URLSearchParams({ tag });
+    if (subId) qs.set('subscription_id', subId);
+    await fetch(`/api/push/schedule?${qs.toString()}`, {
       method: 'DELETE',
       keepalive: true,
     });
@@ -789,6 +796,7 @@ export async function scheduleDailyReviewPush(
     title: '旧知盲盒 · 每日复利抽检',
     body,
     url: '/?tab=today&focus=reviews',
+    repeatIntervalMs: 24 * 60 * 60 * 1000,
   });
 }
 
@@ -797,11 +805,18 @@ export async function cancelDailyReviewPush(): Promise<void> {
 }
 
 /**
- * Called once on app mount: if push was previously enabled, make sure the SW is registered
- * and re-arm the daily blind-box review reminder if enabled.
+ * Called once on app mount: ALWAYS registers /sw.js first so offline App Shell & asset cache
+ * stay active regardless of Notification permission, then reconciles push state & daily reminder.
  */
 export function initPushOnLoad(): void {
   if (typeof window === 'undefined') return;
+
+  if ('serviceWorker' in navigator) {
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .catch(() => undefined);
+  }
+
   if (
     getLocalFlag() &&
     typeof Notification !== 'undefined' &&
@@ -811,11 +826,8 @@ export function initPushOnLoad(): void {
     setLocalSubscriptionId(null);
     return;
   }
+
   if (!('serviceWorker' in navigator)) return;
-  // Always register SW so immutable asset caching & share target work even before push opt-in
-  void navigator.serviceWorker
-    .register('/sw.js', { scope: '/' })
-    .catch(() => undefined);
 
   if (isPushSchedulingActive()) {
     const dailyPref = loadDailyReviewPushPref();
@@ -831,9 +843,16 @@ export function initPushOnLoad(): void {
     void navigator.serviceWorker
       .getRegistration('/')
       .then((reg) => reg?.pushManager?.getSubscription() ?? null)
-      .then((sub) => {
+      .then(async (sub) => {
         if (sub) {
           setLocalFlag(true);
+          // ITP 清空 localStorage 后自动恢复服务端订阅并重武装定时推送
+          await syncCurrentSubscriptionToServer().catch(() => false);
+          const dailyPref = loadDailyReviewPushPref();
+          if (dailyPref.enabled) {
+            void scheduleDailyReviewPush(dailyPref.time);
+          }
+          void rescheduleActiveTimersFromStorage();
         }
       })
       .catch(() => undefined);

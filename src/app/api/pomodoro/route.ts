@@ -13,6 +13,8 @@ import {
   addDaysToDateString,
   applyXpAndCheckGrandSlam,
   calculateLevelInfo,
+  evaluateDailyPillars,
+  getAppSettings,
   getOrInitUserStats,
   getSupabaseClient,
   getTodayDateString,
@@ -29,8 +31,8 @@ const pomodoroBodySchema = z.object({
     .int('duration_minutes 必须是整数')
     .min(1, '专注时长至少 1 分钟')
     .max(600, '单次专注时长不能超过 600 分钟'),
-  started_at: z.string().optional(),
-  completed_at: z.string().optional(),
+  started_at: z.string().max(64).optional(),
+  completed_at: z.string().max(64).optional(),
 });
 
 const CORE_PILLAR_SET = new Set<string>(DAILY_CORE_PILLARS);
@@ -59,11 +61,83 @@ async function computePillarTodayMinutes(
   return total;
 }
 
+async function computeProjectedPomodoroAllCompleted(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  targetDate: string,
+  incomingPillar: string,
+  incomingMinutes: number,
+): Promise<{ allCompleted: boolean; pillarTodayMinutes: number }> {
+  const [settings, sessionsRes, logsRes] = await Promise.all([
+    getAppSettings(supabase),
+    supabase
+      .from('focus_sessions')
+      .select('pillar, duration_minutes, created_at')
+      .gte('created_at', `${addDaysToDateString(targetDate, -1)}T00:00:00.000Z`)
+      .lt('created_at', `${addDaysToDateString(targetDate, 2)}T00:00:00.000Z`),
+    supabase.from('daily_logs').select('pillar').eq('log_date', targetDate),
+  ]);
+
+  const minutesByPillar: Record<DailyCorePillar, number> = {
+    english: 0,
+    coding: 0,
+    reading: 0,
+    fitness: 0,
+  };
+  const sessionsCountByPillar: Record<DailyCorePillar, number> = {
+    english: 0,
+    coding: 0,
+    reading: 0,
+    fitness: 0,
+  };
+  const logsCountByPillar: Record<DailyCorePillar, number> = {
+    english: 0,
+    coding: 0,
+    reading: 0,
+    fitness: 0,
+  };
+
+  for (const s of sessionsRes.data ?? []) {
+    if (toLocalDateString(s.created_at) !== targetDate) continue;
+    if (s.pillar in minutesByPillar) {
+      const p = s.pillar as DailyCorePillar;
+      minutesByPillar[p] += Number(s.duration_minutes) || 0;
+      sessionsCountByPillar[p] += 1;
+    }
+  }
+  for (const l of logsRes.data ?? []) {
+    if (l.pillar in logsCountByPillar) {
+      logsCountByPillar[l.pillar as DailyCorePillar] += 1;
+    }
+  }
+
+  let pillarTodayMinutes = incomingMinutes;
+  if (CORE_PILLAR_SET.has(incomingPillar)) {
+    const p = incomingPillar as DailyCorePillar;
+    minutesByPillar[p] += incomingMinutes;
+    sessionsCountByPillar[p] += 1;
+    pillarTodayMinutes = minutesByPillar[p];
+  } else {
+    pillarTodayMinutes =
+      (await computePillarTodayMinutes(supabase, incomingPillar, targetDate)) + incomingMinutes;
+  }
+
+  const evaluation = evaluateDailyPillars(settings.daily_targets, {
+    minutesByPillar,
+    logsCountByPillar,
+    sessionsCountByPillar,
+  });
+
+  return {
+    allCompleted: evaluation.allCompleted,
+    pillarTodayMinutes,
+  };
+}
+
 /**
- * POST /api/pomodoro — 番茄钟结算（服务端强制 +15 XP，触发全满贯额外 +50 XP 与连胜推进）
+ * POST /api/pomodoro — 番茄钟结算（单事务原子幂等 RPC，防多标签页竞态双记分）
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -107,9 +181,82 @@ export async function POST(request: NextRequest) {
   }
   const completedIso = completedDate.toISOString();
   const sessionLocalDate = toLocalDateString(completedDate) || getTodayDateString();
+  const headerIdempotencyKey = request.headers.get('idempotency-key')?.trim().slice(0, 128);
+  const derivedBucket = Math.floor(completedDate.getTime() / IDEMPOTENT_DUPLICATE_WINDOW_MS);
+  const idempotencyKey =
+    headerIdempotencyKey || `pomo:${pillar}:${duration_minutes}:${derivedBucket}`;
 
   try {
-    // 0) 幂等去重：拦截多标签页竞态或重试导致的重复写入（同支柱 + 同分钟 + ±10s 时间窗）
+    // 1) 优先通过单事务原子 RPC 结算（数据库级 UNIQUE(idempotency_key) 杜绝竞态双记分）
+    const projected = await computeProjectedPomodoroAllCompleted(
+      supabase,
+      sessionLocalDate,
+      pillar,
+      duration_minutes,
+    );
+
+    const atomicRes = await supabase.rpc('pomodoro_session_and_xp_atomic', {
+      p_idempotency_key: idempotencyKey,
+      p_session_date: sessionLocalDate,
+      p_pillar: pillar,
+      p_duration_minutes: duration_minutes,
+      p_base_xp: XP_REWARDS.POMODORO,
+      p_created_at: completedIso,
+      p_all_completed: projected.allCompleted,
+      p_grand_slam_bonus: XP_REWARDS.GRAND_SLAM,
+    });
+
+    if (!atomicRes.error && atomicRes.data) {
+      const row = (Array.isArray(atomicRes.data) ? atomicRes.data[0] : atomicRes.data) as
+        | {
+            is_duplicate: boolean;
+            session_id: string;
+            pillar: FocusSessionRecord['pillar'];
+            duration_minutes: number;
+            xp_earned: number;
+            created_at: string;
+            total_xp: number;
+            total_xp_awarded: number;
+          }
+        | undefined;
+
+      if (row && row.session_id) {
+        const sessionObj: FocusSessionRecord = {
+          id: row.session_id,
+          pillar: row.pillar,
+          duration_minutes: Number(row.duration_minutes) || duration_minutes,
+          xp_earned: Number(row.xp_earned) || XP_REWARDS.POMODORO,
+          created_at: row.created_at,
+        };
+        const totalXp = Number(row.total_xp) || 0;
+        const levelInfo = calculateLevelInfo(totalXp);
+        const pillarTodayMinutes = row.is_duplicate
+          ? await computePillarTodayMinutes(supabase, pillar, sessionLocalDate)
+          : projected.pillarTodayMinutes;
+
+        return NextResponse.json<PomodoroResponse>(
+          {
+            ok: true,
+            session: sessionObj,
+            xp_earned: row.is_duplicate
+              ? Number(sessionObj.xp_earned) || XP_REWARDS.POMODORO
+              : Number(row.total_xp_awarded) || XP_REWARDS.POMODORO,
+            total_xp: totalXp,
+            level: levelInfo.level,
+            pillar_today_minutes: pillarTodayMinutes,
+          },
+          row.is_duplicate ? { headers: { 'X-Idempotent-Replay': 'true' } } : undefined,
+        );
+      }
+    } else if (
+      atomicRes.error &&
+      atomicRes.error.code !== '42883' &&
+      atomicRes.error.code !== 'PGRST202'
+    ) {
+      throw new Error(`原子番茄钟 RPC 失败: ${atomicRes.error.message}`);
+    }
+
+    // 2) 降级路径（尚未执行 migration_v6 时保留原逻辑并增加失败回滚补偿）
     const dedupStartIso = new Date(
       completedDate.getTime() - IDEMPOTENT_DUPLICATE_WINDOW_MS,
     ).toISOString();
@@ -149,7 +296,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 1) 写入 focus_sessions（XP 严格由服务端赋值，防前端作弊）
     const { data: session, error: insertError } = await supabase
       .from('focus_sessions')
       .insert({
@@ -165,14 +311,23 @@ export async function POST(request: NextRequest) {
       throw new Error(`写入 focus_sessions 失败: ${insertError?.message ?? '未知错误'}`);
     }
 
-    // 2) 更新 user_stats（+15 XP，若本次完成触发四大支柱全满贯则追加 +50 XP 并推进连胜）
-    const { stats, totalXpAwarded, pillarMinutes } = await applyXpAndCheckGrandSlam(
-      supabase,
-      sessionLocalDate,
-      XP_REWARDS.POMODORO,
-    );
+    let stats;
+    let totalXpAwarded: number = XP_REWARDS.POMODORO;
+    let pillarMinutes: Record<DailyCorePillar, number>;
+    try {
+      const xpRes = await applyXpAndCheckGrandSlam(
+        supabase,
+        sessionLocalDate,
+        XP_REWARDS.POMODORO,
+      );
+      stats = xpRes.stats;
+      totalXpAwarded = xpRes.totalXpAwarded;
+      pillarMinutes = xpRes.pillarMinutes;
+    } catch (xpErr) {
+      await supabase.from('focus_sessions').delete().eq('id', session.id);
+      throw xpErr;
+    }
 
-    // 2.5) 若触发全满贯追加 XP，回填 focus_sessions.xp_earned（与 /api/checkout 对齐）
     let finalSession: FocusSessionRecord = session;
     if (totalXpAwarded > XP_REWARDS.POMODORO) {
       const { data: updatedSession } = await supabase
@@ -188,7 +343,6 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    // 3) 计算该支柱今日累计专注分钟
     const pillarTodayMinutes = CORE_PILLAR_SET.has(pillar)
       ? pillarMinutes[pillar as DailyCorePillar]
       : await computePillarTodayMinutes(supabase, pillar, sessionLocalDate);
@@ -204,9 +358,9 @@ export async function POST(request: NextRequest) {
       pillar_today_minutes: pillarTodayMinutes,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '番茄钟提交失败';
+    console.error('[pomodoro] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '番茄钟提交失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

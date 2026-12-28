@@ -26,8 +26,8 @@ import type {
   ReviewAction,
   ReviewCard,
 } from '@/types/compound';
-import { PILLAR_META, getReviewStageLabel, isValidHttpUrl } from './ui-meta';
-import { StackedCardDeck } from './v13/StackedCardDeck';
+import { PILLAR_META, getReviewStageLabel, isValidHttpUrl } from '@/lib/ui-meta';
+import { StackedCardDeck } from './motion/StackedCardDeck';
 
 interface ReviewBlindBoxProps {
   refreshSignal: number;
@@ -395,6 +395,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
   useEffect(() => {
     if (!expanded || !currentCard || loading || submittingAction !== null) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -804,7 +805,7 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
                         <Check className="h-3.5 w-3.5 stroke-[2.6]" />
                       )}
                       <span>彻底记住</span>
-                      <kbd className="hidden rounded border border-black/20 bg-black/15 px-1 py-0.5 font-mono text-[10px] text-[#081e18] sm:inline">
+                      <kbd className="hidden rounded border border-black/20 bg-black/15 px-1 py-0.5 font-mono text-[10px] text-[var(--ink-dark)] sm:inline">
                         2
                       </kbd>
                     </button>

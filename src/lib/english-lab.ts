@@ -1,5 +1,9 @@
 import type { VocabCard } from '@/types/compound';
 import { CHECKOUT_PROTOCOL_BLOCK } from '@/lib/prompts';
+import {
+  stripJsonCommentsOutsideStrings,
+  stripTrailingCommasOutsideStrings,
+} from '@/lib/json-extract';
 
 // ============================================================================
 // CompoundOS V8 — CET-4 Lab Direct Link, JSON/Markdown Card Parser & Mining
@@ -169,18 +173,27 @@ export function parseLabVocabJsonOrMarkdown(
   const stripped = stripFence(rawText.replace(/^\uFEFF/, ''));
   if (!stripped) return null;
 
-  // 1) JSON array or { cards | items | words }
+  // 1) JSON array, wrapper object { cards | items | words }, or single vocab card object { word, ... }
   if (stripped.startsWith('[') || stripped.startsWith('{')) {
     try {
-      const cleaned = stripped.replace(/,\s*([}\]])/g, '$1');
+      const cleaned = stripTrailingCommasOutsideStrings(
+        stripJsonCommentsOutsideStrings(stripped),
+      );
       const parsed = JSON.parse(cleaned) as unknown;
-      const arr = Array.isArray(parsed)
-        ? parsed
-        : parsed && typeof parsed === 'object'
-          ? ((parsed as Record<string, unknown>).cards ??
-              (parsed as Record<string, unknown>).items ??
-              (parsed as Record<string, unknown>).words)
-          : null;
+      let arr: unknown[] | null = null;
+      if (Array.isArray(parsed)) {
+        arr = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+        const nested = record.cards ?? record.items ?? record.words;
+        if (Array.isArray(nested)) {
+          arr = nested;
+        } else if (
+          asCleanStr(record.word ?? record.term ?? record.expression, 160)
+        ) {
+          arr = [record];
+        }
+      }
 
       if (Array.isArray(arr)) {
         const out: LabParsedVocabItem[] = [];

@@ -6,7 +6,7 @@ import {
   getTodayDateString,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
-import { buildAnkiCsv, isVocabDeckKey } from '@/components/english/vocab-utils';
+import { buildAnkiCsv, isVocabDeckKey } from '@/lib/vocab-utils';
 
 function normalizeVocabCard(row: Record<string, unknown>): VocabCard {
   const rawDeck = String(row.deck ?? 'daily');
@@ -31,7 +31,7 @@ function normalizeVocabCard(row: Record<string, unknown>): VocabCard {
  * 设置 Content-Disposition: attachment 触发浏览器直接下载。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const { searchParams } = new URL(request.url);

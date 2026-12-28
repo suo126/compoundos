@@ -9,6 +9,7 @@ import type {
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import { normalizeBookTocKey } from '@/lib/book-toc';
+import { mergeBookTocState, mergeCodingCompanionState } from '@/lib/learning-loop-sync';
 import {
   getSupabaseClient,
   supabaseNotConfiguredResponse,
@@ -114,6 +115,7 @@ const codingCompanionSchema = z.object({
   updatedAt: z.string().trim().min(1).max(60).optional(),
   deletedNoteIds: tombstoneRecordSchema.optional(),
   deletedMilestoneUrls: tombstoneRecordSchema.optional(),
+  milestoneSourceUrlUpdatedAt: tombstoneRecordSchema.optional(),
 });
 
 const patchSchema = z
@@ -229,6 +231,9 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
     const deletedMilestoneUrls = sanitizeTombstones(
       parsed.data.deletedMilestoneUrls,
     );
+    const milestoneSourceUrlUpdatedAt = sanitizeTombstones(
+      parsed.data.milestoneSourceUrlUpdatedAt,
+    );
     const updatedAt =
       parsed.data.updatedAt && Number.isFinite(Date.parse(parsed.data.updatedAt))
         ? parsed.data.updatedAt
@@ -242,6 +247,7 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
       ...(updatedAt ? { updatedAt } : {}),
       ...(deletedNoteIds ? { deletedNoteIds } : {}),
       ...(deletedMilestoneUrls ? { deletedMilestoneUrls } : {}),
+      ...(milestoneSourceUrlUpdatedAt ? { milestoneSourceUrlUpdatedAt } : {}),
     };
   } catch {
     return { ...DEFAULT_CODING_COMPANION, notes: [], milestoneSourceUrls: {} };
@@ -252,7 +258,7 @@ function safeParseCodingCompanion(raw?: string | null): CodingCompanionState {
  * GET /api/learning-loop — 读取 V8 书籍目录地图与编程伴学状态（零 DB 迁移，复用 app_settings）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -314,7 +320,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/learning-loop — 持久化 V8 书籍目录地图与编程伴学状态
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -371,42 +377,50 @@ export async function PATCH(request: NextRequest) {
       rowMap.get(CODING_COMPANION_SETTING_KEY),
     );
 
-    if (parsed.data.book_toc !== undefined) {
-      const cleanMap: Record<string, BookTocChapter[]> = {};
-      let count = 0;
-      for (const [bookKey, chapters] of Object.entries(parsed.data.book_toc)) {
-        if (count >= MAX_BOOK_TOC_ENTRIES) break;
-        const normalizedKey = normalizeBookTocKey(bookKey);
-        if (!isSafeRecordKey(normalizedKey)) continue;
-        if (!(normalizedKey in cleanMap)) count += 1;
-        cleanMap[normalizedKey] = chapters.slice(0, 200);
+    if (parsed.data.book_toc !== undefined || parsed.data.book_toc_meta !== undefined) {
+      const incomingToc: Record<string, BookTocChapter[]> = {};
+      if (parsed.data.book_toc !== undefined) {
+        let count = 0;
+        for (const [bookKey, chapters] of Object.entries(parsed.data.book_toc)) {
+          if (count >= MAX_BOOK_TOC_ENTRIES) break;
+          const normalizedKey = normalizeBookTocKey(bookKey);
+          if (!isSafeRecordKey(normalizedKey)) continue;
+          if (!(normalizedKey in incomingToc)) count += 1;
+          incomingToc[normalizedKey] = chapters.slice(0, 200);
+        }
       }
-      nextBookToc = cleanMap;
-      upserts.push({
-        key: BOOK_TOC_SETTING_KEY,
-        value: JSON.stringify(nextBookToc),
-      });
-    }
 
-    if (parsed.data.book_toc_meta !== undefined) {
-      const cleanMeta: BookTocMetaMap = {};
-      let count = 0;
-      for (const [bookKey, entry] of Object.entries(parsed.data.book_toc_meta)) {
-        if (count >= MAX_BOOK_TOC_META_ENTRIES) break;
-        const normalizedKey = normalizeBookTocKey(bookKey);
-        if (!isSafeRecordKey(normalizedKey)) continue;
-        if (!Number.isFinite(Date.parse(entry.updatedAt))) continue;
-        if (!(normalizedKey in cleanMeta)) count += 1;
-        cleanMeta[normalizedKey] = {
-          updatedAt: entry.updatedAt.trim().slice(0, 60),
-          ...(entry.deleted === true ? { deleted: true } : {}),
-        };
+      const incomingMeta: BookTocMetaMap = {};
+      if (parsed.data.book_toc_meta !== undefined) {
+        let count = 0;
+        for (const [bookKey, entry] of Object.entries(parsed.data.book_toc_meta)) {
+          if (count >= MAX_BOOK_TOC_META_ENTRIES) break;
+          const normalizedKey = normalizeBookTocKey(bookKey);
+          if (!isSafeRecordKey(normalizedKey)) continue;
+          if (!Number.isFinite(Date.parse(entry.updatedAt))) continue;
+          if (!(normalizedKey in incomingMeta)) count += 1;
+          incomingMeta[normalizedKey] = {
+            updatedAt: entry.updatedAt.trim().slice(0, 60),
+            ...(entry.deleted === true ? { deleted: true } : {}),
+          };
+        }
       }
-      nextBookTocMeta = cleanMeta;
-      upserts.push({
-        key: BOOK_TOC_META_SETTING_KEY,
-        value: JSON.stringify(nextBookTocMeta),
-      });
+
+      // 服务端执行时间戳 + 墓碑合并，防止双设备同时编辑互相盲覆盖
+      const mergedToc = mergeBookTocState(
+        {
+          toc: parsed.data.book_toc !== undefined ? incomingToc : nextBookToc,
+          meta: parsed.data.book_toc_meta !== undefined ? incomingMeta : nextBookTocMeta,
+        },
+        { toc: nextBookToc, meta: nextBookTocMeta },
+      );
+
+      nextBookToc = mergedToc.toc;
+      nextBookTocMeta = mergedToc.meta;
+      upserts.push(
+        { key: BOOK_TOC_SETTING_KEY, value: JSON.stringify(nextBookToc) },
+        { key: BOOK_TOC_META_SETTING_KEY, value: JSON.stringify(nextBookTocMeta) },
+      );
     }
 
     if (parsed.data.coding_companion !== undefined) {
@@ -450,12 +464,15 @@ export async function PATCH(request: NextRequest) {
       const deletedMilestoneUrls = sanitizeTombstones(
         incoming.deletedMilestoneUrls,
       );
+      const milestoneSourceUrlUpdatedAt = sanitizeTombstones(
+        incoming.milestoneSourceUrlUpdatedAt,
+      );
       const updatedAt =
         incoming.updatedAt && Number.isFinite(Date.parse(incoming.updatedAt))
           ? incoming.updatedAt
           : undefined;
 
-      nextCompanion = {
+      const incomingCompanion: CodingCompanionState = {
         activeMode: incoming.activeMode,
         activeTopic: incoming.activeTopic,
         activeSourceUrl: safeActiveUrl,
@@ -464,7 +481,12 @@ export async function PATCH(request: NextRequest) {
         ...(updatedAt ? { updatedAt } : {}),
         ...(deletedNoteIds ? { deletedNoteIds } : {}),
         ...(deletedMilestoneUrls ? { deletedMilestoneUrls } : {}),
+        ...(milestoneSourceUrlUpdatedAt ? { milestoneSourceUrlUpdatedAt } : {}),
       };
+
+      // 服务端与库内状态合并，杜绝多设备同时添加笔记/改链接互相抹掉
+      const mergedComp = mergeCodingCompanionState(incomingCompanion, nextCompanion);
+      nextCompanion = mergedComp.state;
       upserts.push({
         key: CODING_COMPANION_SETTING_KEY,
         value: JSON.stringify(nextCompanion),
@@ -488,9 +510,9 @@ export async function PATCH(request: NextRequest) {
       configured: true,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '保存学习闭环状态失败';
+    console.error('[learning-loop:PATCH] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '保存学习闭环状态失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

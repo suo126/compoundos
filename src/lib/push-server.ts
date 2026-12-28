@@ -5,6 +5,30 @@ import { NextResponse } from 'next/server';
 // iOS PWA Web Push — server-side configuration & companion Worker client
 // ============================================================================
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  '.push.apple.com',
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  '.push.services.mozilla.com',
+  '.notify.windows.com',
+  '.push.samsungosp.com',
+];
+
+export function isAllowedPushEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port !== '' && parsed.port !== '443') return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) =>
+      suffix.startsWith('.') ? host.endsWith(suffix) : host === suffix,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export interface PushServerConfig {
   vapidPublicKey: string | null;
   schedulerUrl: string | null;

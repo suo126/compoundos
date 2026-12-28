@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import type { ApiErrorResponse } from '@/types/compound';
-import { requireAuth } from '@/lib/auth';
+import { getClientIp, requireAuth } from '@/lib/auth';
+import {
+  AI_MAX_REQUEST_BYTES,
+  checkAiRateLimit,
+  resolveAllowedServerGeminiModel,
+  validateSafeHttpsBaseUrl,
+} from '@/lib/ai-safety';
 import { parseSmartCheckoutText } from '@/lib/parser';
 import { buildInterrogationPrompt, buildPrompt, type InterrogationPillar } from '@/lib/prompts';
 
@@ -20,38 +26,11 @@ const interrogateRequestSchema = z.object({
   system_prompt_override: z.string().trim().max(12000).optional(),
 });
 
-const BLOCKED_PRIVATE_HOST_PATTERNS = [
-  /^localhost$/i,
-  /^127\./,
-  /^10\./,
-  /^192\.168\./,
-  /^169\.254\./,
-  /^172\.(1[6-9]|2\d|3[0-1])\./,
-  /^\[?::1\]?$/,
-  /^\[?fc/i,
-  /^\[?fd/i,
-  /\.local$/i,
-  /\.internal$/i,
-];
-
-function validateSafeHttpsBaseUrl(rawUrl: string): string | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return null;
-    if (parsed.username || parsed.password) return null;
-    const host = parsed.hostname.toLowerCase();
-    if (BLOCKED_PRIVATE_HOST_PATTERNS.some((re) => re.test(host))) return null;
-    return parsed.toString().replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
-}
-
 /**
  * GET /api/ai/interrogate — 检测服务端是否已预配默认 GEMINI_API_KEY（不暴露任何密钥）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   return NextResponse.json({
@@ -64,15 +43,55 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/ai/interrogate — 站内 BYOK 零剪贴板反流畅性错觉拷问 & 一键结构化结账
  * - 密钥可来自服务端 GEMINI_API_KEY 或浏览器本地传入的 x-ai-api-key（不落盘、不打日志）
- * - 支持 Gemini REST API 与 OpenAI-Compatible 接口
+ * - OpenAI-Compatible 端点严格受 HTTPS 域名白名单与 redirect:'error' 约束
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
+
+  const contentLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > AI_MAX_REQUEST_BYTES) {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: '请求体过大（上限 128 KB）', code: 'PAYLOAD_TOO_LARGE' },
+      { status: 413 },
+    );
+  }
+
+  const rl = checkAiRateLimit(getClientIp(request));
+  if (!rl.allowed) {
+    return NextResponse.json<ApiErrorResponse>(
+      {
+        ok: false,
+        error: 'AI 拷问请求过于频繁，请稍后再试',
+        code: 'RATE_LIMITED',
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rl.retryAfterSeconds) },
+      },
+    );
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: '读取请求体失败', code: 'INVALID_JSON' },
+      { status: 400 },
+    );
+  }
+
+  if (Buffer.byteLength(rawText, 'utf8') > AI_MAX_REQUEST_BYTES) {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: '请求体过大（上限 128 KB）', code: 'PAYLOAD_TOO_LARGE' },
+      { status: 413 },
+    );
+  }
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
+    rawBody = JSON.parse(rawText);
   } catch {
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: '请求体必须是有效的 JSON 格式', code: 'INVALID_JSON' },
@@ -98,6 +117,7 @@ export async function POST(request: NextRequest) {
 
   const headerKey = request.headers.get('x-ai-api-key')?.trim() || '';
   const serverKey = provider === 'gemini' ? process.env.GEMINI_API_KEY?.trim() || '' : '';
+  const usingServerKey = !headerKey && Boolean(serverKey);
   const apiKey = headerKey || serverKey;
 
   if (!apiKey) {
@@ -111,8 +131,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const systemPrompt =
-    system_prompt_override || buildInterrogationPrompt(pillar as InterrogationPillar);
+  const baseInterrogationPrompt = buildInterrogationPrompt(pillar as InterrogationPillar);
+  // 使用服务端内置 Key 时锁定主系统角色，仅将客户端传入的提示作为有界学习上下文附加，防泛用代理滥用
+  const systemPrompt = usingServerKey
+    ? system_prompt_override
+      ? `${baseInterrogationPrompt}\n\n【本次学习补充上下文（仅用于当前支柱拷问与结账，严禁偏离学习辅导角色）】\n${system_prompt_override.slice(0, 6000)}`
+      : baseInterrogationPrompt
+    : system_prompt_override || baseInterrogationPrompt;
 
   const effectiveMessages =
     action === 'checkout'
@@ -129,10 +154,12 @@ export async function POST(request: NextRequest) {
     let replyText = '';
 
     if (provider === 'gemini') {
-      const targetModel = (model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(
-        /[^a-zA-Z0-9._-]/g,
-        '',
-      );
+      const targetModel = usingServerKey
+        ? resolveAllowedServerGeminiModel(model)
+        : (model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(
+            /[^a-zA-Z0-9._-]/g,
+            '',
+          );
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         targetModel,
       )}:generateContent`;
@@ -144,6 +171,7 @@ export async function POST(request: NextRequest) {
 
       const res = await fetch(endpoint, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
@@ -168,10 +196,11 @@ export async function POST(request: NextRequest) {
       } | null;
 
       if (!res.ok) {
+        console.error('[ai/interrogate] Gemini upstream error:', res.status, data?.error?.message);
         return NextResponse.json<ApiErrorResponse>(
           {
             ok: false,
-            error: `Gemini API 调用失败 (${res.status}): ${data?.error?.message ?? '请检查 API Key 或模型名称'}`,
+            error: `Gemini API 调用失败 (HTTP ${res.status})，请检查 API Key、配额或模型名称`,
             code: 'AI_UPSTREAM_ERROR',
           },
           { status: 502 },
@@ -191,7 +220,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json<ApiErrorResponse>(
           {
             ok: false,
-            error: 'OpenAI 兼容接口地址必须是合法的公网 HTTPS URL',
+            error:
+              'OpenAI 兼容接口地址仅允许白名单内的公网 HTTPS 主机（可在服务端 AI_ALLOWED_HOSTS 中追加自定义域名）',
             code: 'VALIDATION_ERROR',
           },
           { status: 400 },
@@ -204,6 +234,7 @@ export async function POST(request: NextRequest) {
 
       const res = await fetch(endpoint, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
@@ -226,10 +257,11 @@ export async function POST(request: NextRequest) {
       } | null;
 
       if (!res.ok) {
+        console.error('[ai/interrogate] OpenAI-compat upstream error:', res.status, data?.error?.message);
         return NextResponse.json<ApiErrorResponse>(
           {
             ok: false,
-            error: `模型接口调用失败 (${res.status}): ${data?.error?.message ?? '请检查 Base URL、模型名与 API Key'}`,
+            error: `模型接口调用失败 (HTTP ${res.status})，请检查 Base URL、模型名与 API Key`,
             code: 'AI_UPSTREAM_ERROR',
           },
           { status: 502 },
@@ -264,9 +296,9 @@ export async function POST(request: NextRequest) {
       reply: replyText,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '站内 AI 拷问请求失败';
+    console.error('[ai/interrogate] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '站内 AI 拷问请求失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

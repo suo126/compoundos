@@ -147,7 +147,7 @@ function validateTag(raw) {
   return TAG_PATTERN.test(tag) ? tag : null;
 }
 
-export default {
+const pushSchedulerWorker = {
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -207,6 +207,7 @@ export default {
           body: JSON.stringify({
             tag,
             fireAt,
+            ...(body?.repeatIntervalMs ? { repeatIntervalMs: Number(body.repeatIntervalMs) } : {}),
             notification: notification.value,
             subscription: subscription.value,
             ttl: validateTtl(body?.ttl),
@@ -282,10 +283,13 @@ export default {
       if (err instanceof Error && err.message === 'INVALID_JSON') {
         return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400);
       }
+      console.error('[push-scheduler] internal error:', err);
       return jsonResponse(
-        { ok: false, error: err instanceof Error ? err.message : 'Internal error' },
+        { ok: false, error: 'Internal scheduler error' },
         500,
       );
     }
   },
 };
+
+export default pushSchedulerWorker;

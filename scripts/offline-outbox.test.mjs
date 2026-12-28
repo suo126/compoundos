@@ -4,7 +4,11 @@ import test from 'node:test';
 
 register(new URL('./ts-loader.mjs', import.meta.url));
 
-const { replayOutboxItems } = await import('../src/lib/offline-outbox.ts');
+const {
+  listOfflineOutbox,
+  listQuarantinedOutbox,
+  replayOutboxItems,
+} = await import('../src/lib/offline-outbox.ts');
 const { computeNextDailyFireTimestamp } = await import('../src/lib/push-client.ts');
 
 test('replayOutboxItems sends Idempotency-Key in FIFO order and stops on transient network failure', async () => {
@@ -89,4 +93,62 @@ test('computeNextDailyFireTimestamp rolls past times to tomorrow and keeps futur
   assert.equal(d2.getDate(), 27);
   assert.equal(d2.getHours(), 20);
   assert.equal(d2.getMinutes(), 30);
+});
+
+test('P0-05: listOfflineOutbox & listQuarantinedOutbox survive [null] / corrupt localStorage and auto-clean dirty keys', async () => {
+  const origWindow = globalThis.window;
+  const store = new Map([
+    ['compoundos_offline_outbox_v1', '[null, {"id": 123}, "bad"]'],
+    ['compoundos_offline_outbox_failed_v1', '[null]'],
+  ]);
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  };
+
+  try {
+    const outbox = await listOfflineOutbox();
+    assert.deepEqual(outbox, []);
+    assert.equal(
+      store.has('compoundos_offline_outbox_v1'),
+      false,
+      'Corrupted [null] outbox key should be automatically cleaned',
+    );
+
+    const quarantined = listQuarantinedOutbox();
+    assert.deepEqual(quarantined, []);
+    assert.equal(
+      store.has('compoundos_offline_outbox_failed_v1'),
+      false,
+      'Corrupted [null] quarantine key should be automatically cleaned',
+    );
+
+    // Mixed valid + null entry keeps valid entry and strips null
+    store.set(
+      'compoundos_offline_outbox_v1',
+      JSON.stringify([
+        null,
+        {
+          id: 'valid-1',
+          idempotencyKey: 'key-1',
+          url: '/api/checkout',
+          method: 'POST',
+          body: { title: 'Keep me' },
+          label: 'Keep me',
+          createdAt: 1000,
+          attempts: 0,
+        },
+      ]),
+    );
+    const mixed = await listOfflineOutbox();
+    assert.equal(mixed.length, 1);
+    assert.equal(mixed[0].id, 'valid-1');
+    assert.equal(JSON.parse(store.get('compoundos_offline_outbox_v1')).length, 1);
+  } finally {
+    if (origWindow === undefined) delete globalThis.window;
+    else globalThis.window = origWindow;
+  }
 });

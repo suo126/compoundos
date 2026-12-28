@@ -384,13 +384,16 @@ export async function recordSyncOutboxFailure(
   },
 ): Promise<void> {
   try {
-    await supabase.from('sync_outbox').insert({
+    const { error } = await supabase.from('sync_outbox').insert({
       channel: entry.channel,
       daily_log_id: entry.dailyLogId,
       payload: entry.payload,
       last_error: entry.error.slice(0, 1000),
       status: 'pending',
     });
+    if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+      console.error('[sync_outbox] insert error:', error.message);
+    }
   } catch {
     // 兼容尚未执行 migration_v5 的环境，不影响主流程
   }

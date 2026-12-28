@@ -19,7 +19,7 @@ import {
   normalizeHttpUrlOrNull,
   type GetCodingRoadmapResponse,
   type PatchCodingRoadmapResponse,
-} from '@/components/coding/coding-utils';
+} from '@/lib/coding-utils';
 
 const CODING_MILESTONE_XP = 40;
 
@@ -117,7 +117,7 @@ function buildMilestoneAwardPayload(
  * 同时拉取 daily_logs 中 pillar = 'coding' 的历史知识卡片（踩坑博物馆，支持 ?tag= 与 ?q=）。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -210,7 +210,7 @@ export async function GET(request: NextRequest) {
  * 新增自定义课程或项目里程碑节点。
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -354,7 +354,7 @@ export async function POST(request: NextRequest) {
  * 2) 支持传入 `{ reorder: [{ id, sort_order }, ...] }` 批量调整顺序。
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -613,7 +613,7 @@ export async function PATCH(request: NextRequest) {
  * 删除里程碑节点（支持 ?id=UUID 查询参数或 JSON Body `{ id }`）。
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

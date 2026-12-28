@@ -11,6 +11,7 @@ import {
   type FormEvent,
 } from 'react';
 import dynamic from 'next/dynamic';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -38,14 +39,15 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
-import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
-import { PastelBentoGrid } from '@/components/v12/PastelBentoGrid';
+import { ModalErrorBoundary } from '@/components/ModalErrorBoundary';
+import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
+import { PastelBentoGrid } from '@/components/page-chrome/PastelBentoGrid';
 import {
   V12_HERO_THEMES,
   V12_PAGE_BENTO_BLUEPRINTS,
   computeCodingRings,
-} from '@/lib/v12-pages';
+} from '@/lib/page-registry';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -54,13 +56,13 @@ import {
 } from '@/lib/client-cache';
 import { buildInterrogationPrompt } from '@/lib/prompts';
 import { useWorkbenchPreferences } from '@/lib/preferences';
-import { useCodingCompanionStore } from '@/lib/v8-storage';
+import { useCodingCompanionStore } from '@/lib/learning-loop-storage';
 import { CODING_STUDY_MODES } from '@/lib/coding-companion';
 import { useRememberedSubTab } from '@/lib/use-subtab';
-import { computeCodingCompanionBadge } from '@/lib/v10-discoverability';
+import { computeCodingCompanionBadge } from '@/lib/pillar-badges';
 import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -73,7 +75,7 @@ import type {
   TabCommonProps,
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
+import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
 import { RoadmapTimeline } from '@/components/coding/RoadmapTimeline';
 import {
@@ -85,7 +87,7 @@ import {
   type HistoricalImportResponse,
   type PatchCodingRoadmapResponse,
   type TagCountItem,
-} from '@/components/coding/coding-utils';
+} from '@/lib/coding-utils';
 
 const HistoryImportModal = dynamic(
   () =>
@@ -553,7 +555,10 @@ export const CodingTab = memo(function CodingTab({
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createIdempotencyKey('coding-quick'),
+        },
         body: JSON.stringify({
           mode: 'quick_loot',
           pillar: 'coding',
@@ -1471,7 +1476,7 @@ export const CodingTab = memo(function CodingTab({
                         {submittingQuickLog ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Zap className="h-3.5 w-3.5 fill-[#ffe17d] text-amber-ink" />
+                          <Zap className="h-3.5 w-3.5 fill-[var(--tone-amber-bright)] text-amber-ink" />
                         )}
                         <span>直记图鉴 (+30 XP)</span>
                       </button>
@@ -1695,9 +1700,9 @@ export const CodingTab = memo(function CodingTab({
                           <div
                             className={`h-full rounded-full transition-[width] duration-300 ${
                               phaseCleared
-                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                                ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                                 : p.done > 0
-                                  ? 'bg-gradient-to-r from-[#8b6ff5] to-[#2dd4a8]'
+                                  ? 'bg-gradient-to-r from-violet-accent to-mint-accent'
                                   : 'bg-violet-accent/75'
                             }`}
                             style={{ width: barWidth }}
@@ -1875,22 +1880,34 @@ export const CodingTab = memo(function CodingTab({
       {/* 4. Modals                                                          */}
       {/* ================================================================== */}
       {importModalOpen && (
-        <HistoryImportModal
+        <ModalErrorBoundary
+          modalName="历史编程记录导入"
           open={importModalOpen}
           onClose={() => setImportModalOpen(false)}
-          onImportComplete={handleImportComplete}
-          onUnauthorized={handleUnauthorized}
-          onToast={onToast}
-        />
+        >
+          <HistoryImportModal
+            open={importModalOpen}
+            onClose={() => setImportModalOpen(false)}
+            onImportComplete={handleImportComplete}
+            onUnauthorized={handleUnauthorized}
+            onToast={onToast}
+          />
+        </ModalErrorBoundary>
       )}
 
       {createModalOpen && (
-        <MilestoneFormModal
+        <ModalErrorBoundary
+          modalName="新增编程里程碑"
           open={createModalOpen}
-          existingPhases={existingPhases}
           onClose={() => setCreateModalOpen(false)}
-          onCreate={handleCreateMilestone}
-        />
+        >
+          <MilestoneFormModal
+            open={createModalOpen}
+            existingPhases={existingPhases}
+            onClose={() => setCreateModalOpen(false)}
+            onCreate={handleCreateMilestone}
+          />
+        </ModalErrorBoundary>
       )}
     </section>
   );

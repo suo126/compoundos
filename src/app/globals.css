@@ -988,7 +988,8 @@ html[data-theme="dark"] .btn-mango {
 
 .input-obsidian:focus,
 .v13-input-tonal:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   background-color: var(--v13-input-bg-focus);
   box-shadow:
     0 0 0 2px rgba(29, 62, 66, 0.28),
@@ -1018,7 +1019,8 @@ html.dark .input-obsidian:focus,
 html[data-theme="dark"] .input-obsidian:focus,
 html.dark .v13-input-tonal:focus,
 html[data-theme="dark"] .v13-input-tonal:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   background-color: var(--v13-input-bg-focus);
   border-color: rgba(255, 182, 39, 0.55);
   box-shadow:
@@ -1090,7 +1092,7 @@ html[data-theme="dark"] .segmented-pill-active {
 /* V13 Soft Tonal Chips & Icon Buttons (Zero Wireframe Border) */
 .v13-tonal-chip {
   background-color: var(--v13-tonal-bg);
-  color: var(--ink-2);
+  color: var(--ink-secondary);
   border: 0;
   box-shadow: var(--v13-tonal-shadow);
 }
@@ -1111,7 +1113,7 @@ html[data-theme="dark"] .v13-tonal-chip {
 
 .v13-icon-btn {
   background-color: var(--v13-tonal-bg);
-  color: var(--ink-2);
+  color: var(--ink-secondary);
   border: 0;
   box-shadow: var(--v13-tonal-shadow);
 }
@@ -1222,7 +1224,7 @@ html[data-theme="dark"] .v13-ai-launched {
   transition:
     transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1),
     width 280ms cubic-bezier(0.34, 1.38, 0.64, 1);
-  will-change: transform, width;
+  will-change: transform;
 }
 
 .v13-liquid-trail {
@@ -1298,14 +1300,21 @@ html[data-theme="dark"] .v13-dock-fab {
     cubic-bezier(0.22, 1, 0.36, 1) var(--v13-delay, 0ms) forwards;
 }
 
-/* 3) Dynamic Island Smooth Morph Transition */
+/* 3) Dynamic Island Smooth Morph Transition + Dark-Surface Focus Ring */
 .v13-dynamic-island {
+  contain: layout paint;
   transition:
-    width 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms ease-out;
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease-out;
+}
+
+.v13-dynamic-island :focus-visible,
+[data-dark-surface="true"] :focus-visible {
+  outline: 2px solid #F8D48B;
+  outline-offset: 2px;
 }
 
 /* 4) Spatial Fold (Origin-Aware 3D Perspective Unfold) */
@@ -1379,6 +1388,13 @@ html[data-theme="dark"] .v13-dock-fab {
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
   pointer-events: none;
+  opacity: 0.72;
+  animation: v13-shimmer-spin 5.2s linear 1;
+}
+
+.v13-shimmer-border:hover::before,
+.v13-shimmer-border:focus-visible::before {
+  opacity: 1;
   animation: v13-shimmer-spin 5.2s linear infinite;
 }
 
@@ -1845,9 +1861,10 @@ html[data-theme="dark"] .v13-dock-fab {
   }
 }
 
+/* Single merged mobile bottom activity slot directly above floating dock (zero double-stacking) */
 .mobile-rest-bar {
   bottom: calc(
-    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--floating-capsule-offset, 0px) + 8px
+    var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 8px
   );
 }
 
@@ -1859,13 +1876,13 @@ html[data-theme="dark"] .v13-dock-fab {
 
 @media (min-width: 1024px) {
   .pb-mobile-shell {
-    padding-bottom: 1.25rem;
+    padding-bottom: calc(1.25rem + var(--desktop-capsule-offset, 0px));
   }
 }
 
-/* Extra bottom clearance for mobile fitness workout panel above fixed RestTimer sticky bar & floating dock */
+/* Extra bottom clearance for mobile fitness workout panel above single merged bottom bar & floating dock */
 .pb-mobile-fitness-workout {
-  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {

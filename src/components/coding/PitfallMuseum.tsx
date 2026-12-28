@@ -16,15 +16,16 @@ import {
   Target,
   X,
 } from 'lucide-react';
+import { ModalShell } from '@/components/ModalShell';
 import { PitfallBadgeSvg } from '@/components/TactileIcons';
-import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
-import { V12_ASSETS } from '@/lib/v12-pages';
-import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
+import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
+import { V12_ASSETS } from '@/lib/page-registry';
+import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 import {
   PITFALL_PRESET_TAGS,
   type CodingKnowledgeCard,
   type TagCountItem,
-} from './coding-utils';
+} from '@/lib/coding-utils';
 
 interface PitfallMuseumProps {
   cards: CodingKnowledgeCard[];
@@ -83,9 +84,9 @@ const TONE_DOT_CLASS: Record<PitfallTone, string> = {
 
 const TONE_ACTIVE_PILL_CLASS: Record<PitfallTone, string> = {
   mango:
-    'border-[#ffe6a8]/45 dark:border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[#16120a]',
-  sky: 'border-[#c4e5ff]/45 dark:border-b-[#1c5ba1] bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524]',
-  mint: 'border-[#b9ffec]/45 dark:border-b-[#12785d] bg-gradient-to-b from-[#39dfb4] to-[#24be95] text-[#091d17]',
+    'border-[#ffe6a8]/45 dark:border-b-[#8c5a06] bg-gradient-to-b from-[#ffc247] to-[#eea010] text-[var(--ink-dark)]',
+  sky: 'border-[#c4e5ff]/45 dark:border-b-[#1c5ba1] bg-gradient-to-b from-sky-accent to-[var(--sky-deep)] text-[var(--ink-dark)]',
+  mint: 'border-[#b9ffec]/45 dark:border-b-[#12785d] bg-gradient-to-b from-[#39dfb4] to-[#24be95] text-[var(--ink-dark)]',
   coral:
     'border-[#E07A5F]/45 dark:border-b-[#7A2F1D] bg-[#C4573B] dark:bg-gradient-to-b dark:from-[#C4573B] dark:to-[#AD472E] text-white',
 };
@@ -592,17 +593,14 @@ export function PitfallMuseum({
       )}
 
       {/* Card Detail Modal */}
-      {activeCard && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`知识卡片详情：${activeCard.title}`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveCard(null);
-          }}
-        >
-          <div className="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
+      <ModalShell
+        open={Boolean(activeCard)}
+        onClose={() => setActiveCard(null)}
+        ariaLabel={activeCard ? `知识卡片详情：${activeCard.title}` : '知识卡片详情'}
+        panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl"
+      >
+        {activeCard && (
+          <>
             {/* Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-hairline px-5 py-4">
               <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -771,9 +769,9 @@ export function PitfallMuseum({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalShell>
     </section>
   );
 }

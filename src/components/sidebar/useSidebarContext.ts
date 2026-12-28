@@ -22,19 +22,21 @@ import type {
   SyncStatus,
   WorkoutSplitType,
 } from '@/types/compound';
-import type { GetCodingRoadmapResponse } from '@/components/coding/coding-utils';
+import type { GetCodingRoadmapResponse } from '@/lib/coding-utils';
 import {
   SPLIT_SCHEME_GROUPS,
   isWorkoutSplitType,
-} from '@/components/fitness/split-meta';
+} from '@/lib/fitness-split-meta';
 import type {
   FitnessOverviewData,
   RecentSplitDay,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 import {
-  normalizeBookKey,
+  loadLocalBookChapters,
+  mergeBookChapterMaps,
+  resolveBookChapterSnapshot,
   type ReadingOverviewResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 // ============================================================================
 // Persisted Sidebar Collapse State (Hydration-Safe via useSyncExternalStore)
@@ -154,7 +156,12 @@ function getSyncSnapshot(): SyncStatus | null {
       cachedSyncValue = null;
       return null;
     }
-    const parsed = JSON.parse(raw) as Partial<SyncStatus>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      cachedSyncValue = null;
+      return null;
+    }
+    const parsed = rawParsed as Partial<SyncStatus>;
     if (
       isValidChannelResult(parsed.notion) &&
       isValidChannelResult(parsed.sheets) &&
@@ -407,8 +414,12 @@ export function useSidebarContext({
         const books = Array.isArray(readingData.books) ? readingData.books : [];
         const topReading = books.find((b) => b.status === 'reading') ?? null;
         setActiveBook(topReading);
-        if (topReading && readingData.book_chapters) {
-          const snap = readingData.book_chapters[normalizeBookKey(topReading.title)];
+        if (topReading) {
+          const mergedChapters = mergeBookChapterMaps(
+            readingData.book_chapters,
+            loadLocalBookChapters(),
+          );
+          const snap = resolveBookChapterSnapshot(mergedChapters, topReading);
           setActiveBookChapter(snap?.chapter ?? null);
         } else {
           setActiveBookChapter(null);

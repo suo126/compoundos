@@ -20,13 +20,14 @@ import {
 } from 'lucide-react';
 import { HISTORICAL_CODING_EXTRACT_PROMPT } from '@/lib/prompts';
 import type { ApiErrorResponse, SyncChannelResult } from '@/types/compound';
-import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
+import { ModalShell } from '@/components/ModalShell';
+import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 import {
   parseHistoricalCodingText,
   type HistoricalImportChannelKey,
   type HistoricalImportResponse,
   type NormalizedHistoricalCodingItem,
-} from './coding-utils';
+} from '@/lib/coding-utils';
 
 interface HistoryImportModalProps {
   open: boolean;
@@ -221,16 +222,13 @@ export function HistoryImportModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="历史编程课程批量补录弹窗"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--modal-backdrop)] p-0 sm:items-center sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      closeDisabled={submitting}
+      ariaLabel="历史编程课程批量补录弹窗"
+      panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl"
     >
-      <div className="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl dark:border-b-[3px] dark:border-b-black/55 sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -661,7 +659,6 @@ export function HistoryImportModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -333,6 +333,8 @@ export interface GeminiJsonCheckoutRequest {
   payload?: CheckoutPayload;
   /** 可选：附带计入的专注时长（分钟） */
   duration_minutes?: number;
+  /** 可选：显式跳过自动时长提取与 focus_sessions 写入（番茄钟刚结算 / 20 分钟防重窗口） */
+  skip_focus_session?: boolean;
   /** 可选：指定记账日期（YYYY-MM-DD，默认当天） */
   log_date?: string;
   /** 可选：本次英语学习已练完的生词 ID 列表，后端将自动标记 practiced = true */
@@ -349,6 +351,8 @@ export interface QuickLootCheckoutRequest {
   loot_summary: string;
   /** 可选：顺带记录的专注/运动时长（分钟，如健身 60 分钟） */
   duration_minutes?: number;
+  /** 可选：显式跳过 focus_sessions 写入（番茄钟刚结算 / 20 分钟防重窗口） */
+  skip_focus_session?: boolean;
   /** 可选标签 */
   tags?: string[];
   /** 可选补充笔记 */
@@ -379,7 +383,7 @@ export interface CheckoutResponse {
 // 9. GET /api/reviews & PATCH /api/reviews
 // ============================================================================
 
-export type ReviewAction = 'remembered' | 'forgot';
+export type ReviewAction = 'remembered' | 'hard' | 'forgot';
 
 export type ReviewCardSource = 'notion' | 'local';
 
@@ -1179,6 +1183,8 @@ export interface PushScheduleRequest {
   ttl?: number;
   urgency?: PushUrgency;
   subscription_id?: string;
+  /** 可选周期重武装间隔（毫秒，仅支持每日 86400000ms） */
+  repeatIntervalMs?: number;
 }
 
 export interface PushScheduleResponse {
@@ -1409,6 +1415,8 @@ export interface CodingCompanionState {
   deletedNoteIds?: Record<string, string>;
   /** 已删除里程碑来源链接 tombstone：milestoneId -> deletedAt ISO 时间戳 */
   deletedMilestoneUrls?: Record<string, string>;
+  /** 每条里程碑来源链接独立更新时间：milestoneId -> updatedAt ISO 时间戳（防止修改无关字段复活已删链接） */
+  milestoneSourceUrlUpdatedAt?: Record<string, string>;
 }
 
 export interface LearningLoopPayload {

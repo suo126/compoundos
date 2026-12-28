@@ -9,7 +9,7 @@ import type {
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import { parseVocabRawText } from '@/lib/parser';
-import { getSupabaseClient, supabaseNotConfiguredResponse } from '@/lib/supabase';
+import { fetchAllRowsPaginated, getSupabaseClient, supabaseNotConfiguredResponse } from '@/lib/supabase';
 
 const vocabItemSchema = z.object({
   word: z.string().trim().min(1, '生词不能为空').max(200),
@@ -18,8 +18,8 @@ const vocabItemSchema = z.object({
 
 const vocabImportBodySchema = z
   .object({
-    items: z.array(vocabItemSchema).optional(),
-    raw_text: z.string().optional(),
+    items: z.array(vocabItemSchema).max(500, '单次最多导入 500 条生词').optional(),
+    raw_text: z.string().max(100_000, '导入文本超过 100KB 上限').optional(),
   })
   .refine(
     (data) =>
@@ -32,7 +32,7 @@ const vocabImportBodySchema = z
  * GET /api/vocab/import — 查询生词队列（默认返回未练习的前 10 个词，供前端注入英语提示词）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
  * POST /api/vocab/import — 批量导入生词（支持结构化 items 或换行/逗号/CSV 文本，自动按小写去重）
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -172,17 +172,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // 预查库内已有生词，避免触发 unique 表达式索引报错导致整批失败
-    const { data: existingRows, error: fetchError } = await supabase
-      .from('vocab_queue')
-      .select('word');
+    // 分页预查库内已有生词（突破 PostgREST 1000 行隐式截断），避免触发 unique 表达式索引报错
+    const existingRes = await fetchAllRowsPaginated<{ word: string }>(
+      (from, to) => supabase.from('vocab_queue').select('word').range(from, to),
+      { maxRows: 10_000 },
+    );
 
-    if (fetchError) {
-      throw new Error(`检查已有生词失败: ${fetchError.message}`);
+    if (existingRes.error) {
+      throw new Error(`检查已有生词失败: ${existingRes.error.message}`);
     }
 
     const existingSet = new Set(
-      (existingRows ?? [])
+      existingRes.rows
         .map((r) => (typeof r.word === 'string' ? r.word.trim().toLowerCase() : ''))
         .filter(Boolean),
     );
@@ -237,9 +238,9 @@ export async function POST(request: NextRequest) {
       items: insertedItems,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '导入生词失败';
+    console.error('[vocab/import:POST] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '导入生词失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

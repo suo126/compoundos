@@ -16,8 +16,8 @@ import {
 import {
   isVocabDeckKey,
   parseVocabCardsRawText,
-} from '@/components/english/vocab-utils';
-import { GET as getDecksHandler } from '../decks/route';
+} from '@/lib/vocab-utils';
+import { handleGetVocabDecks } from '@/lib/vocab-decks-service';
 
 const deckEnumSchema = z.enum(['cet4', 'coding', 'tweet', 'daily'], {
   error: 'deck 必须是 cet4、coding、tweet 或 daily',
@@ -76,14 +76,16 @@ function normalizeVocabCard(row: Record<string, unknown>): VocabCard {
  * GET /api/vocab/cards — 兼容契约别名，复用 /api/vocab/decks 查询逻辑
  */
 export async function GET(request: NextRequest) {
-  return getDecksHandler(request);
+  const authError = await requireAuth(request);
+  if (authError) return authError;
+  return handleGetVocabDecks(request);
 }
 
 /**
  * POST /api/vocab/cards — 支持单条添加或批量粘贴导入，自动按 (deck, lower(word)) 去重入库
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -286,7 +288,7 @@ export async function POST(request: NextRequest) {
  * DELETE /api/vocab/cards — 删除误录词条（支持 ?id=<uuid> 或 JSON body { id }）
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

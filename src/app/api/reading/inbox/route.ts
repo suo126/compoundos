@@ -19,7 +19,7 @@ import {
   INBOX_CAPTURE_XP,
   type CreateReadingInboxExtendedResponse,
   type GetReadingInboxExtendedResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 const INBOX_SELECT_COLUMNS =
   'id, source_type, source_title, content, processed, created_at';
@@ -60,7 +60,7 @@ const uuidSchema = z.string().uuid('闪记条目 ID 格式不正确');
  * GET /api/reading/inbox — 查询闪记箱条目（默认返回未处理条目）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
  * POST /api/reading/inbox — 10 秒极速存入一条书籍金句/推文摘录/碎片想法，入箱即奖 +5 XP
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
  * PATCH /api/reading/inbox — 批量标记选中条目为已处理归档（processed = true）或恢复未处理
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -280,7 +280,7 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/reading/inbox — 删除指定闪记条目（支持 ?id= 或 JSON body { id }）
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();

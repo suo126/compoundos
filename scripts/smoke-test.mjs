@@ -85,7 +85,7 @@ async function apiRequest(endpoint, options = {}) {
     Accept: 'application/json',
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...(sessionCookie ? { Cookie: sessionCookie } : {}),
-    ...(ACCESS_PIN ? { 'x-access-pin': ACCESS_PIN } : {}),
+    ...(options.method && options.method !== 'GET' ? { Origin: new URL(BASE_URL).origin } : {}),
     ...(options.headers || {}),
   };
 
@@ -100,7 +100,8 @@ async function apiRequest(endpoint, options = {}) {
 
   const setCookie = res.headers.get('set-cookie');
   if (setCookie && setCookie.includes('compoundos_session=')) {
-    sessionCookie = setCookie.split(';')[0];
+    const match = setCookie.match(/(?:__Host-)?compoundos_session=[^;]+/);
+    if (match) sessionCookie = match[0];
   }
 
   const contentType = res.headers.get('content-type') || '';

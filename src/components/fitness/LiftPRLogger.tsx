@@ -29,7 +29,7 @@ import type {
   WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
-import { formatTimeHHMM, primeAudioContext } from '@/components/ui-meta';
+import { formatTimeHHMM, primeAudioContext } from '@/lib/ui-meta';
 import { FlameStreakSvg } from '@/components/TactileIcons';
 import { MuscleAnatomySvg } from './MuscleAnatomySvg';
 import {
@@ -44,12 +44,13 @@ import {
   lookupExerciseHistory,
   lookupExerciseSpec,
   normalizeExerciseKey,
+  validateWorkoutWeightInput,
   type CreateWorkoutLogExtendedResponse,
   type ExerciseHistorySummary,
   type ExerciseMuscleGroup,
   type ExerciseSpec,
   type RepRangeStyle,
-} from './fitness-meta';
+} from '@/lib/fitness-meta';
 
 type ExerciseFilterMode = 'split' | 'all' | ExerciseMuscleGroup;
 
@@ -158,6 +159,7 @@ export function LiftPRLogger({
     key: string;
     weight: string;
     reps: string;
+    isBodyweight: boolean;
   } | null>(null);
   const [sets, setSets] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
@@ -297,11 +299,18 @@ export function LiftPRLogger({
   }, [exerciseName, todayLogs]);
 
   const currentMetricKey = `${selectedSplit}::${normalizeExerciseKey(exerciseName)}`;
+  const defaultIsBodyweight = Boolean(
+    activeHistory && activeHistory.last.weight_kg === 0,
+  );
   const defaultWeight = activeHistory
     ? formatKg(activeHistory.last.weight_kg)
     : '60';
   const defaultReps = activeHistory ? String(activeHistory.last.reps) : '8';
 
+  const isBodyweight =
+    metricsOverride && metricsOverride.key === currentMetricKey
+      ? metricsOverride.isBodyweight
+      : defaultIsBodyweight;
   const weightInput =
     metricsOverride && metricsOverride.key === currentMetricKey
       ? metricsOverride.weight
@@ -311,12 +320,14 @@ export function LiftPRLogger({
       ? metricsOverride.reps
       : defaultReps;
 
-  const setWeightInput = (nextWeight: string) => {
+  const setWeightInput = (nextWeight: string, nextBodyweight = isBodyweight) => {
     setMetricsOverride({
       key: currentMetricKey,
       weight: nextWeight,
       reps: repsInput,
+      isBodyweight: nextBodyweight,
     });
+    setFormError(null);
   };
 
   const setRepsInput = (nextReps: string) => {
@@ -324,13 +335,35 @@ export function LiftPRLogger({
       key: currentMetricKey,
       weight: weightInput,
       reps: nextReps,
+      isBodyweight,
     });
+    setFormError(null);
+  };
+
+  const handleToggleBodyweight = () => {
+    const nextBw = !isBodyweight;
+    const restoredWeight =
+      activeHistory && activeHistory.last.weight_kg > 0
+        ? formatKg(activeHistory.last.weight_kg)
+        : weightInput.trim() && Number(weightInput) > 0
+          ? weightInput
+          : '20';
+    setMetricsOverride({
+      key: currentMetricKey,
+      weight: nextBw ? '0' : restoredWeight,
+      reps: repsInput,
+      isBodyweight: nextBw,
+    });
+    setFormError(null);
   };
 
   const parsedWeight = useMemo(() => {
-    const n = Number(weightInput);
+    if (isBodyweight) return 0;
+    const trimmed = weightInput.trim();
+    if (!trimmed) return 0;
+    const n = Number(trimmed);
     return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
-  }, [weightInput]);
+  }, [isBodyweight, weightInput]);
 
   const parsedReps = useMemo(() => {
     const n = Number(repsInput);
@@ -338,13 +371,14 @@ export function LiftPRLogger({
   }, [repsInput]);
 
   const liveEst1RM = useMemo(
-    () => calcEpley1RM(parsedWeight, parsedReps),
-    [parsedWeight, parsedReps],
+    () => (isBodyweight ? 0 : calcEpley1RM(parsedWeight, parsedReps)),
+    [isBodyweight, parsedWeight, parsedReps],
   );
 
   const willBreakPR = useMemo(() => {
     if (!activeHistory || parsedReps < 1) return false;
-    if (parsedWeight > 0) {
+    if (!isBodyweight) {
+      if (weightInput.trim() === '' || parsedWeight <= 0) return false;
       const candidateRaw1RM = calcEpley1RMRaw(parsedWeight, parsedReps);
       const bestRaw1RM = calcEpley1RMRaw(
         activeHistory.best_pr.weight_kg,
@@ -359,7 +393,7 @@ export function LiftPRLogger({
       activeHistory.max_weight.weight_kg === 0 &&
       parsedReps > activeHistory.best_pr.reps
     );
-  }, [activeHistory, parsedWeight, parsedReps]);
+  }, [activeHistory, isBodyweight, parsedWeight, parsedReps, weightInput]);
 
   function handleSelectQuickExercise(name: string) {
     setExerciseOverride({ split: selectedSplit, name, seq: externalSeq });
@@ -415,11 +449,16 @@ export function LiftPRLogger({
   }
 
   function handleStepWeight(delta: number) {
+    const base = isBodyweight ? 0 : parsedWeight;
     const next = Math.max(
       0,
-      Math.min(1000, Math.round((parsedWeight + delta) * 100) / 100),
+      Math.min(1000, Math.round((base + delta) * 100) / 100),
     );
-    setWeightInput(formatKg(next));
+    if (next <= 0) {
+      setWeightInput('0', true);
+    } else {
+      setWeightInput(formatKg(next), false);
+    }
   }
 
   function handleStepReps(delta: number) {
@@ -429,6 +468,7 @@ export function LiftPRLogger({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setFormError(null);
 
     const cleanName = exerciseName.trim();
@@ -437,9 +477,9 @@ export function LiftPRLogger({
       return;
     }
 
-    const weightVal = Number(weightInput);
-    if (!Number.isFinite(weightVal) || weightVal < 0 || weightVal > 1000) {
-      setFormError('重量需在 0 ~ 1000 kg 之间（自重动作可填 0）');
+    const weightCheck = validateWorkoutWeightInput(weightInput, isBodyweight);
+    if (!weightCheck.ok) {
+      setFormError(weightCheck.error);
       return;
     }
 
@@ -462,7 +502,7 @@ export function LiftPRLogger({
         body: JSON.stringify({
           split_type: selectedSplit,
           exercise_name: cleanName,
-          weight_kg: Math.round(weightVal * 100) / 100,
+          weight_kg: weightCheck.weightKg,
           reps: repsVal,
           sets,
           notes: notes.trim() || null,
@@ -992,6 +1032,7 @@ export function LiftPRLogger({
                               key: currentMetricKey,
                               weight: formatKg(overloadTarget.targetWeightKg),
                               reps: String(overloadTarget.targetWeightReps),
+                              isBodyweight: overloadTarget.targetWeightKg === 0,
                             });
                             onToast(
                               `已套用渐进目标：${formatKg(overloadTarget.targetWeightKg)}kg × ${overloadTarget.targetWeightReps}`,
@@ -1009,6 +1050,7 @@ export function LiftPRLogger({
                             key: currentMetricKey,
                             weight: formatKg(overloadTarget.targetRepsWeightKg),
                             reps: String(overloadTarget.targetReps),
+                            isBodyweight: overloadTarget.targetRepsWeightKg === 0,
                           });
                           onToast(
                             `已套用渐进目标：${formatLiftDisplay(overloadTarget.targetRepsWeightKg, overloadTarget.targetReps)}`,
@@ -1157,36 +1199,68 @@ export function LiftPRLogger({
             <div
               className={`tactile-well rounded-2xl ${compact ? 'p-1.5 lg:p-1 wide:p-2' : 'p-3'}`}
             >
-              <div className={`flex items-center justify-between px-0.5 ${compact ? 'mb-0.5 wide:mb-1' : 'mb-1'}`}>
+              <div className={`flex items-center justify-between gap-1 px-0.5 ${compact ? 'mb-0.5 wide:mb-1' : 'mb-1'}`}>
                 <label
                   htmlFor="fitness-weight-kg"
                   className="text-[11px] font-semibold text-ink-2"
                 >
-                  重量 (kg)
+                  {isBodyweight ? '自重动作' : '重量 (kg)'}
                 </label>
-                <span className="text-[10px] text-ink-muted">0=自重</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isBodyweight}
+                  onClick={handleToggleBodyweight}
+                  title="切换为自重动作（显式记 0kg），避免误删重量后错误入库"
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                    isBodyweight
+                      ? 'border-mint-accent/55 bg-mint-accent/18 text-mint-ink'
+                      : 'border-hairline bg-surface text-ink-muted hover:border-amber-accent/40 hover:text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isBodyweight ? 'bg-mint-accent' : 'bg-ink-muted/50'
+                    }`}
+                  />
+                  <span>{isBodyweight ? '自重模式' : '切换自重'}</span>
+                </button>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => handleStepWeight(-2.5)}
+                  disabled={isBodyweight}
                   aria-label="减少 2.5 公斤"
                   title="减少 2.5 kg"
-                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink sm:min-w-[46px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
+                  className={`btn-secondary flex min-w-[36px] shrink-0 items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums text-ink disabled:opacity-40 sm:min-w-[46px] ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
                 >
                   -2.5
                 </button>
-                <input
-                  id="fitness-weight-kg"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.25"
-                  min={0}
-                  max={1000}
-                  value={weightInput}
-                  onChange={(e) => setWeightInput(e.target.value)}
-                  className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 wide:text-xl ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
-                />
+                {isBodyweight ? (
+                  <input
+                    id="fitness-weight-kg"
+                    type="text"
+                    readOnly
+                    aria-readonly="true"
+                    value="自重 (0kg)"
+                    className={`min-w-0 flex-1 cursor-default rounded-xl border border-mint-accent/40 bg-mint-accent/10 px-1 text-center font-mono text-sm font-bold tracking-tight text-mint-ink focus:outline-none ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
+                  />
+                ) : (
+                  <input
+                    id="fitness-weight-kg"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.25"
+                    min={0}
+                    max={1000}
+                    placeholder="填重量"
+                    value={weightInput}
+                    onChange={(e) => setWeightInput(e.target.value, false)}
+                    className={`min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-1 text-center font-mono text-lg font-bold tracking-tight tabular-nums text-ink focus:border-amber-accent/65 focus:outline-none focus:ring-2 focus:ring-amber-accent/20 wide:text-xl ${compact ? 'h-10 sm:h-8 wide:h-9' : 'h-10'}`}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => handleStepWeight(2.5)}
@@ -1211,7 +1285,11 @@ export function LiftPRLogger({
                   次数
                 </label>
                 <span className="truncate font-mono text-[10px] font-semibold tabular-nums text-amber-ink">
-                  {liveEst1RM > 0 ? `1RM ${liveEst1RM}kg` : '自重'}
+                  {liveEst1RM > 0
+                    ? `1RM ${liveEst1RM}kg`
+                    : isBodyweight
+                      ? '自重'
+                      : '待填重量'}
                 </span>
               </div>
               <div className="flex items-center gap-1">

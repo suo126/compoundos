@@ -8,7 +8,7 @@ import {
   normalizeExerciseKey,
   type ExerciseHistorySummary,
   type ExerciseSpec,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 import { CHECKOUT_PROTOCOL_BLOCK } from '@/lib/prompts';
 
 // ============================================================================

@@ -1,4 +1,5 @@
 import type { CheckoutPayload, SyncChannelResult } from '@/types/compound';
+import { hasMatchingSheetsRow } from '@/lib/sync-outbox-helpers';
 
 // ============================================================================
 // 1. 零依赖 Google Service Account Web Crypto RS256 鉴权（Edge / Workers 原生）
@@ -30,6 +31,7 @@ interface CachedAccessToken {
 }
 
 let cachedToken: CachedAccessToken | null = null;
+let inFlightTokenPromise: Promise<string | null> | null = null;
 
 function normalizePrivateKey(rawKey: string): string {
   let key = rawKey.trim();
@@ -131,8 +133,13 @@ export async function mintGoogleServiceAccountJwt(
 async function fetchWithRetry(
   url: string,
   init: RequestInit,
-  maxRetries = 1,
+  options?: { maxRetries?: number; retryOnError?: boolean },
 ): Promise<Response> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const isIdempotent = method === 'GET' || method === 'HEAD' || url === GOOGLE_TOKEN_URI;
+  const maxRetries = options?.maxRetries ?? (isIdempotent ? 2 : 0);
+  const retryOnError = options?.retryOnError ?? isIdempotent;
+
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
@@ -140,14 +147,19 @@ async function fetchWithRetry(
         ...init,
         signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
       });
-      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
-        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries && isIdempotent) {
+        const retryAfterSec = Number(res.headers.get('retry-after') ?? '0');
+        const delayMs =
+          Number.isFinite(retryAfterSec) && retryAfterSec > 0
+            ? Math.min(3000, retryAfterSec * 1000)
+            : 300 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, delayMs));
         continue;
       }
       return res;
     } catch (err) {
       lastError = err;
-      if (attempt < maxRetries) {
+      if (retryOnError && attempt < maxRetries) {
         await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
         continue;
       }
@@ -165,36 +177,52 @@ async function getGoogleAccessToken(): Promise<string | null> {
     return cachedToken.accessToken;
   }
 
-  const assertion = await mintGoogleServiceAccountJwt(env.clientEmail, env.privateKey);
-  const res = await fetchWithRetry(GOOGLE_TOKEN_URI, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion,
-    }).toString(),
-  });
-
-  const data = (await res.json().catch(() => null)) as {
-    access_token?: string;
-    expires_in?: number;
-    error_description?: string;
-    error?: string;
-  } | null;
-
-  if (!res.ok || !data?.access_token) {
-    throw new Error(
-      `Google OAuth2 换取令牌失败 (${res.status}): ${data?.error_description ?? data?.error ?? '未知错误'}`,
-    );
+  if (inFlightTokenPromise) {
+    return inFlightTokenPromise;
   }
 
-  const expiresInSec = Math.max(120, Number(data.expires_in) || 3600);
-  cachedToken = {
-    cacheKey,
-    accessToken: data.access_token,
-    expiresAtMs: Date.now() + (expiresInSec - 120) * 1000,
-  };
-  return data.access_token;
+  inFlightTokenPromise = (async () => {
+    const assertion = await mintGoogleServiceAccountJwt(env.clientEmail, env.privateKey);
+    const res = await fetchWithRetry(
+      GOOGLE_TOKEN_URI,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion,
+        }).toString(),
+      },
+      { maxRetries: 1, retryOnError: true },
+    );
+
+    const data = (await res.json().catch(() => null)) as {
+      access_token?: string;
+      expires_in?: number;
+      error_description?: string;
+      error?: string;
+    } | null;
+
+    if (!res.ok || !data?.access_token) {
+      throw new Error(
+        `Google OAuth2 换取令牌失败 (${res.status}): ${data?.error_description ?? data?.error ?? '未知错误'}`,
+      );
+    }
+
+    const expiresInSec = Math.max(120, Number(data.expires_in) || 3600);
+    cachedToken = {
+      cacheKey,
+      accessToken: data.access_token,
+      expiresAtMs: Date.now() + (expiresInSec - 120) * 1000,
+    };
+    return data.access_token;
+  })();
+
+  try {
+    return await inFlightTokenPromise;
+  } finally {
+    inFlightTokenPromise = null;
+  }
 }
 
 async function googleApiJson<T>(
@@ -211,13 +239,21 @@ async function googleApiJson<T>(
     },
   });
 
+  if (res.status === 401) {
+    cachedToken = null;
+  }
+
   const body = (await res.json().catch(() => null)) as
     | (T & { error?: { message?: string } })
     | null;
 
   if (!res.ok) {
     const errMsg = body?.error?.message ?? `HTTP ${res.status}`;
-    throw new Error(`Google API 请求失败 (${res.status}): ${errMsg}`);
+    const err = new Error(`Google API 请求失败 (${res.status}): ${errMsg}`) as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
   }
 
   return (body ?? ({} as T)) as T;
@@ -226,6 +262,7 @@ async function googleApiJson<T>(
 /** 仅在测试时清理令牌与工作表缓存 */
 export function resetGoogleClientCachesForTests(): void {
   cachedToken = null;
+  inFlightTokenPromise = null;
   initializedSpreadsheets.clear();
 }
 
@@ -345,6 +382,8 @@ export interface GoogleSheetsAppendMeta {
   createdAt: string;
   xpEarned: number;
   durationMinutes?: number;
+  /** 重放死信时先查重，避免同一笔结账重复追加两行 */
+  dedupeBeforeAppend?: boolean;
 }
 
 /**
@@ -371,6 +410,31 @@ export async function appendToGoogleSheets(
     }
 
     await ensureSheetTabsExist(accessToken, spreadsheetId);
+
+    if (meta.dedupeBeforeAppend) {
+      try {
+        const existingData = await googleApiJson<{ values?: unknown[][] }>(
+          `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${DAILY_LOGS_SHEET}!A:E`)}`,
+          accessToken,
+        );
+        if (
+          Array.isArray(existingData.values) &&
+          hasMatchingSheetsRow(existingData.values, {
+            logDate: meta.logDate,
+            createdAt: meta.createdAt,
+            title: payload.title,
+          })
+        ) {
+          return {
+            status: 'ok',
+            error: null,
+            ref: `${DAILY_LOGS_SHEET} (deduplicated)`,
+          };
+        }
+      } catch {
+        // 查重读取异常时不阻塞正常补发，依赖上层 daily_logs 幂等标记与行锁
+      }
+    }
 
     const tagsJoined = payload.tags.join(', ');
     const takeawaysJoined = payload.takeaways.join(' | ');
@@ -480,6 +544,7 @@ export async function appendToMonthlyGoogleDoc(
     const listParams = new URLSearchParams({
       q,
       fields: 'files(id, name, webViewLink)',
+      orderBy: 'createdTime asc',
       pageSize: '1',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
@@ -517,79 +582,96 @@ export async function appendToMonthlyGoogleDoc(
       throw new Error('无法创建或获取当月 Google Doc 文档 ID');
     }
 
-    const docRes = await googleApiJson<{
-      body?: { content?: Array<{ endIndex?: number }> };
-    }>(`${DOCS_API_BASE}/${encodeURIComponent(docId)}`, accessToken);
+    const performDocAppend = async (retryOnConflict: boolean): Promise<void> => {
+      const docRes = await googleApiJson<{
+        revisionId?: string;
+        body?: { content?: Array<{ endIndex?: number }> };
+      }>(`${DOCS_API_BASE}/${encodeURIComponent(docId!)}`, accessToken);
 
-    const bodyContent = docRes.body?.content ?? [];
-    const lastElement = bodyContent[bodyContent.length - 1];
-    const insertIndex = Math.max(1, (lastElement?.endIndex ?? 2) - 1);
+      const bodyContent = docRes.body?.content ?? [];
+      const lastElement = bodyContent[bodyContent.length - 1];
+      const insertIndex = Math.max(1, (lastElement?.endIndex ?? 2) - 1);
 
-    const leadingGap = insertIndex > 1 ? '\n' : '';
-    const headingLine = `[${meta.logDate}] ${payload.title} · #${payload.pillar}\n`;
-    const bodyText = [
-      `标签：${payload.tags.join(', ')}  |  来源：${payload.source_type}`,
-      `战利品摘要：${payload.loot_summary}`,
-      `行动迁移场景：${payload.action_scenario}`,
-      `主动回忆考题：${payload.review_question}`,
-      '',
-      '核心收获：',
-      ...payload.takeaways.map((t, idx) => `${idx + 1}. ${t}`),
-      '',
-      '完整复盘笔记：',
-      payload.full_notes.trim(),
-      '',
-      '------------------------------------------------------------',
-      '',
-    ].join('\n');
+      const leadingGap = insertIndex > 1 ? '\n' : '';
+      const headingLine = `[${meta.logDate}] ${payload.title} · #${payload.pillar}\n`;
+      const bodyText = [
+        `标签：${payload.tags.join(', ')}  |  来源：${payload.source_type}`,
+        `战利品摘要：${payload.loot_summary}`,
+        `行动迁移场景：${payload.action_scenario}`,
+        `主动回忆考题：${payload.review_question}`,
+        '',
+        '核心收获：',
+        ...payload.takeaways.map((t, idx) => `${idx + 1}. ${t}`),
+        '',
+        '完整复盘笔记：',
+        payload.full_notes.trim(),
+        '',
+        '------------------------------------------------------------',
+        '',
+      ].join('\n');
 
-    const fullInsertText = `${leadingGap}${headingLine}${bodyText}`;
-    const headingStart = insertIndex + leadingGap.length;
-    const headingEnd = headingStart + headingLine.length;
-    const bodyStart = headingEnd;
-    const bodyEnd = insertIndex + fullInsertText.length;
+      const fullInsertText = `${leadingGap}${headingLine}${bodyText}`;
+      const headingStart = insertIndex + leadingGap.length;
+      const headingEnd = headingStart + headingLine.length;
+      const bodyStart = headingEnd;
+      const bodyEnd = insertIndex + fullInsertText.length;
 
-    await googleApiJson(
-      `${DOCS_API_BASE}/${encodeURIComponent(docId)}:batchUpdate`,
-      accessToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          requests: [
-            {
-              insertText: {
-                location: { index: insertIndex },
-                text: fullInsertText,
-              },
-            },
-            {
-              updateParagraphStyle: {
-                range: {
-                  startIndex: headingStart,
-                  endIndex: headingEnd,
+      try {
+        await googleApiJson(
+          `${DOCS_API_BASE}/${encodeURIComponent(docId!)}:batchUpdate`,
+          accessToken,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              ...(docRes.revisionId
+                ? { writeControl: { requiredRevisionId: docRes.revisionId } }
+                : {}),
+              requests: [
+                {
+                  insertText: {
+                    location: { index: insertIndex },
+                    text: fullInsertText,
+                  },
                 },
-                paragraphStyle: {
-                  namedStyleType: 'HEADING_2',
+                {
+                  updateParagraphStyle: {
+                    range: {
+                      startIndex: headingStart,
+                      endIndex: headingEnd,
+                    },
+                    paragraphStyle: {
+                      namedStyleType: 'HEADING_2',
+                    },
+                    fields: 'namedStyleType',
+                  },
                 },
-                fields: 'namedStyleType',
-              },
-            },
-            {
-              updateParagraphStyle: {
-                range: {
-                  startIndex: bodyStart,
-                  endIndex: bodyEnd,
+                {
+                  updateParagraphStyle: {
+                    range: {
+                      startIndex: bodyStart,
+                      endIndex: bodyEnd,
+                    },
+                    paragraphStyle: {
+                      namedStyleType: 'NORMAL_TEXT',
+                    },
+                    fields: 'namedStyleType',
+                  },
                 },
-                paragraphStyle: {
-                  namedStyleType: 'NORMAL_TEXT',
-                },
-                fields: 'namedStyleType',
-              },
-            },
-          ],
-        }),
-      },
-    );
+              ],
+            }),
+          },
+        );
+      } catch (err) {
+        const status = (err as { status?: number }).status;
+        if (retryOnConflict && (status === 400 || status === 409) && docRes.revisionId) {
+          await performDocAppend(false);
+          return;
+        }
+        throw err;
+      }
+    };
+
+    await performDocAppend(true);
 
     const finalUrl = docUrl || `https://docs.google.com/document/d/${docId}/edit`;
     return {

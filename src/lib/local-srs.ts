@@ -312,7 +312,7 @@ export function mergeAndDedupReviewCards(
 
 export function computeUpdatedSrsPayload(
   existingRawPayload: unknown,
-  action: 'remembered' | 'forgot' | 'enqueue_today',
+  action: 'remembered' | 'hard' | 'forgot' | 'enqueue_today',
   today: string,
   fallbackStage?: number,
 ): {

@@ -31,7 +31,21 @@ import {
   parseSmartCheckoutText,
   type SmartCheckoutParseMode,
 } from '@/lib/parser';
+import { createIdempotencyKey } from '@/lib/idempotency';
 import { API_CACHE_KEYS, getCachedApiData } from '@/lib/client-cache';
+import {
+  clearCheckoutDraft,
+  hasMeaningfulCheckoutDraft,
+  loadCheckoutDraft,
+  mergeParsedPayloadPreservingDirtyFields,
+  readRecentFocusByPillar,
+  recordRecentPillarFocus,
+  saveCheckoutDraft,
+  shouldSuppressAutoDuration,
+  type CheckoutDraftDirtyField,
+} from '@/lib/checkout-drafts';
+import { enqueueOfflineWrite } from '@/lib/offline-outbox';
+import { replaySyncOutboxChannel } from './settings/SyncOutboxManager';
 import { ModalShell } from './ModalShell';
 import { InAppAiInterrogator } from './InAppAiInterrogator';
 import {
@@ -39,7 +53,7 @@ import {
   buildPrompt,
   type InterrogationPillar,
 } from '@/lib/prompts';
-import type { GetVocabDecksResponse } from '@/components/english/vocab-utils';
+import type { GetVocabDecksResponse } from '@/lib/vocab-utils';
 import {
   ALL_PILLARS,
   type ApiErrorResponse,
@@ -48,6 +62,7 @@ import {
   type CheckoutResponse,
   type CheckoutSourceType,
   type Pillar,
+  type SyncChannel,
   type VocabQueueRecord,
 } from '@/types/compound';
 import { SyncStatusBadges, SyncThinkingLoader } from './SyncStatusBadges';
@@ -55,7 +70,7 @@ import {
   PILLAR_META,
   copyTextToClipboard,
   getTodaySGT,
-} from './ui-meta';
+} from '@/lib/ui-meta';
 
 export type CheckoutTab = 'gemini_json' | 'quick_loot';
 type ModalTab = CheckoutTab | 'gemini_prompt';
@@ -295,6 +310,17 @@ export function CheckoutModal({
   onNotify,
 }: CheckoutModalProps) {
   const trimmedPreset = initialPresetText?.trim() ?? '';
+  const [openedAtMs] = useState<number>(() => Date.now());
+  const [recentFocusByPillar, setRecentFocusByPillar] = useState<
+    Partial<Record<Pillar, number>>
+  >(() => readRecentFocusByPillar());
+  const restoredDraft = !trimmedPreset ? loadCheckoutDraft(initialPillar) : null;
+  const initialSuppression = shouldSuppressAutoDuration({
+    fromPomodoro,
+    targetPillar: initialPillar,
+    recentFocusByPillar,
+    nowMs: openedAtMs,
+  });
   const initialSmartParse =
     initialTab === 'gemini_json' && trimmedPreset
       ? parseSmartInput(trimmedPreset, initialPillar)
@@ -302,44 +328,71 @@ export function CheckoutModal({
 
   const [tab, setTab] = useState<ModalTab>(initialTab);
 
-  // Tab 1: 3-Second Quick Loot state
+  // Tab 1: 3-Second Quick Loot state (hydrated from per-pillar draft when no explicit preset)
   const [quickPillar, setQuickPillar] = useState<Pillar>(initialPillar);
   const [quickSummary, setQuickSummary] = useState(
-    initialTab === 'quick_loot' ? trimmedPreset : '',
+    initialTab === 'quick_loot' && trimmedPreset
+      ? trimmedPreset
+      : (restoredDraft?.quickSummary ?? ''),
   );
-  const [quickTitle, setQuickTitle] = useState('');
-  const [quickNotes, setQuickNotes] = useState('');
-  const [quickDuration, setQuickDuration] = useState('');
-  const [quickTagsText, setQuickTagsText] = useState('');
+  const [quickTitle, setQuickTitle] = useState(restoredDraft?.quickTitle ?? '');
+  const [quickNotes, setQuickNotes] = useState(restoredDraft?.quickNotes ?? '');
+  const [quickDuration, setQuickDuration] = useState(
+    initialSuppression.suppress ? '' : (restoredDraft?.quickDuration ?? ''),
+  );
+  const [quickTagsText, setQuickTagsText] = useState(
+    restoredDraft?.quickTagsText ?? '',
+  );
   const [activeChipId, setActiveChipId] = useState<string | null>(null);
-  const [showMoreQuickFields, setShowMoreQuickFields] = useState(false);
+  const [showMoreQuickFields, setShowMoreQuickFields] = useState(
+    Boolean(restoredDraft?.quickTitle || restoredDraft?.quickNotes || restoredDraft?.quickTagsText),
+  );
 
   // Tab 2: Smart Paste / Gemini state
   const [rawInput, setRawInput] = useState(
-    initialTab === 'gemini_json' ? trimmedPreset : '',
+    initialTab === 'gemini_json' && trimmedPreset
+      ? trimmedPreset
+      : (restoredDraft?.rawInput ?? ''),
   );
   const [parseMode, setParseMode] = useState<SmartCheckoutParseMode | null>(
-    initialSmartParse && initialSmartParse.ok ? initialSmartParse.mode : null,
+    initialSmartParse && initialSmartParse.ok
+      ? initialSmartParse.mode
+      : restoredDraft?.draftPayload
+        ? 'json'
+        : null,
   );
   const [parseHint, setParseHint] = useState<string | null>(
     initialSmartParse && !initialSmartParse.ok ? initialSmartParse.error : null,
   );
   const [draftPayload, setDraftPayload] = useState<CheckoutPayload | null>(
-    initialSmartParse && initialSmartParse.ok ? initialSmartParse.data : null,
+    initialSmartParse && initialSmartParse.ok
+      ? initialSmartParse.data
+      : (restoredDraft?.draftPayload ?? null),
   );
   const [draftTagsText, setDraftTagsText] = useState(
     initialSmartParse && initialSmartParse.ok
       ? initialSmartParse.data.tags.join(' ')
-      : '',
+      : (restoredDraft?.draftTagsText ?? ''),
   );
   const [geminiDuration, setGeminiDuration] = useState(
-    initialSmartParse &&
-      initialSmartParse.ok &&
-      initialSmartParse.extractedDurationMinutes
-      ? String(initialSmartParse.extractedDurationMinutes)
-      : '',
+    initialSuppression.suppress
+      ? ''
+      : initialSmartParse &&
+          initialSmartParse.ok &&
+          initialSmartParse.extractedDurationMinutes
+        ? String(initialSmartParse.extractedDurationMinutes)
+        : (restoredDraft?.geminiDuration ?? ''),
   );
   const [selectedVocabIds, setSelectedVocabIds] = useState<string[]>([]);
+  const [allowDuplicateDuration, setAllowDuplicateDuration] = useState(false);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [dirtyFields, setDirtyFields] = useState<CheckoutDraftDirtyField[]>(
+    () => restoredDraft?.dirtyFields ?? [],
+  );
+  const dirtyFieldsRef = useRef<Set<CheckoutDraftDirtyField>>(
+    new Set(restoredDraft?.dirtyFields ?? []),
+  );
+  const draftPayloadRef = useRef<CheckoutPayload | null>(draftPayload);
 
   // Tab 3: Gemini Deep Interrogation Prompt state
   const [promptPillar, setPromptPillar] = useState<InterrogationPillar>(
@@ -359,9 +412,47 @@ export function CheckoutModal({
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckoutResponse | null>(null);
+  const [retryingChannel, setRetryingChannel] = useState<SyncChannel | null>(null);
   const [copiedCheckoutPrompt, setCopiedCheckoutPrompt] = useState(false);
   const progressPanelRef = useRef<HTMLDivElement | null>(null);
   const quickSummaryRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSubmitKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  useEffect(() => {
+    draftPayloadRef.current = draftPayload;
+  }, [draftPayload]);
+
+  // Persist per-pillar draft automatically so switching tabs / accidental refresh never loses work
+  useEffect(() => {
+    if (!open || result) return;
+    saveCheckoutDraft(quickPillar, {
+      quickSummary,
+      quickTitle,
+      quickNotes,
+      quickDuration,
+      quickTagsText,
+      rawInput,
+      geminiDuration,
+      draftTagsText,
+      draftPayload,
+      dirtyFields,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    open,
+    result,
+    quickPillar,
+    quickSummary,
+    quickTitle,
+    quickNotes,
+    quickDuration,
+    quickTagsText,
+    rawInput,
+    geminiDuration,
+    draftTagsText,
+    draftPayload,
+    dirtyFields,
+  ]);
 
   const generatedInterrogationPrompt = useMemo(() => {
     let vocabWords: string[] | undefined;
@@ -400,17 +491,6 @@ export function CheckoutModal({
   }, [onSyncingChange]);
 
   useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onClose]);
-
-  useEffect(() => {
     if (!submitting) return;
     const el = progressPanelRef.current;
     if (!el) return;
@@ -436,12 +516,78 @@ export function CheckoutModal({
 
   const sceneChips = QUICK_SCENE_CHIPS[quickPillar];
   const activeQuickPillarMeta = PILLAR_META[quickPillar];
+  const activeDurationPillar: Pillar =
+    tab === 'gemini_json' && draftPayload ? draftPayload.pillar : quickPillar;
+  const durationSuppression = shouldSuppressAutoDuration({
+    fromPomodoro,
+    targetPillar: activeDurationPillar,
+    recentFocusByPillar,
+    nowMs: openedAtMs,
+  });
+  const suppressDurationNow =
+    durationSuppression.suppress && !allowDuplicateDuration;
+  const isCheckoutDirty =
+    !result &&
+    !submitting &&
+    hasMeaningfulCheckoutDraft({
+      quickSummary,
+      quickTitle,
+      quickNotes,
+      rawInput,
+      draftPayload,
+    });
+
+  function markFieldDirty(field: CheckoutDraftDirtyField) {
+    if (!dirtyFieldsRef.current.has(field)) {
+      dirtyFieldsRef.current.add(field);
+      setDirtyFields(Array.from(dirtyFieldsRef.current));
+    }
+  }
+
+  function clearDirtyFields() {
+    dirtyFieldsRef.current.clear();
+    setDirtyFields([]);
+  }
+
+  function requestCloseModal() {
+    if (submitting) return;
+    if (isCheckoutDirty) {
+      setShowCloseConfirm(true);
+      return;
+    }
+    onClose();
+  }
+
+  function handleSwitchQuickPillar(nextPillar: Pillar) {
+    if (nextPillar === quickPillar) return;
+    setQuickPillar(nextPillar);
+    setActiveChipId(null);
+    setAllowDuplicateDuration(false);
+    const nextDraft = loadCheckoutDraft(nextPillar);
+    if (nextDraft) {
+      setQuickSummary(nextDraft.quickSummary);
+      setQuickTitle(nextDraft.quickTitle);
+      setQuickNotes(nextDraft.quickNotes);
+      setQuickDuration(nextDraft.quickDuration);
+      setQuickTagsText(nextDraft.quickTagsText);
+    }
+  }
 
   function handleSelectSceneChip(chip: QuickSceneChip) {
     setActiveChipId(chip.id);
     setQuickTitle(chip.title);
     setQuickSummary(chip.summary);
-    setQuickDuration(chip.duration ? String(chip.duration) : '');
+    const chipSuppress = shouldSuppressAutoDuration({
+      fromPomodoro,
+      targetPillar: quickPillar,
+      recentFocusByPillar,
+      nowMs: openedAtMs,
+    });
+    setQuickDuration(
+      chip.duration && (!chipSuppress.suppress || allowDuplicateDuration)
+        ? String(chip.duration)
+        : '',
+    );
     setQuickTagsText(chip.tags);
     setSubmitError(null);
     quickSummaryRef.current?.focus();
@@ -450,18 +596,37 @@ export function CheckoutModal({
   function runSmartParseImmediate(value: string) {
     const parsed = parseSmartInput(value, quickPillar);
     if (parsed.ok) {
-      setDraftPayload(parsed.data);
+      const merged = mergeParsedPayloadPreservingDirtyFields(
+        draftPayloadRef.current,
+        parsed.data,
+        dirtyFieldsRef.current,
+      );
+      setDraftPayload(merged);
       setParseMode(parsed.mode);
       setParseHint(null);
-      setDraftTagsText(parsed.data.tags.join(' '));
-      if (parsed.extractedDurationMinutes && !geminiDuration.trim()) {
+      if (!dirtyFieldsRef.current.has('tags')) {
+        setDraftTagsText(merged.tags.join(' '));
+      }
+      const nextSuppress = shouldSuppressAutoDuration({
+        fromPomodoro,
+        targetPillar: merged.pillar,
+        recentFocusByPillar,
+        nowMs: openedAtMs,
+      });
+      if (
+        parsed.extractedDurationMinutes &&
+        !geminiDuration.trim() &&
+        (!nextSuppress.suppress || allowDuplicateDuration)
+      ) {
         setGeminiDuration(String(parsed.extractedDurationMinutes));
       }
     } else {
-      setDraftPayload(null);
-      setParseMode(null);
+      if (dirtyFieldsRef.current.size === 0) {
+        setDraftPayload(null);
+        setParseMode(null);
+        setDraftTagsText('');
+      }
       setParseHint(parsed.error);
-      setDraftTagsText('');
     }
   }
 
@@ -473,6 +638,7 @@ export function CheckoutModal({
       parseDebounceRef.current = null;
     }
     if (!value.trim()) {
+      clearDirtyFields();
       setDraftPayload(null);
       setParseMode(null);
       setParseHint(null);
@@ -565,6 +731,15 @@ export function CheckoutModal({
     key: K,
     value: CheckoutPayload[K],
   ) {
+    if (
+      key === 'pillar' ||
+      key === 'title' ||
+      key === 'loot_summary' ||
+      key === 'review_question' ||
+      key === 'action_scenario'
+    ) {
+      markFieldDirty(key);
+    }
     setDraftPayload((prev) => {
       if (!prev) return prev;
       if (key === 'pillar') {
@@ -580,6 +755,7 @@ export function CheckoutModal({
   }
 
   function updateTakeaway(index: number, value: string) {
+    markFieldDirty('takeaways');
     setDraftPayload((prev) => {
       if (!prev) return prev;
       const next = [...prev.takeaways];
@@ -589,12 +765,14 @@ export function CheckoutModal({
   }
 
   function addTakeaway() {
+    markFieldDirty('takeaways');
     setDraftPayload((prev) =>
       prev ? { ...prev, takeaways: [...prev.takeaways, ''] } : prev,
     );
   }
 
   function removeTakeaway(index: number) {
+    markFieldDirty('takeaways');
     setDraftPayload((prev) => {
       if (!prev || prev.takeaways.length <= 1) return prev;
       return {
@@ -658,11 +836,20 @@ export function CheckoutModal({
           : draftPayload.tags.map((t) => t.trim()).filter(Boolean),
     };
 
+    const geminiSuppress = shouldSuppressAutoDuration({
+      fromPomodoro,
+      targetPillar: finalPayload.pillar,
+      recentFocusByPillar,
+      nowMs: openedAtMs,
+    });
+    const skipFocusSession = geminiSuppress.suppress && !allowDuplicateDuration;
+
     const reqBody: CheckoutRequest = {
       mode: 'gemini_json',
       payload: finalPayload,
       raw_json: rawInput.trim() || undefined,
-      duration_minutes: validDuration,
+      duration_minutes: skipFocusSession ? undefined : validDuration,
+      skip_focus_session: skipFocusSession || undefined,
       practiced_vocab_ids:
         finalPayload.pillar === 'english' && selectedVocabIds.length > 0
           ? selectedVocabIds
@@ -692,13 +879,21 @@ export function CheckoutModal({
         : undefined;
 
     const tags = parseTagsInput(quickTagsText);
+    const quickSuppress = shouldSuppressAutoDuration({
+      fromPomodoro,
+      targetPillar: quickPillar,
+      recentFocusByPillar,
+      nowMs: openedAtMs,
+    });
+    const skipFocusSession = quickSuppress.suppress && !allowDuplicateDuration;
 
     const reqBody: CheckoutRequest = {
       mode: 'quick_loot',
       pillar: quickPillar,
       title,
       loot_summary: summary,
-      duration_minutes: validDuration,
+      duration_minutes: skipFocusSession ? undefined : validDuration,
+      skip_focus_session: skipFocusSession || undefined,
       notes: quickNotes.trim() || undefined,
       tags: tags.length > 0 ? tags : undefined,
     };
@@ -712,25 +907,37 @@ export function CheckoutModal({
   }
 
   function handleQuickSummaryKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    if (!e.nativeEvent.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       void submitQuickLoot();
     }
   }
 
   async function submitCheckout(body: CheckoutRequest) {
-    const startedAt = Date.now();
+    const startedAt = new Date().getTime();
     setSubmitStartedAt(startedAt);
     setLastElapsedMs(null);
     setSubmitting(true);
     setSubmitError(null);
     onSyncingChange?.(true);
 
+    const serializedBody = JSON.stringify(body);
+    if (pendingSubmitKeyRef.current?.fingerprint !== serializedBody) {
+      pendingSubmitKeyRef.current = {
+        fingerprint: serializedBody,
+        key: createIdempotencyKey('checkout'),
+      };
+    }
+    const idempotencyKey = pendingSubmitKeyRef.current.key;
+
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: serializedBody,
       });
 
       if (res.status === 401) {
@@ -752,18 +959,94 @@ export function CheckoutModal({
         return;
       }
 
-      setLastElapsedMs(Math.max(1, Date.now() - startedAt));
+      pendingSubmitKeyRef.current = null;
+      const targetPillarForDraft =
+        body.mode === 'quick_loot'
+          ? body.pillar
+          : (body.payload?.pillar ?? quickPillar);
+      clearCheckoutDraft(quickPillar);
+      if (targetPillarForDraft !== quickPillar) {
+        clearCheckoutDraft(targetPillarForDraft);
+      }
+      clearDirtyFields();
+      if (body.duration_minutes && body.duration_minutes > 0) {
+        recordRecentPillarFocus(targetPillarForDraft);
+        setRecentFocusByPillar(readRecentFocusByPillar());
+      }
+      setLastElapsedMs(Math.max(1, new Date().getTime() - startedAt));
       setResult(data);
       await onCheckoutSuccess(data);
     } catch {
-      setSubmitError('网络异常，未能连接到结账服务');
+      // P0-08: 网络异常时将主结账载荷转入本机 offline-outbox 队列，联网后自动重放
+      const labelTitle =
+        body.mode === 'quick_loot'
+          ? body.title
+          : (body.payload?.title ?? 'AI 结账卡片');
+      await enqueueOfflineWrite({
+        url: '/api/checkout',
+        method: 'POST',
+        body: body as unknown as Record<string, unknown>,
+        idempotencyKey,
+        label: `结账：${labelTitle.slice(0, 40)}`,
+      });
+      pendingSubmitKeyRef.current = null;
+      clearCheckoutDraft(quickPillar);
+      clearDirtyFields();
+      onNotify({
+        message: '网络中断，本次结账已安全暂存至离线写队列，联网后将自动同步（可在「设置 → 外部同步」查看队列）',
+        tone: 'info',
+      });
+      onClose();
     } finally {
       setSubmitting(false);
       onSyncingChange?.(false);
     }
   }
 
+  async function handleRetryResultChannel(channel: SyncChannel) {
+    if (!result || retryingChannel) return;
+    setRetryingChannel(channel);
+    try {
+      const res = await replaySyncOutboxChannel(channel);
+      if (res.ok && res.resolved > 0) {
+        setResult((prev) =>
+          prev
+            ? {
+                ...prev,
+                sync_status: {
+                  ...prev.sync_status,
+                  [channel]: {
+                    status: 'ok',
+                    error: null,
+                    ref: prev.sync_status[channel].ref ?? '已补发同步',
+                  },
+                },
+              }
+            : prev,
+        );
+        onNotify({
+          message: `已补发 ${channel.toUpperCase()} 同步任务（成功 ${res.resolved} 条）`,
+          tone: 'success',
+        });
+      } else if (res.ok && res.skipped > 0 && res.failed === 0) {
+        onNotify({
+          message: `${channel.toUpperCase()} 通道尚未配置环境变量，任务已安全保留在死信队列`,
+          tone: 'info',
+        });
+      } else {
+        onNotify({
+          message: res.error ?? `${channel.toUpperCase()} 重试仍失败，请在「设置 → 外部同步」查看死信详情`,
+          tone: 'error',
+        });
+      }
+    } finally {
+      setRetryingChannel(null);
+    }
+  }
+
   function handleResetForAnother() {
+    clearCheckoutDraft(quickPillar);
+    clearDirtyFields();
     setResult(null);
     setSubmitStartedAt(undefined);
     setLastElapsedMs(null);
@@ -781,14 +1064,27 @@ export function CheckoutModal({
     setQuickTagsText('');
     setActiveChipId(null);
     setShowMoreQuickFields(false);
+    setAllowDuplicateDuration(false);
+    setShowCloseConfirm(false);
     setSubmitError(null);
   }
 
   return (
     <ModalShell
       open={open}
-      onClose={onClose}
+      onClose={requestCloseModal}
       closeDisabled={submitting}
+      onEscapeIntercept={() => {
+        if (showCloseConfirm) {
+          setShowCloseConfirm(false);
+          return true;
+        }
+        if (isCheckoutDirty) {
+          setShowCloseConfirm(true);
+          return true;
+        }
+        return false;
+      }}
       ariaLabel="结账与快记弹窗"
       panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
@@ -814,7 +1110,7 @@ export function CheckoutModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestCloseModal}
             title="关闭结账弹窗"
             aria-label="关闭结账弹窗"
             className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
@@ -822,6 +1118,50 @@ export function CheckoutModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* P0-09 Unsaved Draft Close Confirmation Banner */}
+        {showCloseConfirm && (
+          <div
+            role="alertdialog"
+            aria-label="确认关闭未提交结账草稿"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-accent/35 bg-amber-accent/12 px-5 py-2.5 text-xs"
+          >
+            <span className="font-semibold text-amber-ink">
+              当前有未提交的结账内容（草稿已自动保存），确认关闭弹窗？
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowCloseConfirm(false)}
+                className="btn-secondary min-h-[34px] px-2.5 text-[11px] font-bold sm:min-h-[28px]"
+              >
+                继续编辑
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCloseConfirm(false);
+                  onClose();
+                }}
+                className="btn-mango min-h-[34px] px-2.5 text-[11px] font-bold sm:min-h-[28px]"
+              >
+                保留草稿并关闭
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCheckoutDraft(quickPillar);
+                  clearDirtyFields();
+                  setShowCloseConfirm(false);
+                  onClose();
+                }}
+                className="btn-tertiary min-h-[34px] px-2 text-[11px] font-semibold text-coral-ink sm:min-h-[28px]"
+              >
+                清空并关闭
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 pb-safe">
@@ -859,6 +1199,7 @@ export function CheckoutModal({
                 durationMs={lastElapsedMs}
                 includeN8n
                 variant="detailed"
+                onRetryChannel={(ch) => void handleRetryResultChannel(ch)}
               />
 
               <div className="flex items-center gap-2.5 pt-1">
@@ -946,9 +1287,20 @@ export function CheckoutModal({
                 </button>
               </div>
 
-              {fromPomodoro && (
-                <div className="mb-3.5 rounded-xl border border-mint-accent/35 bg-mint-accent/12 px-3.5 py-2 text-xs text-mint-ink">
-                  番茄钟时长与 XP 已自动入账；此处只需记录知识卡片，附加时长可留空。
+              {durationSuppression.suppress && (
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-mint-accent/35 bg-mint-accent/12 px-3.5 py-2 text-xs text-mint-ink">
+                  <span className="min-w-0 flex-1 leading-relaxed">
+                    {durationSuppression.reason === 'from_pomodoro'
+                      ? '番茄钟时长与 XP 已自动入账：本次结账不自动提取文本时长、不二次写入 focus_sessions（防双倍记时）。'
+                      : `检测到「${PILLAR_META[activeDurationPillar].shortLabel}」${durationSuppression.minutesAgo ?? 0} 分钟前已有专注/时长结算（20 分钟防重窗口内），已暂停自动提取时长以防双倍记时。`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAllowDuplicateDuration((v) => !v)}
+                    className="btn-secondary shrink-0 min-h-[32px] px-2.5 text-[11px] font-semibold text-ink sm:min-h-[26px]"
+                  >
+                    {allowDuplicateDuration ? '恢复防重保护' : '仍需补记独立时长'}
+                  </button>
                 </div>
               )}
 
@@ -968,10 +1320,7 @@ export function CheckoutModal({
                           <button
                             key={p}
                             type="button"
-                            onClick={() => {
-                              setQuickPillar(p);
-                              setActiveChipId(null);
-                            }}
+                            onClick={() => handleSwitchQuickPillar(p)}
                             className={`v13-jelly flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-xs font-semibold sm:min-h-0 sm:h-9 ${
                               active
                                 ? `${meta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
@@ -1079,19 +1428,22 @@ export function CheckoutModal({
                   {/* Duration Presets */}
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-ink">
-                      投入分钟（选填）
+                      {suppressDurationNow
+                        ? '投入分钟（防双倍记时已暂停）'
+                        : '投入分钟（选填）'}
                     </label>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {QUICK_DURATION_PRESETS.map((mins) => {
-                        const active = quickDuration === String(mins);
+                        const active = !suppressDurationNow && quickDuration === String(mins);
                         return (
                           <button
                             key={mins}
                             type="button"
+                            disabled={suppressDurationNow}
                             onClick={() =>
                               setQuickDuration(active ? '' : String(mins))
                             }
-                            className={`v13-jelly min-h-[40px] rounded-xl px-3 text-xs font-semibold tabular-nums sm:min-h-0 sm:h-8 sm:px-2.5 ${
+                            className={`v13-jelly min-h-[40px] rounded-xl px-3 text-xs font-semibold tabular-nums disabled:opacity-45 sm:min-h-0 sm:h-8 sm:px-2.5 ${
                               active
                                 ? 'bg-amber-accent/20 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                                 : 'v13-tonal-chip'
@@ -1105,11 +1457,12 @@ export function CheckoutModal({
                         type="number"
                         min={0}
                         max={600}
+                        disabled={suppressDurationNow}
                         aria-label="自定义投入分钟"
-                        value={quickDuration}
+                        value={suppressDurationNow ? '' : quickDuration}
                         onChange={(e) => setQuickDuration(e.target.value)}
-                        placeholder="自定义"
-                        className="input-obsidian h-10 w-24 rounded-xl px-2.5 text-xs tabular-nums sm:h-8"
+                        placeholder={suppressDurationNow ? '不重复记时' : '自定义'}
+                        className="input-obsidian h-10 w-24 rounded-xl px-2.5 text-xs tabular-nums disabled:opacity-55 sm:h-8"
                       />
                     </div>
                   </div>
@@ -1444,7 +1797,10 @@ export function CheckoutModal({
                         <input
                           type="text"
                           value={draftTagsText}
-                          onChange={(e) => setDraftTagsText(e.target.value)}
+                          onChange={(e) => {
+                            markFieldDirty('tags');
+                            setDraftTagsText(e.target.value);
+                          }}
                           placeholder="自动从 #标签 或当前支柱生成，可自由增删"
                           className="input-obsidian h-10 w-full rounded-xl px-3 text-xs sm:h-9"
                         />
@@ -1483,16 +1839,19 @@ export function CheckoutModal({
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] font-medium text-ink-muted">
-                            附加分钟（选填）
+                            {suppressDurationNow
+                              ? '附加分钟（防重已跳过）'
+                              : '附加分钟（选填）'}
                           </label>
                           <input
                             type="number"
                             min={0}
                             max={600}
-                            value={geminiDuration}
+                            disabled={suppressDurationNow}
+                            value={suppressDurationNow ? '' : geminiDuration}
                             onChange={(e) => setGeminiDuration(e.target.value)}
-                            placeholder="如 30"
-                            className="input-obsidian h-10 w-full rounded-xl px-3 text-xs tabular-nums sm:h-9"
+                            placeholder={suppressDurationNow ? '不重复记时' : '如 30'}
+                            className="input-obsidian h-10 w-full rounded-xl px-3 text-xs tabular-nums disabled:opacity-55 sm:h-9"
                           />
                         </div>
                       </div>
@@ -1639,6 +1998,7 @@ export function CheckoutModal({
                       systemPrompt={generatedInterrogationPrompt}
                       onNotify={onNotify}
                       onCheckoutReady={(payload, rawReply) => {
+                        clearDirtyFields();
                         setRawInput(rawReply);
                         setDraftPayload(payload);
                         setParseMode('json');

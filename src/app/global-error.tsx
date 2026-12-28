@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { clearCompoundOsCorruptedCache } from '@/lib/storage-hygiene';
 
 export default function GlobalError({
   error,
@@ -17,13 +18,24 @@ export default function GlobalError({
           <p className="mt-2 text-xs leading-relaxed text-[#5E6D6E]">
             {error.message || '页面发生未预期错误，请点击下方按钮恢复。'}
           </p>
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => reset()}
               className="min-h-[40px] rounded-xl bg-[#1D3E42] px-4 py-2 text-xs font-semibold text-white"
             >
               重新加载
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearCompoundOsCorruptedCache();
+                if (typeof window !== 'undefined') window.location.reload();
+                else reset();
+              }}
+              className="min-h-[40px] rounded-xl border border-[#1D3E42]/20 bg-[#F6F7F4] px-3.5 py-2 text-xs font-semibold text-[#1C2A2B]"
+            >
+              清理损坏本地缓存
             </button>
             <Link
               href="/"
@@ -32,6 +44,9 @@ export default function GlobalError({
               返回首页
             </Link>
           </div>
+          <p className="mt-3 text-[11px] text-[#5E6D6E]">
+            清理本地缓存不会影响已保存的云端数据。
+          </p>
         </div>
       </body>
     </html>

@@ -13,7 +13,7 @@ import {
   isInternalReadingMicroLog,
   sortBookshelf,
   type ReadingOverviewResponse,
-} from '@/components/reading/types';
+} from '@/lib/reading-domain';
 
 function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -32,7 +32,7 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
  * 3. models：从 daily_logs 筛选 pillar IN ('reading', 'thinking') 的历史思维模型与书籍推文卡片
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
     }
 
     const rawLogs = (logsRes.data ?? []) as DailyLogRecord[];
-    const bookChapters = extractBookChaptersFromLogs(rawLogs);
+    const bookChapters = extractBookChaptersFromLogs(rawLogs, books);
     const models = rawLogs
       .filter((row) => !isInternalReadingMicroLog(row))
       .map((row) => extractMentalModelFromLog(row));

@@ -19,6 +19,7 @@ import {
   addDaysToDateString,
   buildDashboardUserStats,
   evaluateDailyPillars,
+  fetchAllRowsPaginated,
   getAppSettingsWithMeta,
   getDateRangeStrings,
   getEmptyUserStats,
@@ -135,7 +136,7 @@ function buildEmptyDashboardResponse(today: string): DashboardResponse & {
  * GET /api/dashboard — 聚合返回今日进度、四大支柱状态、90 天热力图、近 7 天分布、今日战利品、英语站点与待练生词数
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();
@@ -163,19 +164,43 @@ export async function GET(request: NextRequest) {
         .select('*')
         .eq('id', 1)
         .maybeSingle<UserStatsRecord>(),
-      supabase
-        .from('focus_sessions')
-        .select('pillar, duration_minutes, xp_earned, created_at')
-        .gte('created_at', sessionsSinceIso)
-        .range(0, 4999),
-      supabase
-        .from('daily_logs')
-        .select(
-          'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
-        )
-        .gte('log_date', startDate90)
-        .order('created_at', { ascending: false })
-        .range(0, 4999),
+      fetchAllRowsPaginated<{
+        pillar: string;
+        duration_minutes: number;
+        xp_earned: number;
+        created_at: string;
+      }>(
+        (from, to) =>
+          supabase
+            .from('focus_sessions')
+            .select('pillar, duration_minutes, xp_earned, created_at')
+            .gte('created_at', sessionsSinceIso)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { maxRows: 5000 },
+      ),
+      fetchAllRowsPaginated<{
+        id: string;
+        log_date: string;
+        pillar: string;
+        title: string;
+        loot_summary: string;
+        xp_earned: number;
+        notion_url: string | null;
+        doc_ref: string | null;
+        created_at: string;
+      }>(
+        (from, to) =>
+          supabase
+            .from('daily_logs')
+            .select(
+              'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, created_at',
+            )
+            .gte('log_date', startDate90)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { maxRows: 5000 },
+      ),
       supabase
         .from('vocab_queue')
         .select('id', { count: 'exact', head: true })
@@ -211,7 +236,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 聚合 90 天内番茄钟与专注记录
-    for (const session of sessionsRes.data ?? []) {
+    for (const session of sessionsRes.rows) {
       const localDate = toLocalDateString(session.created_at);
       const bucket = buckets.get(localDate);
       if (!bucket) continue;
@@ -234,7 +259,7 @@ export async function GET(request: NextRequest) {
 
     // 聚合 90 天内每日战利品与结账记录
     const todayLoot: TodayLootReceipt[] = [];
-    for (const log of logsRes.data ?? []) {
+    for (const log of logsRes.rows) {
       const logDate = String(log.log_date).slice(0, 10);
       const bucket = buckets.get(logDate);
       if (bucket) {

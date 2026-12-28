@@ -69,7 +69,7 @@ function createEmptyPillarCounts(): Record<Pillar, number> {
  * GET /api/vault — 复利档案库跨支柱全文检索、标签过滤与热力图单日时间回放
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const { searchParams } = new URL(request.url);
@@ -255,7 +255,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/vault — 编辑复利卡片内容或一键加入今日盲盒（严格保留 _srs 与同步元数据）
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let rawBody: unknown;
@@ -378,7 +378,7 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/vault?id=<uuid> — 安全删除复利卡片并回退 XP（禁止直接删健身关联战利品）
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let candidateId = request.nextUrl.searchParams.get('id');

@@ -8,6 +8,7 @@ import {
   getTodayDateString,
 } from '@/lib/supabase';
 import {
+  aggregateMuscleLoadByDateWindow,
   calcEpley1RM,
   compareAttemptForPR,
   isWorkoutSplitType,
@@ -19,7 +20,7 @@ import {
   type ExerciseHistorySummary,
   type FitnessOverviewData,
   type RecentSplitDay,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 
 function toAttemptSnapshot(log: WorkoutLog): ExerciseAttemptSnapshot {
   return {
@@ -42,6 +43,8 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
 
 function buildEmptyOverview(today: string, warning?: string): FitnessOverviewData {
   const dates7 = getDateRangeStrings(today, 7);
+  const startDate7 = dates7[0] ?? addDaysToDateString(today, -6);
+  const startDate14 = addDaysToDateString(today, -13);
   return {
     ok: true,
     date: today,
@@ -62,6 +65,8 @@ function buildEmptyOverview(today: string, warning?: string): FitnessOverviewDat
       creatine_taken: false,
       bodyweight_kg: null,
     })),
+    muscle_load_7d: aggregateMuscleLoadByDateWindow([], startDate7, today),
+    muscle_load_14d: aggregateMuscleLoadByDateWindow([], startDate14, today),
     latest_bodyweight_kg: null,
     bodyweight_delta_30d: null,
     configured: false,
@@ -77,7 +82,7 @@ function buildEmptyOverview(today: string, warning?: string): FitnessOverviewDat
  * 近 30 天体重趋势数组及近 7 天训练分化记录。
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const today = getTodayDateString();
@@ -258,6 +263,19 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const startDate7 = dates7[0] ?? addDaysToDateString(today, -6);
+    const startDate14 = addDaysToDateString(today, -13);
+    const muscleLoad7d = aggregateMuscleLoadByDateWindow(
+      allLogs,
+      startDate7,
+      today,
+    );
+    const muscleLoad14d = aggregateMuscleLoadByDateWindow(
+      allLogs,
+      startDate14,
+      today,
+    );
+
     const response: FitnessOverviewData = {
       ok: true,
       date: today,
@@ -269,6 +287,8 @@ export async function GET(request: NextRequest) {
       exerciseHistoryMap,
       bodyweight_trend_30d: bodyweightTrend30d,
       recent_splits_7d: recentSplits7d,
+      muscle_load_7d: muscleLoad7d,
+      muscle_load_14d: muscleLoad14d,
       latest_bodyweight_kg: latestBodyweightKg,
       bodyweight_delta_30d: bodyweightDelta30d,
       configured: true,

@@ -23,28 +23,28 @@ import {
 import { computeWorkoutSessionSummary } from '@/lib/fitness-overload';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
-import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import {
   PastelBentoGrid,
   V12EmptyStateCard,
-} from '@/components/v12/PastelBentoGrid';
+} from '@/components/page-chrome/PastelBentoGrid';
 import {
   V12_ASSETS,
   V12_HERO_THEMES,
   V12_PAGE_BENTO_BLUEPRINTS,
   computeFitnessRings,
-} from '@/lib/v12-pages';
+} from '@/lib/page-registry';
 import { useRememberedSubTab } from '@/lib/use-subtab';
 import {
   copyTextToClipboard,
   formatShortWeekday,
   formatTimeHHMM,
   getTodaySGT,
-} from '@/components/ui-meta';
+} from '@/lib/ui-meta';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -60,7 +60,6 @@ import type {
   FitnessDaily,
   SyncStatus,
   TabCommonProps,
-  WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
@@ -83,6 +82,7 @@ import {
   EXERCISE_MUSCLE_GROUP_ORDER,
   SPLIT_META,
   SPLIT_SCHEME_GROUPS,
+  aggregateMuscleLoadByDateWindow,
   calcEpley1RM,
   calcEpley1RMRaw,
   formatKg,
@@ -90,17 +90,16 @@ import {
   getSplitSchemeForType,
   isWorkoutSplitType,
   lookupExerciseSpec,
+  mapSplitToMuscleGroup,
   type CreateWorkoutLogExtendedResponse,
   type ExerciseMuscleGroup,
   type ExerciseSpec,
   type FitnessOverviewData,
   type SplitPresetScheme,
   type UpsertFitnessDailyExtendedResponse,
-} from '@/components/fitness/fitness-meta';
-import {
-  RestTimerCard,
-  type RestTimerTrigger,
-} from '@/components/fitness/RestTimerCard';
+} from '@/lib/fitness-meta';
+import { RestTimerCard } from '@/components/fitness/RestTimerCard';
+import { startGlobalRestTimer } from '@/lib/rest-timer-store';
 import { LiftPRLogger } from '@/components/fitness/LiftPRLogger';
 import { BodyAndSuppsCard } from '@/components/fitness/BodyAndSuppsCard';
 
@@ -111,23 +110,6 @@ function getSevenDaysAgoDate(todayIso: string): string {
   if (parts.length !== 3 || parts.some(Number.isNaN)) return todayIso;
   const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 6));
   return dt.toISOString().slice(0, 10);
-}
-
-function mapSplitToMuscleGroup(split: WorkoutSplitType): ExerciseMuscleGroup {
-  switch (split) {
-    case 'chest':
-    case 'push':
-      return 'chest';
-    case 'back':
-    case 'pull':
-      return 'back';
-    case 'legs':
-      return 'legs';
-    case 'shoulders_arms':
-      return 'shoulders';
-    case 'full':
-      return 'core';
-  }
 }
 
 function mapMuscleGroupToSplit(
@@ -198,7 +180,6 @@ export const FitnessTab = memo(function FitnessTab({
   const [savingSupps, setSavingSupps] = useState(false);
   const [savingWeight, setSavingWeight] = useState(false);
 
-  const [restTrigger, setRestTrigger] = useState<RestTimerTrigger | null>(null);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [libraryMuscle, setLibraryMuscle] = useState<
@@ -349,26 +330,29 @@ export const FitnessTab = memo(function FitnessTab({
     );
   }, [onToast, prefs.fitness_auto_rest]);
 
-  const triggerRestTimer = useCallback((scrollIntoView = false) => {
-    setRestTrigger({ id: Date.now() });
-    if (
-      scrollIntoView &&
-      restSectionRef.current &&
-      restSectionRef.current.offsetHeight > 0
-    ) {
-      const reduceMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)',
-      ).matches;
-      restSectionRef.current.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'nearest',
+  const triggerRestTimer = useCallback(
+    (scrollIntoView = false) => {
+      // P0-20: 直接写入顶层全局 Store（不留陈旧 restTrigger 状态，切子标签/主栏目零重放、不断电）
+      startGlobalRestTimer(activeExerciseInfo.spec?.restSeconds ?? undefined, {
+        keepAsPreset: false,
+        exerciseName: activeExerciseInfo.name,
       });
-    }
-  }, []);
-
-  const handleRestFinished = useCallback(() => {
-    onToast('组间休息结束，准备下一组');
-  }, [onToast]);
+      if (
+        scrollIntoView &&
+        restSectionRef.current &&
+        restSectionRef.current.offsetHeight > 0
+      ) {
+        const reduceMotion = window.matchMedia(
+          '(prefers-reduced-motion: reduce)',
+        ).matches;
+        restSectionRef.current.scrollIntoView({
+          behavior: reduceMotion ? 'auto' : 'smooth',
+          block: 'nearest',
+        });
+      }
+    },
+    [activeExerciseInfo.name, activeExerciseInfo.spec?.restSeconds],
+  );
 
   const handleStartRestTimer = useCallback(() => {
     triggerRestTimer(true);
@@ -788,49 +772,37 @@ export const FitnessTab = memo(function FitnessTab({
   }, [overview, activeSchemeSplits, todayTotalSets]);
 
   // 7-Day Full-Body Muscle Load Aggregation across 6 ExerciseMuscleGroup buckets
+  // 优先消费服务端基于全量近 7 天日志聚合的 muscle_load_7d，彻底避免 recent_logs 30 行截断失真
   const muscleLoad7d = useMemo(() => {
-    const baseDate = overview?.date ?? getTodaySGT();
-    const sevenDaysAgoDate =
-      overview?.recent_splits_7d[0]?.date ?? getSevenDaysAgoDate(baseDate);
+    const serverSets = overview?.muscle_load_7d?.sets_by_group;
+    let setsMap: Record<ExerciseMuscleGroup, number>;
+    let totalSets7d: number;
 
-    const seenIds = new Set<string>();
-    const logs7d: WorkoutLog[] = [];
-
-    for (const log of todayLogs) {
-      if (log.id && seenIds.has(log.id)) continue;
-      if (log.id) seenIds.add(log.id);
-      if (log.log_date >= sevenDaysAgoDate) {
-        logs7d.push(log);
-      }
+    if (serverSets) {
+      setsMap = {
+        chest: serverSets.chest ?? 0,
+        back: serverSets.back ?? 0,
+        legs: serverSets.legs ?? 0,
+        shoulders: serverSets.shoulders ?? 0,
+        arms: serverSets.arms ?? 0,
+        core: serverSets.core ?? 0,
+      };
+      totalSets7d = EXERCISE_MUSCLE_GROUP_ORDER.reduce(
+        (acc, g) => acc + setsMap[g],
+        0,
+      );
+    } else {
+      const baseDate = overview?.date ?? getTodaySGT();
+      const sevenDaysAgoDate =
+        overview?.recent_splits_7d[0]?.date ?? getSevenDaysAgoDate(baseDate);
+      const fallback = aggregateMuscleLoadByDateWindow(
+        [...todayLogs, ...(overview?.recent_logs ?? [])],
+        sevenDaysAgoDate,
+        baseDate,
+      );
+      setsMap = fallback.sets_by_group;
+      totalSets7d = fallback.total_sets;
     }
-    for (const log of overview?.recent_logs ?? []) {
-      if (log.id && seenIds.has(log.id)) continue;
-      if (log.id) seenIds.add(log.id);
-      if (log.log_date >= sevenDaysAgoDate) {
-        logs7d.push(log);
-      }
-    }
-
-    const setsMap: Record<ExerciseMuscleGroup, number> = {
-      chest: 0,
-      back: 0,
-      legs: 0,
-      shoulders: 0,
-      arms: 0,
-      core: 0,
-    };
-
-    for (const log of logs7d) {
-      const group =
-        lookupExerciseSpec(log.exercise_name)?.muscleGroup ??
-        mapSplitToMuscleGroup(log.split_type);
-      setsMap[group] += Math.max(1, log.sets || 1);
-    }
-
-    const totalSets7d = EXERCISE_MUSCLE_GROUP_ORDER.reduce(
-      (acc, g) => acc + setsMap[g],
-      0,
-    );
 
     return {
       setsMap,
@@ -1348,7 +1320,6 @@ export const FitnessTab = memo(function FitnessTab({
                 <RestTimerCard
                   compact
                   mobileStickyBar
-                  externalTrigger={restTrigger}
                   recommendedSeconds={
                     loading && !overview
                       ? null
@@ -1361,7 +1332,6 @@ export const FitnessTab = memo(function FitnessTab({
                   }
                   autoRestAfterLog={autoRestAfterLog}
                   onToggleAutoRest={handleToggleAutoRest}
-                  onRestFinished={handleRestFinished}
                 />
               </div>
 
@@ -1385,7 +1355,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         proteinTaken
-                          ? 'bg-mint-accent text-[#081e18]'
+                          ? 'bg-mint-accent text-[var(--ink-dark)]'
                           : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
@@ -1409,7 +1379,7 @@ export const FitnessTab = memo(function FitnessTab({
                     <span
                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
                         creatineTaken
-                          ? 'bg-mint-accent text-[#081e18]'
+                          ? 'bg-mint-accent text-[var(--ink-dark)]'
                           : 'border border-hairline-strong bg-well text-transparent'
                       }`}
                     >
@@ -1807,7 +1777,7 @@ export const FitnessTab = memo(function FitnessTab({
                         <div className="flex items-center gap-2.5">
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-tint-soft)]">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]"
+                              className="h-full rounded-full bg-gradient-to-r from-amber-accent to-coral-accent"
                               style={{ width: `${barPct}%` }}
                             />
                           </div>
@@ -2150,7 +2120,7 @@ export const FitnessTab = memo(function FitnessTab({
                           aria-label="当日破 PR"
                           className="absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full bg-amber-accent/20 sm:h-3.5 sm:w-3.5"
                         >
-                          <Star className="h-2 w-2 fill-[#ffb627] text-amber-ink sm:h-2.5 sm:w-2.5" />
+                          <Star className="h-2 w-2 fill-amber-accent text-amber-ink sm:h-2.5 sm:w-2.5" />
                         </span>
                       )}
                     </div>
@@ -2261,9 +2231,9 @@ export const FitnessTab = memo(function FitnessTab({
                           <div
                             className={`h-full rounded-full transition-[width] duration-300 ${
                               item.status === 'cleared'
-                                ? 'bg-gradient-to-r from-[#1eb88f] to-[#3de0b6]'
+                                ? 'bg-gradient-to-r from-[var(--mint-deep)] to-mint-accent'
                                 : item.status === 'active'
-                                  ? 'bg-gradient-to-r from-[#ffb627] to-[#ff5c5c]'
+                                  ? 'bg-gradient-to-r from-amber-accent to-coral-accent'
                                   : 'bg-transparent'
                             }`}
                             style={{

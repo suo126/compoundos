@@ -19,7 +19,7 @@ import type {
   SyncChannelResult,
   SyncStatus,
 } from '@/types/compound';
-import { copyTextToClipboard, isValidHttpUrl } from './ui-meta';
+import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 
 // ============================================================================
 // Channel Metadata & Helpers

@@ -1,7 +1,11 @@
 'use client';
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Home, RotateCcw, Trash2, WifiOff } from 'lucide-react';
+import {
+  clearCompoundOsCorruptedCache,
+  isChunkLoadError,
+} from '@/lib/storage-hygiene';
 
 interface TabErrorBoundaryProps {
   tabName: string;
@@ -11,6 +15,7 @@ interface TabErrorBoundaryProps {
 
 interface TabErrorBoundaryState {
   hasError: boolean;
+  isChunkError: boolean;
   message: string;
 }
 
@@ -18,11 +23,12 @@ export class TabErrorBoundary extends Component<
   TabErrorBoundaryProps,
   TabErrorBoundaryState
 > {
-  state: TabErrorBoundaryState = { hasError: false, message: '' };
+  state: TabErrorBoundaryState = { hasError: false, isChunkError: false, message: '' };
 
   static getDerivedStateFromError(error: Error): TabErrorBoundaryState {
     return {
       hasError: true,
+      isChunkError: isChunkLoadError(error),
       message: error?.message || '当前模块发生渲染异常',
     };
   }
@@ -33,7 +39,7 @@ export class TabErrorBoundary extends Component<
 
   componentDidUpdate(prevProps: TabErrorBoundaryProps) {
     if (prevProps.tabName !== this.props.tabName && this.state.hasError) {
-      this.setState({ hasError: false, message: '' });
+      this.setState({ hasError: false, isChunkError: false, message: '' });
     }
   }
 
@@ -42,34 +48,57 @@ export class TabErrorBoundary extends Component<
       return this.props.children;
     }
 
+    const offline =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+    const isOfflineChunk = this.state.isChunkError || offline;
+
     return (
       <section
         role="alert"
         className="tactile-card mx-auto my-6 max-w-lg rounded-[22px] border-coral-accent/35 p-6 text-center"
       >
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-coral-accent/15 text-coral-ink">
-          <AlertTriangle className="h-5 w-5" />
+          {isOfflineChunk ? (
+            <WifiOff className="h-5 w-5 text-amber-ink" />
+          ) : (
+            <AlertTriangle className="h-5 w-5" />
+          )}
         </div>
         <h2 className="text-base font-bold text-ink">
-          当前专栏渲染中断
+          {isOfflineChunk ? '离线模式下该专栏暂未缓存' : '当前专栏渲染中断'}
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-          {this.state.message}
+          {isOfflineChunk
+            ? '当前处于离线状态且该专栏分包尚未缓存，请恢复网络后重试，或返回已缓存的「今日总览」。'
+            : this.state.message}
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
-            onClick={() => this.setState({ hasError: false, message: '' })}
+            onClick={() => this.setState({ hasError: false, isChunkError: false, message: '' })}
             className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             重试当前栏目
           </button>
+          {!isOfflineChunk && (
+            <button
+              type="button"
+              onClick={() => {
+                clearCompoundOsCorruptedCache();
+                this.setState({ hasError: false, isChunkError: false, message: '' });
+              }}
+              className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              清理损坏本地缓存
+            </button>
+          )}
           {this.props.onResetToToday && (
             <button
               type="button"
               onClick={() => {
-                this.setState({ hasError: false, message: '' });
+                this.setState({ hasError: false, isChunkError: false, message: '' });
                 this.props.onResetToToday?.();
               }}
               className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium"

@@ -24,7 +24,7 @@ export function clampInt(
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
-function sanitizeOptionalHttpUrl(raw: unknown): string {
+export function sanitizeOptionalHttpUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';

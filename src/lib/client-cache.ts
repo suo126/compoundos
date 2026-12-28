@@ -35,7 +35,7 @@ export const API_CACHE_KEYS = {
   readingOverview: '/api/reading/overview',
   codingRoadmap: '/api/coding/roadmap',
   fitnessOverview: '/api/fitness/overview',
-  vocabDecksAll: '/api/vocab/decks?deck=all&limit=1000',
+  vocabDecksAll: '/api/vocab/decks',
   pendingVocab: '/api/vocab/import?practiced=false&limit=20',
   reviews: '/api/reviews',
   settings: '/api/settings',
@@ -104,6 +104,9 @@ function writeSessionSnapshot<T>(key: string, entry: CacheEntry<T>): void {
     const serialized = JSON.stringify(entry);
     if (serialized.length <= 250_000) {
       window.sessionStorage.setItem(SESSION_SNAPSHOT_PREFIX + key, serialized);
+    } else {
+      // 新响应超限时清除旧快照，防止陈旧数据滞留 12 小时
+      window.sessionStorage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
     }
   } catch {
     // Ignore quota errors in private browsing
@@ -122,8 +125,21 @@ function removeSessionSnapshot(key: string): void {
 function clearSessionSnapshots(): void {
   if (typeof window === 'undefined') return;
   try {
+    const storage = window.sessionStorage;
     for (const key of PERSISTABLE_SNAPSHOT_KEYS) {
-      window.sessionStorage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
+      storage.removeItem(SESSION_SNAPSHOT_PREFIX + key);
+    }
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const dynamicKeys: string[] = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith(SESSION_SNAPSHOT_PREFIX)) {
+          dynamicKeys.push(k);
+        }
+      }
+      for (const k of dynamicKeys) {
+        storage.removeItem(k);
+      }
     }
   } catch {
     // ignore
@@ -187,6 +203,7 @@ export function invalidateApiCache(prefixes?: readonly string[]): void {
   if (!prefixes || prefixes.length === 0) {
     bumpAllGenerations();
     dataCache.clear();
+    inFlightMap.clear();
     clearSessionSnapshots();
     return;
   }
@@ -203,6 +220,8 @@ export function invalidateApiCache(prefixes?: readonly string[]): void {
   for (const key of matchedKeys) {
     nextGeneration(key);
     dataCache.delete(key);
+    // 清理变更前残留的 inFlight Promise，避免紧随其后的非 force 请求复用陈旧响应
+    inFlightMap.delete(key);
     removeSessionSnapshot(key);
   }
 }

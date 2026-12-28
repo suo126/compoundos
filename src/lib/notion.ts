@@ -40,7 +40,15 @@ function getNotionClient(): { client: Client; databaseId: string } | null {
   if (!env) return null;
 
   if (!cachedNotionClient || cachedNotionToken !== env.token) {
-    cachedNotionClient = new Client({ auth: env.token, timeoutMs: 10_000 });
+    cachedNotionClient = new Client({
+      auth: env.token,
+      timeoutMs: 10_000,
+      retry: {
+        maxRetries: 2,
+        initialRetryDelayMs: 500,
+        maxRetryDelayMs: 3_000,
+      },
+    });
     cachedNotionToken = env.token;
     dataSourceIdCache.clear();
   }
@@ -80,6 +88,8 @@ export function computeNextReviewSchedule(
   currentStage: number,
   today: string = getTodayDateString(),
 ): { newStage: number; nextReviewDate: string } {
+  const safeCurrent = Number.isFinite(currentStage) ? Math.max(0, Math.floor(currentStage)) : 0;
+
   if (action === 'forgot') {
     return {
       newStage: 0,
@@ -87,7 +97,14 @@ export function computeNextReviewSchedule(
     };
   }
 
-  const safeCurrent = Number.isFinite(currentStage) ? Math.max(0, Math.floor(currentStage)) : 0;
+  if (action === 'hard') {
+    const days = safeCurrent === 0 ? 1 : Math.min(3, REVIEW_INTERVAL_DAYS[Math.min(safeCurrent, 1)] ?? 2);
+    return {
+      newStage: safeCurrent,
+      nextReviewDate: addDaysToDateString(today, days),
+    };
+  }
+
   const newStage = safeCurrent + 1;
   const ladderIndex = Math.min(newStage, REVIEW_INTERVAL_DAYS.length - 1);
   const days = REVIEW_INTERVAL_DAYS[ladderIndex] ?? 30;
@@ -154,36 +171,72 @@ function buildNotesBlocks(payload: CheckoutPayload, logDate: string): NotionBloc
   });
 
   const lines = payload.full_notes.replace(/\r\n/g, '\n').split('\n');
-  for (const rawLine of lines) {
-    if (blocks.length >= 90) break;
-    const line = rawLine.trim();
-    if (!line) continue;
+  let inCodeFence = false;
+  let codeLines: string[] = [];
 
-    if (line.startsWith('### ')) {
+  const flushCodeBlock = () => {
+    if (codeLines.length === 0) return;
+    blocks.push({
+      object: 'block',
+      type: 'code',
+      code: {
+        language: 'plain text',
+        rich_text: chunkRichText(codeLines.join('\n')),
+      },
+    });
+    codeLines = [];
+  };
+
+  for (const rawLine of lines) {
+    if (blocks.length >= 450) break;
+    const trimmed = rawLine.trim();
+
+    if (trimmed.startsWith('```')) {
+      if (inCodeFence) {
+        flushCodeBlock();
+        inCodeFence = false;
+      } else {
+        inCodeFence = true;
+        codeLines = [];
+      }
+      continue;
+    }
+
+    if (inCodeFence) {
+      codeLines.push(rawLine);
+      continue;
+    }
+
+    if (!trimmed) continue;
+
+    if (trimmed.startsWith('### ')) {
       blocks.push({
         object: 'block',
         type: 'heading_3',
-        heading_3: { rich_text: chunkRichText(line.slice(4)) },
+        heading_3: { rich_text: chunkRichText(trimmed.slice(4)) },
       });
-    } else if (line.startsWith('## ') || line.startsWith('# ')) {
+    } else if (trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
       blocks.push({
         object: 'block',
         type: 'heading_2',
-        heading_2: { rich_text: chunkRichText(line.replace(/^#+\s+/, '')) },
+        heading_2: { rich_text: chunkRichText(trimmed.replace(/^#+\s+/, '')) },
       });
-    } else if (/^[-*•]\s+/.test(line)) {
+    } else if (/^[-*•]\s+/.test(trimmed)) {
       blocks.push({
         object: 'block',
         type: 'bulleted_list_item',
-        bulleted_list_item: { rich_text: chunkRichText(line.replace(/^[-*•]\s+/, '')) },
+        bulleted_list_item: { rich_text: chunkRichText(trimmed.replace(/^[-*•]\s+/, '')) },
       });
     } else {
       blocks.push({
         object: 'block',
         type: 'paragraph',
-        paragraph: { rich_text: chunkRichText(line) },
+        paragraph: { rich_text: chunkRichText(trimmed) },
       });
     }
+  }
+  if (inCodeFence) {
+    flushCodeBlock();
   }
 
   return blocks;
@@ -230,6 +283,7 @@ export async function createNotionKnowledgeCard(
         ? { type: 'data_source_id' as const, data_source_id: dataSourceId }
         : { type: 'database_id' as const, database_id: ctx.databaseId };
 
+    const allBlocks = buildNotesBlocks(payload, logDate);
     const response = await ctx.client.pages.create({
       parent,
       properties: {
@@ -263,8 +317,18 @@ export async function createNotionKnowledgeCard(
           url: options?.googleDocUrl?.trim() || null,
         },
       },
-      children: buildNotesBlocks(payload, logDate),
+      children: allBlocks.slice(0, 100),
     });
+
+    // 超出 Notion 单次 100 块限制时分批追加，避免长笔记静默截断
+    if (allBlocks.length > 100) {
+      for (let i = 100; i < allBlocks.length; i += 100) {
+        await ctx.client.blocks.children.append({
+          block_id: response.id,
+          children: allBlocks.slice(i, i + 100),
+        });
+      }
+    }
 
     const url = isFullPage(response)
       ? response.url
@@ -381,6 +445,7 @@ export interface DueReviewsQueryResult {
 export async function getDueNotionReviewCards(
   today: string = getTodayDateString(),
   limit = 3,
+  pillarFilter?: Pillar,
 ): Promise<DueReviewsQueryResult> {
   const ctx = getNotionClient();
   if (!ctx) {
@@ -393,55 +458,80 @@ export async function getDueNotionReviewCards(
 
   try {
     const dataSourceId = await resolveDataSourceId(ctx.client, ctx.databaseId);
-    const response = await ctx.client.dataSources.query({
-      data_source_id: dataSourceId,
-      filter: {
-        property: 'NextReviewDate',
-        date: {
-          on_or_before: today,
-        },
+    const targetCount = Math.max(1, Math.min(limit, 50));
+    const dateFilter = {
+      property: 'NextReviewDate',
+      date: {
+        on_or_before: today,
       },
-      sorts: [
-        {
-          property: 'NextReviewDate',
-          direction: 'ascending',
-        },
-      ],
-      page_size: Math.max(1, Math.min(limit, 10)),
-    });
+    };
+    const queryFilter = pillarFilter
+      ? {
+          and: [
+            dateFilter,
+            {
+              property: 'Pillar',
+              select: { equals: pillarFilter },
+            },
+          ],
+        }
+      : dateFilter;
 
     const cards: ReviewCard[] = [];
-    for (const item of response.results) {
-      if (!isFullPage(item)) continue;
-      const props = item.properties;
-      const title = extractPlainTextFromProperty(props.Title) || '未命名知识卡片';
-      const pillar = extractPillarFromProperty(props.Pillar);
-      const takeawaysRaw = extractPlainTextFromProperty(props.Takeaways);
-      const takeaways = parseTakeawaysText(takeawaysRaw);
-      const actionScenario = extractPlainTextFromProperty(props.ActionScenario);
-      const reviewQuestion =
-        extractPlainTextFromProperty(props.ReviewQuestion) ||
-        `请不看笔记，回忆「${title}」的核心要点与迁移场景？`;
-      const tags = extractTagsFromProperty(props.Tags);
-      const reviewStage = extractNumberFromProperty(props.ReviewStage, 0);
-      const nextReviewDate = extractDateFromProperty(props.NextReviewDate);
+    let nextCursor: string | undefined;
+    let pagesFetched = 0;
 
-      cards.push({
-        id: item.id,
-        source: 'notion',
-        title,
-        pillar,
-        review_question: reviewQuestion,
-        takeaways: takeaways.length > 0 ? takeaways : [title],
-        action_scenario: actionScenario,
-        loot_summary: takeaways[0] ?? title,
-        tags,
-        review_stage: reviewStage,
-        next_review_date: nextReviewDate,
-        last_reviewed_at: item.last_edited_time ?? null,
-        notion_url: item.url ?? null,
-        created_at: item.created_time,
+    while (cards.length < targetCount && pagesFetched < 3) {
+      const response = await ctx.client.dataSources.query({
+        data_source_id: dataSourceId,
+        filter: queryFilter,
+        sorts: [
+          {
+            property: 'NextReviewDate',
+            direction: 'ascending',
+          },
+        ],
+        page_size: Math.min(25, targetCount - cards.length),
+        ...(nextCursor ? { start_cursor: nextCursor } : {}),
       });
+      pagesFetched += 1;
+
+      for (const item of response.results) {
+        if (!isFullPage(item)) continue;
+        const props = item.properties;
+        const title = extractPlainTextFromProperty(props.Title) || '未命名知识卡片';
+        const pillar = extractPillarFromProperty(props.Pillar);
+        const takeawaysRaw = extractPlainTextFromProperty(props.Takeaways);
+        const takeaways = parseTakeawaysText(takeawaysRaw);
+        const actionScenario = extractPlainTextFromProperty(props.ActionScenario);
+        const reviewQuestion =
+          extractPlainTextFromProperty(props.ReviewQuestion) ||
+          `请不看笔记，回忆「${title}」的核心要点与迁移场景？`;
+        const tags = extractTagsFromProperty(props.Tags);
+        const reviewStage = extractNumberFromProperty(props.ReviewStage, 0);
+        const nextReviewDate = extractDateFromProperty(props.NextReviewDate);
+
+        cards.push({
+          id: item.id,
+          source: 'notion',
+          title,
+          pillar,
+          review_question: reviewQuestion,
+          takeaways: takeaways.length > 0 ? takeaways : [title],
+          action_scenario: actionScenario,
+          loot_summary: takeaways[0] ?? title,
+          tags,
+          review_stage: reviewStage,
+          next_review_date: nextReviewDate,
+          last_reviewed_at: item.last_edited_time ?? null,
+          notion_url: item.url ?? null,
+          created_at: item.created_time,
+        });
+        if (cards.length >= targetCount) break;
+      }
+
+      if (!response.has_more || !response.next_cursor) break;
+      nextCursor = response.next_cursor;
     }
 
     return {
@@ -491,14 +581,13 @@ export async function updateNotionReviewStatus(
   }
 
   try {
-    let currentStage = options?.currentStage ?? 0;
-
-    // 若未传入当前阶段，则先从 Notion 读取真实 ReviewStage
-    if (options?.currentStage === undefined) {
-      const page = await ctx.client.pages.retrieve({ page_id: cardId });
-      if (isFullPage(page)) {
-        currentStage = extractNumberFromProperty(page.properties.ReviewStage, 0);
-      }
+    // 始终从 Notion 服务端读取真实 ReviewStage，避免陈旧客户端传入过期阶段覆盖进度
+    let currentStage = 0;
+    const page = await ctx.client.pages.retrieve({ page_id: cardId });
+    if (isFullPage(page)) {
+      currentStage = extractNumberFromProperty(page.properties.ReviewStage, 0);
+    } else if (options?.currentStage !== undefined) {
+      currentStage = options.currentStage;
     }
 
     const { newStage, nextReviewDate } = computeNextReviewSchedule(

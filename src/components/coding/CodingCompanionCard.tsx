@@ -26,8 +26,8 @@ import {
   getCodingNoteTagLabel,
 } from '@/lib/coding-companion';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
-import { formatTimeHHMM, isValidHttpUrl } from '@/components/ui-meta';
-import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
+import { formatTimeHHMM, isValidHttpUrl } from '@/lib/ui-meta';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 
 interface CodingCompanionCardProps {
   /** 'start' = 伴学开工紧凑首屏（4模式 + 课题 + AI 直达 + 1行微笔记 + 1-2条预览）；'notes' = 完整微笔记流 + 复盘打包 */

@@ -40,9 +40,15 @@ export class PushScheduler {
         ttl INTEGER NOT NULL,
         urgency TEXT,
         attempts INTEGER NOT NULL DEFAULT 0,
+        repeat_interval_ms INTEGER,
         created_at INTEGER NOT NULL
       )
     `);
+    try {
+      this.sql.exec('ALTER TABLE schedules ADD COLUMN repeat_interval_ms INTEGER');
+    } catch {
+      // column already exists
+    }
     this.sql.exec(
       'CREATE INDEX IF NOT EXISTS idx_schedules_fire_at ON schedules (fire_at)',
     );
@@ -125,10 +131,16 @@ export class PushScheduler {
       : 3600;
     const urgency =
       typeof body.urgency === 'string' ? body.urgency.slice(0, 16) : 'high';
+    const repeatIntervalMs =
+      Number.isFinite(Number(body.repeatIntervalMs)) &&
+      Number(body.repeatIntervalMs) >= 60_000 &&
+      Number(body.repeatIntervalMs) <= MAX_HORIZON_MS
+        ? Math.round(Number(body.repeatIntervalMs))
+        : null;
 
     this.sql.exec(
-      `INSERT INTO schedules (tag, fire_at, payload, subscription, ttl, urgency, attempts, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+      `INSERT INTO schedules (tag, fire_at, payload, subscription, ttl, urgency, attempts, repeat_interval_ms, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
        ON CONFLICT(tag) DO UPDATE SET
          fire_at = excluded.fire_at,
          payload = excluded.payload,
@@ -136,6 +148,7 @@ export class PushScheduler {
          ttl = excluded.ttl,
          urgency = excluded.urgency,
          attempts = 0,
+         repeat_interval_ms = excluded.repeat_interval_ms,
          created_at = excluded.created_at`,
       tag,
       fireAt,
@@ -143,6 +156,7 @@ export class PushScheduler {
       JSON.stringify(body.subscription),
       ttl,
       urgency,
+      repeatIntervalMs,
       now,
     );
 
@@ -194,15 +208,25 @@ export class PushScheduler {
     if (!TAG_PATTERN.test(tag)) {
       return jsonResponse({ ok: false, error: 'Invalid tag' }, 400);
     }
-    const count =
-      [
-        ...this.sql.exec('SELECT COUNT(*) AS c FROM schedules WHERE tag = ?', tag),
-      ][0]?.c ?? 0;
+    let cancelled = 0;
+    const exactCount =
+      [...this.sql.exec('SELECT COUNT(*) AS c FROM schedules WHERE tag = ?', tag)][0]?.c ?? 0;
     this.sql.exec('DELETE FROM schedules WHERE tag = ?', tag);
+    cancelled += Number(exactCount) || 0;
+
+    if (typeof body?.tagPrefix === 'string' && TAG_PATTERN.test(body.tagPrefix.replace(/__$/, ''))) {
+      const prefixRows = [...this.sql.exec('SELECT tag FROM schedules')];
+      for (const r of prefixRows) {
+        if (typeof r.tag === 'string' && r.tag.startsWith(body.tagPrefix)) {
+          this.sql.exec('DELETE FROM schedules WHERE tag = ?', r.tag);
+          cancelled += 1;
+        }
+      }
+    }
     await this.ensureAlarm();
     const pending =
       [...this.sql.exec('SELECT COUNT(*) AS c FROM schedules')][0]?.c ?? 0;
-    return jsonResponse({ ok: true, cancelled: count, pending });
+    return jsonResponse({ ok: true, cancelled, pending });
   }
 
   async handleStatus() {
@@ -236,7 +260,7 @@ export class PushScheduler {
     const now = Date.now();
     const rows = [
       ...this.sql.exec(
-        `SELECT tag, fire_at, payload, subscription, ttl, urgency, attempts, created_at
+        `SELECT tag, fire_at, payload, subscription, ttl, urgency, attempts, repeat_interval_ms, created_at
          FROM schedules WHERE fire_at <= ? ORDER BY fire_at ASC LIMIT ?`,
         now,
         MAX_DUE_PER_ALARM,
@@ -262,17 +286,33 @@ export class PushScheduler {
       }
 
       const attempts = Number(row.attempts) || 0;
+      const repeatIntervalMs = Number(row.repeat_interval_ms) || 0;
+      const afterSendNow = Date.now();
+
       // Guard with created_at so a concurrent reschedule for the same tag is never deleted
-      if (result.ok || result.expired || attempts + 1 >= MAX_ATTEMPTS) {
+      if (result.ok && repeatIntervalMs >= 60_000) {
+        // 周期提醒（如每日盲盒）：触发成功后自动滚到下一个周期，避免断一天不开 App 永久失声
+        let nextFireAt = Number(row.fire_at) + repeatIntervalMs;
+        while (nextFireAt <= afterSendNow) {
+          nextFireAt += repeatIntervalMs;
+        }
+        this.sql.exec(
+          'UPDATE schedules SET attempts = 0, fire_at = ? WHERE tag = ? AND created_at = ?',
+          nextFireAt,
+          row.tag,
+          row.created_at,
+        );
+      } else if (result.ok || result.expired || attempts + 1 >= MAX_ATTEMPTS) {
         this.sql.exec(
           'DELETE FROM schedules WHERE tag = ? AND created_at = ?',
           row.tag,
           row.created_at,
         );
       } else {
+        // 每次重试现算 Date.now()，防止前面慢请求耗时 >5s 导致退避时间落在过去
         this.sql.exec(
           'UPDATE schedules SET attempts = attempts + 1, fire_at = ? WHERE tag = ? AND created_at = ?',
-          now + RETRY_DELAY_MS,
+          afterSendNow + RETRY_DELAY_MS,
           row.tag,
           row.created_at,
         );

@@ -16,7 +16,7 @@ import {
 import {
   normalizeFitnessDailyRow,
   type UpsertFitnessDailyExtendedResponse,
-} from '@/components/fitness/fitness-meta';
+} from '@/lib/fitness-meta';
 
 const DUAL_SUPPLEMENT_BONUS_XP = 10;
 
@@ -58,10 +58,12 @@ const patchFitnessDailySchema = z
 /**
  * PATCH /api/fitness/daily
  * 一键更新今日分化、体重（kg）、蛋白粉与肌酸补剂开关；
- * 当日首次双补剂全部打卡额外奖励 +10 XP（基于 app_settings 主键原子防重）。
+ * 当日首次双补剂全部打卡额外奖励 +10 XP：
+ * 优先使用 fitness_daily.supplement_bonus_awarded 原子条件更新（停止污染 app_settings），
+ * 尚未执行 migration_v6 时自动降级兼容。
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -93,6 +95,13 @@ export async function PATCH(request: NextRequest) {
   }
 
   const targetDate = parsed.data.log_date ?? getTodayDateString();
+  const today = getTodayDateString();
+  if (targetDate > today) {
+    return NextResponse.json<ApiErrorResponse>(
+      { ok: false, error: `log_date 不能晚于今天（${today}）`, code: 'VALIDATION_ERROR' },
+      { status: 400 },
+    );
+  }
 
   try {
     const { data: existingRaw, error: fetchError } = await supabase
@@ -164,17 +173,34 @@ export async function PATCH(request: NextRequest) {
 
     const isBothTakenNow = savedDaily.protein_taken && savedDaily.creatine_taken;
 
-    // 当日首次双补剂全部打卡：原子占坑 app_settings 唯一主键，防止重复刷分或并发双发
     if (!wasBothTaken && isBothTakenNow) {
-      const bonusKey = `fitness_dual_supp_bonus:${targetDate}`;
-      const { error: claimError } = await supabase
-        .from('app_settings')
-        .insert({
-          key: bonusKey,
-          value: new Date().toISOString(),
-        });
+      // 1) 优先使用 fitness_daily.supplement_bonus_awarded 条件原子占坑（零 app_settings 膨胀）
+      const claimCol = await supabase
+        .from('fitness_daily')
+        .update({ supplement_bonus_awarded: true })
+        .eq('log_date', targetDate)
+        .eq('supplement_bonus_awarded', false)
+        .select('log_date')
+        .maybeSingle();
 
-      if (!claimError) {
+      let claimed = false;
+      if (!claimCol.error) {
+        claimed = Boolean(claimCol.data);
+      } else if (claimCol.error.code === '42703' || claimCol.error.code === 'PGRST204') {
+        // 2) 兼容尚未执行 migration_v6 的环境：回退到旧 app_settings 主键防重
+        const bonusKey = `fitness_dual_supp_bonus:${targetDate}`;
+        const { error: claimError } = await supabase
+          .from('app_settings')
+          .insert({ key: bonusKey, value: new Date().toISOString() });
+        claimed = !claimError;
+        if (claimError && claimError.code !== '23505') {
+          console.error('[fitness/daily] fallback bonus claim error:', claimError.message);
+        }
+      } else {
+        console.error('[fitness/daily] supplement bonus claim error:', claimCol.error.message);
+      }
+
+      if (claimed) {
         const updatedStats = await addXpToUserStats(
           supabase,
           DUAL_SUPPLEMENT_BONUS_XP,
@@ -183,9 +209,6 @@ export async function PATCH(request: NextRequest) {
         xpEarned = DUAL_SUPPLEMENT_BONUS_XP;
         totalXp = updatedStats.total_xp;
         supplementBonusAwarded = true;
-      } else if (claimError.code !== '23505') {
-        // 非唯一键冲突（已有记录）时才记录异常，避免阻断主流程保存
-        console.error('Claim dual supplement bonus failed:', claimError.message);
       }
     }
 
@@ -199,9 +222,9 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (err) {
-    const message = err instanceof Error ? err.message : '更新每日健身状态失败';
+    console.error('[fitness/daily] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
-      { ok: false, error: message, code: 'INTERNAL_ERROR' },
+      { ok: false, error: '更新每日健身状态失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }

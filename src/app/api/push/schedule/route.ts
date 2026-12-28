@@ -31,13 +31,14 @@ const scheduleBodySchema = z.object({
     .trim()
     .max(512)
     .refine(
-      (v) => v === '' || v.startsWith('/') || v.startsWith('https://'),
-      'url 必须是站内相对路径或 https 地址',
+      (v) => v === '' || (v.startsWith('/') && !v.startsWith('//')),
+      'url 必须是站内相对路径（以 / 开头）',
     )
     .optional(),
   ttl: z.number().int().min(0).max(86400).optional(),
   urgency: z.enum(['very-low', 'low', 'normal', 'high']).optional(),
   subscription_id: z.string().uuid().optional(),
+  repeatIntervalMs: z.literal(24 * 60 * 60 * 1000).optional(),
 });
 
 interface SubscriptionRow {
@@ -51,7 +52,7 @@ interface SubscriptionRow {
  * POST /api/push/schedule — 向 companion Worker 注册一条精准到秒的定时推送
  */
 export async function POST(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { tag, endAt, title, body, url, ttl, urgency, subscription_id } =
+  const { tag, endAt, title, body, url, ttl, urgency, subscription_id, repeatIntervalMs } =
     parsed.data;
 
   const now = Date.now();
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
     }
 
     const fireAt = Math.max(now, endAt);
+    const scopedTag = `${tag}__${data.id.slice(0, 8)}`;
     const result = await callPushScheduler<{
       ok: boolean;
       id?: string;
@@ -142,8 +144,9 @@ export async function POST(request: NextRequest) {
     }>('/schedule', {
       method: 'POST',
       body: {
-        tag,
+        tag: scopedTag,
         fireAt,
+        ...(repeatIntervalMs ? { repeatIntervalMs } : {}),
         notification: {
           title,
           body,
@@ -180,10 +183,11 @@ export async function POST(request: NextRequest) {
       pending: result.data.pending,
     });
   } catch (err) {
+    console.error('[push/schedule:POST] internal error:', err);
     return NextResponse.json<ApiErrorResponse>(
       {
         ok: false,
-        error: err instanceof Error ? err.message : '注册定时推送失败',
+        error: '注册定时推送失败，请稍后重试',
         code: 'INTERNAL_ERROR',
       },
       { status: 500 },
@@ -195,7 +199,7 @@ export async function POST(request: NextRequest) {
  * DELETE /api/push/schedule?tag=pomodoro — 取消指定 tag 的定时推送
  */
 export async function DELETE(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   let tag = request.nextUrl.searchParams.get('tag') ?? '';
@@ -220,12 +224,15 @@ export async function DELETE(request: NextRequest) {
     return pushNotConfiguredResponse();
   }
 
+  const subscriptionId = request.nextUrl.searchParams.get('subscription_id')?.trim() || '';
+  const cancelTag = subscriptionId ? `${tag}__${subscriptionId.slice(0, 8)}` : tag;
+
   const result = await callPushScheduler<{
     ok: boolean;
     cancelled?: number;
     pending?: number;
     error?: string;
-  }>('/cancel', { method: 'DELETE', body: { tag } });
+  }>('/cancel', { method: 'DELETE', body: { tag: cancelTag, tagPrefix: !subscriptionId ? `${tag}__` : undefined } });
 
   if (!result.ok) {
     return NextResponse.json<ApiErrorResponse>(

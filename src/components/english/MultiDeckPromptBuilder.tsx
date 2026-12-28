@@ -12,7 +12,7 @@ import {
 import { buildEnglishMultiDeckPrompt } from '@/lib/prompts';
 import type { Pillar, VocabCard, VocabDeckKey } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
-import { VOCAB_DECK_META, VOCAB_DECK_ORDER } from './vocab-utils';
+import { VOCAB_DECK_META, VOCAB_DECK_ORDER } from '@/lib/vocab-utils';
 
 interface MultiDeckPromptBuilderProps {
   cards: VocabCard[];
@@ -281,7 +281,7 @@ export function MultiDeckPromptBuilder({
                   }}
                   className={`min-h-[40px] min-w-[44px] whitespace-nowrap rounded-full px-2.5 font-mono text-xs font-bold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:h-7 sm:min-w-[42px] ${
                     active
-                      ? 'bg-gradient-to-b from-[#62b3ff] to-[#3d94ee] text-[#081524] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+                      ? 'bg-gradient-to-b from-sky-accent to-[var(--sky-deep)] text-[var(--ink-dark)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
                       : 'text-ink-2 hover:text-ink'
                   }`}
                 >
@@ -329,7 +329,7 @@ export function MultiDeckPromptBuilder({
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md transition ${
                     checked
-                      ? `${meta.dotColor} text-[#0b1019]`
+                      ? `${meta.dotColor} text-[var(--ink-dark)]`
                       : 'border border-hairline-strong bg-well'
                   }`}
                 >

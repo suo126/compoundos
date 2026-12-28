@@ -13,8 +13,8 @@ import {
 import type { AiProviderId, Pillar } from '@/types/compound';
 import { resolveOrderedAiProviders, type AiProviderMeta } from '@/lib/ai-launch';
 import { useWorkbenchPreferences } from '@/lib/preferences';
-import { copyTextToClipboard } from '@/components/ui-meta';
-import { AiBrandGlyph } from '@/components/v13/MetricIcons';
+import { copyTextToClipboard } from '@/lib/ui-meta';
+import { AiBrandGlyph } from '@/components/motion/MetricIcons';
 
 interface AiLaunchBarProps {
   prompt: string;

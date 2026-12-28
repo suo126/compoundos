@@ -137,7 +137,7 @@ function buildSystemDiagnostics(): SystemDiagnostics {
  * GET /api/settings — 读取应用配置（english_site_url、daily_targets、preferences 及系统连通诊断）
  */
 export async function GET(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const diagnostics = buildSystemDiagnostics();
@@ -181,7 +181,7 @@ export async function GET(request: NextRequest) {
  * PATCH /api/settings — 更新 english_site_url、daily_targets 与/或 preferences
  */
 export async function PATCH(request: NextRequest) {
-  const authError = requireAuth(request);
+  const authError = await requireAuth(request);
   if (authError) return authError;
 
   const supabase = getSupabaseClient();
