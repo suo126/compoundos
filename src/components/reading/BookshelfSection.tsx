@@ -35,6 +35,8 @@ import type {
 } from '@/types/compound';
 import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
+import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
+import { V13_ASSETS } from '@/lib/v12-pages';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
@@ -143,78 +145,6 @@ function PhysicalBookCover({
         )}
       </div>
     </div>
-  );
-}
-
-// ============================================================================
-// Custom 3-Book Spine SVG Illustration for Empty Bookshelf State
-// ============================================================================
-
-function EmptyBookshelfSvg() {
-  return (
-    <svg
-      viewBox="0 0 88 64"
-      className="h-14 w-20 shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
-      {/* Shelf plank */}
-      <rect
-        x="4"
-        y="54"
-        width="80"
-        height="6"
-        rx="3"
-        fill="var(--bg-elevated-card)"
-        stroke="var(--border-strong)"
-        strokeWidth="1"
-      />
-      {/* Left Coral book */}
-      <rect
-        x="14"
-        y="14"
-        width="16"
-        height="40"
-        rx="3"
-        fill="#c43843"
-        stroke="#ff969e"
-        strokeOpacity="0.4"
-        strokeWidth="1.2"
-      />
-      <rect x="17" y="20" width="10" height="2.5" rx="1.2" fill="#ffd275" fillOpacity="0.85" />
-      <rect x="17" y="45" width="10" height="2" rx="1" fill="#fff3e0" fillOpacity="0.45" />
-      {/* Center Mango book */}
-      <rect
-        x="32"
-        y="8"
-        width="18"
-        height="46"
-        rx="3"
-        fill="#d98e0b"
-        stroke="#ffe19e"
-        strokeOpacity="0.45"
-        strokeWidth="1.2"
-      />
-      <rect x="35" y="15" width="12" height="3" rx="1.5" fill="#fff4d4" fillOpacity="0.85" />
-      <rect x="35" y="21" width="8" height="2" rx="1" fill="#fff4d4" fillOpacity="0.5" />
-      <circle cx="41" cy="43" r="3" fill="#2dd4a8" />
-      {/* Right leaning Sky/Mint book */}
-      <g transform="rotate(11 54 54)">
-        <rect
-          x="54"
-          y="15"
-          width="16"
-          height="39"
-          rx="3"
-          fill="#2567b5"
-          stroke="#99d0ff"
-          strokeOpacity="0.45"
-          strokeWidth="1.2"
-        />
-        <rect x="57" y="22" width="10" height="2.5" rx="1.2" fill="#62b3ff" />
-        <rect x="57" y="44" width="10" height="2" rx="1" fill="#e6f4ff" fillOpacity="0.5" />
-      </g>
-    </svg>
   );
 }
 
@@ -1717,32 +1647,30 @@ export function BookshelfSection({
       {loading ? (
         <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
       ) : visibleBooks.length === 0 ? (
-        <div className="tactile-card flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex min-w-0 items-center gap-4">
-            <EmptyBookshelfSvg />
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-ink">
-                {books.length === 0
-                  ? '书架正等着第一本在读书'
-                  : '当前筛选下暂无书籍'}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                {books.length === 0
-                  ? '添一本书开始记录章节推进与 1–3 句核心收获，页码完全选填。'
-                  : '可切换上方状态筛选或添加一本新书。'}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onAddBook}
-            className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-4 text-xs sm:min-h-0 sm:h-9"
-          >
-            <BookPlus className="h-3.5 w-3.5 text-amber-ink" />
-            <span>+ 添加第一本在读书</span>
-          </button>
-        </div>
+        <V12EmptyStateCard
+          iconSrc={V13_ASSETS.iconReadShelf}
+          tone="peach"
+          title={
+            books.length === 0
+              ? '书架正等着第一本在读书'
+              : '当前筛选下暂无书籍'
+          }
+          description={
+            books.length === 0
+              ? '添一本书开始记录章节推进与 1–3 句核心收获，页码完全选填。'
+              : '可切换上方状态筛选或添加一本新书。'
+          }
+          actions={
+            <button
+              type="button"
+              onClick={onAddBook}
+              className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-4 text-xs font-extrabold sm:h-9 sm:min-h-0"
+            >
+              <BookPlus className="h-3.5 w-3.5" />
+              <span>添加第一本在读书</span>
+            </button>
+          }
+        />
       ) : (
         <div className="space-y-3.5">
           {visibleBooks.map((book) => (

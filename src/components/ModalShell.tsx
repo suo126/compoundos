@@ -138,8 +138,9 @@ export function ModalShell({
         aria-modal="true"
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
+        data-v13-fold="open"
         tabIndex={-1}
-        className={panelClassName}
+        className={`v13-spatial-fold v13-spatial-fold-modal ${panelClassName}`}
       >
         {children}
       </div>

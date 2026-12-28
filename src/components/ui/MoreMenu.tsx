@@ -27,6 +27,10 @@ interface MoreMenuProps {
   label?: string;
   /** Optional override for count pill shown on trigger; defaults to items.length */
   badgeCount?: number | null;
+  /** Visual variant: 'default' for light/dark cards, 'hero' for dark editorial Hero banners */
+  variant?: 'default' | 'hero';
+  /** Dropdown horizontal anchor relative to trigger */
+  menuAlign?: 'right' | 'left';
   className?: string;
 }
 
@@ -45,6 +49,8 @@ export function MoreMenu({
   ariaLabel = '更多操作',
   label = '更多',
   badgeCount,
+  variant = 'default',
+  menuAlign = 'right',
   className = '',
 }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
@@ -154,12 +160,22 @@ export function MoreMenu({
           setOpen((v) => !v);
         }}
         onKeyDown={handleTriggerKeyDown}
-        className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px]"
+        className={
+          variant === 'hero'
+            ? 'v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-white/15 px-2.5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.35)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24'
+            : 'v13-tonal-btn v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-ink-2 hover:text-ink sm:h-9 sm:min-h-[36px]'
+        }
       >
         <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">{label}</span>
         {triggerCount !== null && triggerCount > 0 && (
-          <span className="rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-ink-2">
+          <span
+            className={
+              variant === 'hero'
+                ? 'rounded-full bg-black/25 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none tabular-nums text-white'
+                : 'rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-ink-2'
+            }
+          >
             {triggerCount}
           </span>
         )}
@@ -170,8 +186,13 @@ export function MoreMenu({
           ref={menuRef}
           role="menu"
           aria-label={ariaLabel}
+          data-v13-fold="open"
           onKeyDown={handleMenuKeyDown}
-          className="surface-elevated origin-top-right animate-toast-enter overscroll-contain absolute right-0 top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5"
+          className={`surface-elevated v13-spatial-fold overscroll-contain absolute top-[calc(100%+6px)] z-50 min-w-[216px] rounded-2xl p-1.5 text-ink ${
+            menuAlign === 'left'
+              ? 'v13-spatial-fold-left left-0'
+              : 'v13-spatial-fold-right right-0'
+          }`}
         >
           {items.map((item) => {
             const toneClass =

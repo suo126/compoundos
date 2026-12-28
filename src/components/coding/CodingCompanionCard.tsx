@@ -27,6 +27,7 @@ import {
 } from '@/lib/coding-companion';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { formatTimeHHMM, isValidHttpUrl } from '@/components/ui-meta';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 
 interface CodingCompanionCardProps {
   /** 'start' = 伴学开工紧凑首屏（4模式 + 课题 + AI 直达 + 1行微笔记 + 1-2条预览）；'notes' = 完整微笔记流 + 复盘打包 */
@@ -144,6 +145,7 @@ export function CodingCompanionCard({
       mode: activeMode,
     });
     setNoteDraft('');
+    triggerParticleBurst(e.currentTarget, { count: 10, tone: 'amber' });
     onToast(`已记入伴学流「${getCodingNoteTagLabel(noteTag)}」`);
   }
 
@@ -224,10 +226,10 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-bold transition sm:min-h-[30px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-bold sm:min-h-[30px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label}
@@ -263,10 +265,10 @@ export function CodingCompanionCard({
             <button
               type="button"
               onClick={() => setNoteFilterTag('all')}
-              className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+              className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[28px] ${
                 noteFilterTag === 'all'
-                  ? 'border-amber-accent/45 bg-amber-accent/15 text-amber-ink'
-                  : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                  ? 'bg-amber-accent/18 text-amber-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                  : 'v13-tonal-chip'
               }`}
             >
               全部 ({notes.length})
@@ -279,10 +281,10 @@ export function CodingCompanionCard({
                   key={t.id}
                   type="button"
                   onClick={() => setNoteFilterTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2.5 text-[11px] font-semibold transition sm:min-h-[28px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2.5 text-[11px] font-semibold sm:min-h-[28px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label} ({count})
@@ -357,7 +359,10 @@ export function CodingCompanionCard({
 
         {/* Deliberate Practice Closing Loop Debrief Box */}
         {debriefOpen && (
-          <div className="tactile-well space-y-2 rounded-2xl border border-mint-accent/35 p-3">
+          <div
+            data-v13-fold="open"
+            className="tactile-well v13-spatial-fold space-y-2 rounded-2xl border border-mint-accent/35 p-3"
+          >
             <p className="text-xs font-bold text-mint-ink">
               刻意练习复盘打包（{notes.length} 条微笔记 · 今日 {focusedMinutesToday}m）
             </p>
@@ -380,10 +385,10 @@ export function CodingCompanionCard({
   // VIEW 1: 伴学开工紧凑首屏 ('start')
   // ==========================================================================
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-1.5 wide:space-y-2">
       <section
         aria-label="编程伴学开工卡"
-        className="tactile-hero-card space-y-3 rounded-2xl border-violet-accent/34 p-3.5 sm:p-4"
+        className="tactile-hero-card space-y-1.5 rounded-2xl border-violet-accent/34 p-2.5 sm:p-3 wide:space-y-2 wide:p-3.5"
       >
         {/* Top Row: Title + 4-Mode Segmented + 2m Icebreaker */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -422,7 +427,7 @@ export function CodingCompanionCard({
         </div>
 
         {/* 4-Mode Segmented Row + Topic & Source Link */}
-        <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[auto_minmax(0,1fr)] xl:items-center">
+        <div className="grid grid-cols-1 gap-2 xl:grid-cols-[auto_minmax(0,1fr)] xl:items-center wide:gap-2.5">
           <div
             role="radiogroup"
             aria-label="编程学习来源模式"
@@ -437,9 +442,9 @@ export function CodingCompanionCard({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onUpdateCompanion({ activeMode: m.id })}
-                  className={`min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold transition sm:min-h-[30px] sm:px-2.5 ${
+                  className={`v13-jelly min-h-[40px] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-bold sm:min-h-[30px] sm:px-2.5 ${
                     active
-                      ? 'border border-violet-accent/55 bg-tint-violet text-ink'
+                      ? 'segmented-pill-active text-ink'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -462,7 +467,7 @@ export function CodingCompanionCard({
                   : modeMeta.placeholder
               }
               aria-label="当前编程课题、视频标题或报错信息"
-              className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-9"
+              className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-8 wide:h-9"
             />
 
             {hasValidSourceUrl && (
@@ -471,7 +476,7 @@ export function CodingCompanionCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={effectiveSourceUrl}
-                className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-9"
+                className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-8 wide:h-9"
               >
                 <span className="hidden sm:inline">来源</span>
                 <ArrowUpRight className="h-3.5 w-3.5 text-violet-ink" />
@@ -483,7 +488,7 @@ export function CodingCompanionCard({
               onClick={() => setShowSourceInput((v) => !v)}
               aria-expanded={showSourceInput}
               title="填写课程/文档/报错链接"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-9"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:min-h-0 sm:h-8 wide:h-9"
             >
               <Link2 className="h-3.5 w-3.5 text-ink-muted" />
               <span className="hidden sm:inline">链接</span>
@@ -505,7 +510,7 @@ export function CodingCompanionCard({
         )}
 
         {/* Multi-AI Start Companion Bar */}
-        <div className="tactile-well space-y-1.5 rounded-xl p-2.5 sm:p-3">
+        <div className="tactile-well space-y-1 rounded-xl p-2 wide:p-2.5">
           <p className="truncate text-[11px] font-semibold text-ink-2">
             开练提示词：{modeMeta.label} · {effectiveTopic || '未命名课题'}
           </p>
@@ -524,7 +529,7 @@ export function CodingCompanionCard({
       {/* Compact 1-Row Quick Micro-Note Composer + 1-2 Recent Preview */}
       <section
         aria-label="快捷微笔记"
-        className="tactile-card space-y-2.5 rounded-2xl p-3.5 sm:p-4"
+        className="tactile-card space-y-1.5 rounded-2xl p-2.5 sm:p-3 wide:space-y-2 wide:p-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -537,10 +542,10 @@ export function CodingCompanionCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setNoteTag(t.id)}
-                  className={`min-h-[40px] rounded-lg border px-2 text-[11px] font-bold transition sm:min-h-[28px] ${
+                  className={`v13-jelly min-h-[40px] rounded-lg px-2 text-[11px] font-bold sm:min-h-[28px] ${
                     active
-                      ? t.activeClass
-                      : 'border-hairline bg-well text-ink-muted hover:text-ink'
+                      ? `border ${t.activeClass}`
+                      : 'v13-tonal-chip'
                   }`}
                 >
                   {t.label}
@@ -569,12 +574,12 @@ export function CodingCompanionCard({
             placeholder={`随手丢 1 句${getCodingNoteTagLabel(noteTag)}，回车记录，收尾打包交 AI 复盘…`}
             aria-label="快捷微笔记输入"
             maxLength={400}
-            className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-9"
+            className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-8 wide:h-9"
           />
           <button
             type="submit"
             disabled={!noteDraft.trim()}
-            className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-3 text-xs font-bold disabled:opacity-45 sm:min-h-0 sm:h-9"
+            className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1 px-3 text-xs font-bold disabled:opacity-45 sm:min-h-0 sm:h-8 wide:h-9"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>记 1 句</span>
@@ -582,7 +587,7 @@ export function CodingCompanionCard({
         </form>
 
         {previewNotes.length > 0 && (
-          <ul className="space-y-1.5">
+          <ul className="space-y-1 wide:space-y-1.5">
             {previewNotes.map((n) => {
               const tagMeta =
                 CODING_MICRO_NOTE_TAGS.find((t) => t.id === n.tag) ??
@@ -590,7 +595,7 @@ export function CodingCompanionCard({
               return (
                 <li
                   key={n.id}
-                  className="tactile-well flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs"
+                  className="tactile-well flex items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-xs wide:py-1.5"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span

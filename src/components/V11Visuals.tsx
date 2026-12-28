@@ -20,6 +20,26 @@ import {
   type TodayXpSummary,
 } from './ui-meta';
 import { FlameStreakSvg } from './TactileIcons';
+import { MetricIcon } from './v13/MetricIcons';
+import type { MetricIconKey } from '@/lib/v13-craft';
+
+const TODAY_RING_ICONS: Record<DailyCorePillar, MetricIconKey> = {
+  english: 'book',
+  coding: 'code',
+  reading: 'spark',
+  fitness: 'dumbbell',
+};
+
+const TODAY_RING_ICON_CLASS: Record<DailyCorePillar, string> = {
+  english:
+    'bg-[#E3EEF8] text-[#234E78] ring-[#28547D]/15 dark:bg-[#5E8BB5]/24 dark:text-[#9BD0FF] dark:ring-[#9BD0FF]/22',
+  coding:
+    'bg-[#E2F0EA] text-[#1E5540] ring-[#235A45]/15 dark:bg-[#4B8B73]/26 dark:text-[#7BF2D5] dark:ring-[#7BF2D5]/22',
+  reading:
+    'bg-[#FAF0DC] text-[#7D4D05] ring-[#7D4D05]/18 dark:bg-[#E6A94D]/22 dark:text-[#FFD67A] dark:ring-[#FFD67A]/24',
+  fitness:
+    'bg-[#FBEAE5] text-[#96351C] ring-[#96351C]/16 dark:bg-[#E07A5F]/24 dark:text-[#FFB09B] dark:ring-[#FFB09B]/22',
+};
 
 // ============================================================================
 // Seamless 3D Clay Pillar Illustration Badge (Cards & Column Headers)
@@ -306,10 +326,11 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               onMouseEnter={() => onPrefetchTab?.(pillarKey)}
               onTouchStart={() => onPrefetchTab?.(pillarKey)}
               onClick={() => onSelectTab(pillarKey)}
+              title={`${meta.label} · ${pct}%`}
               aria-label={`${meta.label}：${pct}%（${metric.primaryValue}${metric.primaryUnit}），点击进入专栏`}
-              className="group flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 transition-colors hover:bg-[var(--surface-tint-hover)] active:scale-[0.97] sm:flex-row sm:gap-2.5 sm:px-2"
+              className="v13-jelly group flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 hover:bg-[var(--surface-tint-hover)] sm:flex-row sm:gap-2 sm:px-2"
             >
-              <span className="relative flex h-[44px] w-[44px] shrink-0 items-center justify-center">
+              <span className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center sm:h-[42px] sm:w-[42px]">
                 <svg
                   viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
                   className="h-full w-full -rotate-90"
@@ -357,10 +378,22 @@ export const TodayRingsAndWeekStrip = memo(function TodayRingsAndWeekStrip({
               </span>
 
               <span className="flex min-w-0 flex-col items-center text-center sm:items-start sm:text-left">
-                <span className="truncate text-[11.5px] font-bold leading-tight text-ink">
-                  {meta.shortLabel}
+                <span className="flex items-center gap-0.5 sm:gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    data-v13-ring-icon={TODAY_RING_ICONS[pillarKey]}
+                    className={`inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[6px] ring-1 ring-inset sm:h-[21px] sm:w-[21px] sm:rounded-[7px] ${TODAY_RING_ICON_CLASS[pillarKey]}`}
+                  >
+                    <MetricIcon
+                      name={TODAY_RING_ICONS[pillarKey]}
+                      className="h-[13.5px] w-[13.5px] sm:h-[15.5px] sm:w-[15.5px]"
+                    />
+                  </span>
+                  <span className="truncate text-[10.5px] font-bold leading-tight text-ink sm:text-[11.5px]">
+                    {meta.shortLabel}
+                  </span>
                 </span>
-                <span className="hidden font-mono text-[10.5px] font-medium tabular-nums text-ink-muted sm:inline">
+                <span className="hidden pl-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted wide:inline">
                   {pct}%
                 </span>
               </span>

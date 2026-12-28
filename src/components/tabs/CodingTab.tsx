@@ -31,7 +31,6 @@ import {
   RefreshCw,
   Rocket,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   TerminalSquare,
   Wrench,
@@ -39,7 +38,14 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
-import { SubViewQuickDock } from '@/components/ui/SubViewQuickDock';
+import { PageHeroBanner } from '@/components/v12/PageHeroBanner';
+import { PillarMetricStrip } from '@/components/v12/PillarMetricStrip';
+import { PastelBentoGrid } from '@/components/v12/PastelBentoGrid';
+import {
+  V12_HERO_THEMES,
+  V12_PAGE_BENTO_BLUEPRINTS,
+  computeCodingRings,
+} from '@/lib/v12-pages';
 import {
   API_CACHE_KEYS,
   fetchCachedJson,
@@ -54,6 +60,7 @@ import { useRememberedSubTab } from '@/lib/use-subtab';
 import { computeCodingCompanionBadge } from '@/lib/v10-discoverability';
 import { CodingCompanionCard } from '@/components/coding/CodingCompanionCard';
 import { PillarCueStrip } from '@/components/PillarCueStrip';
+import { triggerParticleBurst } from '@/components/v13/MotionPrimitives';
 import type {
   ApiErrorResponse,
   CheckoutResponse,
@@ -66,7 +73,6 @@ import type {
   TabCommonProps,
 } from '@/types/compound';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
-import { PillarIllustrationBadge } from '@/components/V11Visuals';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import { PitfallMuseum } from '@/components/coding/PitfallMuseum';
 import { RoadmapTimeline } from '@/components/coding/RoadmapTimeline';
@@ -579,6 +585,7 @@ export const CodingTab = memo(function CodingTab({
 
       setQuickLogText('');
       setQuickLogSyncStatus(data.sync_status);
+      triggerParticleBurst(null, { count: 14, tone: 'mint' });
       invalidateApiCache([
         API_CACHE_KEYS.codingRoadmap,
         API_CACHE_KEYS.dashboard,
@@ -716,6 +723,7 @@ export const CodingTab = memo(function CodingTab({
 
       if (nextStatus === 'done') {
         if (data.xp_earned && data.xp_earned > 0) {
+          triggerParticleBurst(null, { count: 16, tone: 'celebration' });
           invalidateApiCache([API_CACHE_KEYS.dashboard]);
           const prefix = data.is_backfill ? '历史补勾通关' : '恭喜通关';
           onToast(
@@ -995,84 +1003,157 @@ export const CodingTab = memo(function CodingTab({
     },
   ];
 
+  const codingFocusPercent = Math.max(
+    0,
+    Math.min(100, Math.round(progress?.completion_percent ?? 0)),
+  );
+  const codingFocusCompleted = Boolean(progress?.completed);
+
+  const codingRings = useMemo(() => {
+    const base = computeCodingRings({
+      focusedMinutes,
+      targetMinutes,
+      focusCompleted: codingFocusCompleted,
+      microNotesCount: companion.notes.length,
+      roadmapDone: summary.done,
+      roadmapTotal: summary.total,
+      pitfallCardsCount: totalCardsCount,
+    });
+    return [
+      {
+        ...base[0],
+        active: sectionView === 'companion',
+        onClick: () => setSectionView('companion'),
+      },
+      {
+        ...base[1],
+        active: sectionView === 'notes',
+        onClick: () => setSectionView('notes'),
+      },
+      {
+        ...base[2],
+        active: sectionView === 'roadmap',
+        onClick: () => setSectionView('roadmap'),
+      },
+      {
+        ...base[3],
+        active: sectionView === 'museum',
+        onClick: () => setSectionView('museum'),
+      },
+    ];
+  }, [
+    codingFocusCompleted,
+    companion.notes.length,
+    focusedMinutes,
+    sectionView,
+    setSectionView,
+    summary.done,
+    summary.total,
+    targetMinutes,
+    totalCardsCount,
+  ]);
+
   return (
-    <section className="min-w-0 space-y-3.5">
+    <section className="min-w-0 space-y-2 wide:space-y-2.5">
       {/* ================================================================== */}
-      {/* 1. V9 1-LINE COMPACT HEADER                                        */}
+      {/* 1. V12 EDITORIAL HERO BANNER (hero-coding.webp)                    */}
       {/* ================================================================== */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-        {/* Left: 3D Pillar Badge + Title (desktop) + Inline Key Stats */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <span className="hidden shrink-0 lg:inline-flex">
-            <PillarIllustrationBadge pillar="coding" size="md" />
-          </span>
-          <h1 className="sr-only text-lg font-extrabold tracking-[-0.025em] text-ink lg:not-sr-only">
-            硬核编程
-          </h1>
-
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-mint-accent/28 bg-mint-accent/12 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-mint-ink">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-mint-ink" />
-            <span>
-              今日{' '}
-              <strong className="font-extrabold text-ink">
-                {focusedMinutes}
-              </strong>
-              /{targetMinutes}m
-              {summary.total > 0 ? ` · ${summary.done}/${summary.total} 通关` : ''}
-            </span>
-          </span>
-
-          {isAllCleared && (
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-accent/35 bg-amber-accent/15 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-ink">
-              <Crown className="h-3 w-3" />
+      <PageHeroBanner
+        theme={V12_HERO_THEMES.coding}
+        ariaLabel="编程实战主视觉总览"
+        title="编程实战"
+        badge={
+          isAllCleared
+            ? '路线满星'
+            : summary.total > 0
+              ? `路线 ${summary.done}/${summary.total}`
+              : `目标 ${targetMinutes}m`
+        }
+        extraBadges={
+          isAllCleared ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E6A94D]/45 bg-[#E6A94D]/22 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#FCE1A6]">
+              <Crown className="h-3 w-3" aria-hidden="true" />
               <span>满星</span>
             </span>
-          )}
-        </div>
-
-        {/* Right: 45m Sprint + Gemini 拷问 + Compact More Menu */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onStartFocus('coding', codingFocusMinutes)}
-            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs tabular-nums sm:h-9 sm:min-h-[36px]"
-          >
-            <Play className="h-3 w-3 shrink-0 fill-current" />
-            <span>{codingFocusMinutes}m 冲刺</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleCopyStrictMentorPrompt()}
-            title="复制编程强制输出拷问提示词粘贴到 Gemini"
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-xs sm:h-9 sm:min-h-[36px] ${
-              copiedMentorPrompt ? 'btn-mint' : 'btn-secondary'
-            }`}
-          >
-            {copiedMentorPrompt ? (
-              <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-ink" />
-            )}
-            <span>{copiedMentorPrompt ? '已复制' : 'Gemini 拷问'}</span>
-          </button>
-
-          {copiedMentorPrompt && (
-            <a
-              href={GEMINI_APP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="在新标签页打开 Gemini"
-              className="btn-mint inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs sm:h-9 sm:min-h-[36px]"
+          ) : null
+        }
+        summary={
+          <>
+            <span>
+              今日专注 <strong className="font-extrabold text-white">{focusedMinutes}</strong>/{targetMinutes}m
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              路线图 <strong className="font-extrabold text-white">{summary.done}</strong>/{summary.total}
+            </span>
+            <span aria-hidden="true" className="text-white/45">·</span>
+            <span>
+              踩坑 <strong className="font-extrabold text-white">{totalCardsCount}</strong> 条
+            </span>
+          </>
+        }
+        progressPercent={codingFocusPercent}
+        progressLabel={`${focusedMinutes}/${targetMinutes}m`}
+        warningText={warning && sectionView !== 'roadmap' ? warning : null}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => onStartFocus('coding', codingFocusMinutes)}
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold tabular-nums sm:h-9 sm:min-h-[36px]"
             >
-              <span>去 Gemini</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            </a>
-          )}
+              <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
+              <span>{codingFocusMinutes}m 专注</span>
+            </button>
 
-          <MoreMenu items={codingMoreItems} ariaLabel="编程工作台更多操作" />
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={() => void handleCopyStrictMentorPrompt()}
+              title="复制编程强制输出拷问提示词粘贴到 Gemini"
+              className={`v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold sm:h-9 sm:min-h-[36px] ${
+                copiedMentorPrompt
+                  ? 'bg-[#4B8B73]/42 text-[#E2FBF1] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                  : 'bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24'
+              }`}
+            >
+              {copiedMentorPrompt ? (
+                <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.8]" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D4F7E8]" aria-hidden="true" />
+              )}
+              <span>{copiedMentorPrompt ? '已复制' : 'Gemini 拷问'}</span>
+            </button>
+
+            {copiedMentorPrompt && (
+              <a
+                href={GEMINI_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="在新标签页打开 Gemini"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#74D8B3]/50 bg-[#4B8B73]/38 px-2.5 text-xs font-bold text-[#E2FBF1] transition sm:h-9 sm:min-h-[36px]"
+              >
+                <span>去 Gemini</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+
+            <MoreMenu
+              variant="hero"
+              items={codingMoreItems}
+              ariaLabel="编程工作台更多操作"
+            />
+          </>
+        }
+      />
+
+      {/* ================================================================== */}
+      {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
+      {/* ================================================================== */}
+      <PillarMetricStrip
+        ariaLabel="编程实战四维节奏圆环"
+        tone="sage"
+        items={codingRings}
+      />
 
       {/* V8 Atomic Habits If-Then Trigger Cue */}
       <PillarCueStrip
@@ -1151,7 +1232,7 @@ export const CodingTab = memo(function CodingTab({
           role="tabpanel"
           id="coding-view-panel-companion"
           aria-labelledby="coding-view-tab-companion"
-          className="space-y-3"
+          className="space-y-2 wide:space-y-2.5"
         >
           <CodingCompanionCard
             view="start"
@@ -1181,41 +1262,55 @@ export const CodingTab = memo(function CodingTab({
             onToast={onToast}
           />
 
-          <SubViewQuickDock
+          <PastelBentoGrid
             ariaLabel="编程工作台其他视图直达"
+            columns={4}
             items={[
               {
-                id: 'coding-dock-roadmap',
-                label: '闯关路线图',
-                detail: activeBoss ? `当前：${activeBoss.title}` : '新增或规划学习路线',
-                badge: summary.total > 0 ? `${summary.done}/${summary.total}` : '规划',
+                id: V12_PAGE_BENTO_BLUEPRINTS.coding[0].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.coding[0].title,
+                subtitle: activeBoss
+                  ? `当前攻坚：${activeBoss.title}`
+                  : V12_PAGE_BENTO_BLUEPRINTS.coding[0].defaultSubtitle,
+                badge:
+                  summary.total > 0 ? `${summary.done}/${summary.total}` : '规划',
                 badgeTone: summary.total > 0 ? 'mint' : 'muted',
-                icon: <Code2 className="h-3.5 w-3.5 text-violet-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.coding[0].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.coding[0].iconSrc,
                 onClick: () => setSectionView('roadmap'),
               },
               {
-                id: 'coding-dock-museum',
-                label: '代码踩坑图鉴',
-                detail: '报错排雷与源码笔记检索',
-                badge: totalCardsCount > 0 ? `${totalCardsCount}条` : '图鉴',
+                id: V12_PAGE_BENTO_BLUEPRINTS.coding[1].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.coding[1].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.coding[1].defaultSubtitle,
+                badge: totalCardsCount > 0 ? `${totalCardsCount} 条` : '图鉴',
                 badgeTone: totalCardsCount > 0 ? 'default' : 'muted',
-                icon: <TerminalSquare className="h-3.5 w-3.5 text-sky-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.coding[1].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.coding[1].iconSrc,
                 onClick: () => setSectionView('museum'),
               },
               {
-                id: 'coding-dock-notes',
-                label: '微笔记 & 复盘打包',
-                detail: '打包卡点一键给 AI 复盘',
-                badge: companion.notes.length > 0 ? `${companion.notes.length}条` : '0条',
+                id: V12_PAGE_BENTO_BLUEPRINTS.coding[2].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.coding[2].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.coding[2].defaultSubtitle,
+                badge:
+                  companion.notes.length > 0
+                    ? `${companion.notes.length} 条`
+                    : '0 条',
                 badgeTone: companion.notes.length > 0 ? 'amber' : 'muted',
-                icon: <NotebookPen className="h-3.5 w-3.5 text-amber-ink" />,
+                tone: V12_PAGE_BENTO_BLUEPRINTS.coding[2].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.coding[2].iconSrc,
                 onClick: () => setSectionView('notes'),
               },
               {
-                id: 'coding-dock-history',
-                label: '导入历史记录',
-                detail: '批量补录过往 AI 编程对话',
-                icon: <History className="h-3.5 w-3.5 text-mint-ink" />,
+                id: V12_PAGE_BENTO_BLUEPRINTS.coding[3].id,
+                title: V12_PAGE_BENTO_BLUEPRINTS.coding[3].title,
+                subtitle: V12_PAGE_BENTO_BLUEPRINTS.coding[3].defaultSubtitle,
+                badge: '批量导入',
+                badgeTone: 'default',
+                tone: V12_PAGE_BENTO_BLUEPRINTS.coding[3].tone,
+                iconSrc: V12_PAGE_BENTO_BLUEPRINTS.coding[3].iconSrc,
+                actionLabel: '打开',
                 onClick: () => setImportModalOpen(true),
               },
             ]}
@@ -1292,7 +1387,8 @@ export const CodingTab = memo(function CodingTab({
                 <form
                   onSubmit={(e) => void handleQuickLogSubmit(e)}
                   aria-label="免 AI 复盘直接速记入踩坑图鉴"
-                  className="mt-2.5 space-y-3 border-t border-hairline pt-3 pb-1.5"
+                  data-v13-fold="open"
+                  className="v13-spatial-fold mt-2.5 space-y-3 border-t border-hairline pt-3 pb-1.5"
                 >
                   <p className="text-[11px] leading-relaxed text-ink-muted">
                     若本次无需 AI 复盘、只想极速直入踩坑图鉴，可在此直接提交。

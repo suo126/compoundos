@@ -33,6 +33,8 @@ import type {
   ReadingInboxSourceType,
 } from '@/types/compound';
 import { copyTextToClipboard } from '@/components/ui-meta';
+import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
+import { V12_ASSETS } from '@/lib/v12-pages';
 import {
   INBOX_CAPTURE_XP,
   INBOX_SOURCE_META,
@@ -712,12 +714,27 @@ export function InsightInbox({
       {loading ? (
         <div className="h-16 animate-pulse rounded-2xl bg-[var(--surface-tint-soft)]" />
       ) : items.length === 0 ? (
-        <p className="px-1 text-xs text-ink-muted">
-          待深挖闪记已清空
-          {processedCount > 0
-            ? `（累计已归档 ${processedCount} 条）`
-            : ' · 在上方随手记下金句，晚间批量发给 Gemini 深挖'}
-        </p>
+        <V12EmptyStateCard
+          compact
+          iconSrc={V12_ASSETS.iconReadingSpark}
+          tone="cream"
+          title="待深挖闪记已清空"
+          description={
+            processedCount > 0
+              ? `累计已归档 ${processedCount} 条金句，随时在上方记录新灵感或一键粘贴。`
+              : '在上方随手记下金句或推文摘录，晚间批量发给 Gemini 深度提纯为思维模型。'
+          }
+          actions={
+            <button
+              type="button"
+              onClick={() => composerTextareaRef.current?.focus()}
+              className="btn-mango inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs font-extrabold sm:h-8 sm:min-h-0"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>记一句金句</span>
+            </button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {items.map((item) => {

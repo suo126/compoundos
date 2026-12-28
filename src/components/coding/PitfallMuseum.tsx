@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { PitfallBadgeSvg } from '@/components/TactileIcons';
+import { V12EmptyStateCard } from '@/components/v12/PastelBentoGrid';
+import { V12_ASSETS } from '@/lib/v12-pages';
 import { copyTextToClipboard, isValidHttpUrl } from '@/components/ui-meta';
 import {
   PITFALL_PRESET_TAGS,
@@ -242,6 +244,7 @@ export function PitfallMuseum({
   loading,
   onSearchQueryChange,
   onSelectTag,
+  onOpenHistoryImport,
   onOpenCheckout,
   onToast,
 }: PitfallMuseumProps) {
@@ -455,28 +458,32 @@ export function PitfallMuseum({
             </button>
           </div>
         ) : (
-          <div className="tactile-card flex flex-col gap-3 rounded-2xl px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <PitfallBadgeSvg tag="Next.js" className="h-10 w-10" />
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-ink">
-                  尚无排雷图鉴卡片
-                </p>
-                <p className="mt-0.5 text-xs text-ink-2">
-                  完成编程复盘粘贴 JSON 入库后，此处将自动收集为可秒查的排雷图鉴。
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenCheckout}
-              className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:min-h-0 sm:h-9"
-            >
-              <ReceiptText className="h-3.5 w-3.5 text-amber-ink" />
-              <span>粘贴结账入库</span>
-            </button>
-          </div>
+          <V12EmptyStateCard
+            iconSrc={V12_ASSETS.iconPitfallShield}
+            tone="sage"
+            title="尚无排雷图鉴卡片"
+            description="完成编程复盘粘贴 JSON 入库或导入历史记录后，此处将自动收集为可秒查的排雷图鉴。"
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenHistoryImport}
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs sm:h-9 sm:min-h-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-mint-ink" />
+                  <span>导入历史记录</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCheckout}
+                  className="btn-mango inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-0"
+                >
+                  <ReceiptText className="h-3.5 w-3.5" />
+                  <span>粘贴结账入库</span>
+                </button>
+              </>
+            }
+          />
         )
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">

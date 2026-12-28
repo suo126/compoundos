@@ -27,6 +27,7 @@ import type {
   ReviewCard,
 } from '@/types/compound';
 import { PILLAR_META, getReviewStageLabel, isValidHttpUrl } from './ui-meta';
+import { StackedCardDeck } from './v13/StackedCardDeck';
 
 interface ReviewBlindBoxProps {
   refreshSignal: number;
@@ -589,9 +590,10 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
     <section
       id={sectionId}
       aria-label="3 分钟旧知盲盒"
+      data-v13-fold={defaultCollapsed ? 'open' : undefined}
       className={`tactile-card scroll-mt-6 rounded-2xl p-3.5 transition-shadow sm:p-4 ${
-        highlighted ? 'ring-2 ring-amber-accent/55' : ''
-      }`}
+        defaultCollapsed ? 'v13-spatial-fold' : ''
+      } ${highlighted ? 'ring-2 ring-amber-accent/55' : ''}`}
     >
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -633,172 +635,186 @@ export const ReviewBlindBox = memo(function ReviewBlindBox({
         </div>
       </div>
 
-      {/* Active Card */}
-      <div
-        key={currentCard.id}
-        className={`animate-card-enter transition-[transform,opacity] duration-200 motion-reduce:transition-none ${
-          slidingOut === 'right'
-            ? 'translate-x-6 opacity-0'
-            : slidingOut === 'left'
-              ? '-translate-x-6 opacity-0'
-              : 'translate-x-0 opacity-100'
-        }`}
-      >
-        <div className="tactile-well rounded-xl p-4">
-          {/* Card Title First (No Eyebrow Kicker Above Heading) */}
-          <h3 className="text-[15px] font-bold leading-snug text-ink">
-            {currentCard.title}
-          </h3>
-
-          {/* Meta Row Beneath Title */}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[11px]">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-medium ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
-                {pMeta.shortLabel}
-              </span>
-              <span className="text-ink-muted">
-                {getReviewStageLabel(currentCard.review_stage)}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                  currentCard.source === 'notion'
-                    ? 'border-hairline bg-[var(--surface-tint-soft)] text-ink-2'
-                    : 'border-mint-accent/30 bg-mint-accent/12 text-mint-ink'
-                }`}
-              >
-                {currentCard.source === 'notion' ? 'Notion' : '本地记忆'}
-              </span>
-            </div>
-
-            {currentCard.notion_url &&
-              isValidHttpUrl(currentCard.notion_url) &&
-              flipped && (
-                <a
-                  href={currentCard.notion_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-sky-ink transition hover:text-sky-ink sm:min-h-0 sm:text-[11px]"
-                >
-                  <span>Notion 原卡</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-          </div>
-
-          {/* Front vs Back */}
-          {!flipped ? (
-            <button
-              type="button"
-              onClick={() => setFlipped(true)}
-              className="group mt-3.5 block min-h-[44px] w-full rounded-xl border border-hairline border-b-2 dark:border-b-black/45 bg-surface p-3.5 text-left dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-amber-accent/45 hover:bg-surface-raised"
-            >
-              <p className="text-[11px] font-semibold text-amber-ink">
-                主动回忆自测题
-              </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-ink">
-                {currentCard.review_question ||
-                  '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
-              </p>
-              <div className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-ink-2 transition group-hover:text-amber-ink">
-                <kbd className="hidden rounded border border-hairline-strong bg-black/25 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
-                  Space
-                </kbd>
-                <span>点击翻面核对答案</span>
-                <RotateCcw className="h-3.5 w-3.5" />
+      {/* Active Stacked Card Deck (2–3 depth layers when >=2 due cards) */}
+      <StackedCardDeck
+        items={cards}
+        getKey={(c) => c.id}
+        slidingOut={slidingOut}
+        ariaLabel="旧知盲盒叠卡队列"
+        renderBackPreview={(backCard) => {
+          const backMeta = PILLAR_META[backCard.pillar] ?? pMeta;
+          return (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full opacity-75 ${backMeta.dotColor}`}
+                />
+                <span className="h-1.5 w-24 rounded-full bg-[var(--surface-tint-badge)]" />
               </div>
-            </button>
-          ) : (
-            <div className="mt-3.5 space-y-3">
-              {/* Takeaways */}
-              <div className="rounded-xl border border-hairline bg-surface p-3.5">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold tabular-nums text-amber-ink">
-                    核心结论（{currentCard.takeaways.length} 条）
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setFlipped(false)}
-                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-xs font-medium text-ink-2 transition hover:text-ink sm:min-h-0 sm:px-1.5 sm:text-[11px]"
+              <span className="h-1.5 w-10 rounded-full bg-[var(--surface-tint-soft)]" />
+            </div>
+          );
+        }}
+        renderFront={(activeCard) => {
+          const cardMeta = PILLAR_META[activeCard.pillar] ?? pMeta;
+          return (
+            <div className="tactile-well rounded-2xl p-4 shadow-[0_6px_18px_-10px_rgba(29,62,66,0.16)] dark:shadow-[0_12px_26px_-12px_rgba(0,0,0,0.62)]">
+              {/* Card Title First (No Eyebrow Kicker Above Heading) */}
+              <h3 className="text-[15px] font-bold leading-snug text-ink">
+                {activeCard.title}
+              </h3>
+
+              {/* Meta Row Beneath Title */}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[11px]">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-medium ${cardMeta.accentBgSoft} ${cardMeta.accentBorder} ${cardMeta.accentText}`}
                   >
-                    翻回题目
-                  </button>
+                    <span className={`h-1.5 w-1.5 rounded-full ${cardMeta.dotColor}`} />
+                    {cardMeta.shortLabel}
+                  </span>
+                  <span className="text-ink-muted">
+                    {getReviewStageLabel(activeCard.review_stage)}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      activeCard.source === 'notion'
+                        ? 'border-hairline bg-[var(--surface-tint-soft)] text-ink-2'
+                        : 'border-mint-accent/30 bg-mint-accent/12 text-mint-ink'
+                    }`}
+                  >
+                    {activeCard.source === 'notion' ? 'Notion' : '本地记忆'}
+                  </span>
                 </div>
-                {currentCard.takeaways.length > 0 ? (
-                  <ul className="space-y-1.5">
-                    {currentCard.takeaways.slice(0, 5).map((point, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-2 text-[13px] leading-relaxed text-ink"
-                      >
-                        <span className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-ink-muted">
-                          {idx + 1}.
-                        </span>
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs text-ink-2">
-                    {currentCard.loot_summary}
-                  </p>
-                )}
+
+                {activeCard.notion_url &&
+                  isValidHttpUrl(activeCard.notion_url) &&
+                  flipped && (
+                    <a
+                      href={activeCard.notion_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-sky-ink transition hover:text-sky-ink sm:min-h-0 sm:text-[11px]"
+                    >
+                      <span>Notion 原卡</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
               </div>
 
-              {/* Action Scenario */}
-              {currentCard.action_scenario && (
-                <div className="rounded-xl border border-hairline bg-surface p-3">
-                  <p className="text-[11px] font-semibold text-ink-muted">
-                    迁移场景
+              {/* Front vs Back */}
+              {!flipped ? (
+                <button
+                  type="button"
+                  onClick={() => setFlipped(true)}
+                  className="v13-jelly group mt-3.5 block min-h-[44px] w-full rounded-xl bg-surface p-3.5 text-left shadow-[0_2px_10px_-4px_rgba(29,62,66,0.12),inset_0_1px_0_rgba(255,255,255,0.65)] hover:bg-surface-raised dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_20px_-10px_rgba(0,0,0,0.55)]"
+                >
+                  <p className="text-[11px] font-semibold text-amber-ink">
+                    主动回忆自测题
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink">
-                    {currentCard.action_scenario}
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink">
+                    {activeCard.review_question ||
+                      '请用自己的话复述这张卡片最核心的机制、反例边界与适用场景。'}
                   </p>
+                  <div className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-ink-2 transition group-hover:text-amber-ink">
+                    <kbd className="hidden rounded bg-[var(--v13-tonal-bg)] px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
+                      Space
+                    </kbd>
+                    <span>点击翻面核对答案</span>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </div>
+                </button>
+              ) : (
+                <div className="mt-3.5 space-y-3">
+                  {/* Takeaways */}
+                  <div className="rounded-xl bg-surface p-3.5 shadow-[0_2px_10px_-4px_rgba(29,62,66,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold tabular-nums text-amber-ink">
+                        核心结论（{activeCard.takeaways.length} 条）
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFlipped(false)}
+                        className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-xs font-medium text-ink-2 transition hover:text-ink sm:min-h-0 sm:px-1.5 sm:text-[11px]"
+                      >
+                        翻回题目
+                      </button>
+                    </div>
+                    {activeCard.takeaways.length > 0 ? (
+                      <ul className="space-y-1.5">
+                        {activeCard.takeaways.slice(0, 5).map((point, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2 text-[13px] leading-relaxed text-ink"
+                          >
+                            <span className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-ink-muted">
+                              {idx + 1}.
+                            </span>
+                            <span>{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-ink-2">
+                        {activeCard.loot_summary}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Action Scenario */}
+                  {activeCard.action_scenario && (
+                    <div className="rounded-xl bg-surface p-3 shadow-[0_2px_10px_-4px_rgba(29,62,66,0.08)]">
+                      <p className="text-[11px] font-semibold text-ink-muted">
+                        迁移场景
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-ink">
+                        {activeCard.action_scenario}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Actions */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={submittingAction !== null}
+                      onClick={() => void handleAction('forgot')}
+                      className="btn-secondary v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-semibold disabled:opacity-50 sm:h-10"
+                    >
+                      {submittingAction === 'forgot' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-3.5 w-3.5 text-ink-2" />
+                      )}
+                      <span>模糊，明天再见</span>
+                      <kbd className="hidden rounded bg-[var(--v13-tonal-bg)] px-1 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
+                        1
+                      </kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={submittingAction !== null}
+                      onClick={() => void handleAction('remembered')}
+                      className="btn-mint v13-jelly flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-bold disabled:opacity-50 sm:h-10"
+                    >
+                      {submittingAction === 'remembered' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+                      )}
+                      <span>彻底记住</span>
+                      <kbd className="hidden rounded border border-black/20 bg-black/15 px-1 py-0.5 font-mono text-[10px] text-[#081e18] sm:inline">
+                        2
+                      </kbd>
+                    </button>
+                  </div>
                 </div>
               )}
-
-              {/* Actions */}
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={submittingAction !== null}
-                  onClick={() => void handleAction('forgot')}
-                  className="btn-secondary flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-semibold disabled:opacity-50 sm:h-10"
-                >
-                  {submittingAction === 'forgot' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RotateCcw className="h-3.5 w-3.5 text-ink-2" />
-                  )}
-                  <span>模糊，明天再见</span>
-                  <kbd className="hidden rounded border border-hairline-strong bg-black/25 px-1 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
-                    1
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={submittingAction !== null}
-                  onClick={() => void handleAction('remembered')}
-                  className="btn-mint flex min-h-[44px] h-11 items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-bold disabled:opacity-50 sm:h-10"
-                >
-                  {submittingAction === 'remembered' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5 stroke-[2.6]" />
-                  )}
-                  <span>彻底记住</span>
-                  <kbd className="hidden rounded border border-black/20 bg-black/15 px-1 py-0.5 font-mono text-[10px] text-[#081e18] sm:inline">
-                    2
-                  </kbd>
-                </button>
-              </div>
             </div>
-          )}
-        </div>
-      </div>
+          );
+        }}
+      />
     </section>
   );
 });

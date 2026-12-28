@@ -107,6 +107,12 @@ import { SegmentedTabs } from './ui/SegmentedTabs';
 import { SubViewQuickDock } from './ui/SubViewQuickDock';
 import { WeeklyCommitmentsBar } from './WeeklyCommitmentsBar';
 import {
+  GooeyFilterDefs,
+  ParticleBurstLayer,
+  triggerParticleBurst,
+} from './v13/MotionPrimitives';
+import { DynamicIsland } from './v13/DynamicIsland';
+import {
   TodayActionDock,
   type QuickCheckinInput,
   type QuickCheckinResult,
@@ -182,10 +188,6 @@ const SettingsModal = dynamic(
 );
 const PomodoroTimer = dynamic(
   () => import('./PomodoroTimer').then((m) => m.PomodoroTimer),
-  { ssr: false },
-);
-const PomodoroFloatingCapsule = dynamic(
-  () => import('./PomodoroTimer').then((m) => m.PomodoroFloatingCapsule),
   { ssr: false },
 );
 const PinGate = dynamic(() => import('./PinGate').then((m) => m.PinGate), {
@@ -265,13 +267,18 @@ const DESKTOP_NAV_ITEMS: readonly SidebarNavItem[] = [
   },
 ] as const;
 
+const MOBILE_DOCK_LEFT_ITEMS: readonly SidebarNavItem[] =
+  DESKTOP_NAV_ITEMS.slice(0, 3);
+const MOBILE_DOCK_RIGHT_ITEMS: readonly SidebarNavItem[] =
+  DESKTOP_NAV_ITEMS.slice(3, 6);
+
 const MOBILE_DOCK_DOT_COLOR: Record<NavTab, string> = {
   today: 'bg-[#E6A94D]',
   english: 'bg-[#5E8BB5]',
   coding: 'bg-[#4B8B73]',
   reading: 'bg-[#E6A94D]',
   fitness: 'bg-[#E07A5F]',
-  vault: 'bg-[#E6A94D]',
+  vault: 'bg-[#8DA6D6]',
 };
 
 interface CheckoutModalState {
@@ -771,6 +778,7 @@ export function AppShell() {
         void fetchDashboard();
       }
       setPomodoroOpen(true);
+      triggerParticleBurst(null, { count: 16, tone: 'celebration' });
       pushToast({
         message: result.localOnly
           ? `本地演示模式：已完成 ${result.durationMinutes}m「${PILLAR_META[result.pillar].shortLabel}」专注`
@@ -982,6 +990,7 @@ export function AppShell() {
         ]);
         await refreshAll();
         setReviewsRefreshSignal((n) => n + 1);
+        triggerParticleBurst(null, { count: 14, tone: 'amber' });
         pushToast({
           message: `随手记入账：「${data.payload.title}」`,
           xp: data.xp_earned,
@@ -1039,6 +1048,7 @@ export function AppShell() {
       ]);
       await refreshAll();
       setReviewsRefreshSignal((n) => n + 1);
+      triggerParticleBurst(null, { count: 16, tone: 'celebration' });
       pushToast({
         message: `结账入库：「${res.payload.title}」`,
         xp: res.xp_earned,
@@ -1052,6 +1062,9 @@ export function AppShell() {
     async (xpEarned: number, action: ReviewAction) => {
       invalidateApiCache([API_CACHE_KEYS.weeklyInsights, '/api/vault']);
       await fetchDashboard(true);
+      if (action === 'remembered') {
+        triggerParticleBurst(null, { count: 12, tone: 'mint' });
+      }
       pushToast({
         message:
           action === 'remembered'
@@ -1439,6 +1452,8 @@ export function AppShell() {
 
   return (
     <div style={shellStyle} className="w-full overflow-x-clip">
+      <GooeyFilterDefs />
+      <ParticleBurstLayer />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {requiresPin && <PinGate onUnlocked={handleUnlocked} />}
@@ -1606,11 +1621,11 @@ export function AppShell() {
           {/* MAIN CONTENT AREA                                              */}
           {/* ============================================================== */}
           <main
-            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-5 ${
+            className={`pb-20 pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none lg:pb-3 wide:pb-5 ${
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2.5 xl:px-10">
+            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-2.5">
               {(isOffline || outboxCount > 0) && (
                 <div
                   role="status"
@@ -2189,32 +2204,32 @@ export function AppShell() {
           </main>
 
           {/* ============================================================== */}
-          {/* MOBILE CROSS-TAB FLOATING POMODORO CAPSULE (< lg)              */}
-          {/* (Desktop uses the docked mini focus player inside the sidebar) */}
+          {/* V13 DYNAMIC ISLAND MORPH CAPSULE (fixed layer, 0 flow height)  */}
           {/* ============================================================== */}
-          {showFloatingCapsule && (
-            <PomodoroFloatingCapsule
-              state={pomodoro.state}
-              settling={pomodoro.settling}
-              syncError={pomodoro.syncError}
-              onRetrySettlement={pomodoro.retrySettlement}
-              onExpand={handleOpenPomodoroModal}
-              onStart={handlePomodoroPlay}
-              onPause={pomodoro.pause}
-              onDismiss={pomodoro.dismissCompleted}
-              onFinishEarly={pomodoro.finishEarly}
-              modalOpen={pomodoroOpen}
-            />
-          )}
+          <DynamicIsland
+            state={pomodoro.state}
+            settling={pomodoro.settling}
+            syncError={pomodoro.syncError}
+            lastSettled={pomodoro.lastSettled}
+            onRetrySettlement={pomodoro.retrySettlement}
+            onExpand={handleOpenPomodoroModal}
+            onStart={handlePomodoroPlay}
+            onPause={pomodoro.pause}
+            onDismiss={pomodoro.dismissCompleted}
+            onFinishEarly={pomodoro.finishEarly}
+            modalOpen={pomodoroOpen}
+            suppressIdle={activeTab === 'fitness'}
+            sidebarCollapsed={sidebarCollapsed}
+          />
 
           {/* ============================================================== */}
-          {/* MOBILE FLOATING CAPSULE BOTTOM DOCK + CENTER AMBER (+) (< lg)  */}
+          {/* V13 MOBILE FLOATING CAPSULE DOCK — 7-COL SYMMETRIC + FLOATING + */}
           {/* ============================================================== */}
           <nav
             aria-label="底部栏目导航"
-            className="mobile-floating-dock-offset fixed inset-x-3 z-40 mx-auto grid h-[62px] max-w-md grid-cols-6 items-center rounded-[26px] border border-white/[0.12] bg-[rgba(28,42,43,0.95)] px-1 shadow-[0_14px_34px_-8px_rgba(28,42,43,0.44)] backdrop-blur-xl dark:border-white/[0.14] dark:bg-[rgba(21,25,38,0.95)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.68)] lg:hidden"
+            className="mobile-floating-dock-offset fixed inset-x-3 z-40 mx-auto grid h-[60px] max-w-md grid-cols-7 items-center overflow-visible rounded-[28px] border border-white/[0.12] bg-[rgba(28,42,43,0.95)] px-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_38px_-8px_rgba(28,42,43,0.52)] backdrop-blur-2xl dark:border-white/[0.14] dark:bg-[rgba(20,24,38,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_18px_40px_-8px_rgba(0,0,0,0.72)] lg:hidden"
           >
-            {MOBILE_NAV_ITEMS.slice(0, 2).map((item) => {
+            {MOBILE_DOCK_LEFT_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               const isDone = item.pillar
@@ -2228,59 +2243,63 @@ export function AppShell() {
                   onMouseEnter={() => prefetchTabChunk(item.id)}
                   onTouchStart={() => prefetchTabChunk(item.id)}
                   onClick={() => handleSelectTab(item.id)}
+                  aria-label={item.title}
+                  title={item.title}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
-                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  className={`v13-jelly relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+                    isActive ? 'text-white' : 'text-white/75 hover:text-white'
                   }`}
                 >
                   <span
-                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
-                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
+                    className={`relative flex h-8 w-9 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.16]' : 'bg-transparent'
                     }`}
                   >
                     <Icon
-                      className="h-[18px] w-[18px]"
-                      strokeWidth={isActive ? 2.2 : 1.8}
+                      className="h-[19px] w-[19px]"
+                      strokeWidth={isActive ? 2.3 : 1.8}
+                      aria-hidden="true"
                     />
                     {isDone && (
-                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
-                    )}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
-                    {isActive && (
                       <span
                         aria-hidden="true"
-                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]"
                       />
                     )}
-                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
-                      {item.label}
-                    </span>
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1 w-1 rounded-full transition-opacity ${
+                      isActive
+                        ? `opacity-100 ${MOBILE_DOCK_DOT_COLOR[item.id]}`
+                        : 'opacity-0'
+                    }`}
+                  />
                 </button>
               );
             })}
 
-            {/* Center Raised Warm Amber (+) Quick Capture Button */}
-            <div className="flex items-center justify-center">
+            {/* Center Levitating Warm Amber (+) Quick Capture Button (20px above dock top) */}
+            <div className="relative flex h-full items-center justify-center">
               <button
                 type="button"
                 onClick={() => openCheckoutModal(defaultCheckoutPillar)}
                 aria-label="结账 / 快记"
                 title="结账 / 快记"
                 data-testid="mobile-dock-add-btn"
-                className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-[#F6F7F4] bg-[#E6A94D] text-[#1C2A2B] shadow-[0_8px_20px_-4px_rgba(230,169,77,0.58)] transition active:scale-95 dark:border-[#14161f] dark:bg-[#ffb627] dark:text-[#181207]"
+                data-v13-motion="liquid"
+                className="v13-dock-fab v13-jelly absolute -top-[20px] left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full"
               >
-                <Plus className="h-6 w-6 stroke-[2.6]" aria-hidden="true" />
+                <Plus className="h-6 w-6 stroke-[2.7]" aria-hidden="true" />
               </button>
             </div>
 
-            {MOBILE_NAV_ITEMS.slice(2).map((item) => {
+            {MOBILE_DOCK_RIGHT_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               const isDone = item.pillar
                 ? Boolean(effectiveDashboard.pillars[item.pillar]?.completed)
-                : isPerfect;
+                : false;
 
               return (
                 <button
@@ -2289,35 +2308,38 @@ export function AppShell() {
                   onMouseEnter={() => prefetchTabChunk(item.id)}
                   onTouchStart={() => prefetchTabChunk(item.id)}
                   onClick={() => handleSelectTab(item.id)}
+                  aria-label={item.title}
+                  title={item.title}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
-                    isActive ? 'text-white' : 'text-white/80 hover:text-white'
+                  className={`v13-jelly relative flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl ${
+                    isActive ? 'text-white' : 'text-white/75 hover:text-white'
                   }`}
                 >
                   <span
-                    className={`relative flex h-7 w-10 items-center justify-center rounded-xl transition-colors ${
-                      isActive ? 'bg-white/[0.15]' : 'bg-transparent'
+                    className={`relative flex h-8 w-9 items-center justify-center rounded-xl transition-colors ${
+                      isActive ? 'bg-white/[0.16]' : 'bg-transparent'
                     }`}
                   >
                     <Icon
-                      className="h-[18px] w-[18px]"
-                      strokeWidth={isActive ? 2.2 : 1.8}
+                      className="h-[19px] w-[19px]"
+                      strokeWidth={isActive ? 2.3 : 1.8}
+                      aria-hidden="true"
                     />
                     {isDone && (
-                      <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]" />
-                    )}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] leading-none">
-                    {isActive && (
                       <span
                         aria-hidden="true"
-                        className={`h-1.5 w-1.5 rounded-full ${MOBILE_DOCK_DOT_COLOR[item.id]}`}
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[#4B8B73] dark:bg-[#2dd4a8]"
                       />
                     )}
-                    <span className={isActive ? 'font-bold text-white' : 'font-medium'}>
-                      {item.label}
-                    </span>
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1 w-1 rounded-full transition-opacity ${
+                      isActive
+                        ? `opacity-100 ${MOBILE_DOCK_DOT_COLOR[item.id]}`
+                        : 'opacity-0'
+                    }`}
+                  />
                 </button>
               );
             })}

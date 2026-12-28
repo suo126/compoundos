@@ -415,10 +415,10 @@ export const TodayActionDock = memo(function TodayActionDock({
                         setQuickPillar(pillar);
                         setInlineError(null);
                       }}
-                      className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-semibold transition disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
+                      className={`v13-jelly inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11.5px] font-semibold disabled:opacity-50 sm:min-h-[30px] sm:px-2 ${
                         selected
-                          ? `${pMeta.accentBorder} ${pMeta.accentBgSoft} text-ink`
-                          : 'border-hairline bg-well text-ink-muted hover:border-hairline-strong hover:text-ink'
+                          ? `${pMeta.accentBgSoft} text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]`
+                          : 'v13-tonal-chip'
                       }`}
                     >
                       <span
@@ -470,7 +470,7 @@ export const TodayActionDock = memo(function TodayActionDock({
           <button
             type="submit"
             disabled={submitting || !quickText.trim()}
-            className="btn-mango inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:min-h-[38px]"
+            className="btn-mango v13-jelly inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:min-h-[38px]"
           >
             {submitting ? (
               <>
@@ -524,7 +524,10 @@ export const TodayActionDock = memo(function TodayActionDock({
 
       {/* Collapsible 4-Pillar Quick Actions (Hidden by default to eliminate duplication) */}
       {showDetailedCards && (
-        <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-hairline pt-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          data-v13-fold="open"
+          className="v13-spatial-fold mt-3 grid grid-cols-1 gap-2.5 border-t border-hairline pt-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
           {actions.map((item) => {
             const Icon = item.Icon;
             const pillarMeta = PILLAR_META[item.id];
