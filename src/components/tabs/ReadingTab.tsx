@@ -58,6 +58,7 @@ import { PillarCueStrip } from '@/components/PillarCueStrip';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { ModalErrorBoundary } from '@/components/ModalErrorBoundary';
 import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
 import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import { PastelBentoGrid } from '@/components/page-chrome/PastelBentoGrid';
@@ -1757,38 +1758,52 @@ export const ReadingTab = memo(function ReadingTab({
       )}
 
       {tocModalBook && (
-        <BookTocModal
-          key={tocModalBook.id}
+        <ModalErrorBoundary
+          modalName="书籍目录地图"
           open={Boolean(tocModalBook)}
-          book={tocModalBook}
-          existingChapters={bookTocMap[normalizeBookKey(tocModalBook.title)] ?? []}
           onClose={() => setTocModalBook(null)}
-          onSave={(chapters) =>
-            saveBookToc(normalizeBookKey(tocModalBook.title), chapters)
-          }
-          onToast={onToast}
-        />
+        >
+          <BookTocModal
+            key={tocModalBook.id}
+            open={Boolean(tocModalBook)}
+            book={tocModalBook}
+            existingChapters={bookTocMap[normalizeBookKey(tocModalBook.title)] ?? []}
+            onClose={() => setTocModalBook(null)}
+            onSave={(chapters) =>
+              saveBookToc(normalizeBookKey(tocModalBook.title), chapters)
+            }
+            onToast={onToast}
+          />
+        </ModalErrorBoundary>
       )}
 
       {bookModalState.open && (
-        <BookFormModal
-          key={bookModalState.editingBook?.id ?? 'new-book'}
+        <ModalErrorBoundary
+          modalName="书籍信息编辑"
           open={bookModalState.open}
-          editingBook={bookModalState.editingBook}
-          initialChapter={
-            bookModalState.editingBook
-              ? bookChapters[normalizeBookKey(bookModalState.editingBook.title)]
-                  ?.chapter
-              : null
-          }
           onClose={() =>
             setBookModalState({ open: false, editingBook: null })
           }
-          onSaved={handleBookModalSaved}
-          onChapterLogged={handleChapterLogged}
-          onDeleted={handleBookModalDeleted}
-          onUnauthorized={handleUnauthorized}
-        />
+        >
+          <BookFormModal
+            key={bookModalState.editingBook?.id ?? 'new-book'}
+            open={bookModalState.open}
+            editingBook={bookModalState.editingBook}
+            initialChapter={
+              bookModalState.editingBook
+                ? bookChapters[normalizeBookKey(bookModalState.editingBook.title)]
+                    ?.chapter
+                : null
+            }
+            onClose={() =>
+              setBookModalState({ open: false, editingBook: null })
+            }
+            onSaved={handleBookModalSaved}
+            onChapterLogged={handleChapterLogged}
+            onDeleted={handleBookModalDeleted}
+            onUnauthorized={handleUnauthorized}
+          />
+        </ModalErrorBoundary>
       )}
     </div>
   );

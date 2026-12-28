@@ -41,7 +41,11 @@ function loadByokConfig(): ByokConfig {
   try {
     const raw = window.localStorage.getItem(BYOK_STORAGE_KEY);
     if (!raw) return DEFAULT_BYOK_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<ByokConfig>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      return DEFAULT_BYOK_CONFIG;
+    }
+    const parsed = rawParsed as Partial<ByokConfig>;
     return {
       provider: parsed.provider === 'openai_compat' ? 'openai_compat' : 'gemini',
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',

@@ -78,6 +78,7 @@ import {
 import type { CheckoutTab } from './CheckoutModal';
 import { ToastStack, type ToastItem } from './ToastStack';
 import { TabErrorBoundary } from './TabErrorBoundary';
+import { ModalErrorBoundary } from './ModalErrorBoundary';
 import {
   GooeyFilterDefs,
   ParticleBurstLayer,
@@ -150,21 +151,36 @@ const VaultTab = dynamic(loadVaultTab, {
   loading: () => <TabChunkSkeleton />,
 });
 
-const CheckoutModal = dynamic(
-  () => import('./CheckoutModal').then((m) => m.CheckoutModal),
-  { ssr: false },
-);
-const SettingsModal = dynamic(
-  () => import('./SettingsModal').then((m) => m.SettingsModal),
-  { ssr: false },
-);
-const PomodoroTimer = dynamic(
-  () => import('./PomodoroTimer').then((m) => m.PomodoroTimer),
-  { ssr: false },
-);
-const PinGate = dynamic(() => import('./PinGate').then((m) => m.PinGate), {
-  ssr: false,
-});
+const loadCheckoutModal = () =>
+  import('./CheckoutModal').then((m) => m.CheckoutModal);
+const loadSettingsModal = () =>
+  import('./SettingsModal').then((m) => m.SettingsModal);
+const loadPomodoroTimer = () =>
+  import('./PomodoroTimer').then((m) => m.PomodoroTimer);
+const loadPinGate = () => import('./PinGate').then((m) => m.PinGate);
+
+const CheckoutModal = dynamic(loadCheckoutModal, { ssr: false });
+const SettingsModal = dynamic(loadSettingsModal, { ssr: false });
+const PomodoroTimer = dynamic(loadPomodoroTimer, { ssr: false });
+const PinGate = dynamic(loadPinGate, { ssr: false });
+
+let modalChunksWarmed = false;
+function warmCriticalModalChunks(): void {
+  if (modalChunksWarmed) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const conn = (
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection;
+  if (conn?.saveData) return;
+  modalChunksWarmed = true;
+  // 空闲态按序预热高频离线弹窗 Chunk，既不膨胀首屏体积又能被 SW 写入静态缓存
+  void Promise.allSettled([
+    loadPomodoroTimer(),
+    loadCheckoutModal(),
+    loadSettingsModal(),
+    loadPinGate(),
+  ]);
+}
 
 function prefetchTabChunk(tab: NavTab) {
   switch (tab) {
@@ -269,6 +285,8 @@ export function AppShell() {
   const [pendingVocab, setPendingVocab] = useState<VocabQueueRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchErrorCode, setFetchErrorCode] = useState<string | null>(null);
+  const [fetchErrorStatus, setFetchErrorStatus] = useState<number | null>(null);
   const [requiresPin, setRequiresPin] = useState(false);
 
   const [lastSyncStatus, setLastSyncStatus] = useState<SyncStatus | null>(null);
@@ -288,7 +306,9 @@ export function AppShell() {
   const persistedSyncStatus = usePersistedSyncStatus();
   const workbenchPrefs = useWorkbenchPreferences();
   const localCoreOverride = useLocalCoreSettingsOverride();
-  const { companion: codingCompanion } = useCodingCompanionStore();
+  const { companion: codingCompanion } = useCodingCompanionStore({
+    enabled: !requiresPin && dashboard !== null,
+  });
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -342,11 +362,29 @@ export function AppShell() {
     [pushToast],
   );
 
-  const handleUnauthorized = useCallback(() => {
+  const purgeSensitiveClientStateAndLock = useCallback(() => {
     clearApiCache();
     clearEnglishLabLocalAuth();
+    setDashboard(null);
+    setPendingVocab([]);
+    setLastSyncStatus(null);
+    setPomodoroOpen(false);
+    setCheckoutState((prev) => ({
+      ...prev,
+      open: false,
+      initialPresetText: undefined,
+    }));
+    setSettingsState((prev) => ({
+      ...prev,
+      open: false,
+      focusEnglishUrl: false,
+    }));
     setRequiresPin(true);
   }, []);
+
+  const handleUnauthorized = useCallback(() => {
+    purgeSensitiveClientStateAndLock();
+  }, [purgeSensitiveClientStateAndLock]);
 
   // ==========================================================================
   // Data Fetching (Unified SWR Cache — Zero Waterfall, Lazy Pending Vocab)
@@ -373,6 +411,8 @@ export function AppShell() {
             ? '无法连接到 CompoundOS 服务，请检查网络或后端状态'
             : `仪表盘加载失败（HTTP ${res.status}）`,
       );
+      setFetchErrorCode(data && !data.ok && data.code ? data.code : null);
+      setFetchErrorStatus(res.status);
       setLoading(false);
       return;
     }
@@ -393,6 +433,8 @@ export function AppShell() {
 
     setDashboard(data);
     setFetchError(null);
+    setFetchErrorCode(null);
+    setFetchErrorStatus(null);
     setRequiresPin(false);
     setLoading(false);
   }, []);
@@ -426,9 +468,9 @@ export function AppShell() {
     await fetchDashboard(true);
   }, [fetchDashboard]);
 
-  // Start cross-pillar snapshot fetch in parallel immediately (eliminating 2-stage waterfall)
+  // Wait until /api/dashboard succeeds before firing concurrent sidebar fetches (prevents 503/401 error storm on cold start)
   const sidebarContext = useSidebarContext({
-    enabled: !requiresPin,
+    enabled: !requiresPin && dashboard !== null,
     refreshSignal: sidebarRefreshSignal,
     deferReviewsFetch: activeTab === 'today',
     preferredSplitScheme: workbenchPrefs.fitness_default_scheme,
@@ -622,6 +664,8 @@ export function AppShell() {
               ? '无法连接到 CompoundOS 服务，请检查网络或后端状态'
               : `仪表盘加载失败（HTTP ${res.status}）`,
         );
+        setFetchErrorCode(dashData && !dashData.ok && dashData.code ? dashData.code : null);
+        setFetchErrorStatus(res.status);
         setLoading(false);
         return;
       }
@@ -632,6 +676,8 @@ export function AppShell() {
 
       setDashboard(dashData);
       setFetchError(null);
+      setFetchErrorCode(null);
+      setFetchErrorStatus(null);
       setRequiresPin(false);
       setLoading(false);
     }
@@ -641,6 +687,25 @@ export function AppShell() {
       cancelled = true;
     };
   }, []);
+
+  // Warm critical modal chunks during browser idle once online & dashboard ready so offline clicks never throw ChunkLoadError
+  useEffect(() => {
+    if (!dashboard || requiresPin || isOffline) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(() => warmCriticalModalChunks(), {
+        timeout: 2500,
+      });
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timerId = window.setTimeout(() => warmCriticalModalChunks(), 1200);
+    return () => window.clearTimeout(timerId);
+  }, [dashboard, requiresPin, isOffline]);
 
   // Fetch pendingVocab lazily right when CheckoutModal opens (event handler, zero init cost)
 
@@ -1348,7 +1413,11 @@ export function AppShell() {
       <ParticleBurstLayer />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      {requiresPin && <PinGate onUnlocked={handleUnlocked} />}
+      {requiresPin && (
+        <ModalErrorBoundary modalName="PIN 解锁界面" open closeDisabled>
+          <PinGate onUnlocked={handleUnlocked} />
+        </ModalErrorBoundary>
+      )}
 
       {/* Initial Loading Skeleton */}
       {loading && !dashboard && !requiresPin && (
@@ -1371,36 +1440,117 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Error Fallback */}
+      {/* Error / Cold-Start Setup Fallback */}
       {!loading && !dashboard && !requiresPin && fetchError && (
-        <div className="flex min-h-screen items-center justify-center px-4">
-          <div className="surface-elevated w-full max-w-sm rounded-[22px] p-6 text-center">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-coral-accent/30 bg-coral-accent/14 text-coral-ink">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <h1 className="text-base font-bold text-ink">
-              工作台初始化受阻
-            </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
-              {fetchError}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                void refreshAll();
-              }}
-              className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
+        <div className="flex min-h-screen items-center justify-center px-4 py-8">
+          {fetchErrorCode === 'AUTH_NOT_CONFIGURED' || fetchErrorStatus === 503 ? (
+            <section
+              aria-label="首次部署安全配置引导"
+              className="surface-elevated w-full max-w-lg rounded-[24px] p-6 text-left sm:p-7"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>重新加载</span>
-            </button>
-          </div>
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-accent/35 bg-amber-accent/14 text-amber-ink">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-block rounded-full border border-amber-accent/30 bg-amber-accent/12 px-2 py-0.5 font-mono text-[10.5px] font-bold text-amber-ink">
+                    HTTP 503 · Fail-Closed 安全保护
+                  </span>
+                  <h1 className="mt-1.5 text-base font-extrabold tracking-tight text-ink">
+                    首次部署环境变量配置引导
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                    {fetchError}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2.5 text-xs">
+                <div className="tactile-well rounded-xl p-3.5">
+                  <p className="font-bold text-ink">
+                    方案 A（推荐 · 开启 PIN 访问保护）
+                  </p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
+                    配置个人访问口令与独立会话签名密钥（至少 32 位随机字符，例如通过{' '}
+                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px] text-ink">
+                      openssl rand -hex 32
+                    </code>{' '}
+                    生成）：
+                  </p>
+                  <pre className="mt-2 overflow-x-auto rounded-lg border border-hairline bg-surface px-3 py-2 font-mono text-[11px] leading-relaxed text-ink">
+{`APP_ACCESS_PIN=你的访问口令
+APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
+                  </pre>
+                </div>
+
+                <div className="tactile-well rounded-xl p-3.5">
+                  <p className="font-bold text-ink">
+                    方案 B（仅限受控本地 / 内网评估）
+                  </p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">
+                    若确认仅在受控内网或本地无鉴权试用，可显式关闭访问门禁：
+                  </p>
+                  <pre className="mt-2 overflow-x-auto rounded-lg border border-hairline bg-surface px-3 py-2 font-mono text-[11px] leading-relaxed text-ink">
+{`ALLOW_PUBLIC_UNAUTHENTICATED=true`}
+                  </pre>
+                </div>
+
+                <p className="px-1 text-[11px] leading-relaxed text-ink-muted">
+                  自部署到 Cloudflare Workers 时，请先复制仓库根目录的{' '}
+                  <code className="rounded bg-well px-1 py-0.5 font-mono text-[10.5px] text-ink">
+                    wrangler.example.jsonc
+                  </code>{' '}
+                  并替换为你自己的 Supabase 与域名，再通过{' '}
+                  <code className="rounded bg-well px-1 py-0.5 font-mono text-[10.5px] text-ink">
+                    wrangler secret put
+                  </code>{' '}
+                  注入上述密钥。
+                </p>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    void refreshAll();
+                  }}
+                  className="btn-primary inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>配置完成后重新检测</span>
+                </button>
+              </div>
+            </section>
+          ) : (
+            <div className="surface-elevated w-full max-w-sm rounded-[22px] p-6 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-coral-accent/30 bg-coral-accent/14 text-coral-ink">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <h1 className="text-base font-bold text-ink">
+                工作台初始化受阻
+              </h1>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+                {fetchError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void refreshAll();
+                }}
+                className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>重新加载</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Main V5 Tactile Dopamine Studio Shell */}
-      {effectiveDashboard && (
+      {/* Main V5 Tactile Dopamine Studio Shell — unmounted while locked so zero plaintext data remains in DOM */}
+      {effectiveDashboard && !requiresPin && (
         <>
           {/* ============================================================== */}
           {/* DESKTOP TACTILE RAIL SIDEBAR (lg+)                             */}
@@ -1599,46 +1749,48 @@ export function AppShell() {
           />
 
           {/* ============================================================== */}
-          {/* MODALS                                                         */}
+          {/* MODALS (Isolated with ModalErrorBoundary against offline ChunkLoadError) */}
           {/* ============================================================== */}
           {pomodoroOpen && (
-            <PomodoroTimer
+            <ModalErrorBoundary
+              modalName="番茄专注计时器"
               open={pomodoroOpen}
-              state={pomodoro.state}
-              settling={pomodoro.settling}
-              lastSettled={pomodoro.lastSettled}
-              syncError={pomodoro.syncError}
-              onRetrySettlement={pomodoro.retrySettlement}
-              onUnauthorized={handleUnauthorized}
               onClose={() => setPomodoroOpen(false)}
-              onStart={pomodoro.start}
-              onPause={pomodoro.pause}
-              onReset={() => pomodoro.reset()}
-              onChangePillar={pomodoro.setPillar}
-              onChangeDuration={pomodoro.setDuration}
-              onToggleMute={pomodoro.toggleMute}
-              onGoToCheckout={(pillar) =>
-                openCheckoutModal(pillar, {
-                  tab: 'quick_loot',
-                  fromPomodoro: true,
-                })
-              }
-              onFinishEarly={pomodoro.finishEarly}
-              onDismissCompleted={pomodoro.dismissCompleted}
-              onChangeMode={pomodoro.setMode}
-              onLootSaved={handlePomodoroLootSaved}
-              onNotify={pushToast}
-            />
+            >
+              <PomodoroTimer
+                open={pomodoroOpen}
+                state={pomodoro.state}
+                settling={pomodoro.settling}
+                lastSettled={pomodoro.lastSettled}
+                syncError={pomodoro.syncError}
+                onRetrySettlement={pomodoro.retrySettlement}
+                onUnauthorized={handleUnauthorized}
+                onClose={() => setPomodoroOpen(false)}
+                onStart={pomodoro.start}
+                onPause={pomodoro.pause}
+                onReset={() => pomodoro.reset()}
+                onChangePillar={pomodoro.setPillar}
+                onChangeDuration={pomodoro.setDuration}
+                onToggleMute={pomodoro.toggleMute}
+                onGoToCheckout={(pillar) =>
+                  openCheckoutModal(pillar, {
+                    tab: 'quick_loot',
+                    fromPomodoro: true,
+                  })
+                }
+                onFinishEarly={pomodoro.finishEarly}
+                onDismissCompleted={pomodoro.dismissCompleted}
+                onChangeMode={pomodoro.setMode}
+                onLootSaved={handlePomodoroLootSaved}
+                onNotify={pushToast}
+              />
+            </ModalErrorBoundary>
           )}
 
           {checkoutState.open && (
-            <CheckoutModal
+            <ModalErrorBoundary
+              modalName="AI 结账与极速记录"
               open={checkoutState.open}
-              initialTab={checkoutState.initialTab}
-              initialPillar={checkoutState.initialPillar}
-              initialPresetText={checkoutState.initialPresetText}
-              fromPomodoro={checkoutState.fromPomodoro}
-              pendingVocab={pendingVocab}
               onClose={() =>
                 setCheckoutState((prev) => ({
                   ...prev,
@@ -1646,21 +1798,33 @@ export function AppShell() {
                   initialPresetText: undefined,
                 }))
               }
-              onCheckoutSuccess={handleCheckoutSuccess}
-              onSyncingChange={setCheckoutSyncing}
-              onUnauthorized={handleUnauthorized}
-              onNotify={pushToast}
-            />
+            >
+              <CheckoutModal
+                open={checkoutState.open}
+                initialTab={checkoutState.initialTab}
+                initialPillar={checkoutState.initialPillar}
+                initialPresetText={checkoutState.initialPresetText}
+                fromPomodoro={checkoutState.fromPomodoro}
+                pendingVocab={pendingVocab}
+                onClose={() =>
+                  setCheckoutState((prev) => ({
+                    ...prev,
+                    open: false,
+                    initialPresetText: undefined,
+                  }))
+                }
+                onCheckoutSuccess={handleCheckoutSuccess}
+                onSyncingChange={setCheckoutSyncing}
+                onUnauthorized={handleUnauthorized}
+                onNotify={pushToast}
+              />
+            </ModalErrorBoundary>
           )}
 
           {settingsState.open && (
-            <SettingsModal
+            <ModalErrorBoundary
+              modalName="系统设置中心"
               open={settingsState.open}
-              initialSection={settingsState.section}
-              focusEnglishUrl={settingsState.focusEnglishUrl}
-              initialEnglishUrl={effectiveDashboard.english_site_url}
-              initialTargets={currentTargets}
-              lastSyncStatus={effectiveSyncStatus}
               onClose={() =>
                 setSettingsState((prev) => ({
                   ...prev,
@@ -1668,15 +1832,28 @@ export function AppShell() {
                   focusEnglishUrl: false,
                 }))
               }
-              onSettingsSaved={handleSettingsSaved}
-              onUnauthorized={handleUnauthorized}
-              onLocked={() => {
-                clearEnglishLabLocalAuth();
-                setRequiresPin(true);
-              }}
-              onResetPomodoro={() => pomodoro.reset()}
-              onNotify={pushToast}
-            />
+            >
+              <SettingsModal
+                open={settingsState.open}
+                initialSection={settingsState.section}
+                focusEnglishUrl={settingsState.focusEnglishUrl}
+                initialEnglishUrl={effectiveDashboard.english_site_url}
+                initialTargets={currentTargets}
+                lastSyncStatus={effectiveSyncStatus}
+                onClose={() =>
+                  setSettingsState((prev) => ({
+                    ...prev,
+                    open: false,
+                    focusEnglishUrl: false,
+                  }))
+                }
+                onSettingsSaved={handleSettingsSaved}
+                onUnauthorized={handleUnauthorized}
+                onLocked={purgeSensitiveClientStateAndLock}
+                onResetPomodoro={() => pomodoro.reset()}
+                onNotify={pushToast}
+              />
+            </ModalErrorBoundary>
           )}
         </>
       )}

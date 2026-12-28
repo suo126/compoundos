@@ -28,7 +28,11 @@ export function loadDailyReviewPushPref(): DailyReviewPushPref {
   try {
     const raw = window.localStorage.getItem(DAILY_REVIEW_PUSH_PREF_KEY);
     if (!raw) return { enabled: false, time: '20:30' };
-    const parsed = JSON.parse(raw) as Partial<DailyReviewPushPref>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      return { enabled: false, time: '20:30' };
+    }
+    const parsed = rawParsed as Partial<DailyReviewPushPref>;
     const validTime =
       typeof parsed.time === 'string' && /^\d{2}:\d{2}$/.test(parsed.time)
         ? parsed.time

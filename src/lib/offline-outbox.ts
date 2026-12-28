@@ -7,6 +7,8 @@
 //  - Exponential backoff retry on 5xx server failures
 // ============================================================================
 
+import { sanitizeOutboxItems } from '@/lib/storage-hygiene';
+
 export interface OutboxItem {
   id: string;
   idempotencyKey: string;
@@ -129,8 +131,21 @@ function readLocalFallback(): OutboxItem[] {
     const raw = window.localStorage.getItem(FALLBACK_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as OutboxItem[]) : [];
+    const { items, dirty } = sanitizeOutboxItems(parsed, MAX_OUTBOX_ITEMS);
+    if (dirty) {
+      if (items.length === 0) {
+        window.localStorage.removeItem(FALLBACK_STORAGE_KEY);
+      } else {
+        writeLocalFallback(items);
+      }
+    }
+    return items;
   } catch {
+    try {
+      window.localStorage.removeItem(FALLBACK_STORAGE_KEY);
+    } catch {
+      // ignore cleanup failure
+    }
     return [];
   }
 }
@@ -153,8 +168,25 @@ export function listQuarantinedOutbox(): OutboxItem[] {
     const raw = window.localStorage.getItem(QUARANTINE_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as OutboxItem[]) : [];
+    const { items, dirty } = sanitizeOutboxItems(parsed, MAX_QUARANTINE_ITEMS);
+    if (dirty) {
+      try {
+        if (items.length === 0) {
+          window.localStorage.removeItem(QUARANTINE_STORAGE_KEY);
+        } else {
+          window.localStorage.setItem(QUARANTINE_STORAGE_KEY, JSON.stringify(items));
+        }
+      } catch {
+        // ignore cleanup failure
+      }
+    }
+    return items;
   } catch {
+    try {
+      window.localStorage.removeItem(QUARANTINE_STORAGE_KEY);
+    } catch {
+      // ignore cleanup failure
+    }
     return [];
   }
 }
@@ -222,7 +254,7 @@ export async function listOfflineOutbox(): Promise<OutboxItem[]> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = () => {
-        const rows = (Array.isArray(req.result) ? req.result : []) as OutboxItem[];
+        const { items: rows } = sanitizeOutboxItems(req.result, MAX_OUTBOX_ITEMS);
         db.close();
         resolve(mergeByKey(rows, fallbackRows));
       };

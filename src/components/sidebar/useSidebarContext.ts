@@ -154,7 +154,12 @@ function getSyncSnapshot(): SyncStatus | null {
       cachedSyncValue = null;
       return null;
     }
-    const parsed = JSON.parse(raw) as Partial<SyncStatus>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      cachedSyncValue = null;
+      return null;
+    }
+    const parsed = rawParsed as Partial<SyncStatus>;
     if (
       isValidChannelResult(parsed.notion) &&
       isValidChannelResult(parsed.sheets) &&

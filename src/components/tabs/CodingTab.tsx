@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { ModalErrorBoundary } from '@/components/ModalErrorBoundary';
 import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
 import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import { PastelBentoGrid } from '@/components/page-chrome/PastelBentoGrid';
@@ -1879,22 +1880,34 @@ export const CodingTab = memo(function CodingTab({
       {/* 4. Modals                                                          */}
       {/* ================================================================== */}
       {importModalOpen && (
-        <HistoryImportModal
+        <ModalErrorBoundary
+          modalName="历史编程记录导入"
           open={importModalOpen}
           onClose={() => setImportModalOpen(false)}
-          onImportComplete={handleImportComplete}
-          onUnauthorized={handleUnauthorized}
-          onToast={onToast}
-        />
+        >
+          <HistoryImportModal
+            open={importModalOpen}
+            onClose={() => setImportModalOpen(false)}
+            onImportComplete={handleImportComplete}
+            onUnauthorized={handleUnauthorized}
+            onToast={onToast}
+          />
+        </ModalErrorBoundary>
       )}
 
       {createModalOpen && (
-        <MilestoneFormModal
+        <ModalErrorBoundary
+          modalName="新增编程里程碑"
           open={createModalOpen}
-          existingPhases={existingPhases}
           onClose={() => setCreateModalOpen(false)}
-          onCreate={handleCreateMilestone}
-        />
+        >
+          <MilestoneFormModal
+            open={createModalOpen}
+            existingPhases={existingPhases}
+            onClose={() => setCreateModalOpen(false)}
+            onCreate={handleCreateMilestone}
+          />
+        </ModalErrorBoundary>
       )}
     </section>
   );

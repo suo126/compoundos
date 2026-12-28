@@ -489,7 +489,8 @@ export function useBookTocStore() {
   return { bookTocMap, saveBookToc };
 }
 
-export function useCodingCompanionStore() {
+export function useCodingCompanionStore(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const companion = useSyncExternalStore(
     subscribeCompanion,
     readLocalCompanion,
@@ -497,8 +498,9 @@ export function useCodingCompanionStore() {
   );
 
   useEffect(() => {
+    if (!enabled) return;
     void hydrateFromRemoteOnce();
-  }, []);
+  }, [enabled]);
 
   const updateCompanion = useCallback(
     (

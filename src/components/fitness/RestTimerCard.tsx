@@ -111,7 +111,11 @@ function loadPersistedRest(fallbackPresetSeconds = 90): PersistedRestState {
   try {
     const raw = window.localStorage.getItem(REST_STORAGE_KEY);
     if (!raw) return fallbackState;
-    const parsed = JSON.parse(raw) as Partial<PersistedRestState>;
+    const rawParsed = JSON.parse(raw) as unknown;
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      return fallbackState;
+    }
+    const parsed = rawParsed as Partial<PersistedRestState>;
 
     const presetSeconds =
       typeof parsed.presetSeconds === 'number' &&

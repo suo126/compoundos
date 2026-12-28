@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
+import { ModalErrorBoundary } from '@/components/ModalErrorBoundary';
 import { PageHeroBanner } from '@/components/page-chrome/PageHeroBanner';
 import { PillarMetricStrip } from '@/components/page-chrome/PillarMetricStrip';
 import {
@@ -1398,35 +1399,47 @@ export const EnglishTab = memo(function EnglishTab({
       )}
 
       {flashcardState.open && (
-        <FlashcardModal
-          key={flashcardState.sessionId}
+        <ModalErrorBoundary
+          modalName="英语闪卡复习"
           open={flashcardState.open}
-          deckKey={flashcardState.deckKey}
-          initialCards={flashcardState.cards}
-          isPracticeAhead={flashcardState.isPracticeAhead}
-          onClose={handleCloseFlashcards}
-          onCardReviewed={handleCardReviewed}
-          onSessionComplete={handleSessionComplete}
-          onToast={onToast}
-        />
+          onClose={() => handleCloseFlashcards(false)}
+        >
+          <FlashcardModal
+            key={flashcardState.sessionId}
+            open={flashcardState.open}
+            deckKey={flashcardState.deckKey}
+            initialCards={flashcardState.cards}
+            isPracticeAhead={flashcardState.isPracticeAhead}
+            onClose={handleCloseFlashcards}
+            onCardReviewed={handleCardReviewed}
+            onSessionComplete={handleSessionComplete}
+            onToast={onToast}
+          />
+        </ModalErrorBoundary>
       )}
 
       {importState.open && (
-        <VocabImportModal
-          key={importState.sessionId}
+        <ModalErrorBoundary
+          modalName="批量导入英语词汇"
           open={importState.open}
-          initialDeck={importState.deck}
           onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
-          onImported={async () => {
-            invalidateApiCache([
-              API_CACHE_KEYS.vocabDecksAll,
-              API_CACHE_KEYS.dashboard,
-              API_CACHE_KEYS.weeklyInsights,
-            ]);
-            await fetchDecks(true, true);
-          }}
-          onToast={onToast}
-        />
+        >
+          <VocabImportModal
+            key={importState.sessionId}
+            open={importState.open}
+            initialDeck={importState.deck}
+            onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
+            onImported={async () => {
+              invalidateApiCache([
+                API_CACHE_KEYS.vocabDecksAll,
+                API_CACHE_KEYS.dashboard,
+                API_CACHE_KEYS.weeklyInsights,
+              ]);
+              await fetchDecks(true, true);
+            }}
+            onToast={onToast}
+          />
+        </ModalErrorBoundary>
       )}
     </div>
   );

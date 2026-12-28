@@ -7,6 +7,7 @@ import type {
   ReadingInboxSourceType,
 } from '@/types/compound';
 import { normalizeBookTocKey } from '@/lib/book-toc';
+import { sanitizeBookChaptersRecord } from '@/lib/storage-hygiene';
 
 // ============================================================================
 // Reading & Thinking V2.0 Shared Domain Types (Within Allowed Boundary)
@@ -500,9 +501,26 @@ export function loadLocalBookChapters(): Record<string, BookChapterSnapshot> {
   try {
     const raw = window.localStorage.getItem(LOCAL_BOOK_CHAPTERS_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, BookChapterSnapshot>;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const parsed = JSON.parse(raw) as unknown;
+    const { map, dirty } = sanitizeBookChaptersRecord(parsed);
+    if (dirty) {
+      try {
+        if (Object.keys(map).length === 0) {
+          window.localStorage.removeItem(LOCAL_BOOK_CHAPTERS_KEY);
+        } else {
+          window.localStorage.setItem(LOCAL_BOOK_CHAPTERS_KEY, JSON.stringify(map));
+        }
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+    return map;
   } catch {
+    try {
+      window.localStorage.removeItem(LOCAL_BOOK_CHAPTERS_KEY);
+    } catch {
+      // ignore
+    }
     return {};
   }
 }

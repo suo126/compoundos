@@ -9,9 +9,9 @@
  *   - Content-hashed /_next/static/* uses CacheFirst with bounded entry pruning to protect Safari quota.
  */
 
-const STATIC_CACHE = 'compoundos-static-v13';
-const SHELL_CACHE = 'compoundos-shell-v13';
-const MAX_STATIC_ENTRIES = 160;
+const STATIC_CACHE = 'compoundos-static-v14';
+const SHELL_CACHE = 'compoundos-shell-v14';
+const MAX_STATIC_ENTRIES = 200;
 
 async function pruneCache(cacheName, maxEntries) {
   try {
@@ -31,7 +31,32 @@ self.addEventListener('install', (event) => {
     (async () => {
       try {
         const shellCache = await caches.open(SHELL_CACHE);
-        await shellCache.add(new Request('/', { cache: 'reload' }));
+        const rootRes = await fetch(new Request('/', { cache: 'reload' }));
+        if (rootRes && rootRes.ok && rootRes.type === 'basic') {
+          await shellCache.put('/', rootRes.clone());
+          // 预热首页 HTML 引用的首屏 /_next/static/* 资源，避免首次访问断网重刷白屏
+          const html = await rootRes.text().catch(() => '');
+          const assetPaths = new Set();
+          const assetRe = /\/_next\/static\/[^"'\\s<>)]+/g;
+          let m;
+          while ((m = assetRe.exec(html)) !== null && assetPaths.size < 40) {
+            assetPaths.add(m[0]);
+          }
+          if (assetPaths.size > 0) {
+            const staticCache = await caches.open(STATIC_CACHE);
+            await Promise.allSettled(
+              Array.from(assetPaths).map(async (assetPath) => {
+                const req = new Request(assetPath, { credentials: 'same-origin' });
+                const existing = await staticCache.match(req);
+                if (existing) return;
+                const res = await fetch(req);
+                if (res && res.ok && res.type === 'basic') {
+                  await staticCache.put(req, res.clone());
+                }
+              }),
+            );
+          }
+        }
       } catch {
         // tolerate offline install gracefully
       }

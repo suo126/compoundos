@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Check, Loader2, Pin, Plus, Trash2 } from 'lucide-react';
 import { ALL_PILLARS, type Pillar } from '@/types/compound';
+import { sanitizeWeeklyCommitments } from '@/lib/storage-hygiene';
 import { PILLAR_META } from '@/lib/ui-meta';
 
 export interface WeeklyCommitment {
@@ -24,8 +25,21 @@ function readLocalCommitments(): WeeklyCommitment[] {
     const raw = window.localStorage.getItem(LOCAL_COMMITMENTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as WeeklyCommitment[]) : [];
+    const { items, dirty } = sanitizeWeeklyCommitments(parsed);
+    if (dirty) {
+      if (items.length === 0) {
+        window.localStorage.removeItem(LOCAL_COMMITMENTS_KEY);
+      } else {
+        saveLocalCommitments(items);
+      }
+    }
+    return items;
   } catch {
+    try {
+      window.localStorage.removeItem(LOCAL_COMMITMENTS_KEY);
+    } catch {
+      // ignore cleanup errors
+    }
     return [];
   }
 }

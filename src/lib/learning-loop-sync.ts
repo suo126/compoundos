@@ -102,8 +102,18 @@ export function normalizeBookTocMap(raw: unknown): BookTocMap {
   for (const [rawKey, chapters] of Object.entries(raw as Record<string, unknown>)) {
     const key = normalizeBookTocKey(rawKey);
     if (!isSafeKey(key) || !Array.isArray(chapters)) continue;
-    if (chapters.length === 0) continue;
-    out[key] = (chapters as BookTocChapter[]).slice(0, 200);
+    const cleanChapters = chapters
+      .filter(
+        (ch): ch is BookTocChapter =>
+          Boolean(ch) &&
+          typeof ch === 'object' &&
+          !Array.isArray(ch) &&
+          typeof (ch as { title?: unknown }).title === 'string' &&
+          ((ch as { title: string }).title.trim().length > 0),
+      )
+      .slice(0, 200);
+    if (cleanChapters.length === 0) continue;
+    out[key] = cleanChapters;
   }
   return out;
 }
