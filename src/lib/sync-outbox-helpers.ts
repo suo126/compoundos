@@ -2,6 +2,12 @@
 // Pure Sync Outbox Helpers (Zero React / Node / Supabase imports)
 // ============================================================================
 
+import {
+  DEFAULT_DISPLAY_TIMEZONE,
+  formatDateInTimeZone,
+  isValidIanaTimeZone,
+} from '@/lib/display-timezone';
+
 export type SyncOutboxChannel = 'notion' | 'sheets' | 'docs';
 export type SyncOutboxStatus = 'pending' | 'processing' | 'resolved' | 'abandoned';
 
@@ -96,6 +102,31 @@ export function hasMatchingSheetsRow(
   }
 
   return false;
+}
+
+/**
+ * 从 sync_outbox 载荷提取记账日期（YYYY-MM-DD）：
+ * 1) 显式 payload.logDate 优先；
+ * 2) 否则按应用时区（APP_TIMEZONE / 自定义 formatter）格式化 fallbackIso，绝不用 UTC slice(0,10)。
+ */
+export function extractOutboxLogDate(
+  payload: Record<string, unknown> | null | undefined,
+  fallbackIso: string,
+  formatFallbackDate?: (iso: string) => string,
+): string {
+  if (typeof payload?.logDate === 'string' && payload.logDate.trim()) {
+    return payload.logDate.trim();
+  }
+  if (formatFallbackDate) {
+    return formatFallbackDate(fallbackIso);
+  }
+  const envTz =
+    typeof process !== 'undefined'
+      ? process.env?.APP_TIMEZONE?.trim()
+      : undefined;
+  const effectiveTz =
+    envTz && isValidIanaTimeZone(envTz) ? envTz : DEFAULT_DISPLAY_TIMEZONE;
+  return formatDateInTimeZone(fallbackIso, effectiveTz);
 }
 
 /**

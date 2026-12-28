@@ -5,9 +5,11 @@ import { enqueueOfflineWrite } from '@/lib/offline-outbox';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import {
   type ApiErrorResponse,
+  type MilestoneFeedbackPayload,
   type Pillar,
   type PomodoroRequest,
   type PomodoroResponse,
+  type ToastTone,
 } from '@/types/compound';
 import {
   DEFAULT_POMODORO_DURATION_MIN,
@@ -237,7 +239,7 @@ export function usePomodoroElapsedMs(
   return getLiveElapsedMs(state);
 }
 
-export interface LastSettledSession {
+export interface LastSettledSession extends MilestoneFeedbackPayload {
   pillar: Pillar;
   durationMinutes: number;
   xpEarned: number;
@@ -254,7 +256,7 @@ interface UsePomodoroOptions {
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 
@@ -415,6 +417,12 @@ export function usePomodoroTimer({
           durationMinutes: pending.durationMinutes,
           xpEarned: data.xp_earned,
           pillarTodayMinutes: data.pillar_today_minutes,
+          level: data.level,
+          grand_slam_triggered: data.grand_slam_triggered,
+          shield_consumed: data.shield_consumed,
+          shield_remaining: data.shield_remaining,
+          level_up: data.level_up,
+          previous_level: data.previous_level,
         };
 
         // Only update completion UI & invoke onSettled if still showing this completed session

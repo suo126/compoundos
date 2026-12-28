@@ -21,6 +21,7 @@ import { PitfallBadgeSvg } from '@/components/TactileIcons';
 import { V12EmptyStateCard } from '@/components/page-chrome/PastelBentoGrid';
 import { V12_ASSETS } from '@/lib/page-registry';
 import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
+import type { ToastTone } from '@/types/compound';
 import {
   PITFALL_PRESET_TAGS,
   type CodingKnowledgeCard,
@@ -38,7 +39,7 @@ interface PitfallMuseumProps {
   onSelectTag: (tag: string) => void;
   onOpenHistoryImport: () => void;
   onOpenCheckout: () => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 type PitfallTone = 'mango' | 'sky' | 'mint' | 'coral';

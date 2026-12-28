@@ -11,7 +11,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
-import type { CheckoutPayload } from '@/types/compound';
+import type { CheckoutPayload, ToastTone } from '@/types/compound';
 import type { InterrogationPillar } from '@/lib/prompts';
 import {
   clearByokChatState,
@@ -78,7 +78,7 @@ interface InAppAiInterrogatorProps {
   pillar: InterrogationPillar;
   systemPrompt: string;
   onCheckoutReady: (payload: CheckoutPayload, rawReply: string) => void;
-  onNotify: (payload: { message: string; tone?: 'success' | 'info' | 'error' }) => void;
+  onNotify: (payload: { message: string; tone?: ToastTone }) => void;
 }
 
 export function InAppAiInterrogator({

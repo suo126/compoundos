@@ -281,7 +281,12 @@ export async function POST(request: NextRequest) {
       is_pr: isPr,
       xp_earned: activity.xpEarned,
       total_xp: activity.totalXp,
+      level: activity.level,
+      previous_level: activity.previousLevel,
+      level_up: activity.levelUp,
       grand_slam_triggered: activity.grandSlamTriggered,
+      shield_consumed: activity.shieldConsumed,
+      shield_remaining: activity.shieldRemaining,
       estimated_1rm: newEst1RM,
       previous_best_1rm:
         matchedHistory.length > 0 ? Math.round(prevBestRaw1RM * 10) / 10 : null,

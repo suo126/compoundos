@@ -322,7 +322,7 @@ export function computeRatioRingPercent(
   target: number,
   completed = false,
 ): number {
-  if (completed) return 100;
+  void completed;
   if (!Number.isFinite(current) || current <= 0) return 0;
   if (!Number.isFinite(target) || target <= 0) return 100;
   return clampRingPercent((current / target) * 100);
@@ -368,7 +368,7 @@ export function computeEnglishRings(input: {
 ] {
   const focused = Math.max(0, Math.round(input.focusedMinutes || 0));
   const target = Math.max(1, Math.round(input.targetMinutes || 60));
-  const focusPct = computeRatioRingPercent(focused, target, input.focusCompleted);
+  const focusPct = computeRatioRingPercent(focused, target);
 
   const due = Math.max(0, Math.round(input.dueCount || 0));
   const total = Math.max(0, Math.round(input.totalVocabCount || 0));
@@ -473,7 +473,7 @@ export function computeCodingRings(input: {
 ] {
   const focused = Math.max(0, Math.round(input.focusedMinutes || 0));
   const target = Math.max(1, Math.round(input.targetMinutes || 60));
-  const focusPct = computeRatioRingPercent(focused, target, input.focusCompleted);
+  const focusPct = computeRatioRingPercent(focused, target);
 
   const notes = Math.max(0, Math.round(input.microNotesCount || 0));
   const notesPct = notes > 0 ? computeRatioRingPercent(notes, 5) : 0;
@@ -563,7 +563,7 @@ export function computeReadingRings(input: {
 ] {
   const focused = Math.max(0, Math.round(input.focusedMinutes || 0));
   const target = Math.max(1, Math.round(input.targetMinutes || 60));
-  const focusPct = computeRatioRingPercent(focused, target, input.focusCompleted);
+  const focusPct = computeRatioRingPercent(focused, target);
 
   const bookPct = clampRingPercent(input.activeBookPercent || 0);
   const readingCount = Math.max(0, Math.round(input.readingBooksCount || 0));

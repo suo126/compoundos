@@ -13,7 +13,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { ModalShell } from '@/components/ModalShell';
-import type { ApiErrorResponse, VocabCard, VocabDeckKey } from '@/types/compound';
+import type { ApiErrorResponse, ToastTone, VocabCard, VocabDeckKey } from '@/types/compound';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import {
   VOCAB_DECK_META,
   computeNextSrsStep,
@@ -45,7 +46,7 @@ interface FlashcardModalProps {
     xpEarned: number,
   ) => void;
   onSessionComplete: (summary: FlashcardSessionSummary) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function FlashcardModal({
@@ -141,6 +142,7 @@ export function FlashcardModal({
         if (res.ok && data && data.ok) {
           awardedBonus = data.xp_earned;
           setBonusXp(awardedBonus);
+          emitMilestoneFeedback(data);
         }
       } catch {
         // Non-blocking: per-card XP has already been persisted

@@ -12,6 +12,10 @@ import {
   type UserStatsRecord,
 } from '@/types/compound';
 import { parseWorkbenchPreferencesJson } from '@/lib/preferences-schema';
+import {
+  DEFAULT_DISPLAY_TIMEZONE,
+  isValidIanaTimeZone,
+} from '@/lib/display-timezone';
 
 // ============================================================================
 // 1. 激励数值常量（唯一服务端真相源，防前端篡改）
@@ -86,7 +90,11 @@ export function supabaseNotConfiguredResponse(
 // ============================================================================
 
 export function getAppTimeZone(): string {
-  return process.env.APP_TIMEZONE?.trim() || 'Asia/Singapore';
+  const configured = process.env.APP_TIMEZONE?.trim();
+  if (configured && isValidIanaTimeZone(configured)) {
+    return configured;
+  }
+  return DEFAULT_DISPLAY_TIMEZONE;
 }
 
 const localDateFormatterCache = new Map<string, Intl.DateTimeFormat>();
@@ -299,10 +307,13 @@ export function evaluateDailyPillars(
 
     const hasFocusCompletion =
       focusedMinutes >= targetMinutes && (sessionsCount >= 1 || pillar === 'fitness');
-    const completed = logsCount >= 1 || hasFocusCompletion;
+    const icebreakerCompleted = logsCount >= 1;
+    const completed = icebreakerCompleted || hasFocusCompletion;
 
-    const rawPercent = Math.min(100, Math.round((focusedMinutes / targetMinutes) * 100));
-    const completionPercent = completed ? 100 : rawPercent;
+    const completionPercent = Math.min(
+      100,
+      Math.round((focusedMinutes / targetMinutes) * 100),
+    );
 
     pillars[pillar] = {
       pillar,
@@ -310,6 +321,8 @@ export function evaluateDailyPillars(
       target_minutes: targetMinutes,
       completion_percent: completionPercent,
       completed,
+      icebreaker_completed: icebreakerCompleted,
+      time_goal_completed: hasFocusCompletion,
       logs_count: logsCount,
     };
 
@@ -634,6 +647,9 @@ export async function applyXpAndCheckGrandSlam(
     if (l.pillar in logsCountByPillar) {
       const p = l.pillar as DailyCorePillar;
       logsCountByPillar[p] += 1;
+    } else if (l.pillar === 'thinking') {
+      // thinking 归并阅读口径以点亮阅读支柱破冰
+      logsCountByPillar.reading += 1;
     }
   }
 
@@ -663,18 +679,27 @@ export async function applyXpAndCheckGrandSlam(
       | undefined;
 
     if (rpcRow && typeof rpcRow.total_xp === 'number') {
+      const rpcGrandSlam = Boolean(rpcRow.grand_slam_triggered);
+      const rpcShieldRemaining = Number(rpcRow.shield_remaining) || 0;
+      const rpcShieldConsumed =
+        typeof rpcRow.shield_consumed === 'boolean'
+          ? rpcRow.shield_consumed
+          : rpcGrandSlam &&
+            stats.shield_remaining > 0 &&
+            rpcShieldRemaining === stats.shield_remaining - 1;
+
       return {
         stats: {
           id: 1,
           total_xp: rpcRow.total_xp,
           current_streak: rpcRow.current_streak,
           best_streak: rpcRow.best_streak,
-          shield_remaining: rpcRow.shield_remaining,
+          shield_remaining: rpcShieldRemaining,
           last_perfect_date: rpcRow.last_perfect_date,
           updated_at: rpcRow.updated_at,
         },
-        grandSlamTriggered: Boolean(rpcRow.grand_slam_triggered),
-        shieldConsumed: Boolean(rpcRow.shield_consumed),
+        grandSlamTriggered: rpcGrandSlam,
+        shieldConsumed: rpcShieldConsumed,
         totalXpAwarded: Number(rpcRow.total_xp_awarded ?? cleanBaseXp),
         pillarMinutes: minutesByPillar,
       };

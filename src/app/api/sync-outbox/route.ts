@@ -3,9 +3,14 @@ import type { ApiErrorResponse, CheckoutPayload } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
 import { appendToGoogleSheets, appendToMonthlyGoogleDoc } from '@/lib/google';
 import { createNotionKnowledgeCard } from '@/lib/notion';
-import { getSupabaseClient, supabaseNotConfiguredResponse } from '@/lib/supabase';
+import {
+  getSupabaseClient,
+  supabaseNotConfiguredResponse,
+  toLocalDateString,
+} from '@/lib/supabase';
 import {
   classifySyncReplayResult,
+  extractOutboxLogDate,
   isProcessingLockStale,
   isValidSyncOutboxChannel,
   type SyncOutboxChannel,
@@ -48,12 +53,6 @@ function extractOutboxTitle(payload: Record<string, unknown> | null | undefined)
   return typeof inner?.title === 'string' && inner.title.trim()
     ? inner.title.trim().slice(0, 120)
     : '未命名同步任务';
-}
-
-function extractOutboxLogDate(payload: Record<string, unknown> | null | undefined, fallbackIso: string): string {
-  return typeof payload?.logDate === 'string' && payload.logDate.trim()
-    ? payload.logDate.trim()
-    : fallbackIso.slice(0, 10);
 }
 
 /**
@@ -199,7 +198,7 @@ export async function GET(request: NextRequest) {
       channel: row.channel,
       daily_log_id: row.daily_log_id,
       title: extractOutboxTitle(row.payload),
-      log_date: extractOutboxLogDate(row.payload, row.created_at),
+      log_date: extractOutboxLogDate(row.payload, row.created_at, toLocalDateString),
       last_error: row.last_error,
       attempts: row.attempts,
       status: row.status,
@@ -349,7 +348,11 @@ export async function POST(request: NextRequest) {
 
       try {
         const checkoutPayload = cleanPayload.payload as CheckoutPayload | undefined;
-        const logDate = extractOutboxLogDate(cleanPayload, row.created_at);
+        const logDate = extractOutboxLogDate(
+          cleanPayload,
+          row.created_at,
+          toLocalDateString,
+        );
         const createdAt =
           typeof cleanPayload.createdAt === 'string'
             ? cleanPayload.createdAt

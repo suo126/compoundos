@@ -295,7 +295,12 @@ export async function PATCH(request: NextRequest) {
 
     let xpEarned: number | undefined;
     let totalXp: number | undefined;
+    let level: number | undefined;
+    let previousLevel: number | undefined;
+    let levelUp: boolean | undefined;
     let grandSlamTriggered: boolean | undefined;
+    let shieldConsumed: boolean | undefined;
+    let shieldRemaining: number | undefined;
 
     if (deltaPages > 0 && !input.skip_activity_log) {
       const baseXp = BOOK_PROGRESS_XP + (justFinished ? BOOK_FINISHED_BONUS_XP : 0);
@@ -328,7 +333,12 @@ export async function PATCH(request: NextRequest) {
 
       xpEarned = activity.xpEarned;
       totalXp = activity.totalXp;
+      level = activity.level;
+      previousLevel = activity.previousLevel;
+      levelUp = activity.levelUp;
       grandSlamTriggered = activity.grandSlamTriggered;
+      shieldConsumed = activity.shieldConsumed;
+      shieldRemaining = activity.shieldRemaining;
     }
 
     return NextResponse.json<PatchBookExtendedResponse>({
@@ -336,10 +346,15 @@ export async function PATCH(request: NextRequest) {
       book: updatedBook,
       xp_earned: xpEarned,
       total_xp: totalXp,
+      level,
+      previous_level: previousLevel,
+      level_up: levelUp,
       delta_pages: deltaPages,
       progress_percent: progressPercent,
       just_finished: justFinished,
       grand_slam_triggered: grandSlamTriggered,
+      shield_consumed: shieldConsumed,
+      shield_remaining: shieldRemaining,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : '更新书籍进度失败';

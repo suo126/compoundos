@@ -103,7 +103,8 @@ export function parseChineseNumeral(raw: string | null | undefined): number | nu
 }
 
 /**
- * 从章节标签中提取正整数章节号（兼容 "第 4 章"、"第四章"、"第十二节"、"Ch 3"、"Chapter 10" 等）
+ * 从真正的章节标签中提取正整数章节号（仅识别「第 N 章/节/讲/回/篇/部」、中文数字、「Ch/Chapter N」）。
+ * 页码标签（「第 261 页」、「261页」、「p.261」）与纯阿拉伯数字（「261」）严格返回 null，绝不误判为章号。
  */
 export function extractChapterNumberFromLabel(
   label: string | null | undefined,
@@ -119,19 +120,18 @@ export function extractChapterNumberFromLabel(
     if (parsed !== null) return parsed;
   }
 
-  const enMatch = clean.match(/ch(?:apter)?\.?\s*(\d{1,4})/i);
+  const enMatch = clean.match(/\bch(?:apter)?\.?\s*(\d{1,4})\b/i);
   if (enMatch?.[1]) {
     const num = Number(enMatch[1]);
     if (Number.isFinite(num) && num > 0) return num;
   }
 
-  const arabicMatch = clean.match(/(\d{1,4})/);
-  if (arabicMatch?.[1]) {
-    const num = Number(arabicMatch[1]);
-    if (Number.isFinite(num) && num > 0) return num;
+  // 仅纯中文数字（如「四」「十二」）允许作为章节序号兜底；拒绝页码与纯阿拉伯数字
+  if (/^[一二三四五六七八九十百千零〇两]+$/.test(clean)) {
+    return parseChineseNumeral(clean);
   }
 
-  return parseChineseNumeral(clean);
+  return null;
 }
 
 function isLikelyYear(num: number): boolean {

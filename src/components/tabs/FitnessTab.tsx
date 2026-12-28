@@ -63,6 +63,7 @@ import type {
   WorkoutSplitType,
 } from '@/types/compound';
 import { savePersistedSyncStatus } from '@/components/sidebar/useSidebarContext';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import { FlameStreakSvg } from '@/components/TactileIcons';
 const MuscleAnatomySvg = dynamic(
   () =>
@@ -437,6 +438,8 @@ export const FitnessTab = memo(function FitnessTab({
           data && !data.ok && data.error
             ? `保存分化失败：${data.error}`
             : '保存今日分化失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -464,10 +467,10 @@ export const FitnessTab = memo(function FitnessTab({
         API_CACHE_KEYS.weeklyInsights,
       ]);
       void onRefresh();
-      onToast(`今日分化已保存：${SPLIT_META[split].label}日`);
+      onToast(`今日分化已保存：${SPLIT_META[split].label}日`, undefined, 'success');
     } catch {
       rollbackSplit();
-      onToast('网络异常，今日分化保存失败');
+      onToast('网络异常，今日分化保存失败', undefined, 'error');
     } finally {
       setSavingSplit(false);
     }
@@ -543,6 +546,8 @@ export const FitnessTab = memo(function FitnessTab({
           data && !data.ok && data.error
             ? `补剂同步失败：${data.error}`
             : '补剂状态同步失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -578,11 +583,15 @@ export const FitnessTab = memo(function FitnessTab({
         triggerParticleBurst(null, { count: 14, tone: 'mint' });
         onToast('蛋白粉 + 肌酸双补剂达成', data.xp_earned);
       } else {
-        onToast(`${label}${nextVal ? '打卡成功' : '已取消'}`);
+        onToast(
+          `${label}${nextVal ? '打卡成功' : '已取消'}`,
+          undefined,
+          nextVal ? 'success' : 'info',
+        );
       }
     } catch {
       rollbackSupplement();
-      onToast('网络异常，补剂状态未能同步');
+      onToast('网络异常，补剂状态未能同步', undefined, 'error');
     } finally {
       setSavingSupps(false);
     }
@@ -612,6 +621,8 @@ export const FitnessTab = memo(function FitnessTab({
           data && !data.ok && data.error
             ? `体重保存失败：${data.error}`
             : '保存体重失败',
+          undefined,
+          'error',
         );
         return;
       }
@@ -620,10 +631,10 @@ export const FitnessTab = memo(function FitnessTab({
         API_CACHE_KEYS.fitnessOverview,
         API_CACHE_KEYS.weeklyInsights,
       ]);
-      onToast(`今日体重已记录：${formatKg(kg)} kg`);
+      onToast(`今日体重已记录：${formatKg(kg)} kg`, undefined, 'success');
       await fetchOverview(true, true);
     } catch {
-      onToast('网络异常，体重保存失败');
+      onToast('网络异常，体重保存失败', undefined, 'error');
     } finally {
       setSavingWeight(false);
     }
@@ -638,9 +649,7 @@ export const FitnessTab = memo(function FitnessTab({
       if (autoRestAfterLog) {
         triggerRestTimer(false);
       }
-      if (res.grand_slam_triggered) {
-        onToast('四大支柱全满贯达成，额外 +50 XP');
-      }
+      emitMilestoneFeedback(res);
       const maybeSyncStatus = (res as { sync_status?: SyncStatus }).sync_status;
       if (maybeSyncStatus) {
         savePersistedSyncStatus(maybeSyncStatus);
@@ -655,7 +664,7 @@ export const FitnessTab = memo(function FitnessTab({
       await Promise.resolve(onRefresh());
       await fetchOverview(true, false);
     },
-    [autoRestAfterLog, fetchOverview, onRefresh, onToast, triggerRestTimer],
+    [autoRestAfterLog, fetchOverview, onRefresh, triggerRestTimer],
   );
 
   const handleDeleteLog = useCallback(
@@ -681,11 +690,13 @@ export const FitnessTab = memo(function FitnessTab({
             data && !data.ok && data.error
               ? `删除失败：${data.error}`
               : '删除训练记录失败',
+            undefined,
+            'error',
           );
           return;
         }
 
-        onToast('已删除该条训练记录');
+        onToast('已删除该条训练记录', undefined, 'success');
         invalidateApiCache([
           API_CACHE_KEYS.fitnessOverview,
           API_CACHE_KEYS.dashboard,
@@ -696,7 +707,7 @@ export const FitnessTab = memo(function FitnessTab({
         await Promise.resolve(onRefresh());
         await fetchOverview(true, false);
       } catch {
-        onToast('网络异常，删除失败');
+        onToast('网络异常，删除失败', undefined, 'error');
       }
     },
     [fetchOverview, onRefresh, onToast],
@@ -890,9 +901,9 @@ export const FitnessTab = memo(function FitnessTab({
     if (ok) {
       setCopiedSummary(true);
       window.setTimeout(() => setCopiedSummary(false), 2000);
-      onToast('已复制今日训练战报 Markdown');
+      onToast('已复制今日训练战报 Markdown', undefined, 'success');
     } else {
-      onToast('复制失败，请检查剪贴板权限');
+      onToast('复制失败，请检查剪贴板权限', undefined, 'error');
     }
   }
 

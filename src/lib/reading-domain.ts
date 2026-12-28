@@ -16,6 +16,7 @@ import {
   parseChineseNumeral,
 } from '@/lib/book-toc';
 import { sanitizeBookChaptersRecord } from '@/lib/storage-hygiene';
+import { formatCompactTimestampInTimeZone } from '@/lib/display-timezone';
 
 export {
   BOOK_TOC_DRAFT_KEY,
@@ -75,10 +76,15 @@ export interface PatchBookExtendedResponse {
   book: BookItem;
   xp_earned?: number;
   total_xp?: number;
+  level?: number;
+  previous_level?: number;
+  level_up?: boolean;
   delta_pages: number;
   progress_percent: number;
   just_finished: boolean;
   grand_slam_triggered?: boolean;
+  shield_consumed?: boolean;
+  shield_remaining?: number;
 }
 
 export interface CreateReadingInboxExtendedResponse {
@@ -577,7 +583,8 @@ export function migrateBookChapterOnRename(
 
 /**
  * 智能递增章节名：如「第 3 章 承诺与一致」->「第 4 章」、「第四章」->「第 5 章」、
- * 「第十二章」->「第 13 章」、「Ch 2」->「Ch 3」，无记录则默认「第 1 章」。
+ * 「第十二章」->「第 13 章」、「Ch 2」->「Ch 3」；无记录（空串）默认「第 1 章」；
+ * 页码标签（「第 260 页」、「p.261」）或纯数字标签返回 ''，绝不生成虚假章号（如「第 261 章」）。
  */
 export function suggestNextChapterLabel(
   currentChapter: string | null | undefined,
@@ -607,7 +614,7 @@ export function suggestNextChapterLabel(
     return `第 ${extracted + 1} 章`;
   }
 
-  return '第 1 章';
+  return '';
 }
 
 /**
@@ -884,30 +891,6 @@ export function extractMentalModelFromLog(log: DailyLogRecord): MentalModelCard 
   };
 }
 
-const COMPACT_TS_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Singapore',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-const COMPACT_TS_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Singapore',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
 export function formatCompactTimestamp(isoStr: string): string {
-  const dt = new Date(isoStr);
-  if (Number.isNaN(dt.getTime())) return '';
-  const datePart = COMPACT_TS_DATE_FMT.format(dt);
-  const todayPart = COMPACT_TS_DATE_FMT.format(new Date());
-  const rawTime = COMPACT_TS_TIME_FMT.format(dt);
-  const hhmm = rawTime.startsWith('24:') ? `00:${rawTime.slice(3)}` : rawTime;
-  if (datePart === todayPart) {
-    return `今天 ${hhmm}`;
-  }
-  const [, mm, dd] = datePart.split('-');
-  return `${Number(mm)}/${Number(dd)} ${hhmm}`;
+  return formatCompactTimestampInTimeZone(isoStr);
 }

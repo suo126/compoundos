@@ -17,6 +17,7 @@ import {
   type DashboardData,
   type NavTab,
   type Pillar,
+  type ToastTone,
 } from '@/types/compound';
 import {
   computeIdentityVotes,
@@ -45,7 +46,7 @@ interface AtomicHabitsCockpitProps {
   onStartFocus: (pillar: Pillar, minutes?: number) => void;
   onOpenVault: () => void;
   onOpenBlindBox: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function AtomicHabitsCockpit({

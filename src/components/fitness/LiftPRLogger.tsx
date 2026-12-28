@@ -26,9 +26,11 @@ import {
 } from '@/lib/fitness-overload';
 import type {
   ApiErrorResponse,
+  ToastTone,
   WorkoutLog,
   WorkoutSplitType,
 } from '@/types/compound';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { formatTimeHHMM, primeAudioContext } from '@/lib/ui-meta';
 import { FlameStreakSvg } from '@/components/TactileIcons';
 import { MuscleAnatomySvg } from './MuscleAnatomySvg';
@@ -111,7 +113,7 @@ interface LiftPRLoggerProps {
   onStartRestTimer?: () => void;
   onLogSubmitted: (res: CreateWorkoutLogExtendedResponse) => Promise<void> | void;
   onDeleteLog: (id: string) => Promise<void>;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 interface PrCelebrationState {
@@ -167,6 +169,7 @@ export function LiftPRLogger({
 
   const [submitting, setSubmitting] = useState(false);
   const [repeatingLastSet, setRepeatingLastSet] = useState(false);
+  const submitLock = useSubmitLock();
   const [showAlternatives, setShowAlternatives] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [prCelebration, setPrCelebration] = useState<PrCelebrationState | null>(
@@ -403,7 +406,14 @@ export function LiftPRLogger({
   }
 
   async function handleQuickRepeatLastSet() {
-    if (!latestRepeatCandidate || repeatingLastSet || submitting) return;
+    if (
+      !latestRepeatCandidate ||
+      repeatingLastSet ||
+      submitting ||
+      !submitLock.tryLock()
+    ) {
+      return;
+    }
     setFormError(null);
     if (autoRestAfterLog) {
       primeAudioContext();
@@ -444,6 +454,7 @@ export function LiftPRLogger({
     } catch {
       setFormError('网络异常，快速记组未完成，请重试');
     } finally {
+      submitLock.release();
       setRepeatingLastSet(false);
     }
   }
@@ -468,23 +479,26 @@ export function LiftPRLogger({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || repeatingLastSet || !submitLock.tryLock()) return;
     setFormError(null);
 
     const cleanName = exerciseName.trim();
     if (!cleanName) {
+      submitLock.release();
       setFormError('请先选择或输入一个动作名称');
       return;
     }
 
     const weightCheck = validateWorkoutWeightInput(weightInput, isBodyweight);
     if (!weightCheck.ok) {
+      submitLock.release();
       setFormError(weightCheck.error);
       return;
     }
 
     const repsVal = Math.round(Number(repsInput));
     if (!Number.isFinite(repsVal) || repsVal < 1 || repsVal > 500) {
+      submitLock.release();
       setFormError('次数需为 1 ~ 500 的正整数');
       return;
     }
@@ -559,6 +573,7 @@ export function LiftPRLogger({
     } catch {
       setFormError('网络异常，未能保存训练记录，请重试');
     } finally {
+      submitLock.release();
       setSubmitting(false);
     }
   }

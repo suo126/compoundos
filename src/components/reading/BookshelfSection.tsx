@@ -34,6 +34,7 @@ import type {
   BookTocChapter,
   CheckoutResponse,
   SyncStatus,
+  ToastTone,
 } from '@/types/compound';
 import type { ReadingOutputLaunchContext } from './ReadingOutputLaunchCard';
 import { SyncStatusBadges } from '@/components/SyncStatusBadges';
@@ -74,7 +75,7 @@ interface BookshelfSectionProps {
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 // ============================================================================
@@ -418,7 +419,7 @@ interface BookRowCardProps {
   ) => void;
   onCopyChapterPrompt?: (book: BookItem, chapter?: string | null) => void;
   onUnauthorized: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 function BookRowCard({
@@ -486,6 +487,15 @@ function BookRowCard({
 
   function handleQuickNextChapter() {
     const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
+    if (!nextLabel) {
+      onToast(
+        '当前记录为页码进度，请使用「+10 页」或在下方手动填写章节名（如 第 1 章）',
+        undefined,
+        'info',
+      );
+      openChapterComposer('');
+      return;
+    }
     openChapterComposer(nextLabel);
   }
 
@@ -503,6 +513,14 @@ function BookRowCard({
   async function handleInstantNextChapter() {
     if (quickPushingChapter || submittingChapter) return;
     const nextLabel = suggestNextChapterLabel(chapterInfo?.chapter);
+    if (!nextLabel) {
+      onToast(
+        '当前进度为页码记录，请直接使用「+10 页」推进，或在「记本章收获」中填写章节名',
+        undefined,
+        'info',
+      );
+      return;
+    }
     const checkoutTitle = `《${book.title}》${nextLabel}`;
     const lootSummary = `速推完成 ${nextLabel}`;
     const tags = [
@@ -544,6 +562,8 @@ function BookRowCard({
           data && !data.ok && data.error
             ? data.error
             : '速推章节失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -581,7 +601,7 @@ function BookRowCard({
       });
       onToast(`速推《${book.title}》${nextLabel}！`, data.xp_earned);
     } catch {
-      onToast('网络异常，未能速推下一章');
+      onToast('网络异常，未能速推下一章', undefined, 'error');
     } finally {
       setQuickPushingChapter(false);
     }
@@ -618,6 +638,8 @@ function BookRowCard({
           data && !data.ok && data.error
             ? data.error
             : '速推页码失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -814,6 +836,8 @@ function BookRowCard({
           data && !data.ok && data.error
             ? data.error
             : '保存本章收获失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -879,7 +903,7 @@ function BookRowCard({
       onChapterLogged(snapshot, data, book.id);
       onToast(`已记录《${book.title}》${resolvedChapter}`, data.xp_earned);
     } catch {
-      onToast('网络异常，未能保存本章收获');
+      onToast('网络异常，未能保存本章收获', undefined, 'error');
     } finally {
       setSubmittingChapter(false);
     }
@@ -960,6 +984,8 @@ function BookRowCard({
           data && !data.ok && data.error
             ? data.error
             : '保存阅读进度失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -1009,10 +1035,10 @@ function BookRowCard({
           data.xp_earned ?? BOOK_PROGRESS_XP,
         );
       } else {
-        onToast(`已更新《${data.book.title}》页码至第 ${data.book.current_page} 页`);
+        onToast(`已更新《${data.book.title}》页码至第 ${data.book.current_page} 页`, undefined, 'success');
       }
     } catch {
-      onToast('网络异常，未能保存阅读进度');
+      onToast('网络异常，未能保存阅读进度', undefined, 'error');
     } finally {
       setSavingPage(false);
     }
@@ -1039,19 +1065,25 @@ function BookRowCard({
         | ApiErrorResponse
         | null;
       if (!res.ok || !data || !data.ok) {
-        onToast(data && !data.ok && data.error ? data.error : '切换状态失败');
+        onToast(
+          data && !data.ok && data.error ? data.error : '切换状态失败',
+          undefined,
+          'error',
+        );
         return;
       }
       invalidateApiCache([API_CACHE_KEYS.readingOverview]);
       onUpdated(data);
-      onToast(`《${data.book.title}》已移入在读书架`);
+      onToast(`《${data.book.title}》已移入在读书架`, undefined, 'success');
     } catch {
-      onToast('网络异常，操作未完成');
+      onToast('网络异常，操作未完成', undefined, 'error');
     } finally {
       setSavingPage(false);
     }
   }
 
+  const nextChapterSuggestion = suggestNextChapterLabel(chapterInfo?.chapter);
+  const canPushNextChapter = nextChapterSuggestion.length > 0;
   const statusMeta = BOOK_STATUS_META[book.status];
   const hasRealPageProgress = book.current_page > 0 || book.total_pages !== 100;
   const showProgressBar =
@@ -1168,17 +1200,24 @@ function BookRowCard({
               <>
                 <button
                   type="button"
-                  disabled={quickPushingChapter || submittingChapter}
+                  disabled={
+                    !canPushNextChapter || quickPushingChapter || submittingChapter
+                  }
+                  data-chapter-push-disabled={!canPushNextChapter ? 'true' : undefined}
                   onClick={() => void handleInstantNextChapter()}
-                  title={`1 键速推至「${suggestNextChapterLabel(chapterInfo?.chapter)}」并立即获得 +30 XP`}
-                  className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs disabled:opacity-50 sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
+                  title={
+                    canPushNextChapter
+                      ? `1 键速推至「${nextChapterSuggestion}」并立即获得 +30 XP`
+                      : '当前记录为页码进度，请使用「+10 页」推进，或在「记本章收获」中填写章节名'
+                  }
+                  className="btn-mango inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5"
                 >
                   {quickPushingChapter ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Zap className="h-3.5 w-3.5 fill-current" />
                   )}
-                  <span>+1 章速推</span>
+                  <span>{canPushNextChapter ? '+1 章速推' : '按页请用 +10 页'}</span>
                 </button>
 
                 {book.current_page < safeTotal && (

@@ -10,7 +10,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { buildEnglishMultiDeckPrompt } from '@/lib/prompts';
-import type { Pillar, VocabCard, VocabDeckKey } from '@/types/compound';
+import type { Pillar, ToastTone, VocabCard, VocabDeckKey } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
 import { VOCAB_DECK_META, VOCAB_DECK_ORDER } from '@/lib/vocab-utils';
 
@@ -19,7 +19,7 @@ interface MultiDeckPromptBuilderProps {
   today: string;
   defaultTargetCount?: 4 | 6 | 8;
   onOpenCheckout: (pillar: Pillar, presetText?: string) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 const TARGET_COUNT_OPTIONS = [4, 6, 8] as const;
@@ -174,7 +174,7 @@ export function MultiDeckPromptBuilder({
     setSelectedDecks((prev) => {
       if (prev.includes(deckKey)) {
         if (prev.length === 1) {
-          onToast('至少保留勾选 1 个词库');
+          onToast('至少保留勾选 1 个词库', undefined, 'warning');
           return prev;
         }
         return prev.filter((k) => k !== deckKey);

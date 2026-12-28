@@ -8,12 +8,19 @@ import {
 } from '@/types/compound';
 import { getClientWorkbenchPreferences } from '@/lib/preferences';
 import { compareAttemptForPR } from '@/lib/fitness-split-meta';
+import {
+  DEFAULT_DISPLAY_TIMEZONE,
+  formatCompactTimestampInTimeZone,
+  formatDateInTimeZone,
+  formatTimeInTimeZone,
+  getTodayDateStringInTimeZone,
+} from '@/lib/display-timezone';
 
 // ============================================================================
-// Display Timezone (Unified Asia/Singapore — UTC+8)
+// Display Timezone (Dynamic IANA Registry — fallback from display-timezone.ts)
 // ============================================================================
 
-export const APP_DISPLAY_TIMEZONE = 'Asia/Singapore';
+export const APP_DISPLAY_TIMEZONE = DEFAULT_DISPLAY_TIMEZONE;
 
 // ============================================================================
 // Pillar Visual & Copy Metadata (Converged Palette: Micro-Dot & Subtle Text Only)
@@ -132,27 +139,13 @@ export const CORE_PILLAR_ORDER: readonly DailyCorePillar[] = [
 ] as const;
 
 // ============================================================================
-// Formatting Helpers (Strict Asia/Singapore Timezone)
+// Formatting Helpers (Dynamic Display Timezone via display-timezone.ts)
 // ============================================================================
 
 const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
 
-const sgtTimeFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: APP_DISPLAY_TIMEZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-const sgtDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: APP_DISPLAY_TIMEZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
 export function getTodaySGT(now: Date = new Date()): string {
-  return sgtDateFormatter.format(now);
+  return getTodayDateStringInTimeZone(now);
 }
 
 export function formatDateHeader(dateStr: string): {
@@ -189,33 +182,18 @@ export function formatClockMs(ms: number): string {
 }
 
 /**
- * 统一按 Asia/Singapore（UTC+8）格式化记录时间 HH:mm，避免 UTC 偏移 8 小时。
+ * 按当前工作台显示时区格式化记录时间 HH:mm（默认遵循服务端 APP_TIMEZONE 或浏览器时区）。
  */
 export function formatTimeHHMM(isoStr: string): string {
-  const dt = new Date(isoStr);
-  if (Number.isNaN(dt.getTime())) return '--:--';
-  const formatted = sgtTimeFormatter.format(dt);
-  return formatted.startsWith('24:') ? `00:${formatted.slice(3)}` : formatted;
+  return formatTimeInTimeZone(isoStr);
 }
 
 export function formatDateYYYYMMDDInSGT(isoStr: string | null | undefined): string {
-  if (!isoStr) return '';
-  const dt = new Date(isoStr);
-  if (Number.isNaN(dt.getTime())) return isoStr.slice(0, 10);
-  return sgtDateFormatter.format(dt);
+  return formatDateInTimeZone(isoStr);
 }
 
 export function formatCompactTimestampSGT(isoStr: string): string {
-  const dt = new Date(isoStr);
-  if (Number.isNaN(dt.getTime())) return '';
-  const datePart = sgtDateFormatter.format(dt);
-  const todayPart = getTodaySGT();
-  const timePart = formatTimeHHMM(isoStr);
-  if (datePart === todayPart) {
-    return `今天 ${timePart}`;
-  }
-  const [, mm, dd] = datePart.split('-');
-  return `${Number(mm)}/${Number(dd)} ${timePart}`;
+  return formatCompactTimestampInTimeZone(isoStr);
 }
 
 export function getReviewStageLabel(stage: number): string {
@@ -388,16 +366,20 @@ export function getSidebarPillarStatText(
 }
 
 export interface PillarMetricDisplay {
-  /** Large primary figure (e.g. "35", "15", "2") */
+  /** Large primary figure (e.g. "35", "15", "0") */
   primaryValue: string;
-  /** Compact unit immediately following primaryValue (e.g. "/60m", "组", "项") */
+  /** Compact unit immediately following primaryValue (e.g. "/60m", "组", "/60m+") */
   primaryUnit: string;
-  /** Quiet right-hand meta readout (e.g. "已完成", "1 战果", "未开始") */
+  /** Quiet right-hand meta readout (e.g. "已达标", "已破冰 · 1 项", "未开始") */
   secondaryText: string;
-  /** Progress bar fill percentage (0-100) */
+  /** Real focus progress bar fill percentage (0-100); never inflated to 100% by icebreaker logs alone */
   barPercent: number;
-  /** Whether pillar is completed today */
+  /** Whether pillar completed today (icebreaker or time goal — streak / Grand Slam eligibility) */
   completed: boolean;
+  /** Whether real focus time goal was reached (focused_minutes >= target_minutes) */
+  timeGoalCompleted: boolean;
+  /** Whether at least one real log was recorded today */
+  icebreakerCompleted: boolean;
 }
 
 export function getPillarMetricDisplay(
@@ -406,11 +388,21 @@ export function getPillarMetricDisplay(
   todayLoot: readonly TodayLootReceipt[],
 ): PillarMetricDisplay {
   const meta = PILLAR_META[pillarKey];
-  const focused = progress?.focused_minutes ?? 0;
-  const target = progress?.target_minutes ?? 60;
-  const logsCount = progress?.logs_count ?? 0;
+  const focused = Math.max(0, progress?.focused_minutes ?? 0);
+  const target = Math.max(1, progress?.target_minutes ?? 60);
+  const logsCount = Math.max(0, progress?.logs_count ?? 0);
   const completed = Boolean(progress?.completed);
-  const rawPct = Math.max(0, Math.min(100, Math.round(progress?.completion_percent ?? 0)));
+  const computedPct = Math.min(100, Math.round((focused / target) * 100));
+  const rawPct =
+    progress && typeof progress.completion_percent === 'number' && Number.isFinite(progress.completion_percent)
+      ? focused === 0 && progress.completion_percent === 100 && progress.time_goal_completed !== true
+        ? 0
+        : Math.max(0, Math.min(100, Math.round(progress.completion_percent)))
+      : computedPct;
+  const timeGoalCompleted =
+    progress?.time_goal_completed ?? (focused >= target);
+  const icebreakerCompleted =
+    progress?.icebreaker_completed ?? (logsCount >= 1);
 
   if (pillarKey === 'fitness') {
     const setsCount = countTodayFitnessSets(todayLoot);
@@ -418,36 +410,52 @@ export function getPillarMetricDisplay(
       return {
         primaryValue: String(focused),
         primaryUnit: `/${target}${meta.targetSuffix}`,
-        secondaryText: setsCount > 0 ? `${setsCount} 组` : completed ? '已完成' : `${rawPct}%`,
-        barPercent: completed ? 100 : rawPct,
+        secondaryText: timeGoalCompleted
+          ? setsCount > 0
+            ? `${setsCount} 组 · 已达标`
+            : '已达标'
+          : setsCount > 0
+            ? `已破冰 · ${setsCount} 组`
+            : logsCount > 0
+              ? `已破冰 · ${logsCount} 项`
+              : `${rawPct}%`,
+        barPercent: timeGoalCompleted ? 100 : rawPct,
         completed,
+        timeGoalCompleted,
+        icebreakerCompleted,
       };
     }
-    if (completed) {
+    if (completed || icebreakerCompleted || setsCount > 0) {
       if (setsCount > 0) {
         return {
           primaryValue: String(setsCount),
           primaryUnit: ' 组',
-          secondaryText: '已完成',
-          barPercent: 100,
+          secondaryText: timeGoalCompleted ? '已达标' : `已破冰 · ${setsCount} 组`,
+          barPercent: timeGoalCompleted ? 100 : rawPct,
           completed: true,
+          timeGoalCompleted,
+          icebreakerCompleted: true,
         };
       }
       if (logsCount > 0) {
         return {
-          primaryValue: String(logsCount),
-          primaryUnit: ' 次训练',
-          secondaryText: '已完成',
-          barPercent: 100,
+          primaryValue: '0',
+          primaryUnit: `/${target}${meta.targetSuffix}`,
+          secondaryText: timeGoalCompleted ? '已达标' : `已破冰 · ${logsCount} 项`,
+          barPercent: timeGoalCompleted ? 100 : rawPct,
           completed: true,
+          timeGoalCompleted,
+          icebreakerCompleted: true,
         };
       }
       return {
-        primaryValue: '已达标',
-        primaryUnit: '',
-        secondaryText: '已完成',
-        barPercent: 100,
+        primaryValue: '0',
+        primaryUnit: `/${target}${meta.targetSuffix}`,
+        secondaryText: timeGoalCompleted ? '已达标' : '已破冰',
+        barPercent: timeGoalCompleted ? 100 : rawPct,
         completed: true,
+        timeGoalCompleted,
+        icebreakerCompleted,
       };
     }
     return {
@@ -456,6 +464,8 @@ export function getPillarMetricDisplay(
       secondaryText: '待开练',
       barPercent: 0,
       completed: false,
+      timeGoalCompleted: false,
+      icebreakerCompleted: false,
     };
   }
 
@@ -464,33 +474,44 @@ export function getPillarMetricDisplay(
     return {
       primaryValue: String(focused),
       primaryUnit: `/${target}${meta.targetSuffix}`,
-      secondaryText:
-        logsCount > 0
-          ? `${logsCount} 战果`
-          : completed
-            ? '已完成'
-            : `${rawPct}%`,
-      barPercent: completed ? 100 : rawPct,
+      secondaryText: timeGoalCompleted
+        ? logsCount > 0
+          ? `${logsCount} 战果 · 已达标`
+          : '已达标'
+        : logsCount > 0
+          ? `已破冰 · ${logsCount} 项`
+          : `${rawPct}%`,
+      barPercent: timeGoalCompleted ? 100 : rawPct,
       completed,
+      timeGoalCompleted,
+      icebreakerCompleted,
     };
   }
 
-  if (completed && logsCount > 0) {
+  if (completed || icebreakerCompleted) {
     return {
-      primaryValue: String(logsCount),
-      primaryUnit: ' 项',
-      secondaryText: '已完成',
-      barPercent: 100,
+      primaryValue: '0',
+      primaryUnit: `/${target}${meta.targetSuffix}`,
+      secondaryText: timeGoalCompleted
+        ? '已达标'
+        : logsCount > 0
+          ? `已破冰 · ${logsCount} 项`
+          : '已破冰',
+      barPercent: timeGoalCompleted ? 100 : rawPct,
       completed: true,
+      timeGoalCompleted,
+      icebreakerCompleted,
     };
   }
 
   return {
     primaryValue: '0',
     primaryUnit: `/${target}${meta.targetSuffix}`,
-    secondaryText: logsCount > 0 ? `${logsCount} 战果` : '未开始',
+    secondaryText: logsCount > 0 ? `已破冰 · ${logsCount} 项` : '未开始',
     barPercent: rawPct,
     completed,
+    timeGoalCompleted,
+    icebreakerCompleted,
   };
 }
 

@@ -25,6 +25,7 @@ import {
   type SyncChannel,
   type SyncStatus,
   type SystemDiagnostics,
+  type ToastTone,
   type WorkbenchPreferences,
 } from '@/types/compound';
 import { clearEnglishLabLocalAuth } from '@/lib/learning-loop-storage';
@@ -91,7 +92,7 @@ interface SettingsModalProps {
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 

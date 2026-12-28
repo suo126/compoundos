@@ -15,6 +15,7 @@ import {
   findBalancedJsonRange,
   parseJsonLenientSafe,
 } from '@/lib/json-extract';
+import { formatDateInTimeZone } from '@/lib/display-timezone';
 
 // ============================================================================
 // 1. 编程栏目扩展数据结构（严格兼容并扩展 src/types/compound.ts 契约）
@@ -594,18 +595,8 @@ export function toCodingCheckoutPayload(
 // 4. 通用格式辅助
 // ============================================================================
 
-const MILESTONE_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Singapore',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
 export function formatMilestoneDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso.slice(0, 10);
-  return MILESTONE_DATE_FMT.format(dt);
+  return formatDateInTimeZone(iso);
 }
 
 export function normalizeHttpUrlOrNull(raw?: string | null): {

@@ -12,6 +12,8 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
+import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
 import {
   ArrowUpRight,
   BookOpen,
@@ -180,6 +182,8 @@ export const EnglishTab = memo(function EnglishTab({
 
   const [submittingBbdc, setSubmittingBbdc] = useState<boolean>(false);
   const [bbdcSyncStatus, setBbdcSyncStatus] = useState<SyncStatus | null>(null);
+  const bbdcSubmitLock = useSubmitLock();
+  const bbdcIdempRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   // One-Tap Starter Pack Loader state
   const [loadingStarterKey, setLoadingStarterKey] = useState<
@@ -572,7 +576,11 @@ export const EnglishTab = memo(function EnglishTab({
       if (onOpenSettings) {
         onOpenSettings('focus', true);
       }
-      onToast('尚未配置四级刷词网址，请在「专注与外链」中填入英语学习网站 URL');
+      onToast(
+        '尚未配置四级刷词网址，请在「专注与外链」中填入英语学习网站 URL',
+        undefined,
+        'error',
+      );
       return;
     }
     window.open(englishSiteUrl, '_blank', 'noopener,noreferrer');
@@ -601,10 +609,14 @@ export const EnglishTab = memo(function EnglishTab({
     if (decksData && serverDeckTotal === 0) {
       if (deckKey !== 'all') {
         openImportModal(deckKey);
-        onToast(`「${VOCAB_DECK_META[deckKey].name}」暂无词条，先粘贴导入一批吧`);
+        onToast(
+          `「${VOCAB_DECK_META[deckKey].name}」暂无词条，先粘贴导入一批吧`,
+          undefined,
+          'info',
+        );
       } else {
         openImportModal('cet4');
-        onToast('词库尚未录入词汇，先粘贴导入一批吧');
+        onToast('词库尚未录入词汇，先粘贴导入一批吧', undefined, 'info');
       }
       return;
     }
@@ -637,7 +649,7 @@ export const EnglishTab = memo(function EnglishTab({
         >(primaryUrl, { staleMs: 20_000, force: false });
 
         if (res.status === 401) {
-          onToast('访问会话已失效，请重新输入 PIN 解锁');
+          onToast('访问会话已失效，请重新输入 PIN 解锁', undefined, 'error');
           void onRefresh();
           return;
         }
@@ -663,6 +675,8 @@ export const EnglishTab = memo(function EnglishTab({
               data && !data.ok && data.error
                 ? data.error
                 : '加载刷卡队列失败，请稍后重试',
+              undefined,
+              'error',
             );
             return;
           }
@@ -672,7 +686,7 @@ export const EnglishTab = memo(function EnglishTab({
         }
       } catch {
         if (pool.length === 0) {
-          onToast('网络异常，暂无法加载该词书刷卡队列');
+          onToast('网络异常，暂无法加载该词书刷卡队列', undefined, 'error');
           return;
         }
       } finally {
@@ -683,10 +697,14 @@ export const EnglishTab = memo(function EnglishTab({
     if (pool.length === 0) {
       if (deckKey !== 'all') {
         openImportModal(deckKey);
-        onToast(`「${VOCAB_DECK_META[deckKey].name}」暂无词条，先粘贴导入一批吧`);
+        onToast(
+          `「${VOCAB_DECK_META[deckKey].name}」暂无词条，先粘贴导入一批吧`,
+          undefined,
+          'info',
+        );
       } else {
         openImportModal('cet4');
-        onToast('词库尚未录入词汇，先粘贴导入一批吧');
+        onToast('词库尚未录入词汇，先粘贴导入一批吧', undefined, 'info');
       }
       return;
     }
@@ -764,7 +782,11 @@ export const EnglishTab = memo(function EnglishTab({
         const errData = (await res.json().catch(() => null)) as
           | ApiErrorResponse
           | null;
-        onToast(errData?.error || '导出 Anki CSV 失败，请稍后重试');
+        onToast(
+          errData?.error || '导出 Anki CSV 失败，请稍后重试',
+          undefined,
+          'error',
+        );
         return;
       }
 
@@ -785,9 +807,13 @@ export const EnglishTab = memo(function EnglishTab({
 
       const label =
         deckKey === 'all' ? '全部词库' : VOCAB_DECK_META[deckKey].name;
-      onToast(`已导出「${label}」Anki CSV（UTF-8 BOM），可直接导入 Anki`);
+      onToast(
+        `已导出「${label}」Anki CSV（UTF-8 BOM），可直接导入 Anki`,
+        undefined,
+        'success',
+      );
     } catch {
-      onToast('网络异常，导出 Anki 失败');
+      onToast('网络异常，导出 Anki 失败', undefined, 'error');
     } finally {
       setExportingDeck(null);
     }
@@ -811,6 +837,8 @@ export const EnglishTab = memo(function EnglishTab({
           data && !data.ok && data.error
             ? data.error
             : '删除词条失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
@@ -821,10 +849,10 @@ export const EnglishTab = memo(function EnglishTab({
         API_CACHE_KEYS.dashboard,
         API_CACHE_KEYS.weeklyInsights,
       ]);
-      onToast(`已删除误录词条「${card.word}」`);
+      onToast(`已删除误录词条「${card.word}」`, undefined, 'success');
       await fetchDecks(true, true);
     } catch {
-      onToast('网络异常，未能删除词条');
+      onToast('网络异常，未能删除词条', undefined, 'error');
     } finally {
       setDeletingId(null);
     }
@@ -832,18 +860,29 @@ export const EnglishTab = memo(function EnglishTab({
 
   async function handleQuickLogBbdc(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submittingBbdc) return;
+    if (submittingBbdc || !bbdcSubmitLock.tryLock()) return;
 
     const words = Math.round(Number(bbdcWords));
     const minutes = Math.round(Number(bbdcMinutes));
     if (!Number.isFinite(words) || words < 1 || words > 5000) {
-      onToast('请输入有效的背词数量（1 ~ 5000 词）');
+      bbdcSubmitLock.release();
+      onToast('请输入有效的背词数量（1 ~ 5000 词）', undefined, 'error');
       return;
     }
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 300) {
-      onToast('请输入有效的学习时长（1 ~ 300 分钟）');
+      bbdcSubmitLock.release();
+      onToast('请输入有效的学习时长（1 ~ 300 分钟）', undefined, 'error');
       return;
     }
+
+    const attemptFingerprint = `${words}:${minutes}`;
+    if (bbdcIdempRef.current?.fingerprint !== attemptFingerprint) {
+      bbdcIdempRef.current = {
+        fingerprint: attemptFingerprint,
+        key: createIdempotencyKey('bbdc'),
+      };
+    }
+    const idempotencyKey = bbdcIdempRef.current.key;
 
     setSubmittingBbdc(true);
     try {
@@ -851,7 +890,7 @@ export const EnglishTab = memo(function EnglishTab({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': createIdempotencyKey('bbdc'),
+          'Idempotency-Key': idempotencyKey,
         },
         body: JSON.stringify({
           mode: 'quick_loot',
@@ -864,7 +903,7 @@ export const EnglishTab = memo(function EnglishTab({
       });
 
       if (res.status === 401) {
-        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        onToast('访问会话已失效，请重新输入 PIN 解锁', undefined, 'error');
         void onRefresh();
         return;
       }
@@ -879,17 +918,22 @@ export const EnglishTab = memo(function EnglishTab({
           data && !data.ok && data.error
             ? data.error
             : '快记打卡失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
 
+      bbdcIdempRef.current = null;
       setBbdcSyncStatus(data.sync_status);
+      emitMilestoneFeedback(data);
       triggerParticleBurst(null, { count: 14, tone: 'amber' });
       await Promise.resolve(onRefresh());
       onToast(`已记录「不背单词」${words} 词 · ${minutes}m`, data.xp_earned);
     } catch {
-      onToast('网络异常，未能提交「不背单词」快记');
+      onToast('网络异常，未能提交「不背单词」快记', undefined, 'error');
     } finally {
+      bbdcSubmitLock.release();
       setSubmittingBbdc(false);
     }
   }
@@ -935,7 +979,7 @@ export const EnglishTab = memo(function EnglishTab({
       });
 
       if (res.status === 401) {
-        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        onToast('访问会话已失效，请重新输入 PIN 解锁', undefined, 'error');
         void onRefresh();
         return;
       }
@@ -950,6 +994,8 @@ export const EnglishTab = memo(function EnglishTab({
           data && !data.ok && data.error
             ? data.error
             : `载入「${packTitle}」失败，请稍后重试`,
+          undefined,
+          'error',
         );
         return;
       }
@@ -965,12 +1011,18 @@ export const EnglishTab = memo(function EnglishTab({
       if (data.inserted_count > 0) {
         onToast(
           `已一键载入「${packTitle}」（新增 ${data.inserted_count} 词），直接开刷翻卡！`,
+          undefined,
+          'success',
         );
       } else {
-        onToast(`「${packTitle}」词条已全部在词库中，可直接开刷`);
+        onToast(
+          `「${packTitle}」词条已全部在词库中，可直接开刷`,
+          undefined,
+          'info',
+        );
       }
     } catch {
-      onToast('网络异常，未能载入精选词包');
+      onToast('网络异常，未能载入精选词包', undefined, 'error');
     } finally {
       setLoadingStarterKey(null);
     }
@@ -1005,7 +1057,7 @@ export const EnglishTab = memo(function EnglishTab({
 
       if (res.status === 401) {
         setSprintSettleError('会话已失效，解锁 PIN 后点「重试结算」入账');
-        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        onToast('访问会话已失效，请重新输入 PIN 解锁', undefined, 'error');
         void onRefresh();
         return 0;
       }
@@ -1021,7 +1073,7 @@ export const EnglishTab = memo(function EnglishTab({
             ? data.error
             : `冲刺结算入账失败（HTTP ${res.status}）`;
         setSprintSettleError(errMsg);
-        onToast(`${errMsg}，已保留本轮进度可点击重试`);
+        onToast(`${errMsg}，已保留本轮进度可点击重试`, undefined, 'error');
         return 0;
       }
 
@@ -1029,6 +1081,7 @@ export const EnglishTab = memo(function EnglishTab({
       setSprintUnsettled({ reviewed: 0, know: 0, forgot: 0 });
       setSprintSettleError(null);
       setSprintSessionXp((xp) => xp + data.xp_earned);
+      emitMilestoneFeedback(data);
       triggerParticleBurst(null, { count: 14, tone: 'mint' });
       invalidateApiCache([API_CACHE_KEYS.dashboard]);
       void onRefresh();
@@ -1043,7 +1096,7 @@ export const EnglishTab = memo(function EnglishTab({
       return data.xp_earned;
     } catch {
       setSprintSettleError('网络异常，本轮翻卡结算未入账，请稍后重试');
-      onToast('网络异常，冲刺结算未入账，已保留待结算词数');
+      onToast('网络异常，冲刺结算未入账，已保留待结算词数', undefined, 'error');
       return 0;
     } finally {
       setSprintSettling(false);
@@ -1071,7 +1124,7 @@ export const EnglishTab = memo(function EnglishTab({
       });
 
       if (res.status === 401) {
-        onToast('访问会话已失效，请重新输入 PIN 解锁');
+        onToast('访问会话已失效，请重新输入 PIN 解锁', undefined, 'error');
         void onRefresh();
         return;
       }
@@ -1086,10 +1139,13 @@ export const EnglishTab = memo(function EnglishTab({
           data && !data.ok && data.error
             ? data.error
             : '提交翻卡结果失败，请稍后重试',
+          undefined,
+          'error',
         );
         return;
       }
 
+      emitMilestoneFeedback(data);
       handleCardReviewed(data.card);
       setSprintFlipped(false);
       setSprintReviewedIds((prev) => [...prev, card.id]);
@@ -1120,7 +1176,7 @@ export const EnglishTab = memo(function EnglishTab({
         );
       }
     } catch {
-      onToast('网络异常，未能提交翻卡进度');
+      onToast('网络异常，未能提交翻卡进度', undefined, 'error');
     } finally {
       setSprintSubmitting(null);
     }

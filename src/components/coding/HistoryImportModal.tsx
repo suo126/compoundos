@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { HISTORICAL_CODING_EXTRACT_PROMPT } from '@/lib/prompts';
-import type { ApiErrorResponse, SyncChannelResult } from '@/types/compound';
+import type { ApiErrorResponse, SyncChannelResult, ToastTone } from '@/types/compound';
 import { ModalShell } from '@/components/ModalShell';
 import { copyTextToClipboard, isValidHttpUrl } from '@/lib/ui-meta';
 import {
@@ -34,7 +34,7 @@ interface HistoryImportModalProps {
   onClose: () => void;
   onImportComplete: (res: HistoricalImportResponse) => Promise<void>;
   onUnauthorized: () => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 const CHANNEL_LABELS: Record<HistoricalImportChannelKey, string> = {
@@ -106,7 +106,7 @@ export function HistoryImportModal({
         handleRawTextChange(text);
       }
     } catch {
-      onToast('请直接在下方输入框内按 Ctrl/Cmd+V 或长按粘贴');
+      onToast('请直接在下方输入框内按 Ctrl/Cmd+V 或长按粘贴', undefined, 'info');
     }
   }
 

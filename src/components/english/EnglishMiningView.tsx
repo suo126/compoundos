@@ -71,7 +71,7 @@ export interface EnglishMiningViewProps {
   deletingId: string | null;
   onDeleteCard: (card: VocabCard) => Promise<void>;
   onOpenCheckout: TabCommonProps['onOpenCheckout'];
-  onToast: (msg: string, xp?: number) => void;
+  onToast: TabCommonProps['onToast'];
 }
 
 export function EnglishMiningView({

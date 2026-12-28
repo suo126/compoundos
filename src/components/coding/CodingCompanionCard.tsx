@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,7 +17,9 @@ import type {
   CodingMilestone,
   CodingStudyMode,
   Pillar,
+  ToastTone,
 } from '@/types/compound';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import {
   CODING_MICRO_NOTE_TAGS,
   CODING_STUDY_MODES,
@@ -59,7 +61,7 @@ interface CodingCompanionCardProps {
     presetText?: string,
     preferredTab?: 'quick_loot' | 'gemini_json',
   ) => void;
-  onToast: (msg: string, xp?: number) => void;
+  onToast: (msg: string, xp?: number, tone?: ToastTone) => void;
 }
 
 export function CodingCompanionCard({
@@ -88,6 +90,16 @@ export function CodingCompanionCard({
   const [showSourceInput, setShowSourceInput] = useState(false);
   const [debriefOpen, setDebriefOpen] = useState(view === 'notes');
   const [notesLimit, setNotesLimit] = useState(12);
+  const noteSubmitLock = useSubmitLock();
+  const noteUnlockTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noteUnlockTimerRef.current !== null) {
+        window.clearTimeout(noteUnlockTimerRef.current);
+      }
+    };
+  }, []);
 
   const effectiveTopic = activeTopic.trim() || activeBoss?.title || '';
   const effectiveSourceUrl =
@@ -136,17 +148,31 @@ export function CodingCompanionCard({
 
   function handleNoteSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!noteSubmitLock.tryLock()) return;
     const text = noteDraft.trim();
-    if (!text) return;
-    onAddNote({
-      tag: noteTag,
-      content: text,
-      topic: effectiveTopic,
-      mode: activeMode,
-    });
-    setNoteDraft('');
-    triggerParticleBurst(e.currentTarget, { count: 10, tone: 'amber' });
-    onToast(`已记入伴学流「${getCodingNoteTagLabel(noteTag)}」`);
+    if (!text) {
+      noteSubmitLock.release();
+      return;
+    }
+    try {
+      onAddNote({
+        tag: noteTag,
+        content: text,
+        topic: effectiveTopic,
+        mode: activeMode,
+      });
+      setNoteDraft('');
+      triggerParticleBurst(e.currentTarget, { count: 10, tone: 'amber' });
+      onToast(`已记入伴学流「${getCodingNoteTagLabel(noteTag)}」`, undefined, 'success');
+    } finally {
+      if (noteUnlockTimerRef.current !== null) {
+        window.clearTimeout(noteUnlockTimerRef.current);
+      }
+      noteUnlockTimerRef.current = window.setTimeout(() => {
+        noteSubmitLock.release();
+        noteUnlockTimerRef.current = null;
+      }, 0);
+    }
   }
 
   function handleResetToBoss() {

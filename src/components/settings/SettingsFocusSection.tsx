@@ -24,6 +24,7 @@ import {
   DEFAULT_WORKBENCH_PREFERENCES,
   type AiProviderId,
   type Pillar,
+  type ToastTone,
   type WorkbenchPreferences,
 } from '@/types/compound';
 import { AI_PROVIDER_META } from '@/lib/ai-launch';
@@ -71,7 +72,7 @@ export interface SettingsFocusSectionProps {
   onNotify: (payload: {
     message: string;
     xp?: number;
-    tone?: 'success' | 'info' | 'error';
+    tone?: ToastTone;
   }) => void;
 }
 

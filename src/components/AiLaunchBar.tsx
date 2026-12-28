@@ -10,7 +10,7 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
-import type { AiProviderId, Pillar } from '@/types/compound';
+import type { AiProviderId, Pillar, ToastTone } from '@/types/compound';
 import { resolveOrderedAiProviders, type AiProviderMeta } from '@/lib/ai-launch';
 import { useWorkbenchPreferences } from '@/lib/preferences';
 import { copyTextToClipboard } from '@/lib/ui-meta';
@@ -27,7 +27,7 @@ interface AiLaunchBarProps {
     presetText?: string,
     preferredTab?: 'quick_loot' | 'gemini_json',
   ) => void;
-  onToast?: (msg: string, xp?: number) => void;
+  onToast?: (msg: string, xp?: number, tone?: ToastTone) => void;
   compact?: boolean;
   defaultPreviewOpen?: boolean;
   checkoutLabel?: string;
@@ -75,7 +75,7 @@ export function AiLaunchBar({
     if (!copied) {
       setPreviewOpen(true);
       setFallbackNotice({ provider, reason: 'copy_failed' });
-      onToast?.(`复制失败，请手动复制后再打开 ${provider.name}`);
+      onToast?.(`复制失败，请手动复制后再打开 ${provider.name}`, undefined, 'error');
       return;
     }
 
@@ -90,11 +90,13 @@ export function AiLaunchBar({
       setFallbackNotice({ provider, reason: 'popup_blocked' });
       onToast?.(
         `提示词已复制（浏览器拦截了新标签页，请点下方直达链接打开 ${provider.name}）`,
+        undefined,
+        'warning',
       );
       return;
     }
 
-    onToast?.(`已复制提示词并打开 ${provider.name}，直接粘贴开始对话`);
+    onToast?.(`已复制提示词并打开 ${provider.name}，直接粘贴开始对话`, undefined, 'success');
   }
 
   async function handleCopyOnly() {
@@ -104,10 +106,10 @@ export function AiLaunchBar({
       setCopiedOnly(true);
       setFallbackNotice(null);
       window.setTimeout(() => setCopiedOnly(false), 2000);
-      onToast?.(`已复制「${label}」`);
+      onToast?.(`已复制「${label}」`, undefined, 'success');
     } else {
       setPreviewOpen(true);
-      onToast?.('复制失败，请手动复制');
+      onToast?.('复制失败，请手动复制', undefined, 'error');
     }
   }
 
