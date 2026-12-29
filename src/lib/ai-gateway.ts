@@ -110,6 +110,21 @@ export interface AiUsage {
   today_tokens: number | null;
 }
 
+export type AiUsageErrorCode =
+  | 'timeout'
+  | 'http_401'
+  | 'http_403'
+  | 'http_404'
+  | 'http_429'
+  | 'http_5xx'
+  | 'bad_json'
+  | 'network_error';
+
+export interface AiUsageDiagnostics {
+  usage: AiUsage | null;
+  usage_error: AiUsageErrorCode | null;
+}
+
 const DEFAULT_BASE_URL = 'https://developer.amd.com.cn/radeon/api/v1';
 const DEFAULT_MODEL_FAST = 'DeepSeek-V4.1-Flash';
 const DEFAULT_MODEL_REASONING = 'DeepSeek-V4.1-Flash';
@@ -118,7 +133,7 @@ const DEFAULT_FALLBACK_MODELS = 'GLM-5.3-Flash,DeepSeek-V4-Flash';
 const DEFAULT_TIMEOUT_MS = 14_000;
 const MIN_TIMEOUT_MS = 3_000;
 const MAX_TIMEOUT_MS = 30_000;
-const USAGE_TIMEOUT_MS = 5_000;
+export const USAGE_TIMEOUT_MS = 8_000;
 const USAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface UsageCacheEntry {
@@ -547,13 +562,22 @@ function toNonEmptyStringOrNull(v: unknown): string | null {
   return null;
 }
 
-export async function getAiUsageSummary(opts?: {
+function classifyUsageHttpError(status: number): AiUsageErrorCode {
+  if (status === 401) return 'http_401';
+  if (status === 403) return 'http_403';
+  if (status === 404) return 'http_404';
+  if (status === 429) return 'http_429';
+  if (status >= 500) return 'http_5xx';
+  return 'network_error';
+}
+
+export async function getAiUsageDiagnostics(opts?: {
   fetchImpl?: typeof fetch;
   now?: Date;
-}): Promise<AiUsage | null> {
+}): Promise<AiUsageDiagnostics> {
   const config = getAiGatewayConfig();
   if (!config.configured) {
-    return null;
+    return { usage: null, usage_error: null };
   }
 
   const nowDate = opts?.now ?? new Date();
@@ -567,56 +591,80 @@ export async function getAiUsageSummary(opts?: {
     nowMs - usageCache.fetchedAt >= 0 &&
     nowMs - usageCache.fetchedAt < USAGE_CACHE_TTL_MS
   ) {
-    return usageCache.usage;
+    return { usage: usageCache.usage, usage_error: null };
   }
 
   const fetchFn = opts?.fetchImpl ?? globalThis.fetch;
 
+  let res: Response;
   try {
-    const res = await fetchFn(`${config.baseUrl}/usage`, {
+    res = await fetchFn(`${config.baseUrl}/usage`, {
       method: 'GET',
       redirect: 'error',
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
+        Accept: 'application/json',
+        'User-Agent': 'CompoundOS/1.0',
       },
       signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
     });
-
-    if (!res.ok) {
-      return null;
-    }
-
-    const raw = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return null;
-    }
-
-    const todayObj =
-      raw.today && typeof raw.today === 'object' && !Array.isArray(raw.today)
-        ? (raw.today as Record<string, unknown>)
-        : null;
-
-    const usage: AiUsage = {
-      remaining: toFiniteNumberOrNull(raw.daily_cost_remaining_usd),
-      daily_limit: toFiniteNumberOrNull(raw.daily_cost_limit_usd),
-      used: toFiniteNumberOrNull(raw.daily_cost_used_usd),
-      rpm_limit: toFiniteNumberOrNull(raw.rpm_limit),
-      reset_at: toNonEmptyStringOrNull(raw.daily_reset_at),
-      today_requests: toFiniteNumberOrNull(todayObj?.requests),
-      today_tokens: toFiniteNumberOrNull(todayObj?.total_tokens),
+  } catch (err) {
+    return {
+      usage: null,
+      usage_error: isTimeoutError(err) ? 'timeout' : 'network_error',
     };
-
-    usageCache = {
-      beijingDate,
-      baseUrl: config.baseUrl,
-      fetchedAt: nowMs,
-      usage,
-    };
-
-    return usage;
-  } catch {
-    return null;
   }
+
+  if (!res.ok) {
+    return {
+      usage: null,
+      usage_error: classifyUsageHttpError(res.status),
+    };
+  }
+
+  let raw: unknown;
+  try {
+    raw = await res.json();
+  } catch {
+    return { usage: null, usage_error: 'bad_json' };
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { usage: null, usage_error: 'bad_json' };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const todayObj =
+    obj.today && typeof obj.today === 'object' && !Array.isArray(obj.today)
+      ? (obj.today as Record<string, unknown>)
+      : null;
+
+  const usage: AiUsage = {
+    remaining: toFiniteNumberOrNull(obj.daily_cost_remaining_usd),
+    daily_limit: toFiniteNumberOrNull(obj.daily_cost_limit_usd),
+    used: toFiniteNumberOrNull(obj.daily_cost_used_usd),
+    rpm_limit: toFiniteNumberOrNull(obj.rpm_limit),
+    reset_at: toNonEmptyStringOrNull(obj.daily_reset_at),
+    today_requests: toFiniteNumberOrNull(todayObj?.requests),
+    today_tokens: toFiniteNumberOrNull(todayObj?.total_tokens),
+  };
+
+  usageCache = {
+    beijingDate,
+    baseUrl: config.baseUrl,
+    fetchedAt: nowMs,
+    usage,
+  };
+
+  return { usage, usage_error: null };
+}
+
+export async function getAiUsageSummary(opts?: {
+  fetchImpl?: typeof fetch;
+  now?: Date;
+}): Promise<AiUsage | null> {
+  const { usage } = await getAiUsageDiagnostics(opts);
+  return usage;
 }
 
 export function clearAiGatewayCacheForTests(): void {

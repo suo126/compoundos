@@ -147,6 +147,7 @@ export const ReadingTab = memo(function ReadingTab({
   onRefresh,
   onStartFocus,
   onOpenCheckout,
+  onOpenAiQuickDrawer,
   onOpenSettings,
   onToast,
 }: TabCommonProps) {
@@ -581,6 +582,64 @@ export const ReadingTab = memo(function ReadingTab({
   // ==========================================================================
   // Handlers
   // ==========================================================================
+
+  function handleOpenFeynmanQuickDrawer() {
+    const title = activeBookTitle.trim();
+    const note = quickThoughts.trim() || undefined;
+
+    if (hasProgressInput) {
+      if (matchedChapters.length > 0 || parsedProgress.chapterNumber !== null) {
+        onOpenAiQuickDrawer?.('reading_prompts', {
+          bookTitle: title,
+          progressMode: 'chapter',
+          chapterLabel: resolvedChapterLabel,
+          readingNote: note,
+        });
+        return;
+      }
+      if (parsedProgress.startPage !== null) {
+        onOpenAiQuickDrawer?.('reading_prompts', {
+          bookTitle: title,
+          progressMode: 'page',
+          fromPage: String(parsedProgress.startPage),
+          toPage:
+            parsedProgress.endPage !== null
+              ? String(parsedProgress.endPage)
+              : '',
+          readingNote: note,
+        });
+        return;
+      }
+      onOpenAiQuickDrawer?.('reading_prompts', {
+        bookTitle: title,
+        progressMode: 'chapter',
+        chapterLabel: progressInput.trim(),
+        readingNote: note,
+      });
+      return;
+    }
+
+    if (activeBookChapter) {
+      onOpenAiQuickDrawer?.('reading_prompts', {
+        bookTitle: title,
+        progressMode: 'chapter',
+        chapterLabel: activeBookChapter,
+        readingNote: note,
+      });
+      return;
+    }
+
+    onOpenAiQuickDrawer?.('reading_prompts', {
+      bookTitle: title,
+      progressMode: 'page',
+      fromPage:
+        activeBook && activeBook.current_page > 0
+          ? String(activeBook.current_page)
+          : '1',
+      toPage: '',
+      readingNote: note,
+    });
+  }
 
   async function handleQuickProgressSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1240,11 +1299,21 @@ export const ReadingTab = memo(function ReadingTab({
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onOpenAiQuickDrawer && (
+                  <button
+                    type="button"
+                    onClick={handleOpenFeynmanQuickDrawer}
+                    className="btn-mint v13-jelly inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold sm:min-h-[30px] sm:px-2.5"
+                  >
+                    <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>费曼追问</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onStartFocus('reading', 2)}
-                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold sm:min-h-[30px]"
+                  className="btn-mango inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold sm:min-h-[30px] sm:px-2.5"
                 >
                   <Timer className="h-3 w-3" />
                   <span>2m 破冰读 1 页</span>
@@ -1252,7 +1321,7 @@ export const ReadingTab = memo(function ReadingTab({
                 <button
                   type="button"
                   onClick={() => setSectionView('toc')}
-                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] sm:min-h-[30px]"
+                  className="btn-secondary inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-2 text-[11px] sm:min-h-[30px] sm:px-2.5"
                 >
                   {activeBookToc.length > 0
                     ? `目录 ${activeBookToc.length} 章`

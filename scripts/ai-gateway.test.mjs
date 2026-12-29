@@ -16,9 +16,11 @@ const {
   callAiGatewayJson,
   clearAiGatewayCacheForTests,
   getAiGatewayConfig,
+  getAiUsageDiagnostics,
   getAiUsageSummary,
   sanitizeMessagesForModel,
   sanitizeReasoningEffortForModel,
+  USAGE_TIMEOUT_MS,
 } = await import('../src/lib/ai-gateway.ts');
 const { buildAssistPrompt } = await import('../src/lib/ai-assist.ts');
 
@@ -577,7 +579,7 @@ test('k) GET /api/ai/status requires auth, never leaks API key, and handles usag
     assert.deepEqual(body.fallback_models, ['GLM-5.3-Flash', 'DeepSeek-V4-Flash']);
     assert.equal(body.usage.remaining, 45);
 
-    // Usage upstream failure -> still 200 with usage: null
+    // Usage upstream failure -> still 200 with usage: null and usage_error: 'http_5xx'
     clearAiGatewayCacheForTests();
     globalThis.fetch = async () => jsonRes({ error: 'down' }, 502);
     const degradedRes = await statusRoute.GET(
@@ -589,7 +591,204 @@ test('k) GET /api/ai/status requires auth, never leaks API key, and handles usag
     const degradedBody = await degradedRes.json();
     assert.equal(degradedBody.ok, true);
     assert.equal(degradedBody.usage, null);
+    assert.equal(degradedBody.usage_error, 'http_5xx');
   } finally {
+    globalThis.fetch = origFetch;
+    clearAiGatewayCacheForTests();
+    restoreEnv(saved);
+  }
+});
+
+// ============================================================================
+// j2) getAiUsageDiagnostics headers, 8000ms timeout, 8 error codes & status route leakage guard
+// ============================================================================
+
+test('j2) getAiUsageDiagnostics sends Accept/User-Agent with 8000ms timeout and classifies all error codes without leaking secrets', async () => {
+  const saved = snapshotEnv();
+  clearAiEnv();
+  clearAiGatewayCacheForTests();
+  process.env.APP_ACCESS_PIN = TEST_PIN;
+  process.env.APP_SESSION_SECRET = TEST_SECRET;
+  const secretKey = 'sk-usage-diag-secret-777';
+  process.env.AI_API_KEY = secretKey;
+
+  const origFetch = globalThis.fetch;
+  const origTimeout = AbortSignal.timeout;
+
+  try {
+    assert.equal(USAGE_TIMEOUT_MS, 8000);
+
+    // 1. Verify Accept, User-Agent, redirect: 'error', and 8000ms AbortSignal.timeout
+    let capturedHeaders = null;
+    let capturedRedirect = null;
+    let capturedSignal = null;
+    const timeoutArgs = [];
+    AbortSignal.timeout = (ms) => {
+      timeoutArgs.push(ms);
+      return origTimeout.call(AbortSignal, ms);
+    };
+
+    const okDiag = await getAiUsageDiagnostics({
+      now: new Date('2026-12-29T10:00:00+08:00'),
+      fetchImpl: async (_url, init) => {
+        capturedHeaders = init?.headers ?? null;
+        capturedRedirect = init?.redirect ?? null;
+        capturedSignal = init?.signal ?? null;
+        return jsonRes({
+          rpm_limit: 60,
+          daily_cost_limit_usd: 5,
+          daily_cost_used_usd: 0.01,
+          daily_cost_remaining_usd: 4.99,
+          daily_reset_at: '2026-12-30T00:00:00+08:00',
+          today: { requests: 1, total_tokens: 120 },
+        });
+      },
+    });
+    AbortSignal.timeout = origTimeout;
+
+    assert.equal(okDiag.usage_error, null);
+    assert.equal(okDiag.usage?.remaining, 4.99);
+    assert.equal(capturedRedirect, 'error');
+    assert.equal(capturedHeaders?.Accept, 'application/json');
+    assert.equal(capturedHeaders?.['User-Agent'], 'CompoundOS/1.0');
+    assert.equal(capturedHeaders?.Authorization, `Bearer ${secretKey}`);
+    assert.ok(capturedSignal instanceof AbortSignal);
+    assert.deepEqual(timeoutArgs, [8000]);
+
+    // Cache hit preserves usage_error: null without refetching
+    let hitFetchCalls = 0;
+    const cachedDiag = await getAiUsageDiagnostics({
+      now: new Date('2026-12-29T10:01:00+08:00'),
+      fetchImpl: async () => {
+        hitFetchCalls += 1;
+        return jsonRes({});
+      },
+    });
+    assert.equal(hitFetchCalls, 0);
+    assert.equal(cachedDiag.usage_error, null);
+    assert.equal(cachedDiag.usage?.remaining, 4.99);
+
+    // 2. TimeoutError & AbortError -> 'timeout'
+    clearAiGatewayCacheForTests();
+    const timeoutDiag = await getAiUsageDiagnostics({
+      fetchImpl: async () => {
+        throw new DOMException('Request timed out', 'TimeoutError');
+      },
+    });
+    assert.deepEqual(timeoutDiag, { usage: null, usage_error: 'timeout' });
+
+    const abortDiag = await getAiUsageDiagnostics({
+      fetchImpl: async () => {
+        throw new DOMException('The operation was aborted', 'AbortError');
+      },
+    });
+    assert.deepEqual(abortDiag, { usage: null, usage_error: 'timeout' });
+
+    // 3. HTTP 401 / 403 / 404 / 429 / 502 -> exact error codes
+    const statusExpectations = [
+      [401, 'http_401'],
+      [403, 'http_403'],
+      [404, 'http_404'],
+      [429, 'http_429'],
+      [502, 'http_5xx'],
+    ];
+    for (const [status, expectedCode] of statusExpectations) {
+      clearAiGatewayCacheForTests();
+      const diag = await getAiUsageDiagnostics({
+        fetchImpl: async () =>
+          new Response(`UPSTREAM_BODY_MARKER_${status}`, { status }),
+      });
+      assert.deepEqual(
+        diag,
+        { usage: null, usage_error: expectedCode },
+        `HTTP ${status} should map to ${expectedCode}`,
+      );
+    }
+
+    // 4. Non-JSON text & JSON array -> 'bad_json'
+    clearAiGatewayCacheForTests();
+    const textDiag = await getAiUsageDiagnostics({
+      fetchImpl: async () => new Response('<html>Forbidden</html>', { status: 200 }),
+    });
+    assert.deepEqual(textDiag, { usage: null, usage_error: 'bad_json' });
+
+    const arrayDiag = await getAiUsageDiagnostics({
+      fetchImpl: async () => jsonRes([1, 2, 3], 200),
+    });
+    assert.deepEqual(arrayDiag, { usage: null, usage_error: 'bad_json' });
+
+    // 5. TypeError('fetch failed') -> 'network_error'
+    clearAiGatewayCacheForTests();
+    const netDiag = await getAiUsageDiagnostics({
+      fetchImpl: async () => {
+        throw new TypeError('fetch failed');
+      },
+    });
+    assert.deepEqual(netDiag, { usage: null, usage_error: 'network_error' });
+
+    // 6. GET /api/ai/status on 403 -> 200, usage=null, usage_error='http_403', zero secret/URL/body leakage
+    clearAiGatewayCacheForTests();
+    const upstreamLeakMarker = 'UPSTREAM_RAW_SECRET_BODY_XYZ';
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({ detail: upstreamLeakMarker, host: 'developer.amd.com.cn' }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      );
+    const status403Res = await statusRoute.GET(
+      new NextRequest('https://app.example.com/api/ai/status', {
+        headers: makeAuthHeaders(),
+      }),
+    );
+    assert.equal(status403Res.status, 200);
+    assert.equal(status403Res.headers.get('cache-control'), 'no-store');
+    const raw403Text = await status403Res.text();
+    assert.equal(raw403Text.includes(secretKey), false, 'Must never leak apiKey');
+    assert.equal(raw403Text.includes('developer.amd.com.cn'), false, 'Must never leak upstream host');
+    assert.equal(raw403Text.includes(upstreamLeakMarker), false, 'Must never leak upstream body');
+    const parsed403 = JSON.parse(raw403Text);
+    assert.equal(parsed403.ok, true);
+    assert.equal(parsed403.usage, null);
+    assert.equal(parsed403.usage_error, 'http_403');
+
+    // 7. GET /api/ai/status on success -> usage_error=null
+    clearAiGatewayCacheForTests();
+    globalThis.fetch = async () =>
+      jsonRes({
+        rpm_limit: 60,
+        daily_cost_limit_usd: 5,
+        daily_cost_used_usd: 0.01,
+        daily_cost_remaining_usd: 4.99,
+        daily_reset_at: '2026-12-30T00:00:00+08:00',
+        today: { requests: 1, total_tokens: 80 },
+      });
+    const statusOkRes = await statusRoute.GET(
+      new NextRequest('https://app.example.com/api/ai/status', {
+        headers: makeAuthHeaders(),
+      }),
+    );
+    assert.equal(statusOkRes.status, 200);
+    const rawOkText = await statusOkRes.text();
+    assert.equal(rawOkText.includes(secretKey), false);
+    assert.equal(rawOkText.includes('developer.amd.com.cn'), false);
+    const parsedOk = JSON.parse(rawOkText);
+    assert.equal(parsedOk.usage_error, null);
+    assert.equal(parsedOk.usage.remaining, 4.99);
+
+    // 8. Unconfigured -> usage=null, usage_error=null
+    clearAiEnv();
+    clearAiGatewayCacheForTests();
+    const uncfgRes = await statusRoute.GET(
+      new NextRequest('https://app.example.com/api/ai/status', {
+        headers: makeAuthHeaders(),
+      }),
+    );
+    assert.equal(uncfgRes.status, 200);
+    const parsedUncfg = await uncfgRes.json();
+    assert.equal(parsedUncfg.configured, false);
+    assert.equal(parsedUncfg.usage, null);
+    assert.equal(parsedUncfg.usage_error, null);
+  } finally {
+    AbortSignal.timeout = origTimeout;
     globalThis.fetch = origFetch;
     clearAiGatewayCacheForTests();
     restoreEnv(saved);

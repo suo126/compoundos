@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
-import { getAiGatewayConfig, getAiUsageSummary } from '@/lib/ai-gateway';
+import { getAiGatewayConfig, getAiUsageDiagnostics } from '@/lib/ai-gateway';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
   if (authError) return authError;
 
   const config = getAiGatewayConfig();
-  const usage = config.configured ? await getAiUsageSummary() : null;
+  const { usage, usage_error } = config.configured
+    ? await getAiUsageDiagnostics()
+    : { usage: null, usage_error: null };
 
   return NextResponse.json(
     {
@@ -23,6 +25,7 @@ export async function GET(request: NextRequest) {
       model_reasoning: config.modelReasoning,
       fallback_models: config.fallbackModels,
       usage,
+      usage_error,
     },
     {
       headers: {

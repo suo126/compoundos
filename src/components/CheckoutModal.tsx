@@ -1162,6 +1162,18 @@ export function CheckoutModal({
     });
   }
 
+  function handleHeaderAiPolish() {
+    if (tab === 'quick_loot' && quickSummary.trim()) {
+      void handlePolishQuickLoot();
+      return;
+    }
+    setTab('quick_loot');
+    setSubmitError(null);
+    window.requestAnimationFrame(() => {
+      quickSummaryRef.current?.focus();
+    });
+  }
+
   function handleResetForAnother() {
     clearCheckoutDraft(quickPillar);
     clearDirtyFields();
@@ -1209,8 +1221,8 @@ export function CheckoutModal({
       panelClassName="surface-elevated flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
     >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-4 py-3.5 sm:gap-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <span
               className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-accent/32 dark:border-b-[3px] dark:border-b-[#543705] bg-tint-amber text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,228,165,0.22)]"
               aria-hidden="true"
@@ -1228,15 +1240,33 @@ export function CheckoutModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={requestCloseModal}
-            title="关闭结账弹窗"
-            aria-label="关闭结账弹窗"
-            className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {!result && (
+              <button
+                type="button"
+                disabled={polishingQuick || submitting}
+                onClick={handleHeaderAiPolish}
+                className="btn-mint v13-jelly inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold disabled:opacity-50 sm:h-8 sm:min-h-0 sm:px-3"
+              >
+                {polishingQuick ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{polishingQuick ? '润色中…' : 'AI 润色'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={requestCloseModal}
+              title="关闭结账弹窗"
+              aria-label="关闭结账弹窗"
+              className="btn-secondary flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* P0-09 Unsaved Draft Close Confirmation Banner */}

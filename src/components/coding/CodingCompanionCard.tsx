@@ -47,6 +47,9 @@ interface CodingCompanionCardProps {
   activeSourceUrl: string;
   notes: CodingMicroNote[];
   milestoneSourceUrl?: string;
+  assistPanel?: 'breakdown' | 'debug' | null;
+  onAssistPanelChange?: (panel: 'breakdown' | 'debug' | null) => void;
+  assistFocusSeq?: number;
   onUpdateCompanion: (patch: {
     activeMode?: CodingStudyMode;
     activeTopic?: string;
@@ -82,6 +85,9 @@ export function CodingCompanionCard({
   activeSourceUrl,
   notes,
   milestoneSourceUrl,
+  assistPanel: controlledAssistPanel,
+  onAssistPanelChange,
+  assistFocusSeq = 0,
   onUpdateCompanion,
   onAddNote,
   onDeleteNote,
@@ -104,7 +110,29 @@ export function CodingCompanionCard({
   const noteUnlockTimerRef = useRef<number | null>(null);
 
   // AI Sprint Assistant (default collapsed to keep 1440×900 / 1280×800 one-screen)
-  const [assistPanel, setAssistPanel] = useState<'breakdown' | 'debug' | null>(null);
+  const [internalAssistPanel, setInternalAssistPanel] = useState<
+    'breakdown' | 'debug' | null
+  >(null);
+  const assistPanel =
+    controlledAssistPanel !== undefined
+      ? controlledAssistPanel
+      : internalAssistPanel;
+  const setAssistPanel = (
+    next:
+      | 'breakdown'
+      | 'debug'
+      | null
+      | ((prev: 'breakdown' | 'debug' | null) => 'breakdown' | 'debug' | null),
+  ) => {
+    const resolved = typeof next === 'function' ? next(assistPanel) : next;
+    if (onAssistPanelChange) {
+      onAssistPanelChange(resolved);
+    } else {
+      setInternalAssistPanel(resolved);
+    }
+  };
+  const assistSectionRef = useRef<HTMLDivElement | null>(null);
+  const breakdownInputRef = useRef<HTMLInputElement | null>(null);
 
   // Breakdown state
   const [breakdownGoal, setBreakdownGoal] = useState('');
@@ -140,6 +168,21 @@ export function CodingCompanionCard({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (view !== 'start' || assistFocusSeq === 0) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const reduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      assistSectionRef.current?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'center',
+      });
+      breakdownInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [assistFocusSeq, view]);
 
   const effectiveTopic = activeTopic.trim() || activeBoss?.title || '';
   const effectiveSourceUrl =
@@ -747,7 +790,10 @@ export function CodingCompanionCard({
         </div>
 
         {/* Compact AI Sprint Assistant Segmented Toggle (Collapsed by Default) */}
-        <div className="space-y-2 border-t border-hairline pt-2">
+        <div
+          ref={assistSectionRef}
+          className="space-y-2 border-t border-hairline pt-2"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
               <Sparkles className="h-3.5 w-3.5 text-violet-ink" />
@@ -796,6 +842,7 @@ export function CodingCompanionCard({
             >
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
+                  ref={breakdownInputRef}
                   type="text"
                   value={breakdownGoal}
                   onChange={(e) => setBreakdownGoal(e.target.value)}

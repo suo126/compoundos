@@ -699,6 +699,27 @@ export interface StartFocusOptions {
   toastMessage?: string;
 }
 
+export type AiQuickDrawerTask =
+  | 'vault_polish'
+  | 'reading_prompts'
+  | 'coding_breakdown'
+  | 'coding_debug';
+
+export interface AiQuickDrawerContext {
+  pillar?: Pillar;
+  rawText?: string;
+  titleHint?: string;
+  bookTitle?: string;
+  progressMode?: 'page' | 'chapter';
+  fromPage?: string;
+  toPage?: string;
+  chapterLabel?: string;
+  readingNote?: string;
+  codingGoal?: string;
+  codingContext?: string;
+  errorLog?: string;
+}
+
 export interface TabCommonProps {
   dashboard: DashboardData | null;
   onRefresh: () => Promise<void> | void;
@@ -711,6 +732,10 @@ export interface TabCommonProps {
     pillar: Pillar,
     presetText?: string,
     preferredTab?: 'quick_loot' | 'gemini_json',
+  ) => void;
+  onOpenAiQuickDrawer?: (
+    task: AiQuickDrawerTask,
+    context?: AiQuickDrawerContext,
   ) => void;
   onOpenSettings?: (section?: SettingsSectionTab, focusEnglishUrl?: boolean) => void;
   onToast: (msg: string, xp?: number, tone?: ToastTone) => void;

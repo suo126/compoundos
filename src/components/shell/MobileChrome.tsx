@@ -1,6 +1,6 @@
 'use client';
 
-import { Library, Plus, Settings } from 'lucide-react';
+import { Library, Plus, Settings, Sparkles } from 'lucide-react';
 import type { DashboardData, NavTab, Pillar, SettingsSectionTab } from '@/types/compound';
 import { CompoundBrandGlyph } from '@/components/TactileIcons';
 import { ThemeToggleButton } from '@/components/ThemeToggleButton';
@@ -25,6 +25,7 @@ export interface MobileTopHeaderProps {
   syncHasError: boolean;
   syncHasOk: boolean;
   onPrefetchTab: (tab: NavTab) => void;
+  onOpenAiDrawer: () => void;
   onOpenVaultDefault: () => void;
   onOpenSettings: (section?: SettingsSectionTab) => void;
 }
@@ -37,6 +38,7 @@ export function MobileTopHeader({
   syncHasError,
   syncHasOk,
   onPrefetchTab,
+  onOpenAiDrawer,
   onOpenVaultDefault,
   onOpenSettings,
 }: MobileTopHeaderProps) {
@@ -44,7 +46,7 @@ export function MobileTopHeader({
     <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/[0.92] backdrop-blur-md pt-safe dark:border-white/[0.08] dark:bg-rail/[0.96] lg:hidden">
       <div className="flex h-14 items-center justify-between gap-1.5 px-3">
         {/* Left: Brand / Pillar 3D Badge + Title + Progress Pill */}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           {activeTab === 'today' ? (
             <CompoundBrandGlyph className="h-7 w-7 shrink-0" />
           ) : activeTab === 'vault' ? (
@@ -54,13 +56,13 @@ export function MobileTopHeader({
           ) : activeNavMeta.pillar ? (
             <PillarIllustrationBadge pillar={activeNavMeta.pillar} size="sm" />
           ) : null}
-          <span className="truncate text-[14.5px] font-bold tracking-tight text-ink">
+          <span className="truncate text-[14px] font-bold tracking-tight text-ink">
             {activeTab === 'today' ? 'CompoundOS' : activeNavMeta.title}
           </span>
           {activeTab !== 'today' && (
             <span
               title={`4 大支柱达成 ${clampedProgress}%`}
-              className={`shrink-0 rounded-full bg-[var(--v13-tonal-bg)] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+              className={`shrink-0 rounded-full bg-[var(--v13-tonal-bg)] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                 isPerfect ? 'text-mint-ink' : 'text-amber-ink'
               }`}
             >
@@ -69,8 +71,23 @@ export function MobileTopHeader({
           )}
         </div>
 
-        {/* Right: >=40px Theme Toggle, Vault Icon & Settings Icon */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: >=40px AI Pill, Theme Toggle, Vault Icon & Settings Icon */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenAiDrawer}
+            aria-label="打开 AI 快捷助手"
+            title="AI 快捷助手"
+            data-testid="ai-quick-entry"
+            className="v13-jelly inline-flex h-10 min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-full bg-brand-teal px-2.5 text-xs font-extrabold text-white shadow-[0_4px_12px_-4px_rgba(29,62,66,0.35)] transition hover:opacity-95 dark:border dark:border-amber-accent/35 dark:bg-amber-accent/20 dark:text-amber-ink"
+          >
+            <Sparkles
+              className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6] dark:text-amber-accent"
+              aria-hidden="true"
+            />
+            <span>AI</span>
+          </button>
+
           <ThemeToggleButton variant="compact" />
 
           <button
