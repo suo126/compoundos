@@ -19,6 +19,7 @@ export const DEFAULT_ALLOWED_AI_HOSTS = new Set<string>([
   'api.perplexity.ai',
   'ark.cn-beijing.volces.com',
   'open.bigmodel.cn',
+  'developer.amd.com.cn',
 ]);
 
 export const DEFAULT_ALLOWED_SERVER_GEMINI_MODELS = new Set<string>([
