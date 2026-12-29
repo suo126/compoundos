@@ -34,7 +34,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
     <div
       aria-live="polite"
       data-testid="toast-stack"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 lg:top-auto lg:bottom-[calc(1.5rem+var(--desktop-capsule-offset,0px))] lg:items-end lg:px-6 xl:left-auto xl:right-4 xl:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] xl:px-0"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[70] flex flex-col items-center gap-2.5 px-4 lg:top-auto lg:bottom-[calc(1.5rem+var(--desktop-capsule-offset,0px))] lg:items-end lg:px-6 xl:top-3 xl:bottom-auto xl:left-1/2 xl:right-auto xl:-translate-x-1/2 xl:items-center xl:px-0"
     >
       {toasts.map((toast) => {
         const tone = resolveToastTone(toast.message, toast.xp, toast.tone);
@@ -102,7 +102,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             key={toast.id}
             role={tone === 'error' ? 'alert' : 'status'}
             data-toast-tone={tone}
-            className={`animate-toast-enter motion-reduce:animate-none pointer-events-auto relative flex w-full max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border ${accentRing} dark:border-b-[3px] dark:border-b-black/55 ${surfaceClass} py-2.5 pl-3 pr-2 sm:w-auto sm:max-w-md lg:max-w-[340px] xl:max-w-[320px]`}
+            className={`animate-toast-enter motion-reduce:animate-none pointer-events-auto relative flex w-full max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border ${accentRing} dark:border-b-[3px] dark:border-b-black/55 ${surfaceClass} py-2.5 pl-3 pr-2 sm:w-auto sm:max-w-md lg:max-w-[340px] xl:max-w-[400px]`}
           >
             <span
               className={`flex shrink-0 items-center justify-center ${iconBadgeClass}`}

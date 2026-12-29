@@ -1836,9 +1836,9 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[240px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:pt-1.5 lg:pb-2 xl:px-10 wide:pt-2 wide:pb-3">
-              {/* Desktop minimal top utility bar (lg+ only, 32px height) */}
-              <div className="mb-1 hidden h-8 items-center justify-end lg:flex">
+            <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:pt-0 lg:pb-2 xl:px-10 wide:pt-0 wide:pb-3">
+              {/* Desktop minimal top utility bar (lg+ only, 28px height -> <=20px net delta) */}
+              <div className="hidden h-7 items-center justify-end lg:flex">
                 <button
                   type="button"
                   onClick={() =>
@@ -1849,10 +1849,10 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                   aria-label="打开 AI 快捷助手"
                   title="AI 快捷助手（润色 / 费曼追问 / 编程拆解 / 报错速诊）"
                   data-testid="ai-quick-entry"
-                  className="v13-jelly inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-teal px-3 text-xs font-bold text-white shadow-[0_4px_12px_-4px_rgba(29,62,66,0.35)] transition hover:opacity-95 dark:border dark:border-amber-accent/35 dark:bg-amber-accent/18 dark:text-amber-ink"
+                  className="v13-jelly inline-flex h-[26px] items-center gap-1 rounded-full bg-brand-teal px-2.5 text-[11.5px] font-bold text-white shadow-[0_3px_10px_-4px_rgba(29,62,66,0.35)] transition hover:opacity-95 dark:border dark:border-amber-accent/35 dark:bg-amber-accent/18 dark:text-amber-ink"
                 >
                   <Sparkles
-                    className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6] dark:text-amber-accent"
+                    className="h-3 w-3 shrink-0 text-[#FCE1A6] dark:text-amber-accent"
                     aria-hidden="true"
                   />
                   <span>AI</span>
