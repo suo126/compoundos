@@ -6,6 +6,7 @@ import {
   clearCompoundOsCorruptedCache,
   isChunkLoadError,
 } from '@/lib/storage-hygiene';
+import { captureClientException } from '@/lib/observability-client';
 
 export default function AppError({
   error,
@@ -16,6 +17,7 @@ export default function AppError({
 }) {
   useEffect(() => {
     console.error('[CompoundOS AppError]', error);
+    captureClientException(error, { tags: { boundary: 'root' } });
   }, [error]);
 
   const chunkError = isChunkLoadError(error);

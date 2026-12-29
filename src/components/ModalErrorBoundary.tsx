@@ -6,6 +6,7 @@ import {
   clearCompoundOsCorruptedCache,
   isChunkLoadError,
 } from '@/lib/storage-hygiene';
+import { captureClientException } from '@/lib/observability-client';
 import { ModalShell } from './ModalShell';
 
 interface ModalErrorBoundaryProps {
@@ -53,6 +54,10 @@ export class ModalErrorBoundary extends Component<
       error,
       info.componentStack,
     );
+    captureClientException(error, {
+      tags: { boundary: 'modal', modal: this.props.modalName },
+      extra: { componentStack: info.componentStack },
+    });
   }
 
   componentDidUpdate(prevProps: ModalErrorBoundaryProps) {

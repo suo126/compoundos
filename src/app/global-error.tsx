@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { clearCompoundOsCorruptedCache } from '@/lib/storage-hygiene';
+import { captureClientException } from '@/lib/observability-client';
 
 export default function GlobalError({
   error,
@@ -10,6 +12,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    captureClientException(error, { tags: { boundary: 'global' } });
+  }, [error]);
+
   return (
     <html lang="zh-CN">
       <body className="flex min-h-screen items-center justify-center bg-[#F6F7F4] px-4 text-[#1C2A2B]">
