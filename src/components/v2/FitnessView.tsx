@@ -10,7 +10,19 @@ import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store
 import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
 import { useV2 } from './context';
 import { formatRest } from './RestMiniBar';
+import { BodyPrSection } from './fitness/BodyPrSection';
 import { Button, Chip, IconButton, SectionLabel, cx } from './ui';
+
+type FitnessSectionId = 'log' | 'body';
+
+const FITNESS_SECTIONS: ReadonlyArray<{ id: FitnessSectionId; label: string }> = [
+  { id: 'log', label: '记录' },
+  { id: 'body', label: '身体与PR' },
+];
+
+function isFitnessSection(val: string | null): val is FitnessSectionId {
+  return val === 'log' || val === 'body';
+}
 
 const SPLIT_ORDER: WorkoutSplitType[] = ['chest', 'back', 'legs', 'shoulders_arms', 'push', 'pull', 'full'];
 const REST_PRESETS = [60, 90, 120, 180] as const;
@@ -20,8 +32,11 @@ function fmtKg(n: number): string {
 }
 
 export function FitnessView() {
-  const { toast } = useV2();
+  const { toast, targetSection, clearTargetSection } = useV2();
   const prefs = useWorkbenchPreferences();
+  const [section, setSection] = useState<FitnessSectionId>(() =>
+    isFitnessSection(targetSection) ? targetSection : 'log',
+  );
   const [overview, setOverview] = useState<FitnessOverviewData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [split, setSplit] = useState<WorkoutSplitType | null>(null);
@@ -32,6 +47,34 @@ export function FitnessView() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!targetSection) return;
+    if (isFitnessSection(targetSection)) {
+      const next = targetSection;
+      const t = window.setTimeout(() => {
+        setSection(next);
+        clearTargetSection();
+      }, 0);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [targetSection, clearTargetSection]);
+
+  function selectSection(next: FitnessSectionId) {
+    setSection(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'fitness');
+      if (next === 'log') url.searchParams.delete('section');
+      else url.searchParams.set('section', next);
+      try {
+        window.history.replaceState({ tab: 'fitness', section: next }, '', `${url.pathname}${url.search}`);
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   const load = useCallback(async () => {
     const res = await fetchFitnessOverview();
@@ -136,7 +179,38 @@ export function FitnessView() {
   );
 
   return (
-    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
+    <div className="pt-1">
+      <div
+        role="tablist"
+        aria-label="健身分区"
+        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3 sm:mx-0 sm:px-0"
+      >
+        {FITNESS_SECTIONS.map((item) => {
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectSection(item.id)}
+              className={cx(
+                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                active
+                  ? 'border-transparent bg-v2-ink text-v2-bg'
+                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {section === 'body' ? (
+        <BodyPrSection overview={overview} loadError={loadError} onRefresh={load} toast={toast} />
+      ) : (
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
       <div className="min-w-0">
         <section aria-label="记一组">
           <div className="flex items-start justify-between gap-3">
@@ -291,6 +365,8 @@ export function FitnessView() {
       <div className="hidden lg:block">
         <div className="sticky top-10">{restPanel}</div>
       </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -38,6 +38,7 @@ const baseInput = createCardSchema.parse({
   verdict: { right: ['抓住了加权'], gaps: ['漏了位置编码'] },
   followup: { question: '怎么区分词序？', answer: '位置编码' },
   ai_status: 'done',
+  enqueue_review: true,
   idempotency_key: 'abcdef123456',
 });
 

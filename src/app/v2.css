@@ -6,6 +6,7 @@
 
 :root,
 html[data-theme='light'] {
+  --v2-font-serif: Georgia, 'Noto Serif SC', 'Songti SC', 'STSong', serif;
   --v2-bg: #f7f6f2;
   --v2-surface: #ffffff;
   --v2-well: #efeee8;
@@ -107,6 +108,20 @@ html:has(.v2-root) .cockpit-backdrop {
 .v2-num {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+}
+
+/* 纸质手账/文具衬线：用于阅读/写作反思文字 */
+.v2-serif {
+  font-family: var(--v2-font-serif);
+  line-height: 1.7;
+  letter-spacing: 0.005em;
+}
+
+.v2-serif-title {
+  font-family: var(--v2-font-serif);
+  line-height: 1.45;
+  letter-spacing: 0;
+  font-weight: 600;
 }
 
 /* iOS：输入框字号 ≥16px，避免聚焦时页面被放大 */

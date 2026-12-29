@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Pillar } from '@/types/compound';
 import type { usePomodoroTimer } from '@/lib/pomodoro-store';
-import type { CardsResponse } from '@/lib/v2/output';
+import type { CardsResponse, OutputSource } from '@/lib/v2/output';
 
 export type V2Tab = 'output' | 'review' | 'library' | 'fitness';
 
@@ -22,9 +22,15 @@ export interface TimerSession {
 
 export type ToastTone = 'neutral' | 'success' | 'error';
 
+export interface OutputPreset {
+  text: string;
+  source?: OutputSource;
+  ref?: string;
+}
+
 export interface V2ContextValue {
   tab: V2Tab;
-  navigate: (tab: V2Tab, opts?: { cardId?: string }) => void;
+  navigate: (tab: V2Tab, opts?: { cardId?: string; section?: string }) => void;
   data: CardsResponse | null;
   loading: boolean;
   loadError: string | null;
@@ -34,9 +40,15 @@ export interface V2ContextValue {
   openTimer: () => void;
   lastSession: TimerSession | null;
   clearLastSession: () => void;
-  /** 知识库里要打开的卡片（从首页「最近」点进来） */
+  /** 知识库里要打开的卡片（从首页「最近」或相关旧卡点进来） */
   focusCardId: string | null;
   setFocusCardId: (id: string | null) => void;
+  /** 知识库 / 健身页当前目标子分区 */
+  targetSection: string | null;
+  clearTargetSection: () => void;
+  /** 跨页带入输出页的预填内容（如书架「问问 AI」、编程「让 AI 拆解」） */
+  outputPreset: OutputPreset | null;
+  setOutputPreset: (preset: OutputPreset | null) => void;
   sharePreset: string | null;
 }
 
