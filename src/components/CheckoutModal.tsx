@@ -349,6 +349,17 @@ export function CheckoutModal({
   const [showMoreQuickFields, setShowMoreQuickFields] = useState(
     Boolean(restoredDraft?.quickTitle || restoredDraft?.quickNotes || restoredDraft?.quickTagsText),
   );
+  const [polishingQuick, setPolishingQuick] = useState(false);
+  const [polishError, setPolishError] = useState<string | null>(null);
+  const [polishPreview, setPolishPreview] = useState<{
+    title: string;
+    takeaways: string[];
+    action_scenario: string;
+    review_question: string;
+    modelUsed: string | null;
+    fallbackFrom: string | null;
+  } | null>(null);
+  const polishLock = useSubmitLock();
 
   // Tab 2: Smart Paste / Gemini state
   const [rawInput, setRawInput] = useState(
@@ -1049,6 +1060,108 @@ export function CheckoutModal({
     }
   }
 
+  async function handlePolishQuickLoot() {
+    if (!polishLock.tryLock()) return;
+    const summaryText = quickSummary.trim();
+    if (!summaryText) {
+      polishLock.release();
+      return;
+    }
+
+    setPolishingQuick(true);
+    setPolishError(null);
+
+    const rawText = (
+      quickNotes.trim() ? `${summaryText}\n${quickNotes.trim()}` : summaryText
+    ).slice(0, 4000);
+
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: 'vault_polish',
+          pillar: quickPillar,
+          raw_text: rawText,
+          ...(quickTitle.trim() ? { title_hint: quickTitle.trim().slice(0, 200) } : {}),
+        }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok: true;
+            result: {
+              title: string;
+              takeaways: string[];
+              action_scenario: string;
+              review_question: string;
+            };
+            model_used: string;
+            fallback_from: string | null;
+          }
+        | { ok: false; error?: string }
+        | null;
+
+      if (!res.ok || !data || !data.ok || !data.result) {
+        setPolishError(
+          data && !data.ok && data.error
+            ? data.error
+            : `AI 润色失败（HTTP ${res.status}），可继续直接入库`,
+        );
+        return;
+      }
+
+      setPolishPreview({
+        title: data.result.title,
+        takeaways: data.result.takeaways,
+        action_scenario: data.result.action_scenario,
+        review_question: data.result.review_question,
+        modelUsed: data.model_used ?? null,
+        fallbackFrom: data.fallback_from ?? null,
+      });
+    } catch {
+      setPolishError('网络异常，未能连接 AI 润色服务，可继续手动入库');
+    } finally {
+      polishLock.release();
+      setPolishingQuick(false);
+    }
+  }
+
+  function handleApplyPolishPreview() {
+    if (!polishPreview) return;
+    const parsedTags = parseTagsInput(quickTagsText);
+    const summaryText = quickSummary.trim();
+    const notesText = quickNotes.trim();
+    const fullNotes = [summaryText, notesText].filter(Boolean).join('\n\n');
+
+    const payload: CheckoutPayload = {
+      pillar: quickPillar,
+      source_type: pillarToSourceType(quickPillar),
+      title: polishPreview.title,
+      loot_summary: summaryText || polishPreview.title,
+      takeaways: [...polishPreview.takeaways],
+      action_scenario: polishPreview.action_scenario,
+      review_question: polishPreview.review_question,
+      tags: parsedTags,
+      full_notes: fullNotes,
+    };
+
+    clearDirtyFields();
+    setDraftPayload(payload);
+    setDraftTagsText(parsedTags.join(' '));
+    setParseMode('smart_text');
+    setParseHint(null);
+    setSubmitError(null);
+    setTab('gemini_json');
+    onNotify({
+      message: '已将润色结果填入结构化表单，核对无误后点击「一键入库」',
+      tone: 'success',
+    });
+  }
+
   function handleResetForAnother() {
     clearCheckoutDraft(quickPillar);
     clearDirtyFields();
@@ -1069,6 +1182,8 @@ export function CheckoutModal({
     setQuickTagsText('');
     setActiveChipId(null);
     setShowMoreQuickFields(false);
+    setPolishPreview(null);
+    setPolishError(null);
     setAllowDuplicateDuration(false);
     setShowCloseConfirm(false);
     setSubmitError(null);
@@ -1409,6 +1524,114 @@ export function CheckoutModal({
                         placeholder={QUICK_SUMMARY_PLACEHOLDERS[quickPillar]}
                         className="input-obsidian w-full resize-none rounded-xl px-3.5 py-2.5 text-sm leading-relaxed"
                       />
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          disabled={!quickSummary.trim() || polishingQuick || submitting}
+                          onClick={() => void handlePolishQuickLoot()}
+                          className="btn-secondary v13-jelly inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-ink disabled:opacity-45 sm:min-h-[32px]"
+                        >
+                          {polishingQuick ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-mint-ink" />
+                              <span>正在润色成复习卡…</span>
+                            </>
+                          ) : (
+                            <>
+                              <Wand2 className="h-3.5 w-3.5 text-mint-ink" />
+                              <span>AI 润色成复习卡</span>
+                            </>
+                          )}
+                        </button>
+                        {polishPreview?.modelUsed && (
+                          <span className="text-[11px] text-ink-muted">
+                            {polishPreview.fallbackFrom
+                              ? `主力模型繁忙，本次由 ${polishPreview.modelUsed} 回答`
+                              : `由 ${polishPreview.modelUsed} 生成`}
+                          </span>
+                        )}
+                      </div>
+
+                      {polishError && (
+                        <div
+                          role="alert"
+                          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2 text-xs text-coral-ink"
+                        >
+                          <span className="min-w-0 flex-1 break-words">{polishError}</span>
+                          <button
+                            type="button"
+                            disabled={polishingQuick}
+                            onClick={() => void handlePolishQuickLoot()}
+                            className="btn-secondary min-h-[32px] shrink-0 px-2.5 text-[11px] font-bold sm:min-h-[26px]"
+                          >
+                            重试
+                          </button>
+                        </div>
+                      )}
+
+                      {polishPreview && (
+                        <div className="tactile-well mt-2.5 space-y-2.5 rounded-xl border border-mint-accent/35 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-mint-ink">
+                              <Sparkles className="h-3.5 w-3.5" />
+                              <span>AI 复习卡预览</span>
+                            </span>
+                            {polishPreview.modelUsed && (
+                              <span className="font-mono text-[10.5px] text-ink-muted">
+                                {polishPreview.modelUsed}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="break-words text-xs font-bold text-ink">
+                            {polishPreview.title}
+                          </p>
+
+                          <ul className="space-y-1">
+                            {polishPreview.takeaways.map((t, idx) => (
+                              <li
+                                key={`${idx}-${t.slice(0, 12)}`}
+                                className="flex items-start gap-1.5 text-xs leading-relaxed text-ink-2"
+                              >
+                                <span className="font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+                                  {idx + 1}.
+                                </span>
+                                <span className="min-w-0 break-words">{t}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          <div className="space-y-1 border-t border-hairline pt-2 text-[11.5px] text-ink-2">
+                            <p className="break-words">
+                              <span className="font-semibold text-ink">迁移场景：</span>
+                              {polishPreview.action_scenario}
+                            </p>
+                            <p className="break-words">
+                              <span className="font-semibold text-ink">自测考题：</span>
+                              {polishPreview.review_question}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={handleApplyPolishPreview}
+                              className="btn-mint inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold sm:min-h-[32px]"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>填入表单</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPolishPreview(null)}
+                              className="btn-secondary min-h-[38px] rounded-xl px-3.5 text-xs font-semibold sm:min-h-[32px]"
+                            >
+                              放弃
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div>

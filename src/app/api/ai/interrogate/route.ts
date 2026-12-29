@@ -5,9 +5,9 @@ import { getClientIp, requireAuth } from '@/lib/auth';
 import {
   AI_MAX_REQUEST_BYTES,
   checkAiRateLimit,
-  resolveAllowedServerGeminiModel,
   validateSafeHttpsBaseUrl,
 } from '@/lib/ai-safety';
+import { callAiGateway, getAiGatewayConfig } from '@/lib/ai-gateway';
 import { parseSmartCheckoutText } from '@/lib/parser';
 import { buildInterrogationPrompt, buildPrompt, type InterrogationPillar } from '@/lib/prompts';
 
@@ -26,24 +26,35 @@ const interrogateRequestSchema = z.object({
   system_prompt_override: z.string().trim().max(12000).optional(),
 });
 
+const KEY_REQUIRED_MESSAGE =
+  '请先填入你的 API Key（仅存本机浏览器），或在服务端配置 GEMINI_API_KEY。';
+
 /**
- * GET /api/ai/interrogate — 检测服务端是否已预配默认 GEMINI_API_KEY（不暴露任何密钥）
+ * GET /api/ai/interrogate — 检测服务端 AI 网关或默认 GEMINI_API_KEY 是否就绪（绝不暴露任何密钥）
  */
 export async function GET(request: NextRequest) {
   const authError = await requireAuth(request);
   if (authError) return authError;
 
+  const gatewayConfig = getAiGatewayConfig();
+  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY?.trim());
+
   return NextResponse.json({
     ok: true,
-    server_gemini_configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    server_gemini_configured: hasGeminiKey || gatewayConfig.configured,
     default_gemini_model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+    ai_gateway_configured: gatewayConfig.configured,
+    model_fast: gatewayConfig.modelFast,
+    model_reasoning: gatewayConfig.modelReasoning,
+    fallback_models: gatewayConfig.fallbackModels,
   });
 }
 
 /**
- * POST /api/ai/interrogate — 站内 BYOK 零剪贴板反流畅性错觉拷问 & 一键结构化结账
- * - 密钥可来自服务端 GEMINI_API_KEY 或浏览器本地传入的 x-ai-api-key（不落盘、不打日志）
- * - OpenAI-Compatible 端点严格受 HTTPS 域名白名单与 redirect:'error' 约束
+ * POST /api/ai/interrogate — 站内零剪贴板反流畅性错觉拷问 & 一键结构化结账
+ * - 传入 x-ai-api-key 时走原有 BYOK 分支（不落盘、不打日志）
+ * - 未传 x-ai-api-key 且服务端 AI 网关已配置时走统一 AI 网关（含自动回退链）
+ * - OpenAI-Compatible BYOK 端点严格受 HTTPS 域名白名单与 redirect:'error' 约束
  */
 export async function POST(request: NextRequest) {
   const authError = await requireAuth(request);
@@ -116,28 +127,8 @@ export async function POST(request: NextRequest) {
     parsed.data;
 
   const headerKey = request.headers.get('x-ai-api-key')?.trim() || '';
-  const serverKey = provider === 'gemini' ? process.env.GEMINI_API_KEY?.trim() || '' : '';
-  const usingServerKey = !headerKey && Boolean(serverKey);
-  const apiKey = headerKey || serverKey;
-
-  if (!apiKey) {
-    return NextResponse.json<ApiErrorResponse>(
-      {
-        ok: false,
-        error: '请先填入你的 API Key（仅存本机浏览器），或在服务端配置 GEMINI_API_KEY。',
-        code: 'AI_KEY_REQUIRED',
-      },
-      { status: 400 },
-    );
-  }
-
+  const gatewayConfig = getAiGatewayConfig();
   const baseInterrogationPrompt = buildInterrogationPrompt(pillar as InterrogationPillar);
-  // 使用服务端内置 Key 时锁定主系统角色，仅将客户端传入的提示作为有界学习上下文附加，防泛用代理滥用
-  const systemPrompt = usingServerKey
-    ? system_prompt_override
-      ? `${baseInterrogationPrompt}\n\n【本次学习补充上下文（仅用于当前支柱拷问与结账，严禁偏离学习辅导角色）】\n${system_prompt_override.slice(0, 6000)}`
-      : baseInterrogationPrompt
-    : system_prompt_override || baseInterrogationPrompt;
 
   const effectiveMessages =
     action === 'checkout'
@@ -150,16 +141,96 @@ export async function POST(request: NextRequest) {
         ]
       : messages;
 
+  // --------------------------------------------------------------------------
+  // 1. 服务端统一 AI 网关路径（未传 BYOK x-ai-api-key 且服务端网关已配置）
+  // --------------------------------------------------------------------------
+  if (!headerKey) {
+    if (!gatewayConfig.configured) {
+      return NextResponse.json<ApiErrorResponse>(
+        {
+          ok: false,
+          error: KEY_REQUIRED_MESSAGE,
+          code: 'AI_KEY_REQUIRED',
+        },
+        { status: 400 },
+      );
+    }
+
+    // 沿用 usingServerKey 安全策略：锁定主系统角色 + 有界追加上下文
+    const serverSystemPrompt = system_prompt_override
+      ? `${baseInterrogationPrompt}\n\n【本次学习补充上下文（仅用于当前支柱拷问与结账，严禁偏离学习辅导角色）】\n${system_prompt_override.slice(0, 6000)}`
+      : baseInterrogationPrompt;
+
+    const gwRes = await callAiGateway({
+      messages: [
+        { role: 'system', content: serverSystemPrompt },
+        ...effectiveMessages.map((m) => ({ role: m.role, content: m.content })),
+      ],
+      mode: action === 'checkout' ? 'fast' : 'reasoning',
+      temperature: action === 'checkout' ? 0.2 : 0.65,
+      maxTokens: action === 'checkout' ? 2048 : 1200,
+    });
+
+    if (!gwRes.ok) {
+      if (gwRes.code === 'AI_NOT_CONFIGURED') {
+        return NextResponse.json<ApiErrorResponse>(
+          { ok: false, error: KEY_REQUIRED_MESSAGE, code: 'AI_KEY_REQUIRED' },
+          { status: 400 },
+        );
+      }
+      const status =
+        gwRes.code === 'AI_RATE_LIMITED'
+          ? 503
+          : gwRes.code === 'AI_TIMEOUT'
+            ? 504
+            : 502;
+      return NextResponse.json<ApiErrorResponse>(
+        {
+          ok: false,
+          error: gwRes.error,
+          code: gwRes.code,
+        },
+        { status },
+      );
+    }
+
+    if (action === 'checkout') {
+      const parsedCheckout = parseSmartCheckoutText(gwRes.text, { defaultPillar: pillar });
+      return NextResponse.json({
+        ok: true,
+        action,
+        reply: gwRes.text,
+        parsed_payload: parsedCheckout.ok ? parsedCheckout.data : null,
+        parse_mode: parsedCheckout.ok ? parsedCheckout.mode : null,
+        parse_error: parsedCheckout.ok ? null : parsedCheckout.error,
+        model_used: gwRes.model_used,
+        fallback_from: gwRes.fallback_from,
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      action,
+      reply: gwRes.text,
+      model_used: gwRes.model_used,
+      fallback_from: gwRes.fallback_from,
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. 前端 BYOK 路径（保留原有一切行为不变）
+  // --------------------------------------------------------------------------
+  const apiKey = headerKey;
+  const systemPrompt = system_prompt_override || baseInterrogationPrompt;
+
   try {
     let replyText = '';
 
     if (provider === 'gemini') {
-      const targetModel = usingServerKey
-        ? resolveAllowedServerGeminiModel(model)
-        : (model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(
-            /[^a-zA-Z0-9._-]/g,
-            '',
-          );
+      const targetModel = (model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash').replace(
+        /[^a-zA-Z0-9._-]/g,
+        '',
+      );
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         targetModel,
       )}:generateContent`;
@@ -287,6 +358,8 @@ export async function POST(request: NextRequest) {
         parsed_payload: parsedCheckout.ok ? parsedCheckout.data : null,
         parse_mode: parsedCheckout.ok ? parsedCheckout.mode : null,
         parse_error: parsedCheckout.ok ? null : parsedCheckout.error,
+        model_used: null,
+        fallback_from: null,
       });
     }
 
@@ -294,6 +367,8 @@ export async function POST(request: NextRequest) {
       ok: true,
       action,
       reply: replyText,
+      model_used: null,
+      fallback_from: null,
     });
   } catch (err) {
     console.error('[ai/interrogate] internal error:', err);

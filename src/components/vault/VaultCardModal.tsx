@@ -13,6 +13,7 @@ import {
   Save,
   Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -27,6 +28,7 @@ import {
   type VaultItem,
 } from '@/types/compound';
 import { isVaultEditDirty } from '@/lib/checkout-drafts';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { formatVaultCardMarkdown } from '@/lib/local-srs';
 import {
   PILLAR_META,
@@ -215,19 +217,32 @@ function VaultCardModalContent({
   const [actionScenario, setActionScenario] = useState(item.action_scenario);
   const [reviewQuestion, setReviewQuestion] = useState(item.review_question);
   const [fullNotes, setFullNotes] = useState(item.full_notes);
+  const [polishing, setPolishing] = useState(false);
+  const [polishError, setPolishError] = useState<string | null>(null);
+  const [polishPreview, setPolishPreview] = useState<{
+    title: string;
+    takeaways: string[];
+    action_scenario: string;
+    review_question: string;
+    modelUsed: string | null;
+    fallbackFrom: string | null;
+  } | null>(null);
+  const [polishMarkedDirty, setPolishMarkedDirty] = useState(false);
+  const polishLock = useSubmitLock();
 
   const editIsDirty =
     mode === 'edit' &&
-    isVaultEditDirty(item, {
-      title,
-      pillar,
-      lootSummary,
-      tagsText,
-      takeawaysText,
-      actionScenario,
-      reviewQuestion,
-      fullNotes,
-    });
+    (polishMarkedDirty ||
+      isVaultEditDirty(item, {
+        title,
+        pillar,
+        lootSummary,
+        tagsText,
+        takeawaysText,
+        actionScenario,
+        reviewQuestion,
+        fullNotes,
+      }));
 
   const resetFormFromItem = () => {
     setTitle(item.title);
@@ -238,7 +253,94 @@ function VaultCardModalContent({
     setActionScenario(item.action_scenario);
     setReviewQuestion(item.review_question);
     setFullNotes(item.full_notes);
+    setPolishPreview(null);
+    setPolishError(null);
+    setPolishMarkedDirty(false);
   };
+
+  async function handlePolishEditCard() {
+    if (!polishLock.tryLock()) return;
+    const rawParts = [
+      title.trim(),
+      lootSummary.trim(),
+      takeawaysText.trim(),
+      actionScenario.trim(),
+      reviewQuestion.trim(),
+    ].filter(Boolean);
+    const rawText = rawParts.join('\n').slice(0, 4000);
+    if (!rawText) {
+      polishLock.release();
+      return;
+    }
+
+    setPolishing(true);
+    setPolishError(null);
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: 'vault_polish',
+          pillar,
+          raw_text: rawText,
+          ...(title.trim() ? { title_hint: title.trim().slice(0, 200) } : {}),
+        }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok: true;
+            result: {
+              title: string;
+              takeaways: string[];
+              action_scenario: string;
+              review_question: string;
+            };
+            model_used: string;
+            fallback_from: string | null;
+          }
+        | { ok: false; error?: string }
+        | null;
+
+      if (!res.ok || !data || !data.ok || !data.result) {
+        setPolishError(
+          data && !data.ok && data.error
+            ? data.error
+            : `AI 润色失败（HTTP ${res.status}），可继续手动编辑`,
+        );
+        return;
+      }
+
+      setPolishPreview({
+        title: data.result.title,
+        takeaways: data.result.takeaways,
+        action_scenario: data.result.action_scenario,
+        review_question: data.result.review_question,
+        modelUsed: data.model_used ?? null,
+        fallbackFrom: data.fallback_from ?? null,
+      });
+    } catch {
+      setPolishError('网络异常，暂时无法连接 AI 润色服务');
+    } finally {
+      polishLock.release();
+      setPolishing(false);
+    }
+  }
+
+  function handleApplyPolishToEditForm() {
+    if (!polishPreview) return;
+    setTitle(polishPreview.title);
+    setLootSummary(polishPreview.takeaways[0] || polishPreview.title);
+    setTakeawaysText(polishPreview.takeaways.join('\n'));
+    setActionScenario(polishPreview.action_scenario);
+    setReviewQuestion(polishPreview.review_question);
+    setPolishMarkedDirty(true);
+    setPolishPreview(null);
+    onToast('已回填润色内容，核对后点击「保存修改」生效', undefined, 'success');
+  }
 
   const switchMode = (nextMode: 'read' | 'edit', force = false) => {
     if (nextMode === 'read' && editIsDirty && !force) {
@@ -419,6 +521,8 @@ function VaultCardModalContent({
         return;
       }
       onUpdated(data.item);
+      setPolishMarkedDirty(false);
+      setPolishPreview(null);
       setMode('read');
       onToast('复利卡片已保存');
     } catch {
@@ -779,6 +883,127 @@ function VaultCardModalContent({
             </div>
           ) : (
             <form id="vault-edit-form" onSubmit={handleSaveEdit} className="space-y-3.5">
+              {/* AI Polish Trigger & Preview Card */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={
+                      polishing ||
+                      saving ||
+                      !(
+                        title.trim() ||
+                        lootSummary.trim() ||
+                        takeawaysText.trim() ||
+                        actionScenario.trim() ||
+                        reviewQuestion.trim()
+                      )
+                    }
+                    onClick={() => void handlePolishEditCard()}
+                    className="btn-secondary v13-jelly inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-ink disabled:opacity-45 sm:min-h-[32px]"
+                  >
+                    {polishing ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-mint-ink" />
+                        <span>正在润色复习卡…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="h-3.5 w-3.5 text-mint-ink" />
+                        <span>AI 润色成复习卡</span>
+                      </>
+                    )}
+                  </button>
+                  {polishPreview?.modelUsed && (
+                    <span className="text-[11px] text-ink-muted">
+                      {polishPreview.fallbackFrom
+                        ? `主力模型繁忙，本次由 ${polishPreview.modelUsed} 回答`
+                        : `由 ${polishPreview.modelUsed} 生成`}
+                    </span>
+                  )}
+                </div>
+
+                {polishError && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2 text-xs text-coral-ink"
+                  >
+                    <span className="min-w-0 flex-1 break-words">{polishError}</span>
+                    <button
+                      type="button"
+                      disabled={polishing}
+                      onClick={() => void handlePolishEditCard()}
+                      className="btn-secondary min-h-[32px] shrink-0 px-2.5 text-[11px] font-bold sm:min-h-[26px]"
+                    >
+                      重试
+                    </button>
+                  </div>
+                )}
+
+                {polishPreview && (
+                  <div className="tactile-well space-y-2.5 rounded-xl border border-mint-accent/35 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-mint-ink">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>AI 润色预览（确认后回填，不自动保存）</span>
+                      </span>
+                      {polishPreview.modelUsed && (
+                        <span className="font-mono text-[10.5px] text-ink-muted">
+                          {polishPreview.modelUsed}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="break-words text-xs font-bold text-ink">
+                      {polishPreview.title}
+                    </p>
+
+                    <ul className="space-y-1">
+                      {polishPreview.takeaways.map((t, idx) => (
+                        <li
+                          key={`${idx}-${t.slice(0, 12)}`}
+                          className="flex items-start gap-1.5 text-xs leading-relaxed text-ink-2"
+                        >
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+                            {idx + 1}.
+                          </span>
+                          <span className="min-w-0 break-words">{t}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="space-y-1 border-t border-hairline pt-2 text-[11.5px] text-ink-2">
+                      <p className="break-words">
+                        <span className="font-semibold text-ink">迁移场景：</span>
+                        {polishPreview.action_scenario}
+                      </p>
+                      <p className="break-words">
+                        <span className="font-semibold text-ink">自测考题：</span>
+                        {polishPreview.review_question}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleApplyPolishToEditForm}
+                        className="btn-mint inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold sm:min-h-[32px]"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>填入表单</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPolishPreview(null)}
+                        className="btn-secondary min-h-[38px] rounded-xl px-3.5 text-xs font-semibold sm:min-h-[32px]"
+                      >
+                        放弃
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label htmlFor="vault-edit-title" className="mb-1 block text-xs font-semibold text-ink-2">
                   标题

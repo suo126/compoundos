@@ -13,6 +13,7 @@ import {
 import dynamic from 'next/dynamic';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { emitMilestoneFeedback } from '@/lib/milestone-feedback';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -299,6 +300,7 @@ export const CodingTab = memo(function CodingTab({
     null,
   );
   const [directQuickLogOpen, setDirectQuickLogOpen] = useState(false);
+  const batchMilestoneLock = useSubmitLock();
 
   const hasLoadedOnceRef = useRef(Boolean(initialCached));
   const companionSectionRef = useRef<HTMLDivElement | null>(null);
@@ -614,16 +616,19 @@ export const CodingTab = memo(function CodingTab({
     }
   }
 
-  async function handleCreateMilestone(input: {
-    phase: string;
-    title: string;
-    description: string | null;
-    status: CodingMilestoneStatus;
-    key_takeaway: string | null;
-    notion_url: string | null;
-    source_url?: string | null;
-    isBackfill: boolean;
-  }): Promise<boolean> {
+  async function handleCreateMilestone(
+    input: {
+      phase: string;
+      title: string;
+      description: string | null;
+      status: CodingMilestoneStatus;
+      key_takeaway: string | null;
+      notion_url: string | null;
+      source_url?: string | null;
+      isBackfill: boolean;
+    },
+    options?: { silent?: boolean },
+  ): Promise<boolean> {
     try {
       const { source_url: milestoneSourceUrl, ...apiPayload } = input;
       const res = await fetch('/api/coding/roadmap', {
@@ -651,46 +656,108 @@ export const CodingTab = memo(function CodingTab({
         | null;
 
       if (!res.ok || !data || !data.ok) {
-        onToast(
-          data && !data.ok && data.error ? data.error : '新增里程碑失败，请重试',
-          undefined,
-          'error',
-        );
+        if (!options?.silent) {
+          onToast(
+            data && !data.ok && data.error ? data.error : '新增里程碑失败，请重试',
+            undefined,
+            'error',
+          );
+        }
         return false;
       }
 
       if (milestoneSourceUrl) {
         setMilestoneSourceUrl(data.milestone.id, milestoneSourceUrl);
       }
-      const nextList = [...milestones, data.milestone].sort(
-        (a, b) => a.sort_order - b.sort_order,
-      );
-      setMilestones(nextList);
-      setSummary(computeRoadmapSummary(nextList));
+      setMilestones((prev) => {
+        const nextList = [...prev, data.milestone].sort(
+          (a, b) => a.sort_order - b.sort_order,
+        );
+        setSummary(computeRoadmapSummary(nextList));
+        return nextList;
+      });
       invalidateApiCache([
         API_CACHE_KEYS.codingRoadmap,
         API_CACHE_KEYS.weeklyInsights,
       ]);
 
-      if (data.xp_earned && data.xp_earned > 0) {
-        emitMilestoneFeedback(data);
-        invalidateApiCache([API_CACHE_KEYS.dashboard]);
-        onToast(
-          data.grand_slam_triggered
-            ? `已新增通关节点「${data.milestone.title}」并触发今日全满贯！`
-            : `已新增通关节点「${data.milestone.title}」`,
-          data.xp_earned,
-        );
-        void onRefresh();
-        void fetchRoadmapData({ silentStart: true, force: true });
-      } else {
-        onToast(`已新增里程碑「${data.milestone.title}」`, undefined, 'success');
+      if (!options?.silent) {
+        if (data.xp_earned && data.xp_earned > 0) {
+          emitMilestoneFeedback(data);
+          invalidateApiCache([API_CACHE_KEYS.dashboard]);
+          onToast(
+            data.grand_slam_triggered
+              ? `已新增通关节点「${data.milestone.title}」并触发今日全满贯！`
+              : `已新增通关节点「${data.milestone.title}」`,
+            data.xp_earned,
+          );
+          void onRefresh();
+          void fetchRoadmapData({ silentStart: true, force: true });
+        } else {
+          onToast(`已新增里程碑「${data.milestone.title}」`, undefined, 'success');
+        }
       }
 
       return true;
     } catch {
-      onToast('网络异常，新增里程碑失败', undefined, 'error');
+      if (!options?.silent) {
+        onToast('网络异常，新增里程碑失败', undefined, 'error');
+      }
       return false;
+    }
+  }
+
+  async function handleBatchCreateMilestones(
+    steps: Array<{ title: string; verify: string }>,
+  ): Promise<{ succeededIndices: number[]; failedIndices: number[] }> {
+    if (!batchMilestoneLock.tryLock()) {
+      return { succeededIndices: [], failedIndices: [] };
+    }
+
+    const succeededIndices: number[] = [];
+    const failedIndices: number[] = [];
+
+    try {
+      for (let i = 0; i < steps.length; i += 1) {
+        const step = steps[i]!;
+        const ok = await handleCreateMilestone(
+          {
+            phase: 'AI 拆解',
+            title: step.title,
+            description: step.verify,
+            status: 'todo',
+            key_takeaway: null,
+            notion_url: null,
+            isBackfill: false,
+          },
+          { silent: true },
+        );
+        if (ok) {
+          succeededIndices.push(i);
+        } else {
+          failedIndices.push(i);
+        }
+      }
+
+      if (succeededIndices.length > 0) {
+        void fetchRoadmapData({ silentStart: true, force: true });
+      }
+
+      if (succeededIndices.length > 0 && failedIndices.length === 0) {
+        onToast(`已新增 ${succeededIndices.length} 个里程碑`, undefined, 'success');
+      } else if (succeededIndices.length > 0 && failedIndices.length > 0) {
+        onToast(
+          `已新增 ${succeededIndices.length} 个里程碑，另有 ${failedIndices.length} 个失败，可点按钮重试剩余项`,
+          undefined,
+          'info',
+        );
+      } else if (failedIndices.length > 0) {
+        onToast('里程碑写入失败，请稍后重试', undefined, 'error');
+      }
+
+      return { succeededIndices, failedIndices };
+    } finally {
+      batchMilestoneLock.release();
     }
   }
 
@@ -1287,6 +1354,7 @@ export const CodingTab = memo(function CodingTab({
             onAddNote={addMicroNote}
             onDeleteNote={deleteMicroNote}
             onClearNotes={clearNotesForTopic}
+            onBatchCreateMilestones={handleBatchCreateMilestones}
             onViewAllNotes={() => {
               setSectionView('notes');
               if (typeof window !== 'undefined' && window.scrollY > 120) {

@@ -106,6 +106,10 @@ export function InAppAiInterrogator({
   const [sending, setSending] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastModelMeta, setLastModelMeta] = useState<{
+    modelUsed: string | null;
+    fallbackFrom: string | null;
+  } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -131,7 +135,7 @@ export function InAppAiInterrogator({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length]);
 
-  const hasKey = Boolean(config.apiKey.trim()) || (config.provider === 'gemini' && serverGeminiReady);
+  const hasKey = Boolean(config.apiKey.trim()) || serverGeminiReady;
 
   function updateConfig(patch: Partial<ByokConfig>) {
     setConfig((prev) => {
@@ -178,12 +182,27 @@ export function InAppAiInterrogator({
         reply?: string;
         parsed_payload?: CheckoutPayload | null;
         parse_error?: string | null;
+        model_used?: string | null;
+        fallback_from?: string | null;
         error?: string;
       } | null;
 
       if (!res.ok || !data?.ok || !data.reply) {
         setErrorMsg(data?.error ?? `AI 请求失败（HTTP ${res.status}）`);
         return;
+      }
+
+      if (data.model_used) {
+        setLastModelMeta({
+          modelUsed: data.model_used,
+          fallbackFrom: data.fallback_from ?? null,
+        });
+      }
+      if (data.fallback_from && data.model_used) {
+        onNotify({
+          message: `主力模型繁忙，已自动改用 ${data.model_used}`,
+          tone: 'info',
+        });
       }
 
       if (action === 'checkout') {
@@ -240,7 +259,7 @@ export function InAppAiInterrogator({
                 : 'border-amber-accent/35 bg-amber-accent/12 text-amber-ink'
             }`}
           >
-            {hasKey ? (config.apiKey.trim() ? 'BYOK 已就绪' : '服务端 Key 已就绪') : '待配 Key'}
+            {hasKey ? (config.apiKey.trim() ? 'BYOK 已就绪' : '服务端 AI 已就绪') : '待配 Key'}
           </span>
         </div>
 
@@ -386,6 +405,14 @@ export function InAppAiInterrogator({
         )}
         <div ref={chatEndRef} />
       </div>
+
+      {lastModelMeta?.modelUsed && (
+        <p className="px-1 text-[11px] text-ink-muted">
+          {lastModelMeta.fallbackFrom
+            ? `主力模型繁忙，已自动改用 ${lastModelMeta.modelUsed}`
+            : `本次由 ${lastModelMeta.modelUsed} 回复`}
+        </p>
+      )}
 
       {errorMsg && (
         <div

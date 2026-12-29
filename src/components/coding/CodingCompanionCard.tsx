@@ -2,12 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   ArrowUpRight,
+  Bug,
+  Check,
   Compass,
   Link2,
+  ListChecks,
+  Loader2,
   Play,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -54,6 +60,9 @@ interface CodingCompanionCardProps {
   }) => void;
   onDeleteNote: (noteId: string) => void;
   onClearNotes: (topic?: string) => void;
+  onBatchCreateMilestones?: (
+    steps: Array<{ title: string; verify: string }>,
+  ) => Promise<{ succeededIndices: number[]; failedIndices: number[] }>;
   onViewAllNotes?: () => void;
   onStartFocus: (pillar: Pillar, minutes?: number) => void;
   onOpenCheckout: (
@@ -77,6 +86,7 @@ export function CodingCompanionCard({
   onAddNote,
   onDeleteNote,
   onClearNotes,
+  onBatchCreateMilestones,
   onViewAllNotes,
   onStartFocus,
   onOpenCheckout,
@@ -92,6 +102,36 @@ export function CodingCompanionCard({
   const [notesLimit, setNotesLimit] = useState(12);
   const noteSubmitLock = useSubmitLock();
   const noteUnlockTimerRef = useRef<number | null>(null);
+
+  // AI Sprint Assistant (default collapsed to keep 1440×900 / 1280×800 one-screen)
+  const [assistPanel, setAssistPanel] = useState<'breakdown' | 'debug' | null>(null);
+
+  // Breakdown state
+  const [breakdownGoal, setBreakdownGoal] = useState('');
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+  const [breakdownError, setBreakdownError] = useState<string | null>(null);
+  const [breakdownResult, setBreakdownResult] = useState<{
+    steps: Array<{ title: string; verify: string }>;
+    modelUsed: string | null;
+    fallbackFrom: string | null;
+  } | null>(null);
+  const [selectedStepIndices, setSelectedStepIndices] = useState<number[]>([]);
+  const [createdStepIndices, setCreatedStepIndices] = useState<number[]>([]);
+  const [creatingMilestones, setCreatingMilestones] = useState(false);
+  const breakdownLock = useSubmitLock();
+  const batchCreateLock = useSubmitLock();
+
+  // Debug state
+  const [debugErrorLog, setDebugErrorLog] = useState('');
+  const [debugLoading, setDebugLoading] = useState(false);
+  const [debugError, setDebugError] = useState<string | null>(null);
+  const [debugResult, setDebugResult] = useState<{
+    root_cause: string;
+    checks: string[];
+    modelUsed: string | null;
+    fallbackFrom: string | null;
+  } | null>(null);
+  const debugLock = useSubmitLock();
 
   useEffect(() => {
     return () => {
@@ -182,6 +222,163 @@ export function CodingCompanionCard({
       activeSourceUrl: milestoneSourceUrl ?? '',
     });
     onToast(`已载入当前攻坚课题「${activeBoss.title}」`);
+  }
+
+  async function handleRunBreakdown() {
+    if (!breakdownLock.tryLock()) return;
+    const goalText = breakdownGoal.trim();
+    if (!goalText) {
+      breakdownLock.release();
+      return;
+    }
+
+    setBreakdownLoading(true);
+    setBreakdownError(null);
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: 'coding_breakdown',
+          goal: goalText,
+          ...(effectiveTopic ? { context: effectiveTopic.slice(0, 1500) } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok: true;
+            result: { steps: Array<{ title: string; verify: string }> };
+            model_used: string;
+            fallback_from: string | null;
+          }
+        | { ok: false; error?: string }
+        | null;
+
+      if (!res.ok || !data || !data.ok || !Array.isArray(data.result?.steps)) {
+        setBreakdownError(
+          data && !data.ok && data.error
+            ? data.error
+            : `目标拆解失败（HTTP ${res.status}），请重试`,
+        );
+        return;
+      }
+
+      setBreakdownResult({
+        steps: data.result.steps,
+        modelUsed: data.model_used ?? null,
+        fallbackFrom: data.fallback_from ?? null,
+      });
+      setSelectedStepIndices(data.result.steps.map((_, i) => i));
+      setCreatedStepIndices([]);
+    } catch {
+      setBreakdownError('网络异常，暂时无法连接 AI 拆解服务');
+    } finally {
+      breakdownLock.release();
+      setBreakdownLoading(false);
+    }
+  }
+
+  function toggleBreakdownStep(idx: number) {
+    if (createdStepIndices.includes(idx)) return;
+    setSelectedStepIndices((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx],
+    );
+  }
+
+  async function handleCommitMilestones() {
+    if (!onBatchCreateMilestones || !breakdownResult) return;
+    if (!batchCreateLock.tryLock()) return;
+
+    const targetIndices = selectedStepIndices
+      .filter((i) => !createdStepIndices.includes(i) && breakdownResult.steps[i])
+      .sort((a, b) => a - b);
+
+    if (targetIndices.length === 0) {
+      batchCreateLock.release();
+      return;
+    }
+
+    setCreatingMilestones(true);
+    try {
+      const payloadSteps = targetIndices.map((i) => breakdownResult.steps[i]!);
+      const outcome = await onBatchCreateMilestones(payloadSteps);
+      const newlyCreated = outcome.succeededIndices
+        .map((localIdx) => targetIndices[localIdx])
+        .filter((idx): idx is number => typeof idx === 'number');
+
+      if (newlyCreated.length > 0) {
+        setCreatedStepIndices((prev) => Array.from(new Set([...prev, ...newlyCreated])));
+        setSelectedStepIndices((prev) => prev.filter((idx) => !newlyCreated.includes(idx)));
+      }
+    } finally {
+      batchCreateLock.release();
+      setCreatingMilestones(false);
+    }
+  }
+
+  async function handleRunDebug() {
+    if (!debugLock.tryLock()) return;
+    const logText = debugErrorLog.trim();
+    if (!logText) {
+      debugLock.release();
+      return;
+    }
+
+    setDebugLoading(true);
+    setDebugError(null);
+    try {
+      const res = await fetch('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: 'coding_debug',
+          error_log: logText,
+          ...(effectiveTopic ? { context: effectiveTopic.slice(0, 800) } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok: true;
+            result: { root_cause: string; checks: string[] };
+            model_used: string;
+            fallback_from: string | null;
+          }
+        | { ok: false; error?: string }
+        | null;
+
+      if (!res.ok || !data || !data.ok || !data.result) {
+        setDebugError(
+          data && !data.ok && data.error
+            ? data.error
+            : `报错速诊失败（HTTP ${res.status}），请重试`,
+        );
+        return;
+      }
+
+      setDebugResult({
+        root_cause: data.result.root_cause,
+        checks: data.result.checks,
+        modelUsed: data.model_used ?? null,
+        fallbackFrom: data.fallback_from ?? null,
+      });
+    } catch {
+      setDebugError('网络异常，暂时无法连接报错速诊服务');
+    } finally {
+      debugLock.release();
+      setDebugLoading(false);
+    }
+  }
+
+  function handleSendDebugToCheckoutDraft() {
+    if (!debugResult) return;
+    const headline = effectiveTopic
+      ? `报错排雷 · ${effectiveTopic}`
+      : '报错排雷速诊';
+    const checksLines = debugResult.checks
+      .map((c, idx) => `${idx + 1}. ${c}`)
+      .join('；');
+    const combined = `${headline}｜根因方向：${debugResult.root_cause}｜排查动作：${checksLines}`;
+    onOpenCheckout('coding', combined.slice(0, 500), 'quick_loot');
   }
 
   const orderedNotes = useMemo(() => [...notes].reverse(), [notes]);
@@ -547,6 +744,295 @@ export function CodingCompanionCard({
             onToast={onToast}
             checkoutLabel="粘回结账 JSON"
           />
+        </div>
+
+        {/* Compact AI Sprint Assistant Segmented Toggle (Collapsed by Default) */}
+        <div className="space-y-2 border-t border-hairline pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+              <Sparkles className="h-3.5 w-3.5 text-violet-ink" />
+              <span>AI 冲刺助手</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-expanded={assistPanel === 'breakdown'}
+                onClick={() =>
+                  setAssistPanel((prev) =>
+                    prev === 'breakdown' ? null : 'breakdown',
+                  )
+                }
+                className={`v13-jelly inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11.5px] font-bold sm:min-h-[28px] ${
+                  assistPanel === 'breakdown'
+                    ? 'bg-violet-accent/18 text-violet-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                    : 'v13-tonal-chip'
+                }`}
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                <span>目标拆解</span>
+              </button>
+              <button
+                type="button"
+                aria-expanded={assistPanel === 'debug'}
+                onClick={() =>
+                  setAssistPanel((prev) => (prev === 'debug' ? null : 'debug'))
+                }
+                className={`v13-jelly inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11.5px] font-bold sm:min-h-[28px] ${
+                  assistPanel === 'debug'
+                    ? 'bg-coral-accent/16 text-coral-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+                    : 'v13-tonal-chip'
+                }`}
+              >
+                <Bug className="h-3.5 w-3.5" />
+                <span>报错速诊</span>
+              </button>
+            </div>
+          </div>
+
+          {assistPanel === 'breakdown' && (
+            <div
+              data-v13-fold="open"
+              className="tactile-well v13-spatial-fold space-y-3 rounded-xl p-3"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={breakdownGoal}
+                  onChange={(e) => setBreakdownGoal(e.target.value)}
+                  maxLength={500}
+                  placeholder="输入 1 句开发目标，例如：给列表页加上虚拟滚动与筛选缓存…"
+                  aria-label="开发目标输入"
+                  className="input-obsidian min-h-[40px] min-w-0 flex-1 rounded-xl px-3 text-xs sm:h-9"
+                />
+                <button
+                  type="button"
+                  disabled={!breakdownGoal.trim() || breakdownLoading}
+                  onClick={() => void handleRunBreakdown()}
+                  className="btn-mint v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-extrabold disabled:opacity-45 sm:h-9"
+                >
+                  {breakdownLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>拆解中…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>拆解成 3 步</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {breakdownError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2 text-xs text-coral-ink"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="break-words">{breakdownError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={breakdownLoading}
+                    onClick={() => void handleRunBreakdown()}
+                    className="btn-secondary inline-flex min-h-[32px] shrink-0 items-center gap-1 px-2.5 text-[11px] font-bold sm:min-h-[26px]"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>重试</span>
+                  </button>
+                </div>
+              )}
+
+              {breakdownResult && (
+                <div className="space-y-2.5">
+                  {breakdownResult.modelUsed && (
+                    <p className="text-[11px] text-ink-muted">
+                      {breakdownResult.fallbackFrom
+                        ? `主力模型繁忙，本次由 ${breakdownResult.modelUsed} 回答`
+                        : `由 ${breakdownResult.modelUsed} 拆解`}
+                    </p>
+                  )}
+
+                  <ul className="space-y-2">
+                    {breakdownResult.steps.map((step, idx) => {
+                      const alreadyCreated = createdStepIndices.includes(idx);
+                      const checked = selectedStepIndices.includes(idx);
+                      return (
+                        <li
+                          key={`${idx}-${step.title.slice(0, 16)}`}
+                          className="rounded-xl border border-hairline bg-surface p-2.5"
+                        >
+                          <label className="flex cursor-pointer items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={alreadyCreated || creatingMilestones}
+                              onChange={() => toggleBreakdownStep(idx)}
+                              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--mint-accent)]"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono text-[11px] font-bold tabular-nums text-violet-ink">
+                                  0{idx + 1}
+                                </span>
+                                <span className="break-words text-xs font-bold text-ink">
+                                  {step.title}
+                                </span>
+                                {alreadyCreated && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-mint-accent/14 px-2 py-0.5 text-[10px] font-bold text-mint-ink">
+                                    <Check className="h-2.5 w-2.5" />
+                                    <span>已写入</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="break-words text-[11.5px] leading-relaxed text-ink-2">
+                                验收：{step.verify}
+                              </p>
+                            </div>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {onBatchCreateMilestones && (
+                    <button
+                      type="button"
+                      disabled={
+                        creatingMilestones || selectedStepIndices.length === 0
+                      }
+                      onClick={() => void handleCommitMilestones()}
+                      className="btn-primary inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold tabular-nums disabled:opacity-45 sm:min-h-[34px]"
+                    >
+                      {creatingMilestones ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>正在写入里程碑…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>
+                            写入 {selectedStepIndices.length} 个里程碑
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {assistPanel === 'debug' && (
+            <div
+              data-v13-fold="open"
+              className="tactile-well v13-spatial-fold space-y-3 rounded-xl p-3"
+            >
+              <textarea
+                rows={4}
+                maxLength={4000}
+                value={debugErrorLog}
+                onChange={(e) => setDebugErrorLog(e.target.value)}
+                placeholder="粘贴终端报错堆栈、控制台异常或构建错误日志（最多 4000 字）…"
+                aria-label="报错日志输入"
+                className="input-obsidian w-full resize-y rounded-xl px-3 py-2 font-mono text-xs leading-relaxed"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={!debugErrorLog.trim() || debugLoading}
+                  onClick={() => void handleRunDebug()}
+                  className="btn-mint v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold disabled:opacity-45 sm:min-h-[34px]"
+                >
+                  {debugLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>正在速诊报错…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bug className="h-3.5 w-3.5" />
+                      <span>速诊这段报错</span>
+                    </>
+                  )}
+                </button>
+
+                {debugResult?.modelUsed && (
+                  <span className="text-[11px] text-ink-muted">
+                    {debugResult.fallbackFrom
+                      ? `主力模型繁忙，本次由 ${debugResult.modelUsed} 回答`
+                      : `由 ${debugResult.modelUsed} 分析`}
+                  </span>
+                )}
+              </div>
+
+              {debugError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-coral-accent/35 bg-coral-accent/12 px-3 py-2 text-xs text-coral-ink"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="break-words">{debugError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={debugLoading}
+                    onClick={() => void handleRunDebug()}
+                    className="btn-secondary inline-flex min-h-[32px] shrink-0 items-center gap-1 px-2.5 text-[11px] font-bold sm:min-h-[26px]"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>重试</span>
+                  </button>
+                </div>
+              )}
+
+              {debugResult && (
+                <div className="space-y-2.5 rounded-xl border border-hairline bg-surface p-3">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-coral-ink">
+                      根因方向
+                    </p>
+                    <p className="break-words text-xs leading-relaxed text-ink">
+                      {debugResult.root_cause}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-hairline pt-2">
+                    <p className="text-[11px] font-bold text-ink-2">
+                      排查动作清单
+                    </p>
+                    <ul className="space-y-1">
+                      {debugResult.checks.map((chk, idx) => (
+                        <li
+                          key={`${idx}-${chk.slice(0, 14)}`}
+                          className="flex items-start gap-2 text-xs leading-relaxed text-ink"
+                        >
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-amber-ink">
+                            {idx + 1}.
+                          </span>
+                          <span className="min-w-0 break-words">{chk}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSendDebugToCheckoutDraft}
+                    className="btn-secondary inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-ink sm:min-h-[32px]"
+                  >
+                    <span>填入踩坑博物馆草稿</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

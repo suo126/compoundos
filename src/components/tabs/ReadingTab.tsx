@@ -645,11 +645,28 @@ export const ReadingTab = memo(function ReadingTab({
       saveLocalBookChapter(snapshot, activeBook?.id);
       handleChapterLogged(snapshot, undefined, activeBook?.id);
 
+      const structuredProgress =
+        matchedChapters.length > 0 || parsedProgress.chapterNumber !== null
+          ? { mode: 'chapter' as const, chapter_label: resolvedChapterLabel }
+          : parsedProgress.startPage !== null
+            ? {
+                mode: 'page' as const,
+                from_page: parsedProgress.startPage,
+                ...(parsedProgress.endPage !== null &&
+                parsedProgress.endPage >= parsedProgress.startPage
+                  ? { to_page: parsedProgress.endPage }
+                  : {}),
+              }
+            : !hasProgressInput && activeBook && activeBook.current_page > 0 && !activeBookChapter
+              ? { mode: 'page' as const, from_page: activeBook.current_page }
+              : { mode: 'chapter' as const, chapter_label: resolvedChapterLabel };
+
       setOutputLaunchCtx({
         bookTitle: title,
         matchedChapters,
         chapterLabel: resolvedChapterLabel,
         pageRangeLabel: resolvedPageRangeLabel,
+        progress: structuredProgress,
         initialThoughts: quickThoughts.trim() || undefined,
       });
 
