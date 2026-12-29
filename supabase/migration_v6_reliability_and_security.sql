@@ -136,7 +136,7 @@ BEGIN
 
   INSERT INTO public.user_stats (id, total_xp, current_streak, best_streak, shield_remaining, last_perfect_date)
   VALUES (1, 0, 0, 0, 1, NULL)
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT DO NOTHING;
 
   SELECT * INTO v_row
   FROM public.user_stats
