@@ -6,6 +6,7 @@ import {
   clearCompoundOsCorruptedCache,
   isChunkLoadError,
 } from '@/lib/storage-hygiene';
+import { captureClientException } from '@/lib/observability-client';
 
 interface TabErrorBoundaryProps {
   tabName: string;
@@ -35,6 +36,10 @@ export class TabErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[TabErrorBoundary:${this.props.tabName}]`, error, info.componentStack);
+    captureClientException(error, {
+      tags: { boundary: 'tab', tab: this.props.tabName },
+      extra: { componentStack: info.componentStack },
+    });
   }
 
   componentDidUpdate(prevProps: TabErrorBoundaryProps) {

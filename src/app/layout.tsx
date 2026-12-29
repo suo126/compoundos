@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { THEME_COLORS, THEME_INIT_INLINE_SCRIPT } from '@/lib/theme-core';
+import { ObservabilityBoot } from '@/components/ObservabilityBoot';
 import './globals.css';
 
 const inter = Inter({
@@ -71,6 +72,7 @@ export default function RootLayout({
       </head>
       <body className="cockpit-bg min-h-screen text-[var(--ink-primary)] antialiased">
         <div aria-hidden="true" className="cockpit-backdrop" />
+        <ObservabilityBoot />
         {children}
       </body>
     </html>
