@@ -56,7 +56,7 @@ function renderInlineCode(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="mx-0.5 rounded-md border border-hairline bg-well px-1.5 py-[1px] font-mono text-[11px] text-amber-ink"
+          className="mx-0.5 rounded-md bg-well px-1.5 py-0.5 font-mono text-[11px] text-amber-ink"
         >
           {part.slice(1, -1)}
         </code>
@@ -151,7 +151,7 @@ function renderSafeMarkdownBlocks(text: string): ReactNode[] {
           key={`li-${idx}`}
           className="flex items-start gap-2 pl-1 text-xs leading-relaxed text-ink"
         >
-          <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-amber-accent" />
+          <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-amber-accent" />
           <span className="min-w-0 break-words">
             {renderInlineCode(trimmed.replace(/^[-*•]\s+/, ''))}
           </span>
@@ -504,7 +504,7 @@ function VaultCardModalContent({
                 <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                 {pMeta.shortLabel}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-ink-2">
+              <span className="inline-flex items-center gap-1 rounded-md bg-well px-2 py-0.5 font-mono tabular-nums text-ink-2">
                 <Calendar className="h-3 w-3 text-ink-muted" />
                 {item.log_date}
               </span>
@@ -675,7 +675,7 @@ function VaultCardModalContent({
                         key={idx}
                         className="flex items-start gap-2 text-xs leading-relaxed text-ink"
                       >
-                        <span className="font-mono text-[11px] font-bold text-amber-ink">
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-amber-ink">
                           {idx + 1}.
                         </span>
                         <span className="min-w-0 break-words">{t}</span>
@@ -691,7 +691,7 @@ function VaultCardModalContent({
                       <span className="font-semibold text-ink-2">
                         FSRS 自测评分（直接回写下次复习间隔）
                       </span>
-                      <span className="font-mono text-[10.5px] text-ink-muted">
+                      <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
                         {item.srs.is_due ? '今日到期' : getReviewStageLabel(item.srs.stage)}
                       </span>
                     </div>

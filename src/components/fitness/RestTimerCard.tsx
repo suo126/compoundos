@@ -28,7 +28,7 @@ export type { RestTimerTrigger };
 const REST_PRESETS_SECONDS = [60, 90, 120, 180] as const;
 
 const DIAL_CENTER = 100;
-const DIAL_ARC_RADIUS = 71;
+const DIAL_ARC_RADIUS = 74;
 const DIAL_ARC_CIRCUMFERENCE = 2 * Math.PI * DIAL_ARC_RADIUS;
 
 interface DialTick {
@@ -153,11 +153,11 @@ export const RestTimerCard = memo(function RestTimerCard({
   const renderFullCard = (inModal = false) => (
     <section
       aria-label="组间休息倒计时"
-      className={`${inModal ? '' : 'tactile-card rounded-2xl'} relative transition ${
+      className={`${inModal ? '' : 'tactile-card rounded-[20px]'} relative transition ${
         inModal
           ? 'p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
           : compact
-            ? 'p-2.5 lg:p-2 wide:p-3'
+            ? 'p-2.5 wide:p-3'
             : 'p-4 sm:p-5'
       } ${
         !inModal && isDone
@@ -176,10 +176,10 @@ export const RestTimerCard = memo(function RestTimerCard({
 
           {isRunning ? (
             <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px] font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
                 isFinalTenSeconds
-                  ? 'border-amber-accent/40 bg-amber-accent/14 text-amber-ink'
-                  : 'border-coral-accent/40 bg-coral-accent/14 text-coral-ink'
+                  ? 'bg-amber-accent/14 text-amber-ink'
+                  : 'bg-coral-accent/14 text-coral-ink'
               }`}
             >
               <span
@@ -192,11 +192,11 @@ export const RestTimerCard = memo(function RestTimerCard({
               {isFinalTenSeconds ? '10s' : '计时'}
             </span>
           ) : isDone ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-mint-accent/45 bg-mint-accent/16 px-1.5 py-0.5 text-[10.5px] font-bold text-mint-ink">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-mint-accent/16 px-2 py-0.5 text-[10.5px] font-bold text-mint-ink">
               开下一组
             </span>
           ) : isPaused ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-accent/35 bg-amber-accent/12 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-ink">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-accent/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-ink">
               暂停
             </span>
           ) : (
@@ -213,7 +213,7 @@ export const RestTimerCard = memo(function RestTimerCard({
             onClick={() => testTimerChime()}
             aria-label="试听提示音"
             title="试听提示音（同步解锁 iOS 音频）"
-            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] font-semibold text-ink sm:h-8 sm:min-h-0 sm:min-w-0"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold text-ink sm:h-8 sm:min-h-0 sm:min-w-0"
           >
             <BellRing className="h-3.5 w-3.5 text-amber-ink" />
             <span className="hidden sm:inline">试听</span>
@@ -224,9 +224,9 @@ export const RestTimerCard = memo(function RestTimerCard({
             onClick={onToggleAutoRest}
             aria-pressed={autoRestAfterLog}
             title="记完一组后自动启动组间倒计时"
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-2 text-[11px] font-bold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold transition active:translate-y-[1px] sm:h-8 sm:min-h-0 ${
               autoRestAfterLog
-                ? 'border border-amber-accent/55 border-b-[2.5px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink'
+                ? 'bg-amber-accent/16 text-amber-ink ring-1 ring-amber-accent/45'
                 : 'btn-secondary text-ink-2'
             }`}
           >
@@ -243,7 +243,7 @@ export const RestTimerCard = memo(function RestTimerCard({
                 ? '提示音已静音（点击开启）· iPhone 侧边静音拨片会静音网页提示音'
                 : '提示音已开启（点击静音）· 锁屏零丢秒'
             }
-            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap px-2 text-[11px] font-semibold sm:h-8 sm:min-h-0 sm:min-w-0"
+            className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold sm:h-8 sm:min-h-0 sm:min-w-0"
           >
             {state.muted ? (
               <VolumeX className="h-3.5 w-3.5 text-ink-muted" />
@@ -260,7 +260,7 @@ export const RestTimerCard = memo(function RestTimerCard({
               type="button"
               onClick={onCloseModal}
               aria-label="关闭组间休息表盘"
-              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[10px] text-ink-2 hover:text-ink"
+              className="btn-secondary inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-ink-2 hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -269,7 +269,7 @@ export const RestTimerCard = memo(function RestTimerCard({
       </div>
 
       {/* Bespoke 60-Tick Circular Chronograph Dial (Click dial to Start / Pause) */}
-      <div className={compact && !inModal ? 'mt-1.5 flex justify-center' : 'mt-3 flex justify-center'}>
+      <div className={compact && !inModal ? 'mt-1.5 flex justify-center wide:mt-2' : 'mt-3 flex justify-center'}>
         <button
           type="button"
           onClick={handlePauseOrResume}
@@ -281,9 +281,9 @@ export const RestTimerCard = memo(function RestTimerCard({
                 : `开始 ${state.presetSeconds} 秒组间休息倒计时`
           }
           title={isRunning ? '点击表盘暂停' : '点击表盘开始计时'}
-          className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-well p-1 shadow-[inset_0_2px_6px_rgba(29,62,66,0.08)] ring-1 ring-hairline transition hover:ring-hairline-strong active:scale-[0.985] dark:shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] dark:ring-white/[0.08] ${
+          className={`group relative flex cursor-pointer items-center justify-center rounded-full bg-well p-1 shadow-[inset_0_2px_6px_rgba(29,62,66,0.07)] ring-1 ring-hairline transition hover:ring-hairline-strong active:scale-[0.985] dark:shadow-[inset_0_3px_10px_rgba(0,0,0,0.58),0_1px_0_rgba(255,255,255,0.08)] dark:ring-white/[0.08] ${
             compact && !inModal
-              ? 'h-[90px] w-[90px] wide:h-[98px] wide:w-[98px]'
+              ? 'h-[88px] w-[88px] wide:h-[104px] wide:w-[104px]'
               : inModal
                 ? 'h-[172px] w-[172px]'
                 : 'h-[196px] w-[196px]'
@@ -293,7 +293,7 @@ export const RestTimerCard = memo(function RestTimerCard({
             viewBox="0 0 200 200"
             className={`select-none ${
               compact && !inModal
-                ? 'h-[82px] w-[82px] wide:h-[90px] wide:w-[90px]'
+                ? 'h-[80px] w-[80px] wide:h-[96px] wide:w-[96px]'
                 : inModal
                   ? 'h-[164px] w-[164px]'
                   : 'h-[188px] w-[188px]'
@@ -383,7 +383,7 @@ export const RestTimerCard = memo(function RestTimerCard({
               r={DIAL_ARC_RADIUS}
               fill="none"
               stroke="var(--border-subtle)"
-              strokeWidth="7.5"
+              strokeWidth="6.5"
             />
 
             {/* Sweeping Rounded-Cap Chronograph Arc */}
@@ -393,7 +393,7 @@ export const RestTimerCard = memo(function RestTimerCard({
               r={DIAL_ARC_RADIUS}
               fill="none"
               stroke={activeStrokeUrl}
-              strokeWidth="7.5"
+              strokeWidth="6.5"
               strokeLinecap="round"
               strokeDasharray={DIAL_ARC_CIRCUMFERENCE}
               strokeDashoffset={dashOffset}
@@ -402,11 +402,13 @@ export const RestTimerCard = memo(function RestTimerCard({
             />
           </svg>
 
-          {/* Centered Countdown Readout & Exercise Telemetry */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+          {/* Centered Countdown Readout & Exercise Telemetry (≥8px clearance inside arc) */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
             <span
-              className={`font-mono font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors ${
-                compact ? 'text-[26px]' : 'text-[33px]'
+              className={`font-mono font-bold leading-none tracking-[-0.03em] tabular-nums transition-colors ${
+                compact && !inModal
+                  ? 'text-[15.5px] wide:text-[18px]'
+                  : 'text-[30px]'
               } ${
                 isDone
                   ? 'text-mint-ink'
@@ -418,8 +420,12 @@ export const RestTimerCard = memo(function RestTimerCard({
               {formatRestClockMs(state.remainingMs)}
             </span>
 
-            <span className="mt-1 max-w-[92px] truncate font-mono text-[9.5px] font-semibold tracking-tight tabular-nums text-ink-2">
-              {compact ? (
+            <span
+              className={`max-w-[76px] truncate font-mono font-semibold tracking-tight tabular-nums text-ink-2 ${
+                compact && !inModal ? 'mt-1 text-[9px] wide:text-[9.5px]' : 'mt-1.5 max-w-[112px] text-[10px]'
+              }`}
+            >
+              {compact && !inModal ? (
                 recommendedSeconds ? (
                   <span className="text-amber-ink">推 {recommendedSeconds}s</span>
                 ) : (
@@ -437,7 +443,7 @@ export const RestTimerCard = memo(function RestTimerCard({
               )}
             </span>
 
-            {!compact && (
+            {(!compact || inModal) && (
               <span className="mt-0.5 max-w-[114px] truncate text-[9.5px] font-medium text-ink-muted">
                 {isDone
                   ? '组休完成 · 点击重开'
@@ -470,9 +476,11 @@ export const RestTimerCard = memo(function RestTimerCard({
                   ? `当前动作推荐组休 ${sec} 秒`
                   : `设定组间休息为 ${sec} 秒`
               }
-              className={`relative flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-[11px] font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-9 ${
+              className={`relative flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-lg font-mono text-xs font-bold tabular-nums transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 ${
+                compact ? 'sm:h-8 wide:h-9' : 'sm:h-9'
+              } ${
                 isSelectedPreset
-                  ? 'border border-amber-accent/60 dark:border-b-[3px] dark:border-b-[#8c5a06] bg-amber-accent/16 text-amber-ink dark:shadow-[inset_0_1px_0_rgba(255,235,180,0.22)]'
+                  ? 'bg-amber-accent/16 text-amber-ink ring-1 ring-amber-accent/45 dark:shadow-[inset_0_1px_0_rgba(255,235,180,0.18)]'
                   : 'btn-secondary text-ink-2'
               }`}
             >
@@ -496,7 +504,7 @@ export const RestTimerCard = memo(function RestTimerCard({
           disabled={state.status === 'idle' || state.status === 'done'}
           aria-label="减少 15 秒"
           title="减少 15 秒"
-          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 sm:h-10"
+          className={`btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 ${compact ? 'sm:h-8 wide:h-9' : 'sm:h-10'}`}
         >
           <Minus className="h-3 w-3" />
           <span>15s</span>
@@ -505,7 +513,7 @@ export const RestTimerCard = memo(function RestTimerCard({
         <button
           type="button"
           onClick={handlePauseOrResume}
-          className={`inline-flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold sm:min-h-0 sm:min-w-0 sm:h-10 ${
+          className={`inline-flex min-h-[40px] min-w-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold sm:min-h-0 sm:min-w-0 ${compact ? 'sm:h-8 wide:h-9' : 'sm:h-10'} ${
             isRunning ? 'btn-mint' : 'btn-primary'
           }`}
         >
@@ -527,7 +535,7 @@ export const RestTimerCard = memo(function RestTimerCard({
           onClick={() => handleAdjustSeconds(15)}
           aria-label="增加 15 秒"
           title="增加 15 秒"
-          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 sm:h-10"
+          className={`btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums sm:min-h-0 sm:min-w-0 ${compact ? 'sm:h-8 wide:h-9' : 'sm:h-10'}`}
         >
           <Plus className="h-3 w-3" />
           <span>15s</span>
@@ -538,7 +546,7 @@ export const RestTimerCard = memo(function RestTimerCard({
           onClick={handleReset}
           aria-label="重置倒计时"
           title="重置归零"
-          className="btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-xs font-semibold text-ink-2 sm:min-h-0 sm:min-w-0 sm:h-10"
+          className={`btn-secondary inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-ink-2 sm:min-h-0 sm:min-w-0 ${compact ? 'sm:h-8 wide:h-9' : 'sm:h-10'}`}
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>归零</span>

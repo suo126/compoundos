@@ -1333,7 +1333,7 @@ export function RoadmapTimeline({
               type="button"
               onClick={() => setBackfillMode((prev) => !prev)}
               aria-pressed={backfillMode}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:h-8 ${
                 backfillMode
                   ? 'btn-mango'
                   : 'btn-secondary text-ink-2'
@@ -1529,7 +1529,7 @@ export function RoadmapTimeline({
                                       void onChangeStatus(milestone, 'todo', false)
                                     }
                                     title="已通关 · 点击可重开为未开始"
-                                    className="inline-flex min-h-[40px] items-center gap-1 rounded-[10px] border border-mint-accent/35 border-b-[2.5px] border-b-[#0f4f3e] bg-mint-accent/14 px-3 text-xs font-bold text-mint-ink transition hover:bg-mint-accent/22 disabled:opacity-50 sm:min-h-0 sm:h-8 sm:px-2.5"
+                                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-mint-accent/14 px-3 text-xs font-bold text-mint-ink ring-1 ring-mint-accent/35 transition hover:bg-mint-accent/22 disabled:opacity-50 sm:min-h-0 sm:h-8 sm:px-2.5"
                                   >
                                     <Check className="h-3.5 w-3.5 stroke-[2.6]" />
                                     <span>已通关</span>

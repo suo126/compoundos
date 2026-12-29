@@ -46,13 +46,13 @@ export function SubViewQuickDock({
   return (
     <nav
       aria-label={ariaLabel}
-      className={`tactile-well flex flex-wrap items-center gap-1.5 rounded-[18px] px-3 py-2 sm:gap-1.5 sm:px-3 sm:py-1.5 ${className}`}
+      className={`tactile-well flex flex-wrap items-center gap-2 rounded-2xl p-1.5 sm:px-3 sm:py-1.5 wide:py-2 ${className}`}
     >
-      <span className="mr-0.5 shrink-0 text-[11px] font-bold text-ink-muted">
+      <span className="shrink-0 text-[11px] font-semibold text-ink-muted">
         {prefixLabel}
       </span>
 
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {items.map((item) => {
           const hasBadge =
             item.badge !== undefined &&
@@ -67,7 +67,7 @@ export function SubViewQuickDock({
               type="button"
               onClick={item.onClick}
               title={item.detail ? `${item.label} · ${item.detail}` : item.label}
-              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 text-xs font-semibold text-ink shadow-[0_2px_6px_-2px_rgba(29,62,66,0.06)] transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] dark:border-white/[0.09] dark:border-b-2 dark:border-b-black/45 dark:bg-surface dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:min-h-[28px] sm:rounded-lg sm:px-2 sm:text-[11.5px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-hairline-strong [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
+              className="group inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-semibold text-ink shadow-[0_1px_2px_rgba(29,62,66,0.06)] transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] dark:bg-surface/90 dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:min-h-[28px] sm:px-2.5 sm:text-[11.5px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[0_2px_6px_rgba(29,62,66,0.1)]"
             >
               {item.icon && (
                 <span aria-hidden="true" className="shrink-0">

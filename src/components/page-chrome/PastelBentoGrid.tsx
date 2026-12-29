@@ -18,16 +18,16 @@ interface V12IconThumbProps {
 
 const THUMB_SIZE_MAP = {
   sm: {
-    box: 'h-11 w-11 sm:h-12 sm:w-12 wide:h-[60px] wide:w-[60px] rounded-[12px] wide:rounded-[14px]',
-    px: 60,
+    box: 'h-10 w-10 sm:h-10 sm:w-10 wide:h-[48px] wide:w-[48px] rounded-lg',
+    px: 48,
   },
   md: {
-    box: 'h-12 w-12 sm:h-[58px] sm:w-[58px] wide:h-[64px] wide:w-[64px] rounded-[13px] wide:rounded-[14px]',
-    px: 64,
+    box: 'h-12 w-12 sm:h-[52px] sm:w-[52px] wide:h-[56px] wide:w-[56px] rounded-lg',
+    px: 56,
   },
   lg: {
-    box: 'h-16 w-16 sm:h-[68px] sm:w-[68px] wide:h-[74px] wide:w-[74px] rounded-[15px] wide:rounded-[16px]',
-    px: 74,
+    box: 'h-16 w-16 sm:h-[68px] sm:w-[68px] wide:h-[72px] wide:w-[72px] rounded-lg',
+    px: 72,
   },
 } as const;
 
@@ -93,14 +93,14 @@ export interface BentoCardProps {
 
 const BENTO_BADGE_CLASSES: Record<BadgeTone, string> = {
   default:
-    'border-brand-teal/14 bg-white/85 text-ink dark:border-white/[0.12] dark:bg-white/[0.09] dark:text-ink',
+    'bg-white/75 text-ink dark:bg-white/[0.09] dark:text-ink',
   amber:
-    'border-amber-accent/35 bg-white/88 text-amber-ink dark:border-amber-accent/32 dark:bg-amber-accent/16',
-  mint: 'border-mint-accent/35 bg-white/88 text-mint-ink dark:border-mint-accent/32 dark:bg-mint-accent/16',
+    'bg-white/82 text-amber-ink dark:bg-amber-accent/16',
+  mint: 'bg-white/82 text-mint-ink dark:bg-mint-accent/16',
   alert:
-    'border-coral-accent/35 bg-white/88 text-coral-ink dark:border-coral-accent/36 dark:bg-coral-accent/18',
+    'bg-white/82 text-coral-ink dark:bg-coral-accent/18',
   muted:
-    'border-brand-teal/12 bg-white/80 text-ink-muted dark:border-white/[0.10] dark:bg-white/[0.07] dark:text-ink-2',
+    'bg-white/70 text-ink-muted dark:bg-white/[0.07] dark:text-ink-2',
 };
 
 export const BentoCard = memo(function BentoCard({
@@ -126,16 +126,16 @@ export const BentoCard = memo(function BentoCard({
   const resolvedIconSize = iconSize ?? (spacious ? 'lg' : compact ? 'sm' : 'md');
 
   const cardInner = (
-    <div className="flex h-full w-full items-center justify-between gap-1.5 sm:gap-2.5">
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch sm:gap-1.5">
+    <div className="flex h-full w-full items-center justify-between gap-2 sm:gap-3">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 self-stretch">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5">
-            <h3 className="min-w-0 line-clamp-2 text-balance text-[12px] font-extrabold leading-[1.24] tracking-[-0.01em] text-ink sm:line-clamp-1 sm:truncate sm:text-wrap sm:text-[13.5px] sm:leading-snug wide:text-[14px]">
+            <h3 className="min-w-0 line-clamp-2 text-balance text-[12px] font-bold leading-[1.28] tracking-[-0.01em] text-ink sm:line-clamp-1 sm:truncate sm:text-wrap sm:text-[13.5px] sm:leading-snug wide:text-[14px]">
               {title}
             </h3>
           </div>
           <p
-            className={`text-[10.5px] font-medium leading-snug text-ink-2 sm:text-[11px] ${
+            className={`text-[11px] font-normal leading-snug text-ink-2 ${
               spacious ? 'line-clamp-1 wide:line-clamp-2 wide:text-[11.5px]' : 'line-clamp-1'
             }`}
           >
@@ -143,16 +143,16 @@ export const BentoCard = memo(function BentoCard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {hasBadge && (
             <span
-              className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold leading-none tabular-nums sm:px-2 sm:text-[10px] ${badgeClass}`}
+              className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums ${badgeClass}`}
             >
               {badge}
             </span>
           )}
           <span
-            className={`inline-flex items-center gap-0.5 text-[10.5px] font-bold leading-none sm:text-[11px] ${toneSpec.accentTextClass}`}
+            className={`inline-flex items-center gap-0.5 text-[11px] font-semibold leading-none ${toneSpec.accentTextClass}`}
           >
             <span>{actionLabel}</span>
             <ArrowUpRight
@@ -171,12 +171,12 @@ export const BentoCard = memo(function BentoCard({
     </div>
   );
 
-  const sharedClass = `v12-bento-card group flex w-full min-w-0 cursor-pointer touch-manipulation select-none rounded-[18px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:rounded-[20px] ${
+  const sharedClass = `v12-bento-card group flex w-full min-w-0 cursor-pointer touch-manipulation select-none rounded-[20px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 ${
     spacious
-      ? 'min-h-[84px] px-3 py-2.5 sm:min-h-[96px] sm:px-4 sm:py-3 wide:min-h-[114px] wide:px-5 wide:py-3.5'
+      ? 'min-h-[84px] p-3 sm:min-h-[96px] sm:p-3.5 wide:min-h-[112px] wide:px-4 wide:py-3.5'
       : compact
-        ? 'min-h-[68px] px-2.5 py-1.5 sm:min-h-[60px] sm:px-2.5 sm:py-1.5 wide:min-h-[78px] wide:px-3.5 wide:py-2'
-        : 'min-h-[82px] px-2.5 py-2 sm:min-h-[76px] sm:px-3 sm:py-1.5 wide:min-h-[98px] wide:px-3.5 wide:py-3'
+        ? 'min-h-[54px] px-3 py-1.5 sm:min-h-[48px] sm:px-3 sm:py-1 wide:min-h-[56px] wide:px-3.5 wide:py-1.5'
+        : 'min-h-[76px] p-3 sm:min-h-[72px] sm:px-3 sm:py-2 wide:min-h-[84px] wide:px-3.5 wide:py-2.5'
   } ${toneSpec.cardClass} ${className}`;
 
   if (href) {
@@ -232,16 +232,16 @@ export const PastelBentoGrid = memo(function PastelBentoGrid({
   const resolvedCols = columns ?? (items.length >= 4 ? 4 : 3);
   const gridClass =
     resolvedCols === '2x2'
-      ? 'grid-cols-2 gap-2 sm:gap-2.5 wide:gap-3'
+      ? 'grid-cols-2 gap-2 sm:gap-3'
       : resolvedCols === 4
-        ? 'grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-2.5'
-        : 'grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5';
+        ? 'grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3'
+        : 'grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3';
 
   return (
-    <nav aria-label={ariaLabel} className={`${compact ? 'space-y-1' : 'space-y-1 wide:space-y-1.5'} ${className}`}>
+    <nav aria-label={ariaLabel} className={`${compact ? 'space-y-1.5' : 'space-y-2'} ${className}`}>
       {sectionLabel && (
-        <div className="flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-bold leading-[14px] text-ink-muted">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-semibold leading-none text-ink-muted">
             {sectionLabel}
           </span>
         </div>
@@ -298,12 +298,12 @@ export const V12EmptyStateCard = memo(function V12EmptyStateCard({
 
   return (
     <div
-      className={`flex flex-col justify-center gap-3 rounded-[20px] border ${
+      className={`flex flex-col justify-center gap-2.5 rounded-[20px] border sm:gap-3 ${
         spacious
-          ? 'px-4 py-5 sm:px-6 sm:py-5 lg:min-h-[146px] wide:min-h-[192px] wide:px-7 wide:py-7'
+          ? 'p-3.5 sm:px-6 sm:py-5 lg:min-h-[144px] wide:min-h-[184px] wide:px-6 wide:py-6'
           : compact
-            ? 'px-4 py-4'
-            : 'px-5 py-5'
+            ? 'p-3.5'
+            : 'p-4 sm:p-5'
       } ${toneSpec.cardClass} ${className}`}
     >
       <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">

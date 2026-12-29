@@ -323,12 +323,12 @@ export const TodayActionDock = memo(function TodayActionDock({
   return (
     <section
       aria-label="3 秒起手极速记账"
-      className="tactile-card rounded-2xl p-3 sm:p-3.5"
+      className="tactile-card rounded-[20px] p-2.5 sm:p-3 wide:p-3.5"
     >
       {/* Compact Single-Card 10-Second Quick Checkin Bar (No duplicate 4 cards by default) */}
       <form
         onSubmit={handleQuickSubmit}
-        className="space-y-2"
+        className="space-y-1.5 wide:space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -428,13 +428,13 @@ export const TodayActionDock = memo(function TodayActionDock({
             placeholder={QUICK_BAR_PLACEHOLDERS[quickPillar]}
             aria-label="10 秒随手记一笔内容"
             maxLength={300}
-            className="input-obsidian min-h-[42px] w-full min-w-0 flex-1 rounded-xl px-3 text-sm sm:min-h-[38px] sm:text-xs"
+            className="input-obsidian min-h-[40px] w-full min-w-0 flex-1 rounded-lg px-3 text-sm sm:min-h-[34px] sm:text-xs wide:min-h-[38px]"
           />
 
           <button
             type="submit"
             disabled={submitting || !quickText.trim()}
-            className="btn-mango v13-jelly inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs font-extrabold sm:min-h-[38px]"
+            className="btn-mango v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-extrabold sm:min-h-[34px] wide:min-h-[38px]"
           >
             {submitting ? (
               <>
@@ -536,7 +536,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onStartFocus(item.id, 10)}
                       title={`立即开启 ${pillarMeta.shortLabel} 10 分钟破冰专注`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-ink"
                     >
                       <Play
                         className={`h-3 w-3 shrink-0 fill-current ${pillarMeta.accentText}`}
@@ -548,7 +548,7 @@ export const TodayActionDock = memo(function TodayActionDock({
                       type="button"
                       onClick={() => onOpenQuickCapture(item.id)}
                       title={`打开「${pillarMeta.shortLabel}」3 秒直记`}
-                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-[10px] px-2 text-[11px] font-bold text-ink"
+                      className="btn-secondary inline-flex min-h-[38px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-ink"
                     >
                       <Zap className="h-3 w-3 shrink-0 text-amber-ink" />
                       <span className="truncate">3 秒直记</span>

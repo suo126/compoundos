@@ -24,8 +24,8 @@ export const MOBILE_DOCK_CONFIG = {
   dockMaxWidth: 448,
   /** h-[60px] */
   dockHeight: 60,
-  /** .mobile-floating-dock-offset bottom offset (10px) */
-  dockBottomOffset: 10,
+  /** .mobile-floating-dock-offset bottom offset (12px, 4/8px rhythm) */
+  dockBottomOffset: 12,
   /**
    * Center track minimum width (56px) gives the 48px FAB 4px horizontal clearance
    * on each side at 375px/390px while keeping all 6 side buttons >= 44px wide.
@@ -284,9 +284,9 @@ export function computeToastVsIslandLayout(
 
   const islandWidth =
     islandState === 'idle'
-      ? viewportWidth >= 640
+      ? isDesktopLayout
         ? 128
-        : 124
+        : 0
       : islandState === 'completed'
         ? viewportWidth >= 640
           ? 356
@@ -298,22 +298,24 @@ export function computeToastVsIslandLayout(
     islandState === 'idle'
       ? isDesktopLayout
         ? 28
-        : 30
+        : 0
       : islandState === 'completed'
-        ? 58
-        : 54;
+        ? 60
+        : 56;
 
   const isExpanded = islandState !== 'idle';
 
   // Matches globals.css `.mobile-floating-capsule` + DynamicIsland.tsx
-  const sidebarOffset = isDesktopLayout ? (input.sidebarWidth ?? 244) : 0;
+  const sidebarOffset = isDesktopLayout ? (input.sidebarWidth ?? 240) : 0;
   const islandPaneWidth = Math.max(0, viewportWidth - sidebarOffset);
   const islandLeft = sidebarOffset + (islandPaneWidth - islandWidth) / 2;
   const islandBottomOffset = isDesktopLayout
     ? isExpanded
-      ? 14
-      : 6
-    : 102 + safeAreaBottom + 8; // --mobile-tabbar-height (102px) + safe-area + 8px
+      ? 16
+      : 8
+    : isExpanded
+      ? 104 + safeAreaBottom + 8 // --mobile-tabbar-height (104px) + safe-area + 8px
+      : safeAreaBottom + 12; // Mobile idle collapsed to 0x0 inside viewport bottom safe zone (zero occlusion)
   const islandBottom = viewportHeight - islandBottomOffset;
   const islandRect: Rect2D = {
     left: islandLeft,

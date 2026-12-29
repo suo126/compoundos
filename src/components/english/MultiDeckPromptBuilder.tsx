@@ -297,7 +297,7 @@ export function MultiDeckPromptBuilder({
               setDueOnly((v) => !v);
               setDeselectedIds(new Set());
             }}
-            className={`min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap rounded-[11px] px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
+            className={`min-h-[40px] min-w-[40px] shrink-0 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
               dueOnly ? 'btn-mango' : 'btn-secondary text-ink-2'
             }`}
           >
@@ -377,7 +377,7 @@ export function MultiDeckPromptBuilder({
                   aria-pressed={isSelected}
                   onClick={() => toggleWordToken(card.id)}
                   title={card.meaning ? `${card.word} · ${card.meaning}` : card.word}
-                  className={`inline-flex min-h-[40px] min-w-[40px] max-w-full items-center justify-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
+                  className={`inline-flex min-h-[40px] min-w-[40px] max-w-full items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition active:translate-y-[1px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:px-2.5 ${
                     isSelected
                       ? `${TOKEN_SELECTED_STYLES[card.deck]} border-b-[2.5px]`
                       : 'border-hairline border-b dark:border-b-black/40 bg-well text-ink-2 opacity-75 hover:opacity-100'

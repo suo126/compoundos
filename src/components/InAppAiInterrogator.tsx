@@ -377,7 +377,7 @@ export function InAppAiInterrogator({
                   : 'mr-4 border border-hairline bg-well text-ink'
               }`}
             >
-              <span className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+              <span className="mb-1 block text-[10.5px] font-semibold text-ink-muted">
                 {m.role === 'user' ? '你' : 'CompoundOS 审讯官'}
               </span>
               {m.content}

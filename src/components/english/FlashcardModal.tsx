@@ -618,7 +618,7 @@ export function FlashcardModal({
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('forgot')}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-coral-accent/36 dark:border-b-[3px] border-b-[#1a0c11] bg-tint-coral px-2 text-coral-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl border border-coral-accent/36 dark:border-b-[3px] border-b-[#1a0c11] bg-tint-coral px-2 text-coral-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
                   <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'forgot' ? (
@@ -637,7 +637,7 @@ export function FlashcardModal({
                   type="button"
                   disabled={submitting !== null}
                   onClick={() => void handleRate('fuzzy')}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-[11px] border border-amber-accent/36 dark:border-b-[3px] border-b-[#1b1409] bg-tint-amber px-2 text-amber-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
+                  className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-accent/36 dark:border-b-[3px] border-b-[#1b1409] bg-tint-amber px-2 text-amber-ink transition hover:brightness-110 active:translate-y-[2px] disabled:opacity-50"
                 >
                   <span className="flex items-center gap-1 text-[13px] font-extrabold">
                     {submitting === 'fuzzy' ? (

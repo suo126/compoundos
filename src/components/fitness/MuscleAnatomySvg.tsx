@@ -188,17 +188,17 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
     label: string,
   ) => (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="font-mono text-[8.5px] font-semibold tracking-[0.12em] text-ink-muted">
+      <span className="text-[10px] font-medium text-ink-muted">
         {label}
       </span>
       <svg
         viewBox={viewBox}
         className={
           compact
-            ? 'h-[116px] w-[58px] select-none sm:h-[124px] sm:w-[62px]'
+            ? 'h-[80px] w-[40px] select-none sm:h-[80px] sm:w-[40px] wide:h-[92px] wide:w-[46px]'
             : 'h-[144px] w-[72px] select-none sm:h-[142px] sm:w-[71px] wide:h-[164px] wide:w-[82px]'
         }
-        aria-label={label === 'FRONT' ? '人体正面肌群解剖图' : '人体背面肌群解剖图'}
+        aria-label={label === '正面' ? '人体正面肌群解剖图' : '人体背面肌群解剖图'}
       >
         <path
           d={outline}
@@ -251,23 +251,23 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
       >
         <defs>
           <linearGradient id={priGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ff6b6b" />
-            <stop offset="100%" stopColor="#d2333e" />
+            <stop offset="0%" stopColor="#E07A5F" />
+            <stop offset="100%" stopColor="#C96045" />
           </linearGradient>
           <linearGradient id={secGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffc857" />
-            <stop offset="100%" stopColor="#d98e0b" />
+            <stop offset="0%" stopColor="#F0BC68" />
+            <stop offset="100%" stopColor="#D99B38" />
           </linearGradient>
         </defs>
       </svg>
 
       <div className="grid w-full grid-cols-2 items-center gap-1.5">
-        {renderFigure(ANATOMY_FRONT_PARTS, ANATOMY_FRONT_OUTLINE, '42 96 640 1264', 'FRONT')}
-        {renderFigure(ANATOMY_BACK_PARTS, ANATOMY_BACK_OUTLINE, '766 96 640 1264', 'BACK')}
+        {renderFigure(ANATOMY_FRONT_PARTS, ANATOMY_FRONT_OUTLINE, '42 96 640 1264', '正面')}
+        {renderFigure(ANATOMY_BACK_PARTS, ANATOMY_BACK_OUTLINE, '766 96 640 1264', '背面')}
       </div>
 
       {!compact && (
-        <div className="w-full truncate rounded-lg border border-hairline bg-surface px-2 py-1 text-center font-mono text-[10.5px] text-ink-2">
+        <div className="w-full truncate rounded-lg bg-surface px-2 py-1 text-center font-mono text-[10.5px] text-ink-2">
           {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
         </div>
       )}

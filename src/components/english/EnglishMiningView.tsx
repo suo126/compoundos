@@ -774,7 +774,7 @@ export function EnglishMiningView({
                 <button
                   type="button"
                   onClick={() => setListDueOnly((v) => !v)}
-                  className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-[11px] px-3.5 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
+                  className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl px-3.5 text-xs font-bold transition sm:min-h-0 sm:min-w-0 sm:h-9 ${
                     listDueOnly ? 'btn-mango' : 'btn-secondary text-ink-2'
                   }`}
                 >

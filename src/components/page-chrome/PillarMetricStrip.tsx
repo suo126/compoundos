@@ -109,8 +109,8 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
   return (
     <section
       aria-label={ariaLabel}
-      className={`tactile-card grid grid-cols-4 gap-1 rounded-[20px] px-1.5 sm:gap-1.5 sm:px-2.5 wide:gap-2 wide:px-3 ${
-        compact ? 'py-1' : 'py-1 wide:py-1.5'
+      className={`tactile-card grid grid-cols-4 gap-1 rounded-[20px] p-1.5 sm:gap-2 sm:p-2 ${
+        compact ? 'sm:py-1 wide:py-1.5' : 'sm:py-2'
       } ${className}`}
     >
       {items.map((item) => {
@@ -177,12 +177,12 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
 
             {/* Dedicated Semantic SVG Icon + Minimal Label */}
             <span className="flex min-w-0 flex-col items-center text-center sm:items-start sm:text-left">
-              <span className="flex max-w-full items-center gap-0.5 sm:gap-1.5">
+              <span className="flex max-w-full items-center gap-1 sm:gap-1.5">
                 <span
                   aria-hidden="true"
                   data-v13-ring-icon={item.icon}
                   style={iconPillStyle}
-                  className="inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[6px] bg-[var(--metric-icon-bg-light)] text-[var(--metric-icon-fg-light)] ring-1 ring-inset ring-[var(--metric-icon-ring-light)] dark:bg-[var(--metric-icon-bg-dark)] dark:text-[var(--metric-icon-fg-dark)] dark:ring-[var(--metric-icon-ring-dark)] sm:h-[21px] sm:w-[21px] sm:rounded-[7px]"
+                  className="inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-[8px] bg-[var(--metric-icon-bg-light)] text-[var(--metric-icon-fg-light)] ring-1 ring-inset ring-[var(--metric-icon-ring-light)] dark:bg-[var(--metric-icon-bg-dark)] dark:text-[var(--metric-icon-fg-dark)] dark:ring-[var(--metric-icon-ring-dark)] sm:h-[21px] sm:w-[21px]"
                 >
                   <MetricIcon
                     name={item.icon}
@@ -192,24 +192,26 @@ export const PillarMetricStrip = memo(function PillarMetricStrip({
                 <span className="truncate text-[10px] font-bold leading-tight text-ink sm:hidden">
                   {item.shortLabel}
                 </span>
-                <span className="hidden truncate text-[11.5px] font-bold leading-tight text-ink sm:inline wide:text-[12px]">
+                <span className="hidden truncate text-[12px] font-semibold leading-tight text-ink sm:inline">
                   {item.label}
                 </span>
                 {item.badge && (
-                  <span className="hidden rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums text-ink-2 wide:inline">
+                  <span className="hidden rounded-full bg-[var(--surface-tint-badge)] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums text-ink-2 wide:inline">
                     {item.badge}
                   </span>
                 )}
               </span>
               {/* Hidden at <=1280px for calm breathing room; visible on wide (>=1361px) & in title/aria-label */}
-              <span className="hidden max-w-full truncate pl-0.5 font-mono text-[10px] font-medium tabular-nums text-ink-muted wide:inline wide:text-[10.5px]">
+              <span className="hidden max-w-full truncate font-mono text-[10.5px] font-medium tabular-nums text-ink-muted wide:inline">
                 {item.subText}
               </span>
             </span>
           </>
         );
 
-        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:min-h-[44px] sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-0.5 wide:min-h-[46px] wide:gap-2.5 wide:px-2.5 wide:py-1 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+        const sharedClass = `v13-jelly group flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/55 dark:focus-visible:ring-amber-accent/70 sm:flex-row sm:justify-start sm:gap-2 sm:px-2 sm:py-1 wide:gap-2.5 wide:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-tint-hover)] ${
+          compact ? 'sm:min-h-[38px] wide:min-h-[44px]' : 'sm:min-h-[44px]'
+        } ${
           item.active ? activeRingClass : ''
         }`;
 

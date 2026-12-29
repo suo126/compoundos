@@ -171,7 +171,7 @@ export function TodayTab({
   });
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5 wide:space-y-3">
       {/* ====================================================== */}
       {/* 1. CLEAN TOP ROW: DATE + THEME TOGGLE + TABS           */}
       {/* ====================================================== */}
@@ -180,7 +180,7 @@ export function TodayTab({
         className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex min-w-0 items-baseline gap-2.5">
-          <h1 className="text-[17px] font-extrabold tracking-[-0.02em] text-ink sm:text-[18px]">
+          <h1 className="text-[18px] font-bold tracking-[-0.02em] text-ink">
             {dateHeader.monthDay} {dateHeader.weekday}
           </h1>
           <span className="truncate text-xs font-medium text-ink-muted">
@@ -231,7 +231,7 @@ export function TodayTab({
             role="tabpanel"
             id="today-view-panel-action"
             aria-labelledby="today-view-tab-action"
-            className="space-y-2"
+            className="space-y-2 wide:space-y-3"
           >
             {/* 0. Compact Weekly If-Then Commitments Top Ribbon (renders null when empty; collapsed single row when populated) */}
             <WeeklyCommitmentsBar mode="compact" onToast={onTabToast} />
@@ -296,34 +296,34 @@ export function TodayTab({
                   statusBadge = {
                     label: '已达标',
                     className:
-                      'border-mint-accent/30 bg-white/85 text-mint-ink dark:border-mint-accent/35 dark:bg-mint-accent/14',
+                      'bg-white/80 text-mint-ink dark:bg-mint-accent/14',
                     kind: 'done',
                   };
                 } else if (metric.completed) {
                   statusBadge = {
                     label: '已破冰',
                     className:
-                      'border-mint-accent/30 bg-white/85 text-mint-ink dark:border-mint-accent/35 dark:bg-mint-accent/14',
+                      'bg-white/80 text-mint-ink dark:bg-mint-accent/14',
                     kind: 'done',
                   };
                 } else if (isThisTimerActive) {
                   statusBadge = {
                     label: '专注中',
                     className:
-                      'border-amber-accent/40 bg-white/90 text-amber-ink dark:border-amber-accent/35 dark:bg-amber-accent/15',
+                      'bg-white/85 text-amber-ink dark:bg-amber-accent/16',
                     kind: 'live',
                   };
                 } else if (focused > 0 && remainingMins > 0) {
                   statusBadge = {
                     label: `差 ${remainingMins}m`,
-                    className: `bg-white/80 dark:bg-well ${meta.accentBorder} ${meta.accentText}`,
+                    className: `bg-white/75 dark:bg-well ${meta.accentText}`,
                     kind: 'progress',
                   };
                 } else {
                   statusBadge = {
                     label: pillarKey === 'fitness' ? '待开练' : '未开始',
                     className:
-                      'border-hairline bg-white/80 text-ink-muted dark:border-white/[0.08] dark:bg-well dark:text-ink-2',
+                      'bg-white/70 text-ink-muted dark:bg-well dark:text-ink-2',
                     kind: 'idle',
                   };
                 }
@@ -333,7 +333,7 @@ export function TodayTab({
                     key={pillarKey}
                     onMouseEnter={() => onPrefetchTab(pillarKey)}
                     onTouchStart={() => onPrefetchTab(pillarKey)}
-                    className={`group relative flex min-w-0 flex-col justify-between rounded-[20px] border p-2.5 shadow-[0_4px_20px_rgba(29,62,66,0.05)] transition-[border-color,box-shadow] duration-150 sm:p-3 dark:border-b-[3px] dark:border-b-black/48 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_28px_-14px_rgba(4,6,14,0.64)] ${spec.cardClass} ${
+                    className={`group relative flex min-w-0 flex-col justify-between rounded-[20px] border p-2.5 shadow-[0_1px_2px_rgba(29,62,66,0.035),0_6px_18px_-10px_rgba(29,62,66,0.09)] transition-[border-color,box-shadow] duration-150 sm:p-3 wide:p-3.5 dark:border-b-[3px] dark:border-b-black/48 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_12px_28px_-14px_rgba(4,6,14,0.64)] ${spec.cardClass} ${
                       isThisTimerActive
                         ? 'ring-2 ring-[var(--brand-amber)]/70 dark:ring-amber-accent/55'
                         : ''
@@ -349,11 +349,11 @@ export function TodayTab({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-[13.5px] font-extrabold tracking-tight text-ink">
+                            <span className="truncate text-[13.5px] font-bold tracking-tight text-ink">
                               {meta.shortLabel}
                             </span>
                             <span
-                              className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums ${statusBadge.className}`}
+                              className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${statusBadge.className}`}
                             >
                               {statusBadge.kind === 'done' && (
                                 <Check className="h-2.5 w-2.5 stroke-[2.8]" />
@@ -369,11 +369,11 @@ export function TodayTab({
                           </div>
 
                           <div className="flex items-baseline gap-1 tabular-nums">
-                            <span className="font-mono text-[20px] font-extrabold leading-none tracking-[-0.03em] text-ink sm:text-[22px]">
+                            <span className="font-mono text-[20px] font-bold leading-none tracking-[-0.03em] text-ink sm:text-[22px]">
                               {metric.primaryValue}
                             </span>
                             {metric.primaryUnit && (
-                              <span className="font-mono text-[11px] font-semibold text-ink-muted">
+                              <span className="font-mono text-[11px] font-medium text-ink-muted">
                                 {metric.primaryUnit}
                               </span>
                             )}
@@ -388,7 +388,7 @@ export function TodayTab({
                       </div>
 
                       {/* Sleek Progress Track */}
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-teal/[0.09] dark:border dark:border-white/[0.06] dark:bg-well">
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-brand-teal/[0.08] wide:mt-2 dark:bg-well">
                         <div
                           className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${meta.barColor}`}
                           style={{
@@ -398,16 +398,16 @@ export function TodayTab({
                       </div>
 
                       {/* 1-Glance Next Action + Hidden Items Telemetry */}
-                      <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                      <div className="mt-1.5 flex items-center justify-between gap-1.5 wide:mt-2 wide:gap-2">
                         <p
                           title={pillarPreviews[pillarKey].nextAction}
-                          className="min-w-0 flex-1 truncate text-[11px] font-medium text-ink-2"
+                          className="min-w-0 flex-1 truncate text-[11px] font-normal text-ink-2"
                         >
                           {pillarPreviews[pillarKey].nextAction}
                         </p>
                         {pillarPreviews[pillarKey].hiddenCountText && (
                           <span
-                            className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-bold leading-none tabular-nums ${
+                            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums ${
                               pillarPreviews[pillarKey].hiddenCountTone ===
                               'alert'
                                 ? 'bg-coral-accent/15 text-coral-ink dark:bg-coral-accent/18'
@@ -426,8 +426,8 @@ export function TodayTab({
                       </div>
                     </button>
 
-                    {/* Footer Actions: Enter ↗ + 2m Quick Start */}
-                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                    {/* Footer Actions: Subtle Hairline Separation + Enter ↗ + 2m Quick Start */}
+                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-1.5 wide:mt-2 wide:pt-2 dark:border-white/[0.06]">
                       <button
                         type="button"
                         onClick={() => onSelectTab(pillarKey)}
@@ -442,7 +442,7 @@ export function TodayTab({
                         onClick={() => onStartFocus(pillarKey, 2)}
                         title={`2 分钟破冰版：${icebreaker.microAction}`}
                         aria-label={`开始${meta.shortLabel} 2 分钟启动`}
-                        className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-[10px] px-2.5 text-[11px] font-bold sm:min-h-[28px] ${
+                        className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-bold sm:min-h-[28px] ${
                           isThisTimerActive
                             ? 'btn-mint'
                             : 'btn-secondary text-ink'

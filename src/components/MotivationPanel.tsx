@@ -423,7 +423,7 @@ export const MotivationPanel = memo(function MotivationPanel({
               type="button"
               onClick={onOpenVault}
               title="前往复利资产库检索全部历史"
-              className="btn-tertiary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2"
+              className="btn-tertiary inline-flex min-h-[40px] h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2"
             >
               <Library className="h-3.5 w-3.5 text-ink-muted" />
               <span>全部档案</span>
@@ -433,7 +433,7 @@ export const MotivationPanel = memo(function MotivationPanel({
             type="button"
             onClick={onOpenQuickLoot}
             title="10 秒极速记录一条复利战果"
-            className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5"
+            className="btn-secondary inline-flex min-h-[40px] h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:min-h-0 sm:h-8 sm:px-2.5"
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.4] text-amber-ink" />
             <span>快记</span>
@@ -467,7 +467,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                     <div className="flex items-center gap-2.5">
                       <span
                         aria-hidden="true"
-                        className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${meta.dotColor}`}
+                        className={`h-2.5 w-2.5 shrink-0 rounded-sm ${meta.dotColor}`}
                       />
                       {canExpand ? (
                         <button
@@ -861,7 +861,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                 return (
                   <span key={p} className="inline-flex items-center gap-1.5">
                     <span
-                      className={`h-2 w-2 rounded-[3px] ${PILLAR_BAR_COLORS[p]}`}
+                      className={`h-2 w-2 rounded-sm ${PILLAR_BAR_COLORS[p]}`}
                     />
                     <span>{PILLAR_META[p].shortLabel}</span>
                     <strong className="font-mono font-semibold text-ink">
@@ -921,19 +921,19 @@ export const MotivationPanel = memo(function MotivationPanel({
           className="min-w-0 flex-1 overflow-x-auto pb-1 sm:overflow-visible sm:pb-0"
         >
           <div
-            className="grid min-w-[430px] gap-[5px] sm:min-w-0"
+            className="grid min-w-[430px] gap-1 sm:min-w-0"
             style={{
               gridTemplateColumns: `repeat(${Math.max(1, heatmapColumns.length)}, minmax(0, 1fr))`,
             }}
           >
             {heatmapColumns.map((col, colIdx) => (
-              <div key={colIdx} className="flex flex-col gap-[5px]">
+              <div key={colIdx} className="flex flex-col gap-1">
                 {col.map((day, rowIdx) => {
                   if (!day) {
                     return (
                       <div
                         key={`empty-${colIdx}-${rowIdx}`}
-                        className="aspect-square w-full rounded-[5px] bg-transparent"
+                        className="aspect-square w-full rounded bg-transparent"
                       />
                     );
                   }
@@ -947,7 +947,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                       onFocus={() => setInspectedDay(day)}
                       onClick={() => setInspectedDay(day)}
                       aria-label={`${day.date}：专注 ${day.total_minutes} 分钟，战利品 ${day.logs_count} 条，总 XP +${day.xp_earned}`}
-                      className={`aspect-square w-full rounded-[5px] transition-colors focus:outline-none ${
+                      className={`aspect-square w-full rounded transition-colors focus:outline-none ${
                         HEATMAP_LEVEL_CLASSES[day.level]
                       } ${
                         isToday
@@ -1007,7 +1007,7 @@ export const MotivationPanel = memo(function MotivationPanel({
           {([0, 1, 2, 3, 4] as const).map((lvl) => (
             <span
               key={lvl}
-              className={`h-2.5 w-2.5 rounded-[3px] ${HEATMAP_LEVEL_CLASSES[lvl]}`}
+              className={`h-2.5 w-2.5 rounded-sm ${HEATMAP_LEVEL_CLASSES[lvl]}`}
             />
           ))}
           <span className="ml-0.5 text-[10px] text-ink-muted">多</span>
@@ -1038,7 +1038,7 @@ export const MotivationPanel = memo(function MotivationPanel({
 
         {total7dMinutes > 0 ? (
           <>
-            <div className="mt-2.5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full border border-hairline bg-well p-[1px]">
+            <div className="mt-2.5 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-well p-0.5">
               {sortedWeeklyTotals.map(({ pillar, minutes }) => {
                 const widthPct = (minutes / total7dMinutes) * 100;
                 return (
@@ -1070,7 +1070,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                     <div className="flex items-center justify-between gap-1.5 tabular-nums">
                       <span className="flex items-center gap-1.5 font-semibold text-ink">
                         <span
-                          className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                          className={`h-2 w-2 shrink-0 rounded-sm ${PILLAR_BAR_COLORS[pillar]}`}
                         />
                         <span>{PILLAR_META[pillar].shortLabel}</span>
                       </span>
@@ -1101,7 +1101,7 @@ export const MotivationPanel = memo(function MotivationPanel({
                 >
                   <span className="flex items-center gap-1.5 font-medium text-ink-2">
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-[3px] ${PILLAR_BAR_COLORS[pillar]}`}
+                      className={`h-2 w-2 shrink-0 rounded-sm ${PILLAR_BAR_COLORS[pillar]}`}
                     />
                     <span>{PILLAR_META[pillar].shortLabel}</span>
                   </span>

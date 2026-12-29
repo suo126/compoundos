@@ -229,9 +229,9 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       lightBgHex: '#EEF4F9',
       darkBgHex: '#192334',
       cardClass:
-        'bg-[#EEF4F9] border-[#5E8BB5]/22 dark:bg-[#192334] dark:border-[#62b3ff]/24',
+        'bg-[#EEF4F9] border-black/[0.045] dark:bg-[#192334] dark:border-[#62b3ff]/20',
       ringActiveClass:
-        'bg-[#EEF4F9] ring-1 ring-inset ring-[#5E8BB5]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
+        'bg-[#EEF4F9] ring-1 ring-inset ring-[#5E8BB5]/18 dark:bg-white/[0.06] dark:ring-white/[0.12]',
       iconWellLightBgHex: '#EEF4F9',
       iconWellClass: 'bg-[#EEF4F9] dark:bg-[#E4ECF1]',
       accentTextClass: 'text-[#28547D] dark:text-[#9FD0FF]',
@@ -241,9 +241,9 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       lightBgHex: '#EDF4F0',
       darkBgHex: '#172824',
       cardClass:
-        'bg-[#EDF4F0] border-[#4B8B73]/22 dark:bg-[#172824] dark:border-[#4B8B73]/30',
+        'bg-[#EDF4F0] border-black/[0.045] dark:bg-[#172824] dark:border-[#4B8B73]/26',
       ringActiveClass:
-        'bg-[#EDF4F0] ring-1 ring-inset ring-[#4B8B73]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
+        'bg-[#EDF4F0] ring-1 ring-inset ring-[#4B8B73]/18 dark:bg-white/[0.06] dark:ring-white/[0.12]',
       iconWellLightBgHex: '#EDF4F0',
       iconWellClass: 'bg-[#EDF4F0] dark:bg-[#EAEFE9]',
       accentTextClass: 'text-[#235A45] dark:text-[#7BF2D5]',
@@ -253,9 +253,9 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       lightBgHex: '#FAF4E8',
       darkBgHex: '#272219',
       cardClass:
-        'bg-[#FAF4E8] border-[#C98E2E]/24 dark:bg-[#272219] dark:border-[#ffb627]/26',
+        'bg-[#FAF4E8] border-black/[0.045] dark:bg-[#272219] dark:border-[#ffb627]/22',
       ringActiveClass:
-        'bg-[#FAF4E8] ring-1 ring-inset ring-[#C98E2E]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
+        'bg-[#FAF4E8] ring-1 ring-inset ring-[#C98E2E]/18 dark:bg-white/[0.06] dark:ring-white/[0.12]',
       iconWellLightBgHex: '#FAF4E8',
       iconWellClass: 'bg-[#FAF4E8] dark:bg-[#F9F1E6]',
       accentTextClass: 'text-[#734B0B] dark:text-[#FFD57E]',
@@ -265,9 +265,9 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       lightBgHex: '#F9EFEA',
       darkBgHex: '#2A1D1B',
       cardClass:
-        'bg-[#F9EFEA] border-[#C96045]/22 dark:bg-[#2A1D1B] dark:border-[#E07A5F]/28',
+        'bg-[#F9EFEA] border-black/[0.045] dark:bg-[#2A1D1B] dark:border-[#E07A5F]/24',
       ringActiveClass:
-        'bg-[#F9EFEA] ring-1 ring-inset ring-[#C96045]/22 dark:bg-white/[0.06] dark:ring-white/[0.14]',
+        'bg-[#F9EFEA] ring-1 ring-inset ring-[#C96045]/18 dark:bg-white/[0.06] dark:ring-white/[0.12]',
       iconWellLightBgHex: '#F9EFEA',
       iconWellClass: 'bg-[#F9EFEA] dark:bg-[#F8EDE8]',
       accentTextClass: 'text-[#983921] dark:text-[#FFB5A0]',
@@ -277,9 +277,9 @@ export const V12_PASTEL_TONES: Readonly<Record<PastelBentoTone, PastelToneSpec>>
       lightBgHex: '#EFF1F5',
       darkBgHex: '#1D2232',
       cardClass:
-        'bg-[#EFF1F5] border-[#4B5E82]/22 dark:bg-[#1D2232] dark:border-[#8FA4D4]/28',
+        'bg-[#EFF1F5] border-black/[0.045] dark:bg-[#1D2232] dark:border-[#8FA4D4]/24',
       ringActiveClass:
-        'bg-[#EFF1F5] ring-1 ring-inset ring-[#4B5E82]/24 dark:bg-white/[0.06] dark:ring-white/[0.14]',
+        'bg-[#EFF1F5] ring-1 ring-inset ring-[#4B5E82]/18 dark:bg-white/[0.06] dark:ring-white/[0.12]',
       iconWellLightBgHex: '#EFF1F5',
       iconWellClass: 'bg-[#EFF1F5] dark:bg-[#EBEFF3]',
       accentTextClass: 'text-[#324568] dark:text-[#BDD0F7]',
@@ -832,8 +832,8 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
   english: [
     {
       id: 'english-bento-decks',
-      title: '4 主题词库 & SRS',
-      defaultSubtitle: '四级 / 技术 / 地道 / 日常 5 阶遗忘阶梯',
+      title: '4 主题分阶词库',
+      defaultSubtitle: '四级 / 技术 / 地道 / 日常 5 阶记忆阶梯',
       tone: 'sky',
       iconSrc: '/images/v11/pillar-english.webp',
       targetSubTab: 'mining',
@@ -841,7 +841,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
     {
       id: 'english-bento-lab',
       title: 'CET-4 Lab 精学区',
-      defaultSubtitle: '听读挖词直达与实验区 JSON 词卡导入',
+      defaultSubtitle: '听读挖词直达与实验区词卡回流导入',
       tone: 'sky',
       iconSrc: V12_ASSETS.iconLabFlask,
       targetSubTab: 'lab',
@@ -977,7 +977,7 @@ export const V12_PAGE_BENTO_BLUEPRINTS: {
     {
       id: 'vault-bento-new',
       title: '记一条知识卡片',
-      defaultSubtitle: '3 秒直记灵感或粘贴 AI 结账 JSON 入库',
+      defaultSubtitle: '3 秒直记灵感或导入 AI 复盘卡片入库',
       tone: 'cream',
       iconSrc: V13_ASSETS.iconVaultQuill,
       targetSubTab: 'due',

@@ -1613,7 +1613,7 @@ export function AppShell() {
       {loading && !dashboard && !requiresPin && (
         <div
           className={`mx-auto max-w-[1440px] space-y-6 px-4 py-8 sm:px-8 lg:pr-10 ${
-            sidebarCollapsed ? 'lg:pl-[96px]' : 'lg:pl-[276px]'
+            sidebarCollapsed ? 'lg:pl-24' : 'lg:pl-[272px]'
           }`}
         >
           <div className="tactile-card h-24 animate-pulse rounded-2xl" />
@@ -1705,7 +1705,7 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                     setLoading(true);
                     void refreshAll();
                   }}
-                  className="btn-primary inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
+                  className="btn-primary inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>配置完成后重新检测</span>
@@ -1713,8 +1713,8 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
               </div>
             </section>
           ) : (
-            <div className="surface-elevated w-full max-w-sm rounded-[22px] p-6 text-center">
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-coral-accent/30 bg-coral-accent/14 text-coral-ink">
+            <div className="surface-elevated w-full max-w-sm rounded-[24px] p-6 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-coral-accent/14 text-coral-ink">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <h1 className="text-base font-bold text-ink">
@@ -1729,7 +1729,7 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                   setLoading(true);
                   void refreshAll();
                 }}
-                className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-[11px] px-4 text-xs font-bold text-white"
+                className="btn-primary mt-5 inline-flex min-h-[40px] h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>重新加载</span>
@@ -1794,10 +1794,10 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
           {/* ============================================================== */}
           <main
             className={`pb-mobile-shell w-full transition-[padding-left] duration-200 ease-out motion-reduce:transition-none ${
-              sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[244px]'
+              sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[240px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-3.5 py-2.5 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-2.5">
+            <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-3">
               {(isOffline || outboxCount > 0 || quarantinedCount > 0) && (
                 <div
                   role="status"

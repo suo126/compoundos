@@ -21,6 +21,8 @@ interface AiLaunchBarProps {
   pillar: Pillar;
   /** 提示词简短标题，用于预览与无障碍提示 */
   label?: string;
+  /** 可选顶行说明：传入时与「预览提示词」共享同一行，节省整行垂直高度 */
+  headerText?: string;
   /** 点击「粘回 JSON 一键结账入库」的回调 */
   onOpenCheckout?: (
     pillar: Pillar,
@@ -49,6 +51,7 @@ export function AiLaunchBar({
   prompt,
   pillar,
   label = 'AI 拷问提示词',
+  headerText,
   onOpenCheckout,
   onToast,
   compact = false,
@@ -115,6 +118,31 @@ export function AiLaunchBar({
 
   return (
     <div className={compact ? 'space-y-1.5 wide:space-y-2' : 'space-y-2.5'}>
+      {/* Optional Inline Header + Preview Toggle Row (saves an orphan vertical row on compact tabs) */}
+      {headerText && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-[11px] font-medium text-ink-2">
+            {headerText}
+          </p>
+          {hasPrompt && (
+            <button
+              type="button"
+              aria-expanded={previewOpen}
+              onClick={() => setPreviewOpen((v) => !v)}
+              className="inline-flex min-h-[36px] shrink-0 touch-manipulation items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:min-h-[24px]"
+            >
+              <span>{previewOpen ? '收起提示词' : '预览提示词'}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3 w-3 transition-transform ${
+                  previewOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Multi-AI Provider Launch Buttons — V13 Tonal Surface Brand Chips */}
       <div
         role="group"
@@ -132,7 +160,7 @@ export function AiLaunchBar({
               title={`复制提示词并打开 ${provider.name}`}
               className={`v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 ${
                 compact
-                  ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                  ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
                   : 'sm:min-h-[36px]'
               } ${
                 isJustLaunched
@@ -169,7 +197,7 @@ export function AiLaunchBar({
           title={`复制「${label}」`}
           className={`v13-ai-chip v13-ai-copy v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-45 ${
             compact
-              ? 'sm:min-h-[32px] wide:min-h-[36px]'
+              ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
               : 'sm:min-h-[36px]'
           }`}
         >
@@ -187,7 +215,7 @@ export function AiLaunchBar({
             onClick={() => onOpenCheckout(pillar, undefined, 'gemini_json')}
             className={`btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] min-w-[40px] shrink-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs font-extrabold ${
               compact
-                ? 'sm:min-h-[32px] wide:min-h-[36px]'
+                ? 'rounded-lg sm:min-h-[32px] wide:min-h-[34px]'
                 : 'sm:min-h-[36px]'
             }`}
           >
@@ -242,24 +270,26 @@ export function AiLaunchBar({
       {/* Collapsible Prompt Preview */}
       {hasPrompt && (
         <div>
-          <button
-            type="button"
-            aria-expanded={previewOpen}
-            onClick={() => setPreviewOpen((v) => !v)}
-            className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:px-2 ${
-              compact
-                ? 'sm:min-h-[24px] wide:min-h-[28px]'
-                : 'sm:min-h-[32px]'
-            }`}
-          >
-            <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-3.5 w-3.5 transition-transform ${
-                previewOpen ? 'rotate-180' : ''
+          {!headerText && (
+            <button
+              type="button"
+              aria-expanded={previewOpen}
+              onClick={() => setPreviewOpen((v) => !v)}
+              className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-[var(--surface-tint-hover)] hover:text-ink sm:px-2 ${
+                compact
+                  ? 'sm:min-h-[24px] wide:min-h-[28px]'
+                  : 'sm:min-h-[32px]'
               }`}
-            />
-          </button>
+            >
+              <span>{previewOpen ? `收起${label}` : `预览${label}`}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 transition-transform ${
+                  previewOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
 
           {previewOpen && (
             <pre

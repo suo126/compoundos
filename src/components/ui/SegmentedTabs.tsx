@@ -238,7 +238,7 @@ export function SegmentedTabs<T extends string>({
           fullWidthOnMobile ? 'min-w-full sm:min-w-0' : 'min-w-max'
         }`}
       >
-        {/* Sliding GPU-composited Liquid Merge indicator layer (strictly beneath text so copy stays razor-sharp) */}
+        {/* Sliding GPU-composited Liquid Merge indicator layer (strictly beneath text so copy stays razor-sharp; concentric 12 - 4 = 8px) */}
         {indicator.ready && indicator.width > 0 && (
           <span
             aria-hidden="true"
@@ -247,7 +247,7 @@ export function SegmentedTabs<T extends string>({
           >
             {liquidTrail.active && liquidTrail.width > 0 && (
               <span
-                className="v13-liquid-trail segmented-pill-active absolute inset-y-1 left-0 rounded-[9px] opacity-85"
+                className="v13-liquid-trail segmented-pill-active absolute inset-y-1 left-0 rounded-lg opacity-85"
                 style={{
                   width: `${liquidTrail.width}px`,
                   transform: `translate3d(${liquidTrail.x}px, 0, 0) scaleX(0.92)`,
@@ -255,7 +255,7 @@ export function SegmentedTabs<T extends string>({
               />
             )}
             <span
-              className="segmented-indicator v13-liquid-indicator segmented-pill-active absolute inset-y-1 left-0 rounded-[9px]"
+              className="segmented-indicator v13-liquid-indicator segmented-pill-active absolute inset-y-1 left-0 rounded-lg"
               style={{
                 width: `${indicator.width}px`,
                 transform: `translate3d(${indicator.x}px, 0, 0)`,
@@ -292,17 +292,17 @@ export function SegmentedTabs<T extends string>({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectItem(item.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`v13-jelly relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-[9px] font-bold tabular-nums ${
+              className={`v13-jelly relative z-10 inline-flex min-h-[40px] shrink-0 touch-manipulation select-none items-center justify-center whitespace-nowrap rounded-lg font-semibold tabular-nums sm:min-h-[32px] ${
                 isDenseMobile
-                  ? 'gap-1 px-1.5 text-[11px] sm:gap-1.5 sm:px-3.5 sm:text-xs'
+                  ? 'gap-1 px-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs'
                   : 'gap-1.5 px-3 text-xs sm:px-3.5'
               } ${
                 fullWidthOnMobile ? 'flex-1 sm:flex-initial' : ''
               } ${
                 isActive
                   ? !indicator.ready
-                    ? 'segmented-pill-active text-ink'
-                    : 'text-ink'
+                    ? 'segmented-pill-active font-bold text-ink'
+                    : 'font-bold text-ink'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >

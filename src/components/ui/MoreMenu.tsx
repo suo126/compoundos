@@ -225,7 +225,7 @@ export function MoreMenu({
             }
           : { top: '-9999px', left: '-9999px' }
       }
-      className={`surface-elevated v13-spatial-fold overscroll-contain fixed z-[70] min-w-[216px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl p-1.5 text-ink ${
+      className={`surface-elevated v13-spatial-fold overscroll-contain fixed z-[70] min-w-[216px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl p-2 text-ink ${
         menuAlign === 'left'
           ? 'v13-spatial-fold-left'
           : 'v13-spatial-fold-right'

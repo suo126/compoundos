@@ -95,7 +95,7 @@ export class ModalErrorBoundary extends Component<
         onClose={this.handleClose}
         closeDisabled={Boolean(this.props.closeDisabled)}
         ariaLabel={`${this.props.modalName} 加载降级提示`}
-        panelClassName="surface-elevated w-full max-w-md rounded-t-3xl p-6 text-center sm:rounded-[22px]"
+        panelClassName="surface-elevated w-full max-w-md rounded-t-3xl p-6 text-center sm:rounded-[24px]"
       >
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-accent/15 text-amber-ink">
           {isOfflineChunk ? (

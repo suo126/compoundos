@@ -402,7 +402,7 @@ export function ToolCallCard({
   const rowMainContent = (
     <>
       <span
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border ${
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
           status === 'error'
             ? 'border-coral-accent/38 bg-coral-accent/14 text-coral-ink'
             : status === 'running'
@@ -682,7 +682,7 @@ export function ToolCallGroup({
               {channels.map((ch, idx) => (
                 <span
                   key={ch}
-                  className={`flex h-5 w-5 items-center justify-center rounded-[6px] border border-hairline bg-well text-ink-2 ring-2 ring-surface-raised ${
+                  className={`flex h-5 w-5 items-center justify-center rounded border border-hairline bg-well text-ink-2 ring-2 ring-surface-raised ${
                     idx > 0 ? '-ml-1.5' : ''
                   }`}
                 >

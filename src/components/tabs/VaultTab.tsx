@@ -137,6 +137,7 @@ export function VaultTab({
   const [dueDeckSliding, setDueDeckSliding] = useState<'left' | 'right' | null>(
     null,
   );
+  const [dueListExpanded, setDueListExpanded] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
@@ -621,24 +622,28 @@ export function VaultTab({
     weeklyFocusMinutes,
   ]);
 
-  function renderSummaryCard(item: VaultItem) {
+  function renderSummaryCard(item: VaultItem, compactCard = false) {
     const pMeta = PILLAR_META[item.pillar] ?? PILLAR_META.thinking;
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => setActiveItem(item)}
-        className="tactile-card group flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition hover:border-hairline-strong"
+        className={`tactile-card group flex min-w-0 flex-col justify-between text-left transition hover:border-hairline-strong ${
+          compactCard
+            ? 'gap-1 rounded-2xl px-3 py-2'
+            : 'gap-2 rounded-2xl p-3.5'
+        }`}
       >
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sm:flex-nowrap">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:flex-nowrap">
           <span
-            className={`order-1 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.accentBgSoft} ${pMeta.accentBorder} ${pMeta.accentText}`}
+            className={`order-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${pMeta.accentBgSoft} ${pMeta.accentText}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
             {pMeta.shortLabel}
           </span>
 
-          <h3 className="order-3 line-clamp-2 w-full break-words text-[13.5px] font-bold leading-snug text-ink group-hover:text-amber-ink sm:order-2 sm:w-auto sm:min-w-0 sm:flex-1 sm:truncate sm:leading-normal">
+          <h3 className="order-3 line-clamp-2 w-full break-words text-[13px] font-bold leading-snug text-ink group-hover:text-amber-ink sm:order-2 sm:w-auto sm:min-w-0 sm:flex-1 sm:truncate sm:leading-normal">
             {item.title}
           </h3>
 
@@ -647,11 +652,11 @@ export function VaultTab({
               {item.log_date}
             </span>
             {item.srs.is_due ? (
-              <span className="rounded-md border border-coral-accent/35 bg-coral-accent/14 px-1.5 py-0.5 text-[10px] font-bold text-coral-ink">
+              <span className="rounded-full bg-coral-accent/14 px-2 py-0.5 text-[10px] font-bold text-coral-ink">
                 到期
               </span>
             ) : item.srs.eligible ? (
-              <span className="rounded-md border border-mint-accent/25 bg-mint-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-mint-ink">
+              <span className="rounded-full bg-mint-accent/12 px-2 py-0.5 text-[10px] font-semibold text-mint-ink">
                 {getReviewStageLabel(item.srs.stage)}
               </span>
             ) : null}
@@ -668,12 +673,19 @@ export function VaultTab({
     );
   }
 
+  const hasDueItems = viewMode === 'due' && dueItems.length > 0;
+  const visibleDueSummaryItems = dueListExpanded
+    ? dueItems
+    : dueItems.slice(0, 4);
+  const hasHiddenDueItems = dueItems.length > visibleDueSummaryItems.length;
+
   return (
-    <div className="space-y-2 wide:space-y-3" data-vault-hero-asset={activeVaultHeroSrc}>
+    <div className={`space-y-1.5 ${hasDueItems ? 'wide:space-y-2' : 'wide:space-y-3'}`} data-vault-hero-asset={activeVaultHeroSrc}>
       {/* ================================================================== */}
       {/* 1. V12 EDITORIAL HERO BANNER (hero-vault <-> alt-hero-vault-sage)  */}
       {/* ================================================================== */}
       <PageHeroBanner
+        compact={hasDueItems}
         theme={V12_HERO_THEMES.vault}
         alternateTheme={V12_HERO_THEMES['vault-sage']}
         useAlternate={isWeeklyMode}
@@ -682,32 +694,33 @@ export function VaultTab({
         badge={
           isWeeklyMode
             ? '周复盘 · 14 日透视'
-            : displayDueCount > 0
-              ? `${displayDueCount} 张待复习`
-              : '今日已清空'
+            : !configured
+              ? '本地演示'
+              : displayDueCount > 0
+                ? `${displayDueCount} 张待复习`
+                : '今日已清空'
         }
+        heroMetric={isWeeklyMode ? `${weeklyFocusMinutes}m` : `${displayDueCount} 张`}
+        heroMetricLabel={isWeeklyMode ? '本周累计专注' : '今日待复习'}
         summary={
           <>
             <span>
-              今日待复习 <strong className="font-extrabold text-white">{displayDueCount}</strong>
+              档案总数 <strong className="font-bold text-white">{archiveTotalCount}</strong>
             </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
+            <span aria-hidden="true" className="text-white/40">·</span>
             <span>
-              档案总数 <strong className="font-extrabold text-white">{archiveTotalCount}</strong>
-            </span>
-            <span aria-hidden="true" className="text-white/45">·</span>
-            <span>
-              本周活跃 <strong className="font-extrabold text-white">{weeklyAddedCount}</strong>
+              本周活跃 <strong className="font-bold text-white">{weeklyAddedCount}</strong> 天
             </span>
           </>
         }
         warningText={warning && viewMode !== 'weekly' ? warning : null}
+        warningScope="vault"
         actions={
           <>
             <button
               type="button"
               onClick={() => onOpenCheckout('thinking', undefined, 'quick_loot')}
-              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-extrabold sm:h-9 sm:min-h-[36px]"
+              className="btn-mango v13-shimmer-border v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-bold sm:h-9 sm:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               <span>记一条卡片</span>
@@ -718,7 +731,7 @@ export function VaultTab({
               onClick={handleManualRefresh}
               aria-label="刷新复利档案库"
               title="刷新数据"
-              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
+              className="v13-jelly inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_12px_-6px_rgba(0,0,0,0.3)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -740,6 +753,7 @@ export function VaultTab({
       {/* 2. V12 FOUR-RING METRIC RHYTHM STRIP                               */}
       {/* ================================================================== */}
       <PillarMetricStrip
+        compact={hasDueItems}
         ariaLabel="复利档案库四维节奏圆环"
         tone="indigo"
         items={vaultRings}
@@ -794,7 +808,7 @@ export function VaultTab({
           role="tabpanel"
           id="vault-view-panel-due"
           aria-labelledby="vault-view-tab-due"
-          className="space-y-2.5 wide:space-y-3.5"
+          className={hasDueItems ? 'space-y-2 wide:space-y-2.5' : 'space-y-2.5 wide:space-y-3.5'}
         >
           {loading ? (
             <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
@@ -812,12 +826,12 @@ export function VaultTab({
               tone="indigo"
               title={
                 !configured
-                  ? '尚未接入云端数据库'
+                  ? '云端档案库暂未连接'
                   : '今日暂无到期复习卡片'
               }
               description={
                 !configured
-                  ? '配置 Supabase 后，结账与随手记将按本地 SRS 遗忘曲线自动推送复习卡片。'
+                  ? '连接云端数据服务后，结账与随手记将按遗忘曲线自动推送复习卡片。'
                   : '所有到期卡片均已清空，可打开周复盘审视 14 日趋势，或新记一条复利知识卡片。'
               }
               actions={
@@ -891,14 +905,14 @@ export function VaultTab({
                       ? (dueDeckOffset % dueItems.length) + 1
                       : 1;
                   return (
-                    <div className="tactile-hero-card space-y-2.5 rounded-2xl p-3.5 sm:p-4">
+                    <div className="tactile-hero-card space-y-1.5 rounded-[20px] p-3 wide:space-y-2 wide:p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-coral-accent/14 text-coral-ink">
                             <Brain className="h-3.5 w-3.5" />
                           </span>
                           <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${topMeta.accentBgSoft} ${topMeta.accentText}`}
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${topMeta.accentBgSoft} ${topMeta.accentText}`}
                           >
                             <span className={`h-1.5 w-1.5 rounded-full ${topMeta.dotColor}`} />
                             {topMeta.shortLabel}
@@ -912,7 +926,7 @@ export function VaultTab({
                           <button
                             type="button"
                             onClick={() => setDueDeckFlipped((v) => !v)}
-                            className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0"
+                            className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:h-7 sm:min-h-0"
                           >
                             <span>{dueDeckFlipped ? '看自测题' : '翻面预览'}</span>
                           </button>
@@ -920,7 +934,7 @@ export function VaultTab({
                             <button
                               type="button"
                               onClick={() => handleAdvanceDueDeck('right')}
-                              className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0"
+                              className="v13-tonal-btn v13-jelly inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold sm:h-7 sm:min-h-0"
                             >
                               <span>下一张</span>
                               <ChevronRight className="h-3.5 w-3.5" />
@@ -929,7 +943,7 @@ export function VaultTab({
                           <button
                             type="button"
                             onClick={() => setActiveItem(topItem)}
-                            className="btn-mango v13-jelly inline-flex min-h-[38px] shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold sm:h-8 sm:min-h-0"
+                            className="btn-mango v13-jelly inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-extrabold sm:h-7 sm:min-h-0"
                           >
                             <Sparkles className="h-3.5 w-3.5" />
                             <span>自测详情</span>
@@ -937,11 +951,11 @@ export function VaultTab({
                         </div>
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         <h3 className="text-sm font-extrabold text-ink">
                           {topItem.title}
                         </h3>
-                        <p className="line-clamp-2 text-xs leading-relaxed text-ink-2">
+                        <p className="line-clamp-1 text-xs leading-snug text-ink-2 wide:line-clamp-2">
                           {dueDeckFlipped
                             ? topItem.takeaways[0] || topItem.loot_summary
                             : topItem.review_question || topItem.loot_summary}
@@ -950,12 +964,12 @@ export function VaultTab({
 
                       {/* P0-12: Direct FSRS rating controls right on the Vault Due Deck */}
                       {configured && (
-                        <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2.5">
+                        <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2">
                           <button
                             type="button"
                             disabled={Boolean(ratingDueState)}
                             onClick={() => void handleRateDeckItem(topItem, 'forgot')}
-                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-coral-accent/35 text-xs font-bold text-coral-ink hover:bg-coral-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
+                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-lg border-coral-accent/35 text-xs font-bold text-coral-ink hover:bg-coral-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
                           >
                             {ratingDueState?.id === topItem.id &&
                               ratingDueState.action === 'forgot' && (
@@ -967,7 +981,7 @@ export function VaultTab({
                             type="button"
                             disabled={Boolean(ratingDueState)}
                             onClick={() => void handleRateDeckItem(topItem, 'hard')}
-                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-amber-accent/40 text-xs font-bold text-amber-ink hover:bg-amber-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
+                            className="btn-secondary v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-lg border-amber-accent/40 text-xs font-bold text-amber-ink hover:bg-amber-accent/12 disabled:opacity-50 sm:h-8 sm:min-h-0"
                           >
                             {ratingDueState?.id === topItem.id &&
                               ratingDueState.action === 'hard' && (
@@ -981,7 +995,7 @@ export function VaultTab({
                             onClick={() =>
                               void handleRateDeckItem(topItem, 'remembered')
                             }
-                            className="btn-mint v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-xl text-xs font-extrabold disabled:opacity-50 sm:h-8 sm:min-h-0"
+                            className="btn-mint v13-jelly flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-extrabold disabled:opacity-50 sm:h-8 sm:min-h-0"
                           >
                             {ratingDueState?.id === topItem.id &&
                               ratingDueState.action === 'remembered' && (
@@ -996,25 +1010,29 @@ export function VaultTab({
                 }}
               />
 
-              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                {dueItems.map((item) => renderSummaryCard(item))}
+              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                {visibleDueSummaryItems.map((item) => renderSummaryCard(item, true))}
               </div>
 
-              {hasMore && (
-                <div className="flex justify-center pt-1">
+              {(hasHiddenDueItems || hasMore) && (
+                <div className="flex justify-center">
                   <button
                     type="button"
                     disabled={loadingMore}
-                    onClick={() =>
-                      void fetchVault({ append: true, force: true })
-                    }
-                    className="btn-secondary inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-bold sm:h-9 sm:min-h-0"
+                    onClick={() => {
+                      if (hasHiddenDueItems) {
+                        setDueListExpanded(true);
+                      } else {
+                        void fetchVault({ append: true, force: true });
+                      }
+                    }}
+                    className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-[11.5px] font-bold sm:h-7 sm:min-h-0"
                   >
                     {loadingMore && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     )}
                     <span>
-                      加载更多待复习（{dueItems.length}/{displayDueCount}）
+                      加载更多待复习（{visibleDueSummaryItems.length}/{displayDueCount}）
                     </span>
                   </button>
                 </div>
@@ -1022,10 +1040,12 @@ export function VaultTab({
             </>
           )}
 
-          {/* V12 Pastel 3D Bento Matrix (2×2 spacious when empty for 1440 balance; 3-col when due cards exist) */}
+          {/* V12 Pastel 3D Bento Matrix (2×2 spacious when empty for 1440 balance; compact 3-col when due cards exist) */}
           <PastelBentoGrid
             ariaLabel="复利库其他视图直达"
+            sectionLabel={dueItems.length === 0 ? '本栏还有' : null}
             columns={dueItems.length === 0 ? '2x2' : 3}
+            compact={dueItems.length > 0}
             spacious={dueItems.length === 0}
             items={[
               {
@@ -1088,11 +1108,11 @@ export function VaultTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Calendar className="h-4 w-4 text-amber-ink" />
-                  <span className="font-mono text-sm font-bold text-ink">
+                  <span className="font-mono text-sm font-bold tabular-nums text-ink">
                     正在回放 {selectedDate}
                   </span>
                   {totalDaySessionMinutes > 0 && (
-                    <span className="rounded-md border border-mint-accent/30 bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold text-mint-ink">
+                    <span className="rounded-lg bg-mint-accent/14 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-mint-ink">
                       专注 {totalDaySessionMinutes}m
                     </span>
                   )}
@@ -1119,7 +1139,7 @@ export function VaultTab({
                       >
                         <Clock className="h-3 w-3" />
                         <span>{pMeta.shortLabel}</span>
-                        <span className="font-bold">{s.duration_minutes}m</span>
+                        <span className="font-bold tabular-nums">{s.duration_minutes}m</span>
                       </span>
                     );
                   })}
@@ -1219,7 +1239,7 @@ export function VaultTab({
                 }`}
               >
                 <span>全部</span>
-                <span className="font-mono text-[10px] opacity-80">
+                <span className="font-mono text-[10px] tabular-nums opacity-80">
                   {allPillarCount}
                 </span>
               </button>
@@ -1240,7 +1260,7 @@ export function VaultTab({
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotColor}`} />
                     <span>{pMeta.shortLabel}</span>
-                    <span className="font-mono text-[10px] opacity-80">
+                    <span className="font-mono text-[10px] tabular-nums opacity-80">
                       {pillarCounts[p] ?? 0}
                     </span>
                   </button>
@@ -1269,7 +1289,7 @@ export function VaultTab({
                       }`}
                     >
                       <span>#{t.tag}</span>
-                      <span className="font-mono text-[10px] opacity-75">
+                      <span className="font-mono text-[10px] tabular-nums opacity-75">
                         {t.count}
                       </span>
                     </button>
@@ -1295,7 +1315,7 @@ export function VaultTab({
               tone="indigo"
               title={
                 !configured
-                  ? '尚未接入云端数据库'
+                  ? '云端档案库暂未连接'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||
@@ -1305,7 +1325,7 @@ export function VaultTab({
               }
               description={
                 !configured
-                  ? '配置 Supabase 后，所有结账卡片与随手记将自动沉淀于此。'
+                  ? '连接云端数据服务后，所有结账卡片与随手记将自动沉淀于此。'
                   : debouncedQuery ||
                       pillarFilter !== 'all' ||
                       selectedTag ||

@@ -32,7 +32,7 @@ export function PillarCueStrip({
     <div
       role="region"
       aria-label={`${meta.shortLabel} If-Then 触发线索`}
-      className={`tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs ${meta.accentBorder}`}
+      className="tactile-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
         <Sparkles className={`mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0 ${meta.accentText}`} />
@@ -46,7 +46,7 @@ export function PillarCueStrip({
         <button
           type="button"
           onClick={() => onStartFocus(pillar, 2)}
-          className={`inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] sm:min-h-[28px] sm:px-2 ${meta.accentBorder} ${meta.accentBgSoft} ${meta.accentText} [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110`}
+          className={`inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] sm:min-h-[28px] sm:px-2 ${meta.accentBgSoft} ${meta.accentText} [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-105`}
         >
           <Play className="h-2.5 w-2.5 fill-current" />
           <span className="sm:hidden">2m·{icebreaker.shortLabel}</span>

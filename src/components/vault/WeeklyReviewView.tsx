@@ -26,6 +26,7 @@ import type {
   WeeklyInsightsResponse,
 } from '@/types/compound';
 import { AiLaunchBar } from '@/components/AiLaunchBar';
+import { humanizeServiceWarning } from '@/lib/humanize-ui-copy';
 import { PILLAR_META } from '@/lib/ui-meta';
 import { WeeklyCommitmentsBar } from '@/components/WeeklyCommitmentsBar';
 
@@ -201,14 +202,14 @@ export function WeeklyReviewView({
     <div className="space-y-5">
       {/* Unconfigured soft banner */}
       {data.configured === false && (
-        <div className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3.5 py-2.5 text-xs text-amber-ink">
-          当前处于未配置 Supabase 本地演示模式，周复盘提示词仍可直接复制体验。
+        <div className="rounded-xl bg-amber-accent/10 px-3.5 py-2.5 text-xs text-amber-ink">
+          当前为本地演示模式，周复盘提示词仍可直接复制体验。
         </div>
       )}
 
       {data.warning && data.configured !== false && (
-        <div className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 px-3.5 py-2.5 text-xs text-amber-ink">
-          {data.warning}
+        <div className="rounded-xl bg-amber-accent/10 px-3.5 py-2.5 text-xs text-amber-ink">
+          {humanizeServiceWarning(data.warning, 'vault')}
         </div>
       )}
 
@@ -321,7 +322,7 @@ export function WeeklyReviewView({
               <div key={row.pillar} className="tactile-well rounded-xl p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className={`h-2.5 w-2.5 rounded-[3px] ${meta.dotColor}`} />
+                    <span className={`h-2.5 w-2.5 rounded-sm ${meta.dotColor}`} />
                     <span className="text-xs font-bold text-ink">
                       {meta.shortLabel}
                     </span>
@@ -453,7 +454,7 @@ export function WeeklyReviewView({
             {top_tags.slice(0, 8).map((t) => (
               <span
                 key={t.tag}
-                className="rounded-md border border-hairline bg-well px-2 py-0.5 font-mono text-[10.5px] text-ink-2"
+                className="rounded-lg bg-[var(--v13-tonal-bg)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-ink-2"
               >
                 #{t.tag} · {t.count}
               </span>

@@ -22,7 +22,7 @@ export default function AppError({
 
   return (
     <div className="cockpit-bg flex min-h-screen items-center justify-center px-4 text-ink">
-      <div className="tactile-card w-full max-w-md rounded-[22px] border-coral-accent/35 p-6 text-center">
+      <div className="tactile-card w-full max-w-md rounded-[24px] border-coral-accent/35 p-6 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-coral-accent/15 text-coral-ink">
           <AlertTriangle className="h-6 w-6" />
         </div>

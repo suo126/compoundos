@@ -95,7 +95,7 @@ function PhysicalBookCover({
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-[96px] w-[68px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-l-[4px] rounded-r-[9px] dark:border-b-[3px] dark:border-b-black/55 pl-3 pr-2 py-2 sm:h-[108px] sm:w-[76px] sm:pl-3.5 sm:pr-2.5 sm:py-2.5"
+      className="relative flex h-[96px] w-[68px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-l rounded-r-lg dark:border-b-[3px] dark:border-b-black/55 pl-3 pr-2 py-2 sm:h-[108px] sm:w-[76px] sm:pl-3.5 sm:pr-2.5 sm:py-2.5"
       style={{
         backgroundImage: theme.coverBg,
         borderTop: `1px solid ${theme.borderColor}`,
@@ -1405,7 +1405,7 @@ function BookRowCard({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             <span className="text-[11px] text-ink-muted">
-              自动同步 Supabase · Notion · Sheets · Docs
+              自动同步至云端与外部笔记库
             </span>
 
             <div className="flex items-center gap-2">
