@@ -1,0 +1,249 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
+import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
+import { useV2 } from './context';
+import { Button, SectionLabel, Spinner, Tag, cx, relativeDay } from './ui';
+
+const RATINGS: Array<{ id: ReviewRating; label: string; hint: string }> = [
+  { id: 'forgot', label: '忘了', hint: '明天再来' },
+  { id: 'hard', label: '模糊', hint: '过几天' },
+  { id: 'remembered', label: '记得', hint: '拉长间隔' },
+];
+
+export function ReviewView() {
+  const { data, loading, refresh, navigate, toast } = useV2();
+  // 进入页面时锁定今日队列，打完分的卡片留在本轮里统计
+  const [queueIds, setQueueIds] = useState<string[] | null>(null);
+  const [done, setDone] = useState<Record<string, ReviewRating>>({});
+
+  const dueCards = useMemo(
+    () => (data?.cards ?? []).filter((c) => c.srs.is_due).sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date)),
+    [data?.cards],
+  );
+  const queue = useMemo(() => {
+    const ids = queueIds ?? dueCards.map((c) => c.id);
+    const byId = new Map((data?.cards ?? []).map((c) => [c.id, c]));
+    return ids.map((id) => byId.get(id)).filter((c): c is KnowledgeCard => Boolean(c));
+  }, [queueIds, dueCards, data?.cards]);
+
+  const current = queue.find((c) => !done[c.id]) ?? null;
+  const doneCount = Object.keys(done).length;
+
+  if (loading && !data) {
+    return (
+      <div aria-hidden className="max-w-[640px] space-y-3 pt-4">
+        <div className="v2-skeleton h-5 w-32" />
+        <div className="v2-skeleton h-24 w-full" />
+      </div>
+    );
+  }
+
+  if (!current) {
+    const upcoming = (data?.cards ?? [])
+      .filter((c) => !c.srs.is_due)
+      .sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date))[0];
+    return (
+      <div className="max-w-[640px] pt-6">
+        <h2 className="text-[20px] font-semibold text-v2-ink">{doneCount > 0 ? `今天复习完了，${doneCount} 张` : '今天没有到期的卡片'}</h2>
+        <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
+          {upcoming && data
+            ? `下一张「${upcoming.title}」${relativeDay(upcoming.srs.next_review_date, data.today)}到期。`
+            : '先去写几条输出，卡片会按遗忘曲线自动排进来。'}
+        </p>
+        {doneCount > 0 && (
+          <ul className="mt-6 divide-y divide-v2-line border-y border-v2-line">
+            {queue.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+                <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
+                <span className="shrink-0 text-v2-ink-3">{RATINGS.find((r) => r.id === done[c.id])?.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button className="mt-8" variant="secondary" onClick={() => navigate('output')}>
+          去写输出
+        </Button>
+      </div>
+    );
+  }
+
+  const position = queue.findIndex((c) => c.id === current.id) + 1;
+
+  return (
+    <div className="max-w-[640px] pt-2">
+      <div className="flex items-center justify-between gap-3">
+        <p className="v2-num text-[14px] text-v2-ink-3">
+          第 {position} 张 / 共 {queue.length} 张
+        </p>
+        <div aria-hidden className="flex gap-1">
+          {queue.map((c) => (
+            <span
+              key={c.id}
+              className={cx(
+                'h-1.5 w-5 rounded-full',
+                done[c.id] ? 'bg-v2-accent' : c.id === current.id ? 'bg-v2-ink-3' : 'bg-v2-line-strong',
+              )}
+            />
+          ))}
+        </div>
+      </div>
+      <ReviewCardFlow
+        key={current.id}
+        card={current}
+        onRated={async (rating) => {
+          if (!queueIds) setQueueIds(queue.map((c) => c.id));
+          const res = await rateCard(current.id, rating);
+          if (!res.ok) {
+            toast(`打分没存上：${res.error}`, 'error');
+            return false;
+          }
+          setDone((d) => ({ ...d, [current.id]: rating }));
+          void refresh();
+          return true;
+        }}
+      />
+    </div>
+  );
+}
+
+function ReviewCardFlow({
+  card,
+  onRated,
+}: {
+  card: KnowledgeCard;
+  onRated: (rating: ReviewRating) => Promise<boolean>;
+}) {
+  const [answer, setAnswer] = useState('');
+  const [revealed, setRevealed] = useState(false);
+  const [feedback, setFeedback] = useState<RecallResult | null>(null);
+  const [feedbackState, setFeedbackState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [rating, setRating] = useState<ReviewRating | null>(null);
+
+  async function reveal(skipAnswer = false) {
+    setRevealed(true);
+    if (skipAnswer || !answer.trim()) {
+      setFeedback(null);
+      return;
+    }
+    setFeedbackState('loading');
+    const res = await recallFeedback({
+      question: card.review_question,
+      core: card.core,
+      ...(card.correction ? { correction: card.correction } : {}),
+      answer: answer.trim(),
+    });
+    if (res.ok) {
+      setFeedback(res.data);
+      setFeedbackState('idle');
+    } else {
+      setFeedbackState('error');
+    }
+  }
+
+  const suggested: ReviewRating | null = feedback?.suggested ?? (revealed && !answer.trim() ? 'forgot' : null);
+
+  return (
+    <div className="mt-6">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Tag>{OUTPUT_SOURCE_LABELS[card.source]}</Tag>
+        {card.tags.slice(0, 2).map((t) => (
+          <Tag key={t} tone="accent">
+            {t}
+          </Tag>
+        ))}
+      </div>
+      <h2 className="mt-3 text-[22px] font-semibold leading-[1.4] tracking-[-0.01em] text-v2-ink">{card.review_question}</h2>
+
+      {!revealed ? (
+        <div className="mt-6">
+          <textarea
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="先别看答案，用你自己的话答"
+            aria-label="你的回答"
+            rows={5}
+            maxLength={1500}
+            className="block w-full resize-none rounded-[16px] border border-v2-line-strong bg-v2-surface px-4 py-3.5 leading-[1.65] text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+          />
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
+            <Button size="lg" disabled={!answer.trim()} onClick={() => void reveal()} className="sm:min-w-[180px]">
+              对照答案
+            </Button>
+            <Button size="lg" variant="ghost" onClick={() => void reveal(true)}>
+              想不起来
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="v2-rise mt-6">
+          {answer.trim() && (
+            <div>
+              <SectionLabel>你的回答</SectionLabel>
+              <p className="mt-1 whitespace-pre-wrap text-[15px] leading-[1.65] text-v2-ink-2">{answer.trim()}</p>
+            </div>
+          )}
+
+          <article className={cx('rounded-[16px] border border-v2-line bg-v2-surface p-5', answer.trim() && 'mt-6')}>
+            <h3 className="text-[17px] font-semibold text-v2-ink">{card.title}</h3>
+            <p className="mt-2 text-[15px] leading-[1.65] text-v2-ink">{card.core}</p>
+            {card.correction && (
+              <div className="mt-4 border-t border-v2-line pt-4">
+                <h4 className="text-[13px] font-semibold text-v2-ink-3">纠正</h4>
+                <p className="mt-1 text-[14px] leading-[1.65] text-v2-ink-2">{card.correction}</p>
+              </div>
+            )}
+          </article>
+
+          {answer.trim() && (
+            <div className="mt-4 flex min-h-11 items-start gap-2.5 rounded-[12px] bg-v2-well px-4 py-3 text-[14px] leading-[1.6]">
+              <Sparkles aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-v2-accent" />
+              {feedbackState === 'loading' && (
+                <span className="flex items-center gap-2 text-v2-ink-3">
+                  <Spinner /> AI 在对照…
+                </span>
+              )}
+              {feedbackState === 'error' && <span className="text-v2-ink-3">AI 这次没回应，自己对照着打分吧。</span>}
+              {feedbackState === 'idle' && feedback && <span className="text-v2-ink">{feedback.comment}</span>}
+            </div>
+          )}
+
+          <div className="mt-8">
+            <SectionLabel>掌握得怎么样？</SectionLabel>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {RATINGS.map((r) => {
+                const isSuggested = suggested === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    disabled={rating !== null}
+                    onClick={async () => {
+                      setRating(r.id);
+                      const ok = await onRated(r.id);
+                      if (!ok) setRating(null);
+                    }}
+                    className={cx(
+                      'relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center transition-colors disabled:cursor-wait',
+                      isSuggested
+                        ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
+                        : 'border-v2-line-strong bg-v2-surface text-v2-ink hover:bg-v2-well',
+                      rating === r.id && 'opacity-70',
+                    )}
+                  >
+                    <span className="text-[16px] font-semibold">{rating === r.id ? <Spinner className="mx-auto" /> : r.label}</span>
+                    <span className={cx('mt-0.5 text-[12px]', isSuggested ? '' : 'text-v2-ink-3')}>
+                      {isSuggested ? 'AI 建议' : r.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

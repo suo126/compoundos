@@ -1,0 +1,234 @@
+/* ==========================================================================
+   CompoundOS v2 — 输出闭环设计体系
+   说明见 docs/DESIGN.md。所有颜色只从这里取，组件里不写死色值。
+   对比度（WCAG）：正文 ink ≥15:1，次要 ink-2 ≥7.3:1，弱 ink-3 ≥4.5:1（浅深色均在 bg/surface/well 上验证）。
+   ========================================================================== */
+
+:root,
+html[data-theme='light'] {
+  --v2-bg: #f7f6f2;
+  --v2-surface: #ffffff;
+  --v2-well: #efeee8;
+  --v2-line: #e3e1da;
+  --v2-line-strong: #cdcac0;
+  --v2-ink: #1b1c19;
+  --v2-ink-2: #4b4d46;
+  --v2-ink-3: #6b6d65;
+  --v2-accent: #1f6b4e;
+  --v2-on-accent: #ffffff;
+  --v2-accent-ink: #1a5e44;
+  --v2-accent-soft: #e2eee7;
+  --v2-warn: #8a4e05;
+  --v2-warn-soft: #faefdd;
+  --v2-danger: #b3261e;
+  --v2-danger-soft: #fbe9e7;
+  --v2-heat-0: #e8e6df;
+  --v2-heat-1: #c3dccd;
+  --v2-heat-2: #8cbfa3;
+  --v2-heat-3: #4b9372;
+  --v2-heat-4: #1f6b4e;
+  --v2-shadow-sheet: 0 -8px 32px rgb(27 28 25 / 0.12);
+  --v2-shadow-pop: 0 6px 20px rgb(27 28 25 / 0.10);
+  --v2-scrim: rgb(27 28 25 / 0.32);
+}
+
+html[data-theme='dark'] {
+  --v2-bg: #111312;
+  --v2-surface: #191c1a;
+  --v2-well: #202421;
+  --v2-line: #2a2f2c;
+  --v2-line-strong: #3b413d;
+  --v2-ink: #ecede8;
+  --v2-ink-2: #b8bbb3;
+  --v2-ink-3: #8f938b;
+  --v2-accent: #74d2a3;
+  --v2-on-accent: #0b1a12;
+  --v2-accent-ink: #86ddb2;
+  --v2-accent-soft: #1c2f25;
+  --v2-warn: #e8b163;
+  --v2-warn-soft: #2e2416;
+  --v2-danger: #f2827a;
+  --v2-danger-soft: #2f1a18;
+  --v2-heat-0: #1f2321;
+  --v2-heat-1: #1f3b2d;
+  --v2-heat-2: #2a6046;
+  --v2-heat-3: #3f9068;
+  --v2-heat-4: #74d2a3;
+  --v2-shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  --v2-shadow-pop: 0 6px 20px rgb(0 0 0 / 0.4);
+  --v2-scrim: rgb(0 0 0 / 0.55);
+}
+
+/* 根容器盖住旧版装饰背景 */
+html:has(.v2-root),
+html:has(.v2-root) body {
+  background: var(--v2-bg);
+}
+html:has(.v2-root) .cockpit-backdrop {
+  display: none;
+}
+
+.v2-root {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  background: var(--v2-bg);
+}
+
+/* .v2-portal：挂到 body 上的浮层（底部面板），只继承排版，不带定位 */
+.v2-root,
+.v2-portal {
+  color: var(--v2-ink);
+  font-family: var(--font-inter), -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-tap-highlight-color: transparent;
+  caret-color: var(--v2-accent);
+}
+
+.v2-root ::selection,
+.v2-portal ::selection {
+  background: var(--v2-accent-soft);
+  color: var(--v2-ink);
+}
+
+.v2-root :focus-visible,
+.v2-portal :focus-visible {
+  outline: 2px solid var(--v2-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.v2-root * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--v2-line-strong) transparent;
+}
+
+.v2-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* iOS：输入框字号 ≥16px，避免聚焦时页面被放大 */
+.v2-root input,
+.v2-root textarea,
+.v2-root select,
+.v2-portal input,
+.v2-portal textarea,
+.v2-portal select {
+  font-size: 16px;
+}
+
+.v2-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.v2-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* 安全区 */
+.v2-pt-safe {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+.v2-pb-tabbar {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.v2-pb-tabbar.v2-pb-tabbar-rest {
+  padding-bottom: calc(160px + env(safe-area-inset-bottom));
+}
+.v2-tabbar {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.v2-above-tabbar {
+  bottom: calc(64px + max(8px, env(safe-area-inset-bottom)));
+}
+@media (min-width: 1024px) {
+  .v2-pb-tabbar,
+  .v2-pb-tabbar.v2-pb-tabbar-rest {
+    padding-bottom: 96px;
+  }
+  .v2-above-tabbar {
+    bottom: 24px;
+  }
+}
+
+/* 热力图格子 */
+.v2-heat-0 { background: var(--v2-heat-0); }
+.v2-heat-1 { background: var(--v2-heat-1); }
+.v2-heat-2 { background: var(--v2-heat-2); }
+.v2-heat-3 { background: var(--v2-heat-3); }
+.v2-heat-4 { background: var(--v2-heat-4); }
+
+/* ---- 动效：只有一处被设计的时刻（入库成功），其余只做状态过渡 ---- */
+@keyframes v2-check-draw {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes v2-ring-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes v2-rise {
+  from { transform: translateY(6px); opacity: 0; filter: blur(2px); }
+  to { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+@keyframes v2-cell-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.7); }
+  100% { transform: scale(1); }
+}
+@keyframes v2-sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes v2-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes v2-shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: 200px 0; }
+}
+
+.v2-success-ring {
+  animation: v2-ring-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-success-check {
+  stroke-dasharray: 28;
+  animation: v2-check-draw 420ms 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-rise {
+  animation: v2-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-cell-pop {
+  animation: v2-cell-pop 700ms 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-sheet {
+  animation: v2-sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-fade {
+  animation: v2-fade 200ms ease-out both;
+}
+.v2-skeleton {
+  background: linear-gradient(90deg, var(--v2-well) 0px, var(--v2-line) 80px, var(--v2-well) 160px);
+  background-size: 400px 100%;
+  animation: v2-shimmer 1.4s linear infinite;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-success-ring,
+  .v2-success-check,
+  .v2-rise,
+  .v2-cell-pop,
+  .v2-sheet,
+  .v2-fade,
+  .v2-skeleton {
+    animation: none !important;
+  }
+  .v2-success-check {
+    stroke-dashoffset: 0;
+  }
+}
