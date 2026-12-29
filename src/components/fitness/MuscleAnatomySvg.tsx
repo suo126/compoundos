@@ -120,6 +120,7 @@ interface MuscleAnatomySvgProps {
   fallbackGroup?: ExerciseMuscleGroup;
   compact?: boolean;
   onSelectMuscleGroup?: (group: ExerciseMuscleGroup) => void;
+  palette?: 'legacy' | 'v2';
 }
 
 export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
@@ -127,7 +128,9 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   fallbackGroup,
   compact = false,
   onSelectMuscleGroup,
+  palette = 'legacy',
 }: MuscleAnatomySvgProps) {
+  const isV2 = palette === 'v2';
   const uid = useId().replace(/:/g, '');
   const priGradId = `muscle-pri-${uid}`;
   const secGradId = `muscle-sec-${uid}`;
@@ -140,6 +143,41 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   );
 
   const getPathStyle = (slug: AnatomyMuscleSlug, kind: 'base' | 'face' | 'hair') => {
+    if (isV2) {
+      if (kind === 'face') {
+        return { fill: 'var(--v2-surface)', stroke: 'none', opacity: 1 };
+      }
+      if (kind === 'hair') {
+        return { fill: 'var(--v2-well)', stroke: 'none', opacity: 0.9 };
+      }
+      if (primary.has(slug)) {
+        return {
+          fill: 'var(--v2-accent)',
+          stroke: 'var(--v2-surface)',
+          opacity: 1,
+        };
+      }
+      if (secondary.has(slug)) {
+        return {
+          fill: 'var(--v2-heat-2)',
+          stroke: 'var(--v2-surface)',
+          opacity: 0.9,
+        };
+      }
+      if (hoveredSlug === slug) {
+        return {
+          fill: 'var(--v2-heat-3)',
+          stroke: 'var(--v2-line-strong)',
+          opacity: 0.85,
+        };
+      }
+      return {
+        fill: 'var(--v2-well)',
+        stroke: 'var(--v2-line-strong)',
+        opacity: 1,
+      };
+    }
+
     if (kind === 'face') {
       return { fill: 'var(--bg-elevated-card)', stroke: 'none', opacity: 1 };
     }
@@ -188,7 +226,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
     label: string,
   ) => (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-[10px] font-medium text-ink-muted">
+      <span className={isV2 ? 'text-[10px] font-medium text-v2-ink-3' : 'text-[10px] font-medium text-ink-muted'}>
         {label}
       </span>
       <svg
@@ -203,7 +241,7 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
         <path
           d={outline}
           fill="none"
-          stroke="rgba(196, 203, 224, 0.18)"
+          stroke={isV2 ? 'var(--v2-line-strong)' : 'rgba(196, 203, 224, 0.18)'}
           strokeWidth={1.35}
           vectorEffect="non-scaling-stroke"
         />
@@ -243,23 +281,25 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
   return (
     <div className="flex flex-col items-center justify-between gap-1.5 wide:gap-2">
       {/* Shared SVG gradients for cross-browser (Safari/iOS/Chromium) safety */}
-      <svg
-        width="0"
-        height="0"
-        className="pointer-events-none absolute overflow-hidden"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={priGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#E07A5F" />
-            <stop offset="100%" stopColor="#C96045" />
-          </linearGradient>
-          <linearGradient id={secGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F0BC68" />
-            <stop offset="100%" stopColor="#D99B38" />
-          </linearGradient>
-        </defs>
-      </svg>
+      {!isV2 && (
+        <svg
+          width="0"
+          height="0"
+          className="pointer-events-none absolute overflow-hidden"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={priGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#E07A5F" />
+              <stop offset="100%" stopColor="#C96045" />
+            </linearGradient>
+            <linearGradient id={secGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#F0BC68" />
+              <stop offset="100%" stopColor="#D99B38" />
+            </linearGradient>
+          </defs>
+        </svg>
+      )}
 
       <div className="grid w-full grid-cols-2 items-center gap-1.5">
         {renderFigure(ANATOMY_FRONT_PARTS, ANATOMY_FRONT_OUTLINE, '42 96 640 1264', '正面')}
@@ -267,7 +307,13 @@ export const MuscleAnatomySvg = memo(function MuscleAnatomySvg({
       </div>
 
       {!compact && (
-        <div className="w-full truncate rounded-lg bg-surface px-2 py-1 text-center font-mono text-[10.5px] text-ink-2">
+        <div
+          className={
+            isV2
+              ? 'w-full truncate rounded-lg bg-v2-well px-2 py-1 text-center text-[11px] text-v2-ink-2'
+              : 'w-full truncate rounded-lg bg-surface px-2 py-1 text-center font-mono text-[10.5px] text-ink-2'
+          }
+        >
           {hoveredSlug ? MUSCLE_LABEL_CN[hoveredSlug] ?? hoveredSlug : '点击小人肌块直切肌群'}
         </div>
       )}

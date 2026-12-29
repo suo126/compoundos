@@ -29,6 +29,7 @@ import {
   V2_TABS,
   readLastSession,
   writeLastSession,
+  type OutputPreset,
   type TimerSession,
   type ToastTone,
   type V2ContextValue,
@@ -63,6 +64,12 @@ function readTabFromUrl(): V2Tab {
   return raw === 'review' || raw === 'library' || raw === 'fitness' ? raw : 'output';
 }
 
+function readSectionFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('section')?.trim();
+  return raw || null;
+}
+
 function readSharePreset(): string | null {
   if (typeof window === 'undefined') return null;
   const p = new URLSearchParams(window.location.search);
@@ -85,6 +92,8 @@ export function V2App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lastSession, setLastSession] = useState<TimerSession | null>(null);
   const [focusCardId, setFocusCardId] = useState<string | null>(null);
+  const [targetSection, setTargetSection] = useState<string | null>(null);
+  const [outputPreset, setOutputPreset] = useState<OutputPreset | null>(null);
   const [sharePreset, setSharePreset] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const restStatus = useGlobalRestTimer().state.status;
@@ -94,10 +103,14 @@ export function V2App() {
     applyThemeToDocument(readStoredTheme(window.localStorage), document);
     const t = window.setTimeout(() => {
       setTab(readTabFromUrl());
+      setTargetSection(readSectionFromUrl());
       setSharePreset(readSharePreset());
       setLastSession(readLastSession());
     }, 0);
-    const onPop = () => setTab(readTabFromUrl());
+    const onPop = () => {
+      setTab(readTabFromUrl());
+      setTargetSection(readSectionFromUrl());
+    };
     window.addEventListener('popstate', onPop);
     return () => {
       window.clearTimeout(t);
@@ -183,19 +196,27 @@ export function V2App() {
     [pomodoro, finishTimer],
   );
 
-  const navigate = useCallback((next: V2Tab, opts?: { cardId?: string }) => {
+  const navigate = useCallback((next: V2Tab, opts?: { cardId?: string; section?: string }) => {
     setTab(next);
     if (opts?.cardId) setFocusCardId(opts.cardId);
+    if (opts?.section) setTargetSection(opts.section);
+    else if (next === 'library' && opts?.cardId) setTargetSection('cards');
     const url = new URL(window.location.href);
     ['share_title', 'share_text', 'share_url', 'view', 'focus'].forEach((k) => url.searchParams.delete(k));
     if (next === 'output') url.searchParams.delete('tab');
     else url.searchParams.set('tab', next);
+    if (opts?.section) url.searchParams.set('section', opts.section);
+    else url.searchParams.delete('section');
     try {
-      window.history.pushState({ tab: next }, '', `${url.pathname}${url.search}`);
+      window.history.pushState({ tab: next, section: opts?.section ?? null }, '', `${url.pathname}${url.search}`);
     } catch {
       // ignore
     }
     window.scrollTo({ top: 0 });
+  }, []);
+
+  const clearTargetSection = useCallback(() => {
+    setTargetSection(null);
   }, []);
 
   const clearLastSession = useCallback(() => {
@@ -218,9 +239,29 @@ export function V2App() {
       clearLastSession,
       focusCardId,
       setFocusCardId,
+      targetSection,
+      clearTargetSection,
+      outputPreset,
+      setOutputPreset,
       sharePreset,
     }),
-    [tab, navigate, data, loading, loadError, refresh, toast, pomodoroWithFinish, lastSession, clearLastSession, focusCardId, sharePreset],
+    [
+      tab,
+      navigate,
+      data,
+      loading,
+      loadError,
+      refresh,
+      toast,
+      pomodoroWithFinish,
+      lastSession,
+      clearLastSession,
+      focusCardId,
+      targetSection,
+      clearTargetSection,
+      outputPreset,
+      sharePreset,
+    ],
   );
 
   if (auth === 'checking') {
@@ -351,7 +392,7 @@ export function V2App() {
         <TimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} />
         <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLocked={() => setAuth('locked')} />
 
-        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[90] flex justify-center px-4 lg:bottom-6 lg:top-auto">
+        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
           {toastState && (
             <div
               key={toastState.id}

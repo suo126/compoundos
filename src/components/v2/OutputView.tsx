@@ -7,6 +7,8 @@ import {
   Check,
   Clock3,
   Link2,
+  Mic,
+  MicOff,
   Pencil,
   Plus,
   RotateCcw,
@@ -21,6 +23,7 @@ import {
   OUTPUT_SOURCES,
   OUTPUT_SOURCE_LABELS,
   buildFallbackCard,
+  findRelatedCards,
   formatMinutes,
   sourceForTimerPillar,
   timerLabelForPillar,
@@ -29,6 +32,7 @@ import {
   type OutputSource,
 } from '@/lib/v2/output';
 import { useV2 } from './context';
+import { OutputStrip } from './OutputStrip';
 import { Heatmap, StatsRow } from './Progress';
 import { Button, Chip, SectionLabel, Tag, cx, relativeDay } from './ui';
 
@@ -41,6 +45,40 @@ interface Draft {
   text: string;
   source: OutputSource;
   ref: string;
+}
+
+interface SpeechRecognitionResultAlternativeLike {
+  transcript: string;
+}
+interface SpeechRecognitionResultLike {
+  0?: SpeechRecognitionResultAlternativeLike;
+}
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 function readDraft(): Partial<Draft> {
@@ -59,7 +97,18 @@ function guessSourceFromShare(text: string): OutputSource | null {
 }
 
 export function OutputView() {
-  const { data, loading, refresh, toast, lastSession, clearLastSession, navigate, sharePreset } = useV2();
+  const {
+    data,
+    loading,
+    refresh,
+    toast,
+    lastSession,
+    clearLastSession,
+    navigate,
+    sharePreset,
+    outputPreset,
+    setOutputPreset,
+  } = useV2();
 
   const [text, setText] = useState('');
   const [source, setSource] = useState<OutputSource>('gemini');
@@ -68,6 +117,12 @@ export function OutputView() {
   const [manualMinutes, setManualMinutes] = useState<string>('');
   const [minutesOpen, setMinutesOpen] = useState(false);
   const [sessionDetached, setSessionDetached] = useState(false);
+  const [deepMode, setDeepMode] = useState(false);
+  const [fsrsOptIn, setFsrsOptIn] = useState(false);
+
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const [phase, setPhase] = useState<Phase>('compose');
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
@@ -77,9 +132,47 @@ export function OutputView() {
   const [card, setCard] = useState<AnalyzeResult['card'] | null>(null);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<KnowledgeCard | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
   const idemKey = useRef<string>('');
   const textRef = useRef<HTMLTextAreaElement | null>(null);
   const alertRef = useRef<HTMLDivElement | null>(null);
+
+  // 客户端探测语音识别能力（避免 hydration 差异）
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setSpeechSupported(Boolean(getSpeechRecognitionCtor()));
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // 组件卸载或离开 compose 时终止语音识别
+  useEffect(() => {
+    if (phase !== 'compose' && recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      const t = window.setTimeout(() => setListening(false), 0);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [phase]);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
 
   // 恢复草稿 / 分享进来的内容
   useEffect(() => {
@@ -102,6 +195,34 @@ export function OutputView() {
     }, 0);
     return () => window.clearTimeout(t);
   }, [sharePreset]);
+
+  // 消费跨页预填（书架「问问 AI」/ 编程「让 AI 拆解」）
+  useEffect(() => {
+    if (!outputPreset) return;
+    const t = window.setTimeout(() => {
+      setText(outputPreset.text);
+      if (outputPreset.source) setSource(outputPreset.source);
+      if (outputPreset.ref) {
+        setRef(outputPreset.ref);
+        setRefOpen(true);
+      } else {
+        setRef('');
+        setRefOpen(false);
+      }
+      setAnalysis(null);
+      setCard(null);
+      setSaved(null);
+      setAiError(null);
+      setFollowDone(null);
+      setFollowAnswer('');
+      setEditing(false);
+      setFsrsOptIn(false);
+      setPhase('compose');
+      setOutputPreset(null);
+      window.setTimeout(() => textRef.current?.focus(), 60);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [outputPreset, setOutputPreset]);
 
   // 计时会话：自动挂上，并带出对应来源
   const attachedSession = lastSession && !sessionDetached ? lastSession : null;
@@ -126,6 +247,14 @@ export function OutputView() {
     return () => window.clearTimeout(t);
   }, [text, source, ref, phase]);
 
+  // 防抖相关旧卡查询
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebouncedQuery(text.trim());
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [text]);
+
   // 进入反馈 / 入库完成时回到顶部，让判断第一眼可见
   useEffect(() => {
     if (phase === 'feedback' || phase === 'saved') {
@@ -140,8 +269,58 @@ export function OutputView() {
     const el = textRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(420, Math.max(132, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(420, Math.max(112, el.scrollHeight))}px`;
   }, [text, phase]);
+
+  const toggleDictation = useCallback(() => {
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+    try {
+      const rec = new Ctor();
+      rec.lang = 'zh-CN';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const t = event.results[i]?.[0]?.transcript?.trim();
+          if (t) parts.push(t);
+        }
+        const chunk = parts.join(' ').trim();
+        if (chunk) {
+          setText((prev) => {
+            const sep = prev.trim().length > 0 ? (prev.endsWith('\n') || prev.endsWith(' ') ? '' : ' ') : '';
+            return `${prev}${sep}${chunk}`.slice(0, 4000);
+          });
+        }
+      };
+      rec.onerror = (event) => {
+        const code = event.error ?? '';
+        if (code !== 'aborted' && code !== 'no-speech') {
+          toast('没听清，再试一次', 'error');
+        }
+      };
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setListening(false);
+      };
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      toast('没听清，再试一次', 'error');
+    }
+  }, [listening, toast]);
 
   const minutes = attachedSession
     ? attachedSession.minutes
@@ -158,13 +337,13 @@ export function OutputView() {
       const res = await analyzeOutput({
         text: trimmed,
         source,
+        mode: deepMode ? 'reasoning' : 'fast',
         ...(ref.trim() ? { ref: ref.trim() } : {}),
         ...(minutes ? { minutes } : {}),
         ...(followup ? { followup } : {}),
       });
       if (!res.ok) {
         if (followup) {
-          // 第二轮失败不影响第一轮结果
           setFollowDone(followup);
           setPhase('feedback');
           toast('补答没能让 AI 看到，卡片按第一轮结果保存', 'error');
@@ -179,7 +358,7 @@ export function OutputView() {
       if (followup) setFollowDone(followup);
       setPhase('feedback');
     },
-    [trimmed, source, ref, minutes, toast],
+    [trimmed, source, deepMode, ref, minutes, toast],
   );
 
   function submit() {
@@ -215,6 +394,7 @@ export function OutputView() {
         ? { followup: followDone ?? { question: analysis?.followup ?? '' } }
         : {}),
       ai_status: mode === 'ai' ? 'done' : 'pending',
+      enqueue_review: fsrsOptIn,
       idempotency_key: idemKey.current,
     });
     if (!res.ok) {
@@ -241,6 +421,7 @@ export function OutputView() {
     setManualMinutes('');
     setMinutesOpen(false);
     setSessionDetached(false);
+    setFsrsOptIn(false);
     setAnalysis(null);
     setCard(null);
     setSaved(null);
@@ -253,36 +434,42 @@ export function OutputView() {
     window.setTimeout(() => textRef.current?.focus(), 50);
   }
 
+  const allCards = useMemo(() => data?.cards ?? [], [data?.cards]);
   const stats = data?.stats ?? null;
   const today = data?.today ?? null;
-  const recent = useMemo(() => (data?.cards ?? []).slice(0, 5), [data?.cards]);
+  const recent = useMemo(() => allCards.slice(0, 5), [allCards]);
   const dueCount = stats?.due_count ?? 0;
   const composing = phase === 'compose' || phase === 'analyzing' || phase === 'ai_failed';
+
+  const composeRelated = useMemo(() => {
+    if (debouncedQuery.length < 8) return [];
+    return findRelatedCards({ text: `${debouncedQuery} ${ref}`, source, tags: [] }, allCards, 2);
+  }, [debouncedQuery, ref, source, allCards]);
+
+  const feedbackRelated = useMemo(() => {
+    if (!card) return [];
+    return findRelatedCards(
+      { title: card.title, text: `${trimmed}\n${card.core}`, tags: card.tags, source },
+      allCards,
+      2,
+    );
+  }, [card, trimmed, source, allCards]);
+
+  const savedRelated = useMemo(() => {
+    if (!saved) return [];
+    return findRelatedCards(
+      { id: saved.id, title: saved.title, text: `${saved.core}\n${saved.original}`, tags: saved.tags, source: saved.source },
+      allCards,
+      2,
+    );
+  }, [saved, allCards]);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
       <div className="min-w-0">
-        {/* 手机：进度在顶部，轻量 */}
-        <section aria-label="学习进度" className={cx('pt-2 lg:hidden', !composing && phase !== 'saved' && 'hidden')}>
-          <StatsRow stats={stats} loading={loading} />
-          <div className="mt-5">
-            <Heatmap stats={stats} today={today} highlightToday={phase === 'saved'} />
-          </div>
-          {dueCount > 0 && phase !== 'saved' && phase !== 'analyzing' && (
-            <button
-              type="button"
-              onClick={() => navigate('review')}
-              className="mt-4 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink"
-            >
-              <span>今天有 {dueCount} 张卡片到期</span>
-              <span className="flex items-center gap-1">
-                去复习 <ArrowRight aria-hidden className="h-4 w-4" />
-              </span>
-            </button>
-          )}
-        </section>
+        {composing && <OutputStrip />}
 
-        <div className={cx('lg:mt-0', composing || phase === 'saved' ? 'mt-8' : 'mt-2')}>
+        <div>
           {composing && (
             <section aria-label="写输出">
               <label htmlFor="v2-output-text" className="block text-[20px] font-semibold tracking-[-0.01em] text-v2-ink">
@@ -298,26 +485,26 @@ export function OutputView() {
                   onChange={(e) => setText(e.target.value)}
                   disabled={phase === 'analyzing'}
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
-                  className="block w-full resize-none rounded-[16px] bg-transparent px-4 pb-2 pt-4 text-[16px] leading-[1.65] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
-                  rows={5}
+                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-2 pt-3.5 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
+                  rows={4}
                   maxLength={4000}
                 />
-                <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3">
                   {attachedSession ? (
-                    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-v2-accent-soft pl-3 pr-1 text-[13px] font-medium text-v2-accent-ink">
+                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full bg-v2-accent-soft pl-3.5 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       {timerLabelForPillar(attachedSession.pillar)} {attachedSession.minutes} 分钟
                       <button
                         type="button"
                         aria-label="不挂这次计时"
                         onClick={() => setSessionDetached(true)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5"
+                        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/5"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </span>
                   ) : minutesOpen ? (
-                    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2 text-[13px] text-v2-ink-2">
+                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       <input
                         type="number"
@@ -328,7 +515,7 @@ export function OutputView() {
                         value={manualMinutes}
                         onChange={(e) => setManualMinutes(e.target.value)}
                         aria-label="学习时长（分钟）"
-                        className="v2-num h-7 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
+                        className="v2-num h-10 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
                       />
                       分钟
                     </span>
@@ -336,7 +523,7 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setMinutesOpen(true)}
-                      className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Plus aria-hidden className="h-3.5 w-3.5" />
                       时长
@@ -346,23 +533,40 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setRefOpen(true)}
-                      className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Link2 aria-hidden className="h-3.5 w-3.5" />
                       链接或书名
                     </button>
                   )}
+                  {speechSupported && (
+                    <button
+                      type="button"
+                      aria-pressed={listening}
+                      disabled={phase === 'analyzing'}
+                      onClick={toggleDictation}
+                      className={cx(
+                        'inline-flex h-11 -my-1 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+                        listening
+                          ? 'bg-v2-accent-soft text-v2-accent-ink'
+                          : 'text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2',
+                      )}
+                    >
+                      {listening ? <MicOff aria-hidden className="h-3.5 w-3.5" /> : <Mic aria-hidden className="h-3.5 w-3.5" />}
+                      {listening ? '在听…点此停止' : '语音口述'}
+                    </button>
+                  )}
                   <span className="v2-num ml-auto pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
                 </div>
                 {refOpen && (
-                  <div className="border-t border-v2-line px-4 py-2">
+                  <div className="border-t border-v2-line px-4 py-1.5">
                     <input
                       value={ref}
                       onChange={(e) => setRef(e.target.value)}
                       placeholder="链接或书名（可选）"
                       aria-label="链接或书名"
                       maxLength={300}
-                      className="h-10 w-full bg-transparent text-v2-ink outline-none placeholder:text-v2-ink-3"
+                      className="h-11 w-full bg-transparent text-v2-ink outline-none placeholder:text-v2-ink-3"
                     />
                   </div>
                 )}
@@ -372,7 +576,11 @@ export function OutputView() {
                 <span className="text-[13px] font-semibold text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
-                <div role="group" aria-labelledby="v2-source-label" className="mt-2 flex flex-wrap gap-2">
+                <div
+                  role="group"
+                  aria-labelledby="v2-source-label"
+                  className="v2-scroll-x -mx-4 mt-2 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+                >
                   {OUTPUT_SOURCES.map((s) => (
                     <Chip key={s} selected={source === s} onClick={() => setSource(s)}>
                       {OUTPUT_SOURCE_LABELS[s]}
@@ -389,11 +597,11 @@ export function OutputView() {
                       {aiError} 先把原话存成卡片，之后在知识库里一键补 AI 整理。
                     </span>
                   </p>
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" onClick={() => void persist('raw')}>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="md" onClick={() => void persist('raw')}>
                       存原话卡片
                     </Button>
-                    <Button size="sm" variant="secondary" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={submit}>
+                    <Button size="md" variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={submit}>
                       再试一次
                     </Button>
                   </div>
@@ -401,19 +609,65 @@ export function OutputView() {
               )}
 
               {phase !== 'ai_failed' && (
-                <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse sm:items-center">
-                  <Button size="lg" onClick={submit} loading={phase === 'analyzing'} disabled={!canSubmit} className="sm:min-w-[200px]">
-                    {phase === 'analyzing' ? '正在看你的理解…' : '让 AI 看看'}
-                  </Button>
+                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row-reverse sm:items-center sm:justify-end">
                   <Button
                     size="lg"
-                    variant="ghost"
-                    disabled={!canSubmit || phase === 'analyzing'}
-                    onClick={() => void persist('raw')}
+                    onClick={submit}
+                    loading={phase === 'analyzing'}
+                    disabled={!canSubmit}
+                    className="w-full sm:w-auto sm:min-w-[200px]"
                   >
-                    直接存原话
+                    {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
                   </Button>
+                  <div className="flex items-center justify-between gap-2 sm:justify-start">
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      disabled={!canSubmit || phase === 'analyzing'}
+                      onClick={() => void persist('raw')}
+                      className="flex-1 sm:flex-none"
+                    >
+                      直接存下来
+                    </Button>
+                    <button
+                      type="button"
+                      aria-pressed={deepMode}
+                      disabled={phase === 'analyzing'}
+                      onClick={() => setDeepMode((v) => !v)}
+                      className={cx(
+                        'inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium transition-colors',
+                        deepMode
+                          ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
+                          : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                      )}
+                    >
+                      <span>深度追问</span>
+                    </button>
+                  </div>
                 </div>
+              )}
+              {deepMode && phase === 'compose' && (
+                <p className="mt-2 text-[12px] text-v2-ink-3">已开深度追问：慢一些，想更深。</p>
+              )}
+
+              {/* 手机首屏：仅保留一条 slim 复习提示条 */}
+              {dueCount > 0 && phase === 'compose' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('review')}
+                  className="mt-5 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
+                >
+                  <span className="v2-num">今日待复习 {dueCount} 张</span>
+                  <ArrowRight aria-hidden className="h-4 w-4" />
+                </button>
+              )}
+
+              {phase === 'compose' && composeRelated.length > 0 && (
+                <RelatedCardsList
+                  cards={composeRelated}
+                  today={today}
+                  onOpen={(id) => navigate('library', { cardId: id, section: 'cards' })}
+                />
               )}
 
               {phase === 'analyzing' && <AnalyzingSkeleton />}
@@ -433,6 +687,11 @@ export function OutputView() {
               setFollowAnswer={setFollowAnswer}
               refining={phase === 'refining'}
               saving={phase === 'saving'}
+              fsrsOptIn={fsrsOptIn}
+              setFsrsOptIn={setFsrsOptIn}
+              relatedCards={feedbackRelated}
+              today={today}
+              onOpenRelated={(id) => navigate('library', { cardId: id, section: 'cards' })}
               onFollowSubmit={() => {
                 const q = analysis.followup;
                 if (!q || !followAnswer.trim()) return;
@@ -446,7 +705,15 @@ export function OutputView() {
           )}
 
           {phase === 'saved' && saved && (
-            <SavedPanel card={saved} streak={stats?.streak_days ?? null} onAgain={reset} onLibrary={() => navigate('library', { cardId: saved.id })} />
+            <SavedPanel
+              card={saved}
+              streak={stats?.streak_days ?? null}
+              relatedCards={savedRelated}
+              today={today}
+              onOpenRelated={(id) => navigate('library', { cardId: id, section: 'cards' })}
+              onAgain={reset}
+              onLibrary={() => navigate('library', { cardId: saved.id, section: 'cards' })}
+            />
           )}
         </div>
       </div>
@@ -474,7 +741,7 @@ export function OutputView() {
             <section>
               <SectionLabel
                 action={
-                  <button type="button" onClick={() => navigate('library')} className="text-[13px] font-medium text-v2-ink-2 hover:text-v2-ink">
+                  <button type="button" onClick={() => navigate('library', { section: 'cards' })} className="text-[13px] font-medium text-v2-ink-2 hover:text-v2-ink">
                     全部
                   </button>
                 }
@@ -486,10 +753,10 @@ export function OutputView() {
                   <li key={c.id}>
                     <button
                       type="button"
-                      onClick={() => navigate('library', { cardId: c.id })}
+                      onClick={() => navigate('library', { cardId: c.id, section: 'cards' })}
                       className="flex w-full items-baseline gap-3 py-3 text-left"
                     >
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-v2-ink hover:underline hover:underline-offset-4">
+                      <span className="v2-serif-title min-w-0 flex-1 truncate text-[14px] text-v2-ink hover:underline hover:underline-offset-4">
                         {c.title}
                       </span>
                       <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
@@ -501,6 +768,41 @@ export function OutputView() {
           )}
         </div>
       </aside>
+    </div>
+  );
+}
+
+function RelatedCardsList({
+  cards,
+  today,
+  onOpen,
+}: {
+  cards: KnowledgeCard[];
+  today: string | null;
+  onOpen: (id: string) => void;
+}) {
+  if (cards.length === 0) return null;
+  return (
+    <div className="mt-6 border-t border-v2-line pt-4">
+      <h3 className="text-[13px] font-semibold text-v2-ink-3">之前你也记过相关的</h3>
+      <ul className="mt-1 divide-y divide-v2-line">
+        {cards.map((c) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(c.id)}
+              className="flex h-11 w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="v2-serif-title min-w-0 flex-1 truncate text-[14px] text-v2-ink hover:text-v2-accent">
+                {c.title}
+              </span>
+              {today && (
+                <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -528,6 +830,11 @@ function FeedbackPanel(props: {
   setFollowAnswer: (v: string) => void;
   refining: boolean;
   saving: boolean;
+  fsrsOptIn: boolean;
+  setFsrsOptIn: (v: boolean) => void;
+  relatedCards: KnowledgeCard[];
+  today: string | null;
+  onOpenRelated: (id: string) => void;
   onFollowSubmit: () => void;
   onFollowSkip: () => void;
   meta: { source: OutputSource; ref: string; minutes: number };
@@ -547,7 +854,7 @@ function FeedbackPanel(props: {
         aria-expanded={showOriginal}
       >
         <span className="text-[13px] font-semibold text-v2-ink-3">你写的</span>
-        <p className={cx('mt-1 whitespace-pre-wrap text-[15px] leading-[1.65] text-v2-ink-2', !showOriginal && 'line-clamp-2')}>
+        <p className={cx('v2-serif mt-1 whitespace-pre-wrap text-[15px] text-v2-ink-2', !showOriginal && 'line-clamp-2')}>
           {props.text}
         </p>
       </button>
@@ -578,9 +885,9 @@ function FeedbackPanel(props: {
       </div>
 
       {showFollow && (
-        <div className="mt-8 rounded-[16px] border border-v2-line bg-v2-surface p-4">
+        <div className="mt-8 border-t border-v2-line pt-6">
           <SectionLabel>追问一句</SectionLabel>
-          <p className="mt-2 text-[16px] font-medium leading-[1.55] text-v2-ink">{analysis.followup}</p>
+          <p className="v2-serif mt-2 text-[16px] font-medium text-v2-ink">{analysis.followup}</p>
           <textarea
             value={props.followAnswer}
             onChange={(e) => props.setFollowAnswer(e.target.value)}
@@ -589,13 +896,13 @@ function FeedbackPanel(props: {
             rows={2}
             maxLength={1500}
             disabled={props.refining}
-            className="mt-3 block w-full resize-none rounded-[12px] border border-v2-line bg-v2-well px-3 py-2.5 leading-[1.6] text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="v2-serif mt-3 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
           />
-          <div className="mt-3 flex gap-2">
-            <Button size="sm" loading={props.refining} disabled={!props.followAnswer.trim()} onClick={props.onFollowSubmit}>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="md" loading={props.refining} disabled={!props.followAnswer.trim()} onClick={props.onFollowSubmit}>
               补答
             </Button>
-            <Button size="sm" variant="ghost" disabled={props.refining} onClick={props.onFollowSkip}>
+            <Button size="md" variant="ghost" disabled={props.refining} onClick={props.onFollowSkip}>
               跳过
             </Button>
           </div>
@@ -604,8 +911,8 @@ function FeedbackPanel(props: {
       {followDone?.answer && (
         <div className="mt-8">
           <SectionLabel>追问</SectionLabel>
-          <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">{followDone.question}</p>
-          <p className="mt-1 text-[15px] leading-[1.6] text-v2-ink">→ {followDone.answer}</p>
+          <p className="v2-serif mt-2 text-[15px] text-v2-ink-2">{followDone.question}</p>
+          <p className="v2-serif mt-1 text-[15px] text-v2-ink">→ {followDone.answer}</p>
         </div>
       )}
 
@@ -615,7 +922,7 @@ function FeedbackPanel(props: {
             <button
               type="button"
               onClick={() => props.setEditing(!props.editing)}
-              className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
             >
               <Pencil aria-hidden className="h-3.5 w-3.5" />
               {props.editing ? '完成' : '改一改'}
@@ -639,20 +946,20 @@ function FeedbackPanel(props: {
             </div>
           ) : (
             <>
-              <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-v2-ink">{card.title}</h3>
-              <p className="mt-2 text-[15px] leading-[1.65] text-v2-ink">{card.core}</p>
+              <h3 className="v2-serif-title text-[18px] text-v2-ink">{card.title}</h3>
+              <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
             </>
           )}
           {card.correction && (
             <div className="mt-4 border-t border-v2-line pt-4">
               <h4 className="text-[13px] font-semibold text-v2-ink-3">AI 纠正</h4>
-              <p className="mt-1 text-[14px] leading-[1.65] text-v2-ink-2">{card.correction}</p>
+              <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
             </div>
           )}
           {!props.editing && (
             <div className="mt-4 border-t border-v2-line pt-4">
               <h4 className="text-[13px] font-semibold text-v2-ink-3">复习题</h4>
-              <p className="mt-1 text-[14px] leading-[1.65] text-v2-ink-2">{card.review_question}</p>
+              <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.review_question}</p>
             </div>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -668,7 +975,29 @@ function FeedbackPanel(props: {
             )}
           </div>
         </article>
+
+        {/* FSRS opt-in 开关 */}
+        <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
+          <input
+            type="checkbox"
+            checked={props.fsrsOptIn}
+            onChange={(e) => props.setFsrsOptIn(e.target.checked)}
+            className="mt-1 h-4 w-4 shrink-0 accent-[var(--v2-accent)]"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-medium text-v2-ink">加入复习排程</span>
+            <span className="block text-[12px] text-v2-ink-3">默认只归档到知识库，不占每日复习</span>
+          </span>
+        </label>
       </div>
+
+      {props.relatedCards.length > 0 && (
+        <RelatedCardsList
+          cards={props.relatedCards}
+          today={props.today}
+          onOpen={props.onOpenRelated}
+        />
+      )}
 
       <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 -mx-4 mt-6 bg-v2-bg px-4 pb-2 pt-3 sm:static sm:mx-0 sm:px-0 lg:bottom-0">
         <div className="flex gap-2 sm:flex-row-reverse sm:justify-start">
@@ -703,9 +1032,9 @@ function EditField({
     <label className="block">
       <span className="text-[13px] font-semibold text-v2-ink-3">{label}</span>
       {multiline ? (
-        <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'resize-none')} />
+        <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'v2-serif resize-none')} />
       ) : (
-        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'h-10')} />
+        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'h-11')} />
       )}
     </label>
   );
@@ -714,11 +1043,17 @@ function EditField({
 function SavedPanel({
   card,
   streak,
+  relatedCards,
+  today,
+  onOpenRelated,
   onAgain,
   onLibrary,
 }: {
   card: KnowledgeCard;
   streak: number | null;
+  relatedCards: KnowledgeCard[];
+  today: string | null;
+  onOpenRelated: (id: string) => void;
   onAgain: () => void;
   onLibrary: () => void;
 }) {
@@ -739,8 +1074,16 @@ function SavedPanel({
       <h2 className="v2-rise mt-5 text-[22px] font-semibold tracking-[-0.01em] text-v2-ink" style={{ animationDelay: '200ms' }}>
         已入库
       </h2>
-      <p className="v2-rise mt-2 max-w-[320px] text-[15px] leading-[1.6] text-v2-ink-2" style={{ animationDelay: '260ms' }}>
-        明天提醒你复习「{card.title}」
+      <p className="v2-rise mt-2 max-w-[340px] text-[15px] leading-[1.6] text-v2-ink-2" style={{ animationDelay: '260ms' }}>
+        {card.srs.enrolled ? (
+          <>
+            明天提醒你复习「<span className="v2-serif-title text-v2-ink">{card.title}</span>」
+          </>
+        ) : (
+          <>
+            「<span className="v2-serif-title text-v2-ink">{card.title}</span>」已归档到知识库；想背它可在卡片里加入复习排程
+          </>
+        )}
         {card.ai_status === 'pending' && '，有空在知识库里补 AI 整理'}
       </p>
       {streak !== null && streak > 0 && (
@@ -756,6 +1099,11 @@ function SavedPanel({
           再写一条
         </Button>
       </div>
+      {relatedCards.length > 0 && (
+        <div className="mt-6 w-full max-w-[420px] text-left">
+          <RelatedCardsList cards={relatedCards} today={today} onOpen={onOpenRelated} />
+        </div>
+      )}
     </section>
   );
 }

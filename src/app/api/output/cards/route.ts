@@ -192,7 +192,7 @@ export async function PATCH(request: NextRequest) {
         { status: 404 },
       );
     }
-    const merged = mergeCardUpdate(existing, body.data);
+    const merged = mergeCardUpdate(existing, body.data, today);
     const { data: updated, error: updateError } = await supabase
       .from('daily_logs')
       .update(merged)

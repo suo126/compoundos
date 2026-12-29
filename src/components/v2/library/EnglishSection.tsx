@@ -1,0 +1,430 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ArrowUpRight, Download, Upload } from 'lucide-react';
+import type { VocabCard, VocabDeckKey } from '@/types/compound';
+import { resolveEnglishLabUrl } from '@/lib/english-lab';
+import type { GetVocabDecksResponse, VocabReviewRating } from '@/lib/vocab-utils';
+import {
+  DEMO_MODE,
+  fetchSettings,
+  fetchVocabDecks,
+  importVocab,
+  reviewVocab,
+  vocabExportUrl,
+} from '@/lib/v2/client';
+import { CET4_LAB_FALLBACK_URL, CET4_SITE_URL } from '@/lib/v2/extended';
+import { useV2 } from '../context';
+import { Button, Chip, SectionLabel, Sheet, Tag } from '../ui';
+
+const DECK_OPTIONS: ReadonlyArray<{ key: VocabDeckKey; label: string }> = [
+  { key: 'cet4', label: '四级' },
+  { key: 'coding', label: '编程' },
+  { key: 'tweet', label: '推文' },
+  { key: 'daily', label: '日常' },
+];
+
+export function EnglishSection() {
+  const { toast } = useV2();
+  const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedDeck, setSelectedDeck] = useState<VocabDeckKey | 'all'>('all');
+  const [labUrl, setLabUrl] = useState(CET4_LAB_FALLBACK_URL);
+  const [siteUrl, setSiteUrl] = useState(CET4_SITE_URL);
+
+  const [sessionQueue, setSessionQueue] = useState<VocabCard[] | null>(null);
+  const [sessionIdx, setSessionIdx] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
+  const loadDecks = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchVocabDecks({ limit: 500 });
+    if (res.ok) {
+      setDecksData(res.data);
+      setError(null);
+    } else if (res.status !== 401) {
+      setError(res.error);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void loadDecks();
+      void fetchSettings()
+        .then((res) => {
+          if (res.ok) {
+            const base = res.data.settings.english_site_url?.trim() || CET4_SITE_URL;
+            setSiteUrl(base);
+            const resolved = resolveEnglishLabUrl(
+              base,
+              res.data.settings.preferences?.english_lab_url,
+            );
+            setLabUrl(resolved || CET4_LAB_FALLBACK_URL);
+          }
+        })
+        .catch(() => {
+          // 静默回退默认链接
+        });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [loadDecks]);
+
+  const today = decksData?.today ?? '';
+
+  const deckCards = useMemo(() => {
+    const all = decksData?.cards ?? [];
+    return selectedDeck === 'all' ? all : all.filter((c) => c.deck === selectedDeck);
+  }, [decksData?.cards, selectedDeck]);
+
+  const dueCards = useMemo(
+    () =>
+      deckCards
+        .filter((c) => !c.next_review_date || c.next_review_date <= today)
+        .sort((a, b) => a.next_review_date.localeCompare(b.next_review_date)),
+    [deckCards, today],
+  );
+
+  const nonDueCards = useMemo(
+    () => deckCards.filter((c) => c.next_review_date && c.next_review_date > today),
+    [deckCards, today],
+  );
+
+  function startSession(cards: VocabCard[]) {
+    if (cards.length === 0) return;
+    setSessionQueue(cards.slice(0, 20));
+    setSessionIdx(0);
+    setRevealed(false);
+  }
+
+  async function handleRate(rating: VocabReviewRating) {
+    if (!sessionQueue || ratingBusy) return;
+    const current = sessionQueue[sessionIdx];
+    if (!current) return;
+    setRatingBusy(true);
+    const res = await reviewVocab(current.id, rating);
+    setRatingBusy(false);
+    if (!res.ok) {
+      toast(`保存复习结果失败：${res.error}`, 'error');
+      return;
+    }
+    setRevealed(false);
+    setSessionIdx((i) => i + 1);
+    void loadDecks();
+  }
+
+  function handleExport() {
+    if (DEMO_MODE) {
+      toast('演示模式不导出');
+      return;
+    }
+    const url = vocabExportUrl(selectedDeck);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  if (loading && !decksData) {
+    return (
+      <div aria-hidden className="space-y-3">
+        <div className="v2-skeleton h-11 w-full" />
+        <div className="v2-skeleton h-20 w-full" />
+      </div>
+    );
+  }
+
+  const inSession = sessionQueue !== null;
+  const sessionDone = inSession && sessionIdx >= sessionQueue.length;
+  const currentCard = inSession && !sessionDone ? sessionQueue[sessionIdx] ?? null : null;
+
+  return (
+    <div className="space-y-7">
+      {/* 快捷入口（手机左对齐两行，桌面左右分布） */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={siteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          >
+            四级刷题
+            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+          </a>
+          <a
+            href={labUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          >
+            实验精学 /lab
+            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+          </a>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImportOpen(true)}>
+            导入单词
+          </Button>
+          <Button size="md" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={handleExport}>
+            导出 Anki CSV
+          </Button>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="flex items-center justify-between rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
+          <span>词库加载失败：{error}</span>
+          <button type="button" onClick={() => void loadDecks()} className="font-semibold underline underline-offset-4">
+            重试
+          </button>
+        </div>
+      )}
+
+      {/* 词库筛选与总览 */}
+      {decksData && (
+        <section aria-label="词库总览">
+          <div className="v2-scroll-x flex gap-2">
+            <Chip
+              selected={selectedDeck === 'all'}
+              onClick={() => {
+                setSelectedDeck('all');
+                setSessionQueue(null);
+              }}
+            >
+              全部 <span className="v2-num text-[12px] opacity-70">{decksData.total_count}</span>
+            </Chip>
+            {decksData.decks.map((d) => (
+              <Chip
+                key={d.key}
+                selected={selectedDeck === d.key}
+                onClick={() => {
+                  setSelectedDeck(selectedDeck === d.key ? 'all' : d.key);
+                  setSessionQueue(null);
+                }}
+              >
+                {d.name}
+                <span className="v2-num text-[12px] opacity-70">{d.due > 0 ? `${d.due}到期` : d.total}</span>
+              </Chip>
+            ))}
+          </div>
+
+          <ul className="mt-4 divide-y divide-v2-line border-y border-v2-line">
+            {decksData.decks.map((d) => (
+              <li key={d.key}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDeck(d.key);
+                    setSessionQueue(null);
+                  }}
+                  className="block w-full py-3 text-left"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[15px] font-medium text-v2-ink">{d.name}</span>
+                    <span className="v2-num text-[13px] text-v2-ink-2">
+                      共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                    <div className="h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* 闪卡复习区 */}
+      <section aria-label="词卡复习">
+        <SectionLabel>闪卡复习</SectionLabel>
+        {!inSession ? (
+          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+            {dueCards.length > 0 ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="v2-num text-[16px] font-semibold text-v2-ink">
+                    当前有 {dueCards.length} 张到期词卡
+                  </p>
+                  <p className="mt-1 text-[13px] text-v2-ink-3">先回忆词义，再翻面自评。</p>
+                </div>
+                <Button size="lg" onClick={() => startSession(dueCards)}>
+                  开始复习
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[16px] font-semibold text-v2-ink">今天没有到期的词</p>
+                  <p className="mt-1 text-[13px] text-v2-ink-3">
+                    {nonDueCards.length > 0 ? '可以提前翻一轮未到期的词卡巩固。' : '点右上角「导入单词」先加几张词卡。'}
+                  </p>
+                </div>
+                {nonDueCards.length > 0 && (
+                  <Button size="md" variant="secondary" onClick={() => startSession(nonDueCards)}>
+                    背新词
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : sessionDone ? (
+          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6 text-center">
+            <p className="v2-num text-[18px] font-semibold text-v2-ink">
+              这轮复习完了 · {sessionQueue.length} 张
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <Button variant="secondary" onClick={() => setSessionQueue(null)}>
+                返回总览
+              </Button>
+              {dueCards.length > 0 && (
+                <Button onClick={() => startSession(dueCards)}>再来一轮</Button>
+              )}
+            </div>
+          </div>
+        ) : currentCard ? (
+          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6">
+            <div className="flex items-center justify-between gap-2">
+              <Tag>{currentCard.deck.toUpperCase()}</Tag>
+              <span className="v2-num text-[13px] text-v2-ink-3">
+                {sessionIdx + 1} / {sessionQueue.length}
+              </span>
+            </div>
+            <div className="mt-5">
+              <div className="text-[28px] font-semibold tracking-[-0.02em] text-v2-ink">{currentCard.word}</div>
+              {currentCard.phonetic && (
+                <p className="mt-1 text-[14px] text-v2-ink-3">{currentCard.phonetic}</p>
+              )}
+            </div>
+
+            {!revealed ? (
+              <Button size="lg" block className="mt-6" onClick={() => setRevealed(true)}>
+                显示释义
+              </Button>
+            ) : (
+              <div className="v2-rise mt-5 border-t border-v2-line pt-4">
+                <p className="v2-serif text-[16px] text-v2-ink">{currentCard.meaning ?? '暂无释义'}</p>
+                {currentCard.example && (
+                  <p className="v2-serif mt-2 text-[14px] text-v2-ink-2">{currentCard.example}</p>
+                )}
+                <div className="mt-6 grid grid-cols-3 gap-2">
+                  <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('forgot')}>
+                    忘了
+                  </Button>
+                  <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('fuzzy')}>
+                    模糊
+                  </Button>
+                  <Button size="lg" disabled={ratingBusy} onClick={() => void handleRate('know')}>
+                    记得
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </section>
+
+      <ImportVocabSheet
+        open={importOpen}
+        defaultDeck={selectedDeck === 'all' ? 'cet4' : selectedDeck}
+        onClose={() => setImportOpen(false)}
+        onImported={(inserted, skipped) => {
+          toast(`导入 ${inserted} 个，跳过 ${skipped} 个`, 'success');
+          void loadDecks();
+        }}
+        onError={(msg) => toast(msg, 'error')}
+      />
+    </div>
+  );
+}
+
+function ImportVocabSheet({
+  open,
+  defaultDeck,
+  onClose,
+  onImported,
+  onError,
+}: {
+  open: boolean;
+  defaultDeck: VocabDeckKey;
+  onClose: () => void;
+  onImported: (inserted: number, skipped: number) => void;
+  onError: (msg: string) => void;
+}) {
+  if (!open) return null;
+  return (
+    <ImportVocabSheetInner
+      key={defaultDeck}
+      defaultDeck={defaultDeck}
+      onClose={onClose}
+      onImported={onImported}
+      onError={onError}
+    />
+  );
+}
+
+function ImportVocabSheetInner({
+  defaultDeck,
+  onClose,
+  onImported,
+  onError,
+}: {
+  defaultDeck: VocabDeckKey;
+  onClose: () => void;
+  onImported: (inserted: number, skipped: number) => void;
+  onError: (msg: string) => void;
+}) {
+  const [deck, setDeck] = useState<VocabDeckKey>(defaultDeck);
+  const [rawText, setRawText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!rawText.trim() || busy) return;
+    setBusy(true);
+    const res = await importVocab(deck, rawText.trim());
+    setBusy(false);
+    if (!res.ok) {
+      onError(`导入失败：${res.error}`);
+      return;
+    }
+    onClose();
+    onImported(res.data.inserted_count, res.data.skipped_count);
+  }
+
+  return (
+    <Sheet open onClose={onClose} title="导入单词">
+      <form onSubmit={(e) => void submit(e)} className="space-y-4 pt-1">
+        <div>
+          <span className="text-[13px] font-semibold text-v2-ink-3">目标词库</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {DECK_OPTIONS.map((d) => (
+              <Chip key={d.key} selected={deck === d.key} onClick={() => setDeck(d.key)}>
+                {d.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+        <label className="block">
+          <span className="text-[13px] font-semibold text-v2-ink-3">粘贴词表</span>
+          <textarea
+            value={rawText}
+            onChange={(e) => setRawText(e.target.value)}
+            rows={6}
+            placeholder="一行一个：word - meaning"
+            className="mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+          />
+        </label>
+        <Button type="submit" size="lg" block loading={busy} disabled={!rawText.trim()}>
+          导入
+        </Button>
+      </form>
+    </Sheet>
+  );
+}

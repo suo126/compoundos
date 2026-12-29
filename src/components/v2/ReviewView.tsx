@@ -155,7 +155,7 @@ function ReviewCardFlow({
           </Tag>
         ))}
       </div>
-      <h2 className="mt-3 text-[22px] font-semibold leading-[1.4] tracking-[-0.01em] text-v2-ink">{card.review_question}</h2>
+      <h2 className="v2-serif-title mt-3 text-[22px] text-v2-ink">{card.review_question}</h2>
 
       {!revealed ? (
         <div className="mt-6">
@@ -166,7 +166,7 @@ function ReviewCardFlow({
             aria-label="你的回答"
             rows={5}
             maxLength={1500}
-            className="block w-full resize-none rounded-[16px] border border-v2-line-strong bg-v2-surface px-4 py-3.5 leading-[1.65] text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line-strong bg-v2-surface px-4 py-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
           />
           <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
             <Button size="lg" disabled={!answer.trim()} onClick={() => void reveal()} className="sm:min-w-[180px]">
@@ -182,17 +182,17 @@ function ReviewCardFlow({
           {answer.trim() && (
             <div>
               <SectionLabel>你的回答</SectionLabel>
-              <p className="mt-1 whitespace-pre-wrap text-[15px] leading-[1.65] text-v2-ink-2">{answer.trim()}</p>
+              <p className="v2-serif mt-1 whitespace-pre-wrap text-[15px] text-v2-ink-2">{answer.trim()}</p>
             </div>
           )}
 
           <article className={cx('rounded-[16px] border border-v2-line bg-v2-surface p-5', answer.trim() && 'mt-6')}>
-            <h3 className="text-[17px] font-semibold text-v2-ink">{card.title}</h3>
-            <p className="mt-2 text-[15px] leading-[1.65] text-v2-ink">{card.core}</p>
+            <h3 className="v2-serif-title text-[17px] text-v2-ink">{card.title}</h3>
+            <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
             {card.correction && (
               <div className="mt-4 border-t border-v2-line pt-4">
                 <h4 className="text-[13px] font-semibold text-v2-ink-3">纠正</h4>
-                <p className="mt-1 text-[14px] leading-[1.65] text-v2-ink-2">{card.correction}</p>
+                <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
               </div>
             )}
           </article>

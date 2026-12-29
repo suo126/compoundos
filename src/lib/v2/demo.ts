@@ -3,19 +3,69 @@
 // ============================================================================
 // v2 演示数据（仅 NEXT_PUBLIC_COMPOUND_DEMO=1 时被动态加载；生产构建不会走到这里）
 // 用于没有 Supabase / AI 密钥时在本地跑起来与截图。
-// URL 参数：?demo_ai=fail 模拟 AI 不可用；?demo_empty=1 模拟空知识库。
+// URL 参数：?demo_ai=fail 模拟 AI 不可用；?demo_empty=1 模拟空知识库；
+// ?demo_usage_error=timeout 模拟 AI 用量接口失败。
 // ============================================================================
 
-import type { CreateWorkoutLogRequest, WorkoutLog } from '@/types/compound';
+import {
+  DEFAULT_WORKBENCH_PREFERENCES,
+  type AppSettings,
+  type BookItem,
+  type CodingMilestone,
+  type CreateBookRequest,
+  type CreateBookResponse,
+  type CreateCodingMilestoneRequest,
+  type CreateCodingMilestoneResponse,
+  type CreateVocabCardsResponse,
+  type CreateWorkoutLogRequest,
+  type DeleteBookResponse,
+  type DeleteCodingMilestoneResponse,
+  type FitnessDaily,
+  type GetBooksResponse,
+  type GetCodingMilestonesResponse,
+  type GetSettingsResponse,
+  type LearningLoopPayload,
+  type PatchBookRequest,
+  type PatchBookResponse,
+  type PatchCodingMilestoneRequest,
+  type PatchCodingMilestoneResponse,
+  type PatchSettingsRequest,
+  type PatchSettingsResponse,
+  type SystemDiagnostics,
+  type UpsertFitnessDailyResponse,
+  type VocabCard,
+  type VocabDeckKey,
+  type WeeklyInsightsResponse,
+  type WorkoutLog,
+} from '@/types/compound';
 import type {
   CreateWorkoutLogExtendedResponse,
   ExerciseHistorySummary,
   FitnessOverviewData,
 } from '@/lib/fitness-meta';
-import type { ApiResult, ReviewRating } from './client';
+import {
+  aggregateVocabDecksTelemetry,
+  computeNextSrsStep,
+  parseVocabCardsRawText,
+  type GetVocabDecksResponse,
+  type PatchVocabReviewResponse,
+  type VocabReviewRating,
+} from '@/lib/vocab-utils';
+import { computeRoadmapSummary } from '@/lib/coding-utils';
+import type {
+  AiStatusResponse,
+  ApiResult,
+  RetrySyncOutboxResponse,
+  ReviewRating,
+  SettingsBackupResponse,
+  SyncOutboxItemView,
+  SyncOutboxResponse,
+} from './client';
+import { CET4_SITE_URL, type V2AiUsageErrorCode } from './extended';
 import {
   addDays,
   buildFallbackCard,
+  clampBookPage,
   computeOutputStats,
   type AnalyzeRequest,
   type AnalyzeResult,
@@ -102,7 +152,7 @@ const SEEDS: Seed[] = [
     ref: null,
     minutes: 50,
     minutes_from_timer: true,
-    verdict: null,
+    verdict: { right: ['知道依赖数组控制重跑'], gaps: ['没提严格模式双执行与清理函数'] },
     followup: null,
     ai_status: 'done',
   },
@@ -220,7 +270,6 @@ const SEEDS: Seed[] = [
   },
 ];
 
-/** 热力图用的历史输出日期（仅演示） */
 function historyDates(today: string): string[] {
   const out: string[] = [];
   for (let i = 13; i < 120; i += 1) {
@@ -232,11 +281,214 @@ function historyDates(today: string): string[] {
   return out;
 }
 
+function seedBooks(today: string): BookItem[] {
+  return [
+    {
+      id: uid(),
+      title: '影响力',
+      author: '罗伯特·西奥迪尼',
+      category: '心理学',
+      total_pages: 320,
+      current_page: 86,
+      status: 'reading',
+      updated_at: `${today}T09:30:00.000Z`,
+      created_at: `${addDays(today, -14)}T08:00:00.000Z`,
+    },
+    {
+      id: uid(),
+      title: '穷查理宝典',
+      author: '彼得·考夫曼',
+      category: '思维模型',
+      total_pages: 480,
+      current_page: 120,
+      status: 'reading',
+      updated_at: `${addDays(today, -2)}T18:00:00.000Z`,
+      created_at: `${addDays(today, -30)}T08:00:00.000Z`,
+    },
+    {
+      id: uid(),
+      title: '原子习惯',
+      author: '詹姆斯·克利尔',
+      category: '习惯',
+      total_pages: 260,
+      current_page: 260,
+      status: 'finished',
+      updated_at: `${addDays(today, -10)}T20:00:00.000Z`,
+      created_at: `${addDays(today, -45)}T08:00:00.000Z`,
+    },
+  ];
+}
+
+function seedMilestones(today: string): CodingMilestone[] {
+  return [
+    {
+      id: uid(),
+      sort_order: 1,
+      phase: '第一阶段 · TypeScript 基础',
+      title: '类型收窄与泛型工具类型',
+      description: '掌握 discriminated union、Pick/Omit/ReturnType 与类型守卫',
+      status: 'done',
+      completed_at: `${addDays(today, -18)}T12:00:00.000Z`,
+      key_takeaway: '尽量让非法状态无法被类型表达，减少运行时判空。',
+      notion_url: null,
+    },
+    {
+      id: uid(),
+      sort_order: 2,
+      phase: '第一阶段 · TypeScript 基础',
+      title: 'Zod 运行时校验与前后端契约共享',
+      description: '用 schema.safeParse 统一 API 入参边界校验',
+      status: 'done',
+      completed_at: `${addDays(today, -10)}T12:00:00.000Z`,
+      key_takeaway: '类型只在编译期存在，网络边界一律过 Zod。',
+      notion_url: null,
+    },
+    {
+      id: uid(),
+      sort_order: 3,
+      phase: '第二阶段 · React 工程化',
+      title: '自定义 Hook 与状态收敛模式',
+      description: '拆分数据拉取与视图状态，避免 useEffect 级联触发',
+      status: 'in_progress',
+      completed_at: null,
+      key_takeaway: null,
+      notion_url: null,
+    },
+    {
+      id: uid(),
+      sort_order: 4,
+      phase: '第二阶段 · React 工程化',
+      title: 'Next.js App Router 路由缓存与动态渲染',
+      description: '厘清 force-dynamic、no-store 与服务端组件边界',
+      status: 'todo',
+      completed_at: null,
+      key_takeaway: null,
+      notion_url: null,
+    },
+    {
+      id: uid(),
+      sort_order: 5,
+      phase: '第三阶段 · 边缘部署与可观测性',
+      title: 'Cloudflare Workers 约束与冷启动优化',
+      description: '控制 bundle 体积、合理设置子请求超时与降级策略',
+      status: 'todo',
+      completed_at: null,
+      key_takeaway: null,
+      notion_url: null,
+    },
+  ];
+}
+
+function seedVocab(today: string): VocabCard[] {
+  const mk = (
+    deck: VocabDeckKey,
+    word: string,
+    phonetic: string | null,
+    meaning: string,
+    example: string | null,
+    stage: number,
+    dueOffset: number,
+  ): VocabCard => ({
+    id: uid(),
+    deck,
+    word,
+    phonetic,
+    meaning,
+    example,
+    stage,
+    next_review_date: addDays(today, dueOffset),
+    created_at: `${addDays(today, -7)}T08:00:00.000Z`,
+  });
+
+  return [
+    // cet4: 8 cards (3 due)
+    mk('cet4', 'ubiquitous', '/juːˈbɪk.wɪ.təs/', 'adj. 无处不在的，普遍存在的', 'Smartphones have become ubiquitous in daily life.', 1, 0),
+    mk('cet4', 'inevitable', '/ɪnˈev.ɪ.tə.bəl/', 'adj. 不可避免的', 'Some delays are inevitable during peak season.', 0, 0),
+    mk('cet4', 'mitigate', '/ˈmɪt.ɪ.ɡeɪt/', 'v. 缓解，减轻', 'We need steps to mitigate the risk.', 1, -1),
+    mk('cet4', 'compromise', '/ˈkɒm.prə.maɪz/', 'v./n. 妥协，折中', 'Both sides reached a compromise.', 2, 3),
+    mk('cet4', 'substantial', '/səbˈstæn.ʃəl/', 'adj. 大量的，实质性的', 'There has been substantial progress.', 4, 15),
+    mk('cet4', 'deteriorate', '/dɪˈtɪə.ri.ə.reɪt/', 'v. 恶化，变坏', 'Air quality deteriorated rapidly.', 2, 5),
+    mk('cet4', 'ambiguous', '/æmˈbɪɡ.ju.əs/', 'adj. 模棱两可的', 'The wording is deliberately ambiguous.', 4, 20),
+    mk('cet4', 'plausible', '/ˈplɔː.zə.bəl/', 'adj. 貌似有理的，可信的', 'She gave a plausible explanation.', 3, 7),
+    // coding: 4 cards
+    mk('coding', 'idempotent', '/ˌaɪ.dɛmˈpoʊ.tənt/', 'adj. 幂等的', 'Retryable APIs should be idempotent.', 1, 0),
+    mk('coding', 'deprecate', '/ˈdep.rə.keɪt/', 'v. 弃用，不推荐使用', 'This flag is deprecated in v3.', 2, 4),
+    mk('coding', 'bottleneck', '/ˈbɒt.əl.nek/', 'n. 性能瓶颈', 'Database I/O became the main bottleneck.', 4, 18),
+    mk('coding', 'heuristic', '/hjʊəˈrɪs.tɪk/', 'n./adj. 启发式（方法）', 'The scheduler uses a simple heuristic.', 1, 2),
+    // tweet: 3 cards
+    mk('tweet', 'ship fast', null, '快速上线迭代', 'Small teams ship fast and talk to users.', 2, 0),
+    mk('tweet', 'skin in the game', null, '利益绑定，亲身入局', 'Listen to people with skin in the game.', 3, 6),
+    mk('tweet', 'low-hanging fruit', null, '容易摘到的果子（低成本高回报项）', 'Fix the low-hanging fruit first.', 4, 14),
+    // daily: 3 cards
+    mk('daily', 'resilient', '/rɪˈzɪl.jənt/', 'adj. 有韧性的', 'Good sleep keeps you resilient.', 1, 0),
+    mk('daily', 'figure out', null, '弄明白，想出办法', 'Let me figure out why it failed.', 4, 19),
+    mk('daily', 'straightforward', '/ˌstreɪtˈfɔː.wəd/', 'adj. 直截了当的', 'The setup is pretty straightforward.', 2, 5),
+  ];
+}
+
+function seedBodyweightTrend(today: string): Array<{ date: string; bodyweight_kg: number }> {
+  const offsets = [-28, -25, -22, -19, -16, -14, -11, -8, -5, -3, -1, 0];
+  const weights = [61.7, 61.8, 61.9, 61.8, 62.0, 62.1, 62.2, 62.1, 62.3, 62.4, 62.4, 62.5];
+  return offsets.map((off, idx) => ({
+    date: addDays(today, off),
+    bodyweight_kg: weights[idx] ?? 62.5,
+  }));
+}
+
+function seedOutbox(today: string): SyncOutboxItemView[] {
+  return [
+    {
+      id: uid(),
+      channel: 'notion',
+      daily_log_id: null,
+      title: '护城河的本质',
+      log_date: addDays(today, -1),
+      last_error: 'Notion API 超时（504），稍后可重试',
+      attempts: 2,
+      status: 'pending',
+      created_at: `${addDays(today, -1)}T10:00:00.000Z`,
+      updated_at: `${addDays(today, -1)}T10:05:00.000Z`,
+    },
+    {
+      id: uid(),
+      channel: 'sheets',
+      daily_log_id: null,
+      title: 'RAG 检索增强',
+      log_date: addDays(today, -2),
+      last_error: 'Google OAuth token 刷新失败',
+      attempts: 1,
+      status: 'pending',
+      created_at: `${addDays(today, -2)}T14:00:00.000Z`,
+      updated_at: `${addDays(today, -2)}T14:02:00.000Z`,
+    },
+    {
+      id: uid(),
+      channel: 'docs',
+      daily_log_id: null,
+      title: 'useEffect 依赖数组',
+      log_date: addDays(today, -4),
+      last_error: '目标文档权限不足（403）',
+      attempts: 5,
+      status: 'abandoned',
+      created_at: `${addDays(today, -4)}T18:00:00.000Z`,
+      updated_at: `${addDays(today, -3)}T08:00:00.000Z`,
+    },
+  ];
+}
+
 interface DemoState {
   cards: KnowledgeCard[];
   history: string[];
   sessions: Array<{ date: string; minutes: number }>;
   logs: WorkoutLog[];
+  fitnessDaily: FitnessDaily;
+  bodyweightTrend: Array<{ date: string; bodyweight_kg: number }>;
+  books: BookItem[];
+  milestones: CodingMilestone[];
+  vocab: VocabCard[];
+  outbox: SyncOutboxItemView[];
+  settings: AppSettings;
+  diagnostics: SystemDiagnostics;
 }
 
 let state: DemoState | null = null;
@@ -262,10 +514,10 @@ function getState(): DemoState {
             next_review_date: due ? today : addDays(today, 3),
             review_count: due ? 1 : 2,
             is_due: Boolean(due),
+            enrolled: true,
           },
         };
       });
-  // 一张待补 AI 的卡片放进知识库（今天之前）
   const pending = SEEDS.find((s) => s.ai_status === 'pending');
   if (!empty && pending && !cards.some((c) => c.ai_status === 'pending')) {
     const date = addDays(today, -8);
@@ -278,7 +530,7 @@ function getState(): DemoState {
       date,
       created_at: `${date}T09:00:00.000Z`,
       legacy: false,
-      srs: { stage: 0, next_review_date: addDays(today, 2), review_count: 0, is_due: false },
+      srs: { stage: 0, next_review_date: addDays(today, 2), review_count: 0, is_due: false, enrolled: false },
     });
   }
   cards.sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -293,6 +545,34 @@ function getState(): DemoState {
     history: empty ? [] : historyDates(today),
     sessions,
     logs: empty ? [] : demoTodayLogs(today),
+    fitnessDaily: {
+      log_date: today,
+      bodyweight_kg: 62.5,
+      protein_taken: true,
+      creatine_taken: false,
+      split_type: 'chest',
+      updated_at: `${today}T08:30:00.000Z`,
+    },
+    bodyweightTrend: empty ? [] : seedBodyweightTrend(today),
+    books: empty ? [] : seedBooks(today),
+    milestones: empty ? [] : seedMilestones(today),
+    vocab: empty ? [] : seedVocab(today),
+    outbox: empty ? [] : seedOutbox(today),
+    settings: {
+      english_site_url: CET4_SITE_URL,
+      daily_targets: { english: 60, coding: 60, reading: 45, fitness: 45 },
+      preferences: { ...DEFAULT_WORKBENCH_PREFERENCES },
+    },
+    diagnostics: {
+      supabase_configured: true,
+      notion_configured: true,
+      google_sheets_configured: false,
+      google_docs_configured: false,
+      n8n_configured: true,
+      pin_enabled: true,
+      server_timezone: 'Asia/Shanghai',
+      display_timezone: 'Asia/Shanghai',
+    },
   };
   return state;
 }
@@ -303,7 +583,7 @@ function buildResponse(): CardsResponse {
   return {
     ok: true,
     today,
-    cards: s.cards,
+    cards: [...s.cards],
     stats: computeOutputStats({
       today,
       outputDates: [
@@ -342,7 +622,7 @@ const ATTENTION_RESULT: AnalyzeResult = {
 };
 
 export async function demoAnalyze(input: AnalyzeRequest): Promise<ApiResult<AnalyzeResult>> {
-  await wait(900);
+  await wait(input.mode === 'reasoning' ? 900 : 450);
   if (param('demo_ai') === 'fail') {
     return { ok: false, error: 'AI 暂时连不上', code: 'AI_UPSTREAM_ERROR', status: 502 };
   }
@@ -375,9 +655,10 @@ export async function demoAnalyze(input: AnalyzeRequest): Promise<ApiResult<Anal
 }
 
 export async function demoSaveCard(input: CreateCardInput): Promise<ApiResult<KnowledgeCard>> {
-  await wait(300);
+  await wait(250);
   const s = getState();
   const today = todayStr();
+  const enrolled = input.enqueue_review === true;
   const card: KnowledgeCard = {
     id: uid(),
     date: today,
@@ -396,7 +677,7 @@ export async function demoSaveCard(input: CreateCardInput): Promise<ApiResult<Kn
     followup: input.followup ?? null,
     ai_status: input.ai_status,
     legacy: false,
-    srs: { stage: 0, next_review_date: addDays(today, 1), review_count: 0, is_due: false },
+    srs: { stage: 0, next_review_date: addDays(today, 1), review_count: 0, is_due: false, enrolled },
   };
   s.cards = [card, ...s.cards];
   return { ok: true, data: card };
@@ -405,15 +686,33 @@ export async function demoSaveCard(input: CreateCardInput): Promise<ApiResult<Kn
 export async function demoUpdateCard(input: UpdateCardInput): Promise<ApiResult<KnowledgeCard>> {
   await wait(200);
   const s = getState();
+  const today = todayStr();
   const idx = s.cards.findIndex((c) => c.id === input.id);
   if (idx < 0) return { ok: false, error: '卡片不存在', status: 404 };
   const prev = s.cards[idx]!;
+  const { enqueue_review, ...rest } = input;
+  const nextSrs =
+    enqueue_review === undefined
+      ? prev.srs
+      : enqueue_review
+        ? {
+            ...prev.srs,
+            enrolled: true,
+            next_review_date: prev.srs.next_review_date || addDays(today, 1),
+            is_due: (prev.srs.next_review_date || addDays(today, 1)) <= today,
+          }
+        : {
+            ...prev.srs,
+            enrolled: false,
+            is_due: false,
+          };
   const next: KnowledgeCard = {
     ...prev,
-    ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+    ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
     id: prev.id,
+    srs: nextSrs,
   } as KnowledgeCard;
-  s.cards[idx] = next;
+  s.cards = s.cards.map((c, i) => (i === idx ? next : c));
   return { ok: true, data: next };
 }
 
@@ -444,9 +743,372 @@ export async function demoRate(id: string, rating: ReviewRating): Promise<ApiRes
   const days = rating === 'forgot' ? 1 : rating === 'hard' ? 3 : 7;
   const next = addDays(today, days);
   s.cards = s.cards.map((c) =>
-    c.id === id ? { ...c, srs: { ...c.srs, is_due: false, next_review_date: next, review_count: c.srs.review_count + 1 } } : c,
+    c.id === id
+      ? { ...c, srs: { ...c.srs, enrolled: true, is_due: false, next_review_date: next, review_count: c.srs.review_count + 1 } }
+      : c,
   );
   return { ok: true, data: { next_review_date: next } };
+}
+
+// ---------------------------------------------------------------------------
+// 书架
+// ---------------------------------------------------------------------------
+
+export async function demoFetchBooks(): Promise<ApiResult<GetBooksResponse>> {
+  await wait(80);
+  const s = getState();
+  return { ok: true, data: { ok: true, books: [...s.books] } };
+}
+
+export async function demoCreateBook(input: CreateBookRequest): Promise<ApiResult<CreateBookResponse>> {
+  await wait(120);
+  const s = getState();
+  const total = Math.max(1, input.total_pages ?? 100);
+  const current = clampBookPage(input.current_page ?? 0, total);
+  const status = input.status ?? (current >= total ? 'finished' : 'reading');
+  const now = new Date().toISOString();
+  const book: BookItem = {
+    id: uid(),
+    title: input.title.trim(),
+    author: input.author?.trim() || null,
+    category: input.category?.trim() || null,
+    total_pages: total,
+    current_page: status === 'finished' && current === 0 ? total : current,
+    status,
+    updated_at: now,
+    created_at: now,
+  };
+  s.books = [book, ...s.books];
+  return { ok: true, data: { ok: true, book } };
+}
+
+export async function demoUpdateBook(input: PatchBookRequest): Promise<ApiResult<PatchBookResponse>> {
+  await wait(120);
+  const s = getState();
+  const idx = s.books.findIndex((b) => b.id === input.id);
+  if (idx < 0) return { ok: false, error: '未找到指定书籍', status: 404 };
+  const prev = s.books[idx]!;
+  const total = Math.max(1, input.total_pages ?? prev.total_pages);
+  const current = clampBookPage(input.current_page ?? prev.current_page, total);
+  const nextStatus =
+    input.status ?? (current >= total && current > prev.current_page ? 'finished' : prev.status);
+  const updated: BookItem = {
+    ...prev,
+    title: input.title?.trim() || prev.title,
+    author: input.author !== undefined ? input.author?.trim() || null : prev.author,
+    category: input.category !== undefined ? input.category?.trim() || null : prev.category,
+    total_pages: total,
+    current_page: nextStatus === 'finished' && input.status === 'finished' && input.current_page === undefined ? total : current,
+    status: nextStatus,
+    updated_at: new Date().toISOString(),
+  };
+  s.books[idx] = updated;
+  return { ok: true, data: { ok: true, book: updated } };
+}
+
+export async function demoDeleteBook(id: string): Promise<ApiResult<DeleteBookResponse>> {
+  await wait(100);
+  const s = getState();
+  s.books = s.books.filter((b) => b.id !== id);
+  return { ok: true, data: { ok: true, id } };
+}
+
+// ---------------------------------------------------------------------------
+// 编程路线图 & 学习闭环
+// ---------------------------------------------------------------------------
+
+export async function demoFetchCodingRoadmap(): Promise<ApiResult<GetCodingMilestonesResponse>> {
+  await wait(80);
+  const s = getState();
+  const sorted = [...s.milestones].sort((a, b) => a.sort_order - b.sort_order);
+  return {
+    ok: true,
+    data: { ok: true, milestones: sorted, summary: computeRoadmapSummary(sorted) },
+  };
+}
+
+export async function demoCreateMilestone(
+  input: CreateCodingMilestoneRequest,
+): Promise<ApiResult<CreateCodingMilestoneResponse>> {
+  await wait(120);
+  const s = getState();
+  const maxOrder = s.milestones.reduce((m, it) => Math.max(m, it.sort_order), 0);
+  const milestone: CodingMilestone = {
+    id: uid(),
+    sort_order: input.sort_order ?? maxOrder + 1,
+    phase: input.phase.trim(),
+    title: input.title.trim(),
+    description: input.description?.trim() || null,
+    status: input.status ?? 'todo',
+    completed_at: input.status === 'done' ? new Date().toISOString() : null,
+    key_takeaway: input.key_takeaway?.trim() || null,
+    notion_url: input.notion_url?.trim() || null,
+  };
+  s.milestones = [...s.milestones, milestone];
+  return { ok: true, data: { ok: true, milestone } };
+}
+
+export async function demoUpdateMilestone(
+  input: PatchCodingMilestoneRequest,
+): Promise<ApiResult<PatchCodingMilestoneResponse>> {
+  await wait(120);
+  const s = getState();
+  const idx = s.milestones.findIndex((m) => m.id === input.id);
+  if (idx < 0) return { ok: false, error: '未找到节点', status: 404 };
+  const prev = s.milestones[idx]!;
+  const nextStatus = input.status ?? prev.status;
+  const updated: CodingMilestone = {
+    ...prev,
+    phase: input.phase?.trim() || prev.phase,
+    title: input.title?.trim() || prev.title,
+    description: input.description !== undefined ? input.description?.trim() || null : prev.description,
+    key_takeaway: input.key_takeaway !== undefined ? input.key_takeaway?.trim() || null : prev.key_takeaway,
+    status: nextStatus,
+    completed_at: nextStatus === 'done' ? prev.completed_at ?? new Date().toISOString() : null,
+  };
+  s.milestones[idx] = updated;
+  return { ok: true, data: { ok: true, milestone: updated } };
+}
+
+export async function demoDeleteMilestone(id: string): Promise<ApiResult<DeleteCodingMilestoneResponse>> {
+  await wait(100);
+  const s = getState();
+  s.milestones = s.milestones.filter((m) => m.id !== id);
+  return { ok: true, data: { ok: true, id } };
+}
+
+export async function demoFetchLearningLoop(): Promise<ApiResult<LearningLoopPayload>> {
+  await wait(80);
+  const today = todayStr();
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      book_toc: {},
+      coding_companion: {
+        activeMode: 'project',
+        activeTopic: 'React 工程化',
+        activeSourceUrl: '',
+        milestoneSourceUrls: {},
+        notes: [
+          {
+            id: 'demo-note-1',
+            tag: 'error',
+            content: 'Next.js 路由里未加 force-dynamic 时，GET 响应在边缘可能被缓存。',
+            topic: 'Next.js App Router',
+            mode: 'debug',
+            createdAt: `${addDays(today, -1)}T14:00:00.000Z`,
+          },
+          {
+            id: 'demo-note-2',
+            tag: 'insight',
+            content: '把表单草稿与服务端回填拆开，避免每次刷新把用户输入冲掉。',
+            topic: 'React 状态管理',
+            mode: 'project',
+            createdAt: `${addDays(today, -3)}T11:20:00.000Z`,
+          },
+        ],
+      },
+      configured: true,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 英语词库
+// ---------------------------------------------------------------------------
+
+export async function demoFetchVocabDecks(params?: {
+  deck?: VocabDeckKey | 'all';
+  dueOnly?: boolean;
+  limit?: number;
+}): Promise<ApiResult<GetVocabDecksResponse>> {
+  await wait(80);
+  const s = getState();
+  const today = todayStr();
+  const agg = aggregateVocabDecksTelemetry(s.vocab, today);
+  const deckFilter = params?.deck ?? 'all';
+  const filtered = s.vocab.filter((c) => {
+    if (deckFilter !== 'all' && c.deck !== deckFilter) return false;
+    if (params?.dueOnly && c.next_review_date > today) return false;
+    return true;
+  });
+  const limit = params?.limit ?? 500;
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      today,
+      ...agg,
+      cards: filtered.slice(0, limit),
+      filtered_count: filtered.length,
+      cards_truncated: filtered.length > limit,
+      configured: true,
+    },
+  };
+}
+
+export async function demoReviewVocab(
+  id: string,
+  rating: VocabReviewRating,
+): Promise<ApiResult<PatchVocabReviewResponse>> {
+  await wait(100);
+  const s = getState();
+  const today = todayStr();
+  const idx = s.vocab.findIndex((c) => c.id === id);
+  if (idx < 0) return { ok: false, error: '词卡不存在', status: 404 };
+  const prev = s.vocab[idx]!;
+  const { newStage, intervalDays } = computeNextSrsStep(rating, prev.stage);
+  const nextReviewDate = addDays(today, intervalDays);
+  const updated: VocabCard = { ...prev, stage: newStage, next_review_date: nextReviewDate };
+  s.vocab[idx] = updated;
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      card: updated,
+      rating,
+      previous_stage: prev.stage,
+      new_stage: newStage,
+      interval_days: intervalDays,
+      next_review_date: nextReviewDate,
+      xp_earned: 5,
+      total_xp: 1200,
+    },
+  };
+}
+
+export async function demoImportVocab(
+  deck: VocabDeckKey,
+  rawText: string,
+): Promise<ApiResult<CreateVocabCardsResponse>> {
+  await wait(120);
+  const s = getState();
+  const today = todayStr();
+  const parsed = parseVocabCardsRawText(rawText);
+  if (parsed.length === 0) {
+    return { ok: false, error: '没有解析出有效词条，试试每行一个：word - 释义', status: 400 };
+  }
+  const existing = new Set(
+    s.vocab.filter((c) => c.deck === deck).map((c) => c.word.toLowerCase()),
+  );
+  const inserted: VocabCard[] = [];
+  let skipped = 0;
+  for (const item of parsed) {
+    if (existing.has(item.word.toLowerCase())) {
+      skipped += 1;
+      continue;
+    }
+    existing.add(item.word.toLowerCase());
+    const card: VocabCard = {
+      id: uid(),
+      deck,
+      word: item.word,
+      phonetic: item.phonetic,
+      meaning: item.meaning,
+      example: item.example,
+      stage: 0,
+      next_review_date: today,
+      created_at: new Date().toISOString(),
+    };
+    inserted.push(card);
+  }
+  s.vocab = [...inserted, ...s.vocab];
+  return {
+    ok: true,
+    data: { ok: true, inserted_count: inserted.length, skipped_count: skipped, cards: inserted },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 周复盘
+// ---------------------------------------------------------------------------
+
+export async function demoFetchWeeklyInsights(): Promise<ApiResult<WeeklyInsightsResponse>> {
+  await wait(100);
+  const s = getState();
+  const today = todayStr();
+  const agg = aggregateVocabDecksTelemetry(s.vocab, today);
+  const roadmap = computeRoadmapSummary(s.milestones);
+  const readingCount = s.books.filter((b) => b.status === 'reading').length;
+  const finishedCount = s.books.filter((b) => b.status === 'finished').length;
+
+  const data: WeeklyInsightsResponse = {
+    ok: true,
+    generated_date: today,
+    window: {
+      current_start: addDays(today, -6),
+      current_end: today,
+      prev_start: addDays(today, -13),
+      prev_end: addDays(today, -7),
+    },
+    summary: {
+      current_minutes: 425,
+      prev_minutes: 360,
+      minutes_delta_pct: 18,
+      current_xp: 680,
+      prev_xp: 540,
+      xp_delta_pct: 26,
+      current_logs: 9,
+      prev_logs: 7,
+      active_days: 6,
+      perfect_days: 3,
+      current_streak: 6,
+      best_streak: 14,
+      shield_remaining: 2,
+      level: 8,
+      total_xp: 3420,
+    },
+    pillars: [
+      { pillar: 'coding', current_minutes: 155, prev_minutes: 120, delta_minutes: 35, delta_pct: 29, current_logs: 3, prev_logs: 2, weekly_target_minutes: 420, target_completion_pct: 37 },
+      { pillar: 'reading', current_minutes: 110, prev_minutes: 95, delta_minutes: 15, delta_pct: 16, current_logs: 2, prev_logs: 2, weekly_target_minutes: 315, target_completion_pct: 35 },
+      { pillar: 'english', current_minutes: 85, prev_minutes: 90, delta_minutes: -5, delta_pct: -6, current_logs: 2, prev_logs: 2, weekly_target_minutes: 420, target_completion_pct: 20 },
+      { pillar: 'fitness', current_minutes: 75, prev_minutes: 55, delta_minutes: 20, delta_pct: 36, current_logs: 2, prev_logs: 1, weekly_target_minutes: 315, target_completion_pct: 24 },
+    ],
+    diagnosis: {
+      strongest_pillar: 'coding',
+      weakest_pillar: 'english',
+      headline: '本周输出节奏很稳，编程与阅读连续推进，英语略微掉队。',
+      suggestion: '下周把四级错词清完，每天固定先做 15 分钟词卡再开编程任务。',
+    },
+    milestones: {
+      fitness_sets_7d: 26,
+      fitness_prs_7d: 2,
+      fitness_top_pr: '平板卧推 62.5kg×6',
+      protein_days_7d: 6,
+      creatine_days_7d: 5,
+      latest_bodyweight_kg: s.fitnessDaily.bodyweight_kg,
+      bodyweight_delta_kg: 0.8,
+      vocab_total: agg.total_count,
+      vocab_due: agg.due_count,
+      vocab_mastered: agg.mastered_count,
+      coding_done: roadmap.done,
+      coding_total: roadmap.total,
+      books_reading: readingCount,
+      books_finished: finishedCount,
+      inbox_pending: 0,
+    },
+    top_tags: [
+      { tag: 'AI', count: 3 },
+      { tag: '投资', count: 2 },
+      { tag: '芒格', count: 2 },
+      { tag: 'React', count: 1 },
+    ],
+    highlights: s.cards.slice(0, 3).map((c) => ({
+      id: c.id,
+      log_date: c.date,
+      pillar: c.source === 'book' ? 'reading' : c.source === 'coding' ? 'coding' : c.source === 'english' ? 'english' : 'thinking',
+      title: c.title,
+      loot_summary: c.core,
+      takeaways: [c.core],
+      tags: c.tags,
+    })),
+    weekly_review_prompt:
+      '回顾这 7 天：1) 哪一条输出真正纠正了你之前的误解？2) 英语时间略低是因为入口阻力还是精力分配？3) 下周只保留一个最小必做动作是什么？',
+    configured: true,
+    warning: null,
+  };
+  return { ok: true, data };
 }
 
 // ---------------------------------------------------------------------------
@@ -454,10 +1116,17 @@ export async function demoRate(id: string, rating: ReviewRating): Promise<ApiRes
 // ---------------------------------------------------------------------------
 
 function demoTodayLogs(today: string): WorkoutLog[] {
-  const mk = (name: string, w: number, r: number, minAgo: number, pr = false): WorkoutLog => ({
+  const mk = (
+    name: string,
+    split: WorkoutLog['split_type'],
+    w: number,
+    r: number,
+    minAgo: number,
+    pr = false,
+  ): WorkoutLog => ({
     id: uid(),
     log_date: today,
-    split_type: 'chest',
+    split_type: split,
     exercise_name: name,
     weight_kg: w,
     reps: r,
@@ -467,10 +1136,10 @@ function demoTodayLogs(today: string): WorkoutLog[] {
     created_at: new Date(Date.now() - minAgo * 60_000).toISOString(),
   });
   return [
-    mk('上斜哑铃卧推', 22.5, 10, 4),
-    mk('平板卧推', 62.5, 6, 12, true),
-    mk('平板卧推', 60, 8, 16),
-    mk('平板卧推', 60, 8, 20),
+    mk('上斜哑铃卧推', 'chest', 22.5, 10, 4),
+    mk('平板卧推', 'chest', 62.5, 6, 12, true),
+    mk('平板卧推', 'chest', 60, 8, 16),
+    mk('平板卧推', 'chest', 60, 8, 20),
   ];
 }
 
@@ -510,23 +1179,106 @@ export async function demoFitnessOverview(): Promise<ApiResult<FitnessOverviewDa
       max_weight: snap('上斜哑铃卧推', 24, 8, addDays(today, -11)),
       total_entries: 9,
     },
+    杠铃深蹲: {
+      exercise_name: '杠铃深蹲',
+      normalized_key: '杠铃深蹲',
+      last: snap('杠铃深蹲', 85, 5, addDays(today, -2)),
+      previous_session: snap('杠铃深蹲', 82.5, 5, addDays(today, -9)),
+      best_pr: snap('杠铃深蹲', 85, 5, addDays(today, -2)),
+      max_weight: snap('杠铃深蹲', 85, 5, addDays(today, -2)),
+      total_entries: 12,
+    },
   };
-  const data = {
-    ok: true as const,
+  const prRecords: WorkoutLog[] = [
+    {
+      id: 'demo-pr-1',
+      log_date: today,
+      split_type: 'chest',
+      exercise_name: '平板卧推',
+      weight_kg: 62.5,
+      reps: 6,
+      sets: 1,
+      is_pr: true,
+      notes: null,
+      created_at: `${today}T10:00:00.000Z`,
+    },
+    {
+      id: 'demo-pr-2',
+      log_date: addDays(today, -2),
+      split_type: 'legs',
+      exercise_name: '杠铃深蹲',
+      weight_kg: 85,
+      reps: 5,
+      sets: 1,
+      is_pr: true,
+      notes: null,
+      created_at: `${addDays(today, -2)}T10:00:00.000Z`,
+    },
+    {
+      id: 'demo-pr-3',
+      log_date: addDays(today, -5),
+      split_type: 'back',
+      exercise_name: '高位下拉',
+      weight_kg: 55,
+      reps: 10,
+      sets: 1,
+      is_pr: true,
+      notes: null,
+      created_at: `${addDays(today, -5)}T10:00:00.000Z`,
+    },
+  ];
+  const trend = s.bodyweightTrend;
+  const latestBw = s.fitnessDaily.bodyweight_kg ?? (trend.length > 0 ? trend[trend.length - 1]!.bodyweight_kg : null);
+  const deltaBw =
+    trend.length >= 2 && latestBw !== null
+      ? Math.round((latestBw - trend[0]!.bodyweight_kg) * 10) / 10
+      : null;
+
+  const data: FitnessOverviewData = {
+    ok: true,
     date: today,
-    daily: null,
-    recent_daily: [],
+    daily: { ...s.fitnessDaily },
+    recent_daily: [{ ...s.fitnessDaily }],
     today_logs: s.logs,
     recent_logs: s.logs,
-    pr_records: [],
+    pr_records: prRecords,
     exerciseHistoryMap: history,
-    bodyweight_trend_30d: [],
+    bodyweight_trend_30d: trend,
     recent_splits_7d: [],
-    latest_bodyweight_kg: null,
-    bodyweight_delta_30d: null,
+    muscle_load_7d: {
+      sets_by_group: { chest: 10, back: 8, legs: 6, shoulders: 4, arms: 3, core: 2 },
+      total_sets: 33,
+      window_start: addDays(today, -6),
+      window_end: today,
+    },
+    latest_bodyweight_kg: latestBw,
+    bodyweight_delta_30d: deltaBw,
     configured: true,
-  } as unknown as FitnessOverviewData;
+  };
   return { ok: true, data };
+}
+
+export async function demoUpdateFitnessDaily(patch: {
+  bodyweight_kg?: number | null;
+  protein_taken?: boolean;
+  creatine_taken?: boolean;
+}): Promise<ApiResult<UpsertFitnessDailyResponse>> {
+  await wait(100);
+  const s = getState();
+  const today = todayStr();
+  s.fitnessDaily = {
+    ...s.fitnessDaily,
+    ...(patch.bodyweight_kg !== undefined ? { bodyweight_kg: patch.bodyweight_kg } : {}),
+    ...(patch.protein_taken !== undefined ? { protein_taken: patch.protein_taken } : {}),
+    ...(patch.creatine_taken !== undefined ? { creatine_taken: patch.creatine_taken } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  if (typeof patch.bodyweight_kg === 'number') {
+    const idx = s.bodyweightTrend.findIndex((p) => p.date === today);
+    if (idx >= 0) s.bodyweightTrend[idx] = { date: today, bodyweight_kg: patch.bodyweight_kg };
+    else s.bodyweightTrend = [...s.bodyweightTrend, { date: today, bodyweight_kg: patch.bodyweight_kg }];
+  }
+  return { ok: true, data: { ok: true, daily: { ...s.fitnessDaily } } };
 }
 
 export async function demoLogSet(
@@ -566,4 +1318,164 @@ export async function demoDeleteSet(id: string): Promise<ApiResult<{ id: string 
   const s = getState();
   s.logs = s.logs.filter((l) => l.id !== id);
   return { ok: true, data: { id } };
+}
+
+// ---------------------------------------------------------------------------
+// 运维与设置（AI 状态 / 同步队列 / 设置 / 备份）
+// ---------------------------------------------------------------------------
+
+export async function demoFetchAiStatus(): Promise<ApiResult<AiStatusResponse>> {
+  await wait(100);
+  const errParam = param('demo_usage_error');
+  const validErrs: V2AiUsageErrorCode[] = [
+    'timeout',
+    'http_401',
+    'http_403',
+    'http_404',
+    'http_429',
+    'http_5xx',
+    'bad_json',
+    'network_error',
+  ];
+  const usageError: V2AiUsageErrorCode | null =
+    errParam === '403'
+      ? 'http_403'
+      : errParam && (validErrs as string[]).includes(errParam)
+        ? (errParam as V2AiUsageErrorCode)
+        : null;
+
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      configured: true,
+      provider_label: 'AMD Radeon AI 网关',
+      model_fast: 'DeepSeek-V4.1-Flash',
+      model_reasoning: 'DeepSeek-V4.1-Flash',
+      fallback_models: ['GLM-5.3-Flash', 'DeepSeek-V4-Flash'],
+      usage: usageError
+        ? null
+        : {
+            remaining: 4.2,
+            daily_limit: 5,
+            used: 0.8,
+            rpm_limit: 60,
+            reset_at: null,
+            today_requests: 14,
+            today_tokens: 8200,
+          },
+      usage_error: usageError,
+    },
+  };
+}
+
+export async function demoFetchSyncOutbox(): Promise<ApiResult<SyncOutboxResponse>> {
+  await wait(80);
+  const s = getState();
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      configured: true,
+      pending_count: s.outbox.filter((i) => i.status === 'pending' || i.status === 'processing').length,
+      abandoned_count: s.outbox.filter((i) => i.status === 'abandoned').length,
+      items: [...s.outbox],
+    },
+  };
+}
+
+export async function demoRetrySyncOutbox(opts?: {
+  include_abandoned?: boolean;
+}): Promise<ApiResult<RetrySyncOutboxResponse>> {
+  await wait(180);
+  const s = getState();
+  const toResolve = s.outbox.filter((i) =>
+    opts?.include_abandoned ? true : i.status === 'pending' || i.status === 'processing',
+  );
+  s.outbox = opts?.include_abandoned
+    ? []
+    : s.outbox.filter((i) => i.status === 'abandoned');
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      processed: toResolve.length,
+      resolved: toResolve.length,
+      skipped: 0,
+      failed: 0,
+      abandoned: 0,
+    },
+  };
+}
+
+export async function demoFetchSettings(): Promise<ApiResult<GetSettingsResponse>> {
+  await wait(80);
+  const s = getState();
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      settings: {
+        ...s.settings,
+        daily_targets: { ...s.settings.daily_targets },
+      },
+      diagnostics: { ...s.diagnostics },
+      configured: true,
+    },
+  };
+}
+
+export async function demoPatchSettings(
+  input: PatchSettingsRequest,
+): Promise<ApiResult<PatchSettingsResponse>> {
+  await wait(120);
+  const s = getState();
+  s.settings = {
+    ...s.settings,
+    ...(input.english_site_url !== undefined ? { english_site_url: input.english_site_url } : {}),
+    daily_targets: {
+      ...s.settings.daily_targets,
+      ...(input.daily_targets ?? {}),
+    },
+  };
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      settings: {
+        ...s.settings,
+        daily_targets: { ...s.settings.daily_targets },
+      },
+    },
+  };
+}
+
+export async function demoFetchSettingsBackup(): Promise<ApiResult<SettingsBackupResponse>> {
+  await wait(100);
+  const s = getState();
+  const today = todayStr();
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      version: 'compoundos-v8-demo',
+      exported_at: new Date().toISOString(),
+      date: today,
+      configured: true,
+      counts: {
+        daily_logs: s.cards.length,
+        books: s.books.length,
+        coding_milestones: s.milestones.length,
+        vocab_cards: s.vocab.length,
+        workout_logs: s.logs.length,
+      },
+      data: {
+        cards: s.cards,
+        books: s.books,
+        coding_milestones: s.milestones,
+        vocab_cards: s.vocab,
+        workout_logs: s.logs,
+      },
+    },
+  };
 }

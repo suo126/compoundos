@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { ApiErrorResponse } from '@/types/compound';
 import { getClientIp, requireAuth } from '@/lib/auth';
 import { checkAiRateLimit } from '@/lib/ai-safety';
-import { callAiGatewayJson, getAiGatewayConfig } from '@/lib/ai-gateway';
+import { callAiGatewayJson, getAiGatewayConfig, type AiGatewayMode } from '@/lib/ai-gateway';
 import {
   analyzeOutputSchema,
   analyzeRequestSchema,
@@ -39,6 +39,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const requestedMode: AiGatewayMode = body.data.mode === 'reasoning' ? 'reasoning' : 'fast';
+  const effectiveMode: AiGatewayMode = body.data.followup ? 'reasoning' : requestedMode;
+
   const prompt = buildAnalyzePrompt(body.data);
   const res = await callAiGatewayJson(
     {
@@ -46,9 +49,10 @@ export async function POST(request: NextRequest) {
         { role: 'system', content: prompt.system },
         { role: 'user', content: prompt.user },
       ],
-      mode: 'reasoning',
+      mode: effectiveMode,
       temperature: 0.3,
-      maxTokens: 1200,
+      maxTokens: effectiveMode === 'fast' ? 900 : 1200,
+      ...(effectiveMode === 'fast' ? { timeoutMs: 6000 } : {}),
     },
     analyzeOutputSchema,
   );
@@ -68,5 +72,6 @@ export async function POST(request: NextRequest) {
       followup: body.data.followup ? null : (result.followup?.trim() || null),
     },
     model_used: res.model_used,
+    mode: effectiveMode,
   });
 }

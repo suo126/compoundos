@@ -1,0 +1,387 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import type { BookItem, BookStatus } from '@/types/compound';
+import { createBook, deleteBook, fetchBooks, updateBook } from '@/lib/v2/client';
+import { clampBookPage } from '@/lib/v2/output';
+import { useV2 } from '../context';
+import { BookProgressSheet } from '../BookProgressSheet';
+import { Button, Chip, Sheet, Tag } from '../ui';
+
+const STATUS_LABELS: Record<BookStatus, string> = {
+  reading: '在读',
+  wishlist: '想读',
+  finished: '已读完',
+};
+
+const STATUS_ORDER: readonly BookStatus[] = ['reading', 'wishlist', 'finished'];
+
+export function BooksSection() {
+  const { navigate, setOutputPreset, toast } = useV2();
+  const [books, setBooks] = useState<BookItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<BookStatus | 'all'>('all');
+  const [progressBook, setProgressBook] = useState<BookItem | null>(null);
+  const [editingBook, setEditingBook] = useState<BookItem | 'new' | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchBooks();
+    if (res.ok) {
+      setBooks(res.data.books);
+      setError(null);
+    } else if (res.status !== 401) {
+      setError(res.error);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(t);
+  }, [load]);
+
+  const counts = useMemo(() => {
+    const m: Record<BookStatus, number> = { reading: 0, wishlist: 0, finished: 0 };
+    for (const b of books) m[b.status] += 1;
+    return m;
+  }, [books]);
+
+  const filtered = useMemo(
+    () => (filter === 'all' ? books : books.filter((b) => b.status === filter)),
+    [books, filter],
+  );
+
+  function askAi(b: BookItem) {
+    const pct = Math.round(
+      (clampBookPage(b.current_page, b.total_pages) / Math.max(1, b.total_pages)) * 100,
+    );
+    setOutputPreset({
+      text: `《${b.title}》读到第 ${b.current_page}/${b.total_pages} 页（约 ${pct}%）。我用自己的话说说这段在讲什么：`,
+      source: 'book',
+      ref: b.title,
+    });
+    navigate('output');
+  }
+
+  if (loading && books.length === 0) {
+    return (
+      <div aria-hidden className="space-y-3">
+        <div className="v2-skeleton h-10 w-48" />
+        <div className="v2-skeleton h-16 w-full" />
+        <div className="v2-skeleton h-16 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="v2-scroll-x flex gap-2">
+          <Chip selected={filter === 'all'} onClick={() => setFilter('all')}>
+            全部 <span className="v2-num text-[12px] opacity-70">{books.length}</span>
+          </Chip>
+          {STATUS_ORDER.map((st) => (
+            <Chip key={st} selected={filter === st} onClick={() => setFilter(filter === st ? 'all' : st)}>
+              {STATUS_LABELS[st]}
+              <span className="v2-num text-[12px] opacity-70">{counts[st]}</span>
+            </Chip>
+          ))}
+        </div>
+        <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingBook('new')}>
+          添加书
+        </Button>
+      </div>
+
+      {error && (
+        <div role="alert" className="mt-4 flex items-center justify-between rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
+          <span>书架加载失败：{error}</span>
+          <button type="button" onClick={() => void load()} className="font-semibold underline underline-offset-4">
+            重试
+          </button>
+        </div>
+      )}
+
+      {books.length === 0 && !error ? (
+        <div className="pt-12">
+          <h2 className="text-[18px] font-semibold text-v2-ink">书架还是空的</h2>
+          <p className="mt-2 text-[15px] text-v2-ink-2">记下正在读的书，进度和输出会连在一起。</p>
+          <Button className="mt-6" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingBook('new')}>
+            添加第一本书
+          </Button>
+        </div>
+      ) : filtered.length === 0 ? (
+        <p className="pt-10 text-[15px] text-v2-ink-2">这个分类下还没有书。</p>
+      ) : (
+        <ul className="mt-5 divide-y divide-v2-line border-t border-v2-line">
+          {filtered.map((b) => {
+            const pct = Math.round(
+              (clampBookPage(b.current_page, b.total_pages) / Math.max(1, b.total_pages)) * 100,
+            );
+            return (
+              <li key={b.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => setEditingBook(b)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <h3 className="v2-serif-title truncate text-[16px] text-v2-ink">{b.title}</h3>
+                    {b.author && <span className="truncate text-[13px] text-v2-ink-3">{b.author}</span>}
+                    {b.status === 'finished' && <Tag tone="accent">已读完</Tag>}
+                    {b.status === 'wishlist' && <Tag>想读</Tag>}
+                  </div>
+                  <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                    <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="v2-num mt-1.5 text-[13px] text-v2-ink-3">
+                    {b.current_page}/{b.total_pages} 页 · {pct}%
+                    {b.category ? ` · ${b.category}` : ''}
+                  </p>
+                </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    className="px-4"
+                    onClick={() => setProgressBook(b)}
+                  >
+                    +页
+                  </Button>
+                  {b.status !== 'finished' && (
+                    <Button
+                      size="md"
+                      variant="ghost"
+                      className="px-3.5 text-v2-accent-ink"
+                      onClick={() => askAi(b)}
+                    >
+                      问问 AI
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <BookProgressSheet
+        book={progressBook}
+        onClose={() => setProgressBook(null)}
+        onSaved={(_updated, page) => {
+          toast(`已更新到第 ${page} 页`, 'success');
+          void load();
+        }}
+        onError={(msg) => toast(msg, 'error')}
+      />
+
+      <BookEditSheet
+        target={editingBook}
+        onClose={() => setEditingBook(null)}
+        onChanged={(msg) => {
+          toast(msg, 'success');
+          void load();
+        }}
+        onError={(msg) => toast(msg, 'error')}
+      />
+    </div>
+  );
+}
+
+function BookEditSheet({
+  target,
+  onClose,
+  onChanged,
+  onError,
+}: {
+  target: BookItem | 'new' | null;
+  onClose: () => void;
+  onChanged: (msg: string) => void;
+  onError: (msg: string) => void;
+}) {
+  if (!target) return null;
+  return (
+    <BookEditSheetInner
+      key={target === 'new' ? 'new' : `${target.id}:${target.updated_at}`}
+      target={target}
+      onClose={onClose}
+      onChanged={onChanged}
+      onError={onError}
+    />
+  );
+}
+
+function BookEditSheetInner({
+  target,
+  onClose,
+  onChanged,
+  onError,
+}: {
+  target: BookItem | 'new';
+  onClose: () => void;
+  onChanged: (msg: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const isNew = target === 'new';
+  const existing = target !== 'new' ? target : null;
+
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [author, setAuthor] = useState(existing?.author ?? '');
+  const [category, setCategory] = useState(existing?.category ?? '');
+  const [totalPages, setTotalPages] = useState(String(existing?.total_pages ?? 300));
+  const [currentPage, setCurrentPage] = useState(String(existing?.current_page ?? 0));
+  const [status, setStatus] = useState<BookStatus>(existing?.status ?? 'reading');
+  const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle || busy) return;
+    const total = Math.max(1, Math.round(Number(totalPages) || 100));
+    const current = clampBookPage(Number(currentPage) || 0, total);
+    setBusy('save');
+    if (isNew) {
+      const res = await createBook({
+        title: cleanTitle,
+        author: author.trim() || null,
+        category: category.trim() || null,
+        total_pages: total,
+        current_page: current,
+        status,
+      });
+      setBusy(null);
+      if (!res.ok) {
+        onError(`添加失败：${res.error}`);
+        return;
+      }
+      onClose();
+      onChanged(`已添加《${res.data.book.title}》`);
+      return;
+    }
+    if (!existing) return;
+    const res = await updateBook({
+      id: existing.id,
+      title: cleanTitle,
+      author: author.trim() || null,
+      category: category.trim() || null,
+      total_pages: total,
+      current_page: current,
+      status,
+    });
+    setBusy(null);
+    if (!res.ok) {
+      onError(`保存失败：${res.error}`);
+      return;
+    }
+    onClose();
+    onChanged('书籍信息已保存');
+  }
+
+  async function remove() {
+    if (!existing || busy) return;
+    setBusy('delete');
+    const res = await deleteBook(existing.id);
+    setBusy(null);
+    if (!res.ok) {
+      onError(`删除失败：${res.error}`);
+      return;
+    }
+    onClose();
+    onChanged('已从书架移除');
+  }
+
+  const inputCls =
+    'mt-1.5 h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 text-v2-ink outline-none focus:border-v2-accent';
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={isNew ? '添加书' : '编辑书籍'}
+      footer={
+        <div className="flex items-center gap-2">
+          {!isNew &&
+            (confirmDelete ? (
+              <>
+                <Button variant="danger" loading={busy === 'delete'} onClick={() => void remove()}>
+                  确认删除
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  算了
+                </Button>
+              </>
+            ) : (
+              <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>
+                删除
+              </Button>
+            ))}
+          <Button
+            type="submit"
+            form="v2-book-form"
+            loading={busy === 'save'}
+            disabled={!title.trim()}
+            className="ml-auto min-w-[120px]"
+          >
+            保存
+          </Button>
+        </div>
+      }
+    >
+      <form id="v2-book-form" onSubmit={(e) => void submit(e)} className="space-y-4 pt-1">
+        <label className="block">
+          <span className="text-[13px] font-semibold text-v2-ink-3">书名 *</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required className={inputCls} />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-[13px] font-semibold text-v2-ink-3">作者</span>
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={120} className={inputCls} />
+          </label>
+          <label className="block">
+            <span className="text-[13px] font-semibold text-v2-ink-3">分类</span>
+            <input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} className={inputCls} />
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-[13px] font-semibold text-v2-ink-3">当前页</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={20000}
+              value={currentPage}
+              onChange={(e) => setCurrentPage(e.target.value)}
+              className={`${inputCls} v2-num`}
+            />
+          </label>
+          <label className="block">
+            <span className="text-[13px] font-semibold text-v2-ink-3">总页数</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={20000}
+              value={totalPages}
+              onChange={(e) => setTotalPages(e.target.value)}
+              className={`${inputCls} v2-num`}
+            />
+          </label>
+        </div>
+        <div>
+          <span className="text-[13px] font-semibold text-v2-ink-3">状态</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {STATUS_ORDER.map((st) => (
+              <Chip key={st} selected={status === st} onClick={() => setStatus(st)}>
+                {STATUS_LABELS[st]}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

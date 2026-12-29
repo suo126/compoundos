@@ -63,6 +63,7 @@ export const analyzeRequestSchema = z.object({
   source: sourceSchema,
   ref: z.string().trim().max(300).optional(),
   minutes: z.number().int().min(0).max(600).optional(),
+  mode: z.enum(['fast', 'reasoning']).optional(),
   followup: z
     .object({
       question: z.string().trim().min(1).max(300),
@@ -132,11 +133,13 @@ const cardFieldsSchema = z.object({
 
 export const createCardSchema = cardFieldsSchema.extend({
   idempotency_key: z.string().trim().min(8).max(120).optional(),
+  enqueue_review: z.boolean().optional(),
 });
 export type CreateCardInput = z.infer<typeof createCardSchema>;
 
 export const updateCardSchema = cardFieldsSchema.partial().extend({
   id: z.string().uuid(),
+  enqueue_review: z.boolean().optional(),
 });
 export type UpdateCardInput = z.infer<typeof updateCardSchema>;
 
@@ -168,6 +171,7 @@ export interface KnowledgeCard {
     next_review_date: string;
     review_count: number;
     is_due: boolean;
+    enrolled: boolean;
   };
 }
 
@@ -213,17 +217,20 @@ export function rowToKnowledgeCard(row: DailyLogRecord, today: string): Knowledg
   const v2 = asRecord(raw.v2);
   const isV2 = raw.source === V2_OUTPUT_SOURCE_TAG && v2 !== null;
 
-  const srs = {
-    stage: item.srs.stage,
-    next_review_date: item.srs.next_review_date,
-    review_count: item.srs.review_count,
-    is_due: item.srs.is_due,
-  };
+  const rawSrs = asRecord(raw._srs);
+  const v2Enrolled = rawSrs !== null && rawSrs.suspended !== true;
 
   if (isV2 && v2) {
     const verdictRaw = asRecord(v2.verdict);
     const followRaw = asRecord(v2.followup);
     const minutes = Number(v2.minutes);
+    const srs = {
+      stage: item.srs.stage,
+      next_review_date: item.srs.next_review_date,
+      review_count: item.srs.review_count,
+      is_due: v2Enrolled ? item.srs.is_due : false,
+      enrolled: v2Enrolled,
+    };
     return {
       id: item.id,
       date: item.log_date,
@@ -254,6 +261,14 @@ export function rowToKnowledgeCard(row: DailyLogRecord, today: string): Knowledg
     };
   }
 
+  const legacySrs = {
+    stage: item.srs.stage,
+    next_review_date: item.srs.next_review_date,
+    review_count: item.srs.review_count,
+    is_due: item.srs.is_due,
+    enrolled: item.srs.eligible,
+  };
+
   return {
     id: item.id,
     date: item.log_date,
@@ -272,7 +287,7 @@ export function rowToKnowledgeCard(row: DailyLogRecord, today: string): Knowledg
     followup: null,
     ai_status: 'done',
     legacy: true,
-    srs,
+    srs: legacySrs,
   };
 }
 
@@ -281,48 +296,52 @@ export function buildCardInsertRow(input: CreateCardInput, today: string) {
   const tags = Array.from(new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))).slice(0, 6);
   const ref = input.ref?.trim() || null;
   const correction = input.correction?.trim() ?? '';
+  const rawPayload: Record<string, unknown> = {
+    source: V2_OUTPUT_SOURCE_TAG,
+    schema: 'v2_card@1',
+    source_type: input.source,
+    source_name: ref,
+    takeaways: [input.core.trim()],
+    review_question: input.review_question.trim(),
+    action_scenario: '',
+    tags,
+    full_notes: input.original.trim(),
+    v2: {
+      source_key: input.source,
+      core: input.core.trim(),
+      original: input.original.trim(),
+      correction,
+      ref,
+      minutes: input.minutes ?? 0,
+      minutes_from_timer: input.minutes_from_timer === true,
+      verdict: input.verdict ?? null,
+      followup: input.followup ?? null,
+      ai_status: input.ai_status,
+    },
+  };
+  if (input.enqueue_review === true) {
+    rawPayload._srs = {
+      stage: 0,
+      next_review_date: addDays(today, 1),
+      review_count: 0,
+      last_reviewed_at: null,
+    };
+  }
   return {
     log_date: today,
     pillar: pillarForSource(input.source),
     title: input.title.trim(),
     loot_summary: input.core.trim(),
     xp_earned: 0,
-    raw_payload: {
-      source: V2_OUTPUT_SOURCE_TAG,
-      schema: 'v2_card@1',
-      source_type: input.source,
-      source_name: ref,
-      takeaways: [input.core.trim()],
-      review_question: input.review_question.trim(),
-      action_scenario: '',
-      tags,
-      full_notes: input.original.trim(),
-      v2: {
-        source_key: input.source,
-        core: input.core.trim(),
-        original: input.original.trim(),
-        correction,
-        ref,
-        minutes: input.minutes ?? 0,
-        minutes_from_timer: input.minutes_from_timer === true,
-        verdict: input.verdict ?? null,
-        followup: input.followup ?? null,
-        ai_status: input.ai_status,
-      },
-      _srs: {
-        stage: 0,
-        next_review_date: addDays(today, 1),
-        review_count: 0,
-        last_reviewed_at: null,
-      },
-    },
+    raw_payload: rawPayload,
   };
 }
 
-/** 合并更新：保留 _srs 与其它字段，只改传入的内容 */
+/** 合并更新：保留 _srs 与其它字段，只改传入的内容；支持按 enqueue_review 入队/移出复习排程 */
 export function mergeCardUpdate(
   existing: { title: string; loot_summary: string; raw_payload: unknown },
   patch: UpdateCardInput,
+  today?: string,
 ): { title: string; loot_summary: string; raw_payload: Record<string, unknown> } {
   const raw = { ...(asRecord(existing.raw_payload) ?? {}) };
   const v2 = { ...(asRecord(raw.v2) ?? {}) };
@@ -350,6 +369,38 @@ export function mergeCardUpdate(
   if (patch.verdict !== undefined) v2.verdict = patch.verdict;
   if (patch.followup !== undefined) v2.followup = patch.followup;
   if (patch.ai_status !== undefined) v2.ai_status = patch.ai_status;
+
+  if (patch.enqueue_review !== undefined) {
+    const effectiveToday = today ?? new Date().toISOString().slice(0, 10);
+    const prevSrs = asRecord(raw._srs);
+    if (patch.enqueue_review === true) {
+      if (!prevSrs) {
+        raw._srs = {
+          stage: 0,
+          next_review_date: addDays(effectiveToday, 1),
+          review_count: 0,
+          last_reviewed_at: null,
+        };
+      } else {
+        const nextSrs = { ...prevSrs };
+        delete nextSrs.suspended;
+        raw._srs = nextSrs;
+      }
+    } else {
+      if (prevSrs) {
+        raw._srs = { ...prevSrs, suspended: true };
+      } else {
+        raw._srs = {
+          stage: 0,
+          next_review_date: addDays(effectiveToday, 1),
+          review_count: 0,
+          last_reviewed_at: null,
+          suspended: true,
+        };
+      }
+    }
+  }
+
   raw.source = V2_OUTPUT_SOURCE_TAG;
   raw.v2 = v2;
   return {
@@ -357,6 +408,99 @@ export function mergeCardUpdate(
     loot_summary: patch.core ?? existing.loot_summary,
     raw_payload: raw,
   };
+}
+
+function extractKeywords(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const trimmed = text.trim();
+  if (!trimmed) return tokens;
+
+  const asciiMatches = trimmed.toLowerCase().match(/[a-z0-9]{3,}/g);
+  if (asciiMatches) {
+    for (const w of asciiMatches) tokens.add(w);
+  }
+
+  const cjkRuns = trimmed.match(/[\u4e00-\u9fff]{2,}/g);
+  if (cjkRuns) {
+    for (const run of cjkRuns) {
+      for (let i = 0; i < run.length - 1; i += 1) {
+        tokens.add(run.slice(i, i + 2));
+      }
+    }
+  }
+
+  return tokens;
+}
+
+/**
+ * 查找与当前内容/卡片相关的旧卡（纯函数，零依赖）。
+ * 规则：共享标签每个 +3；标题+文本关键词（ASCII ≥3 字符词 / CJK 2-gram）不重复命中每个 +1；
+ * 同来源仅作排序加分 +0.5，不单独触发；基础分 >= 3 才入选。
+ */
+export function findRelatedCards(
+  target: {
+    id?: string;
+    title?: string;
+    text?: string;
+    tags?: string[];
+    source?: OutputSource;
+  },
+  cards: readonly KnowledgeCard[],
+  limit = 2,
+): KnowledgeCard[] {
+  if (!Array.isArray(cards) || cards.length === 0 || limit <= 0) return [];
+
+  const targetTags = new Set(
+    (target.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
+  );
+  const targetText = [target.title ?? '', target.text ?? ''].join(' ').trim();
+  const targetKeywords = targetText.length >= 2 ? extractKeywords(targetText) : new Set<string>();
+
+  if (targetTags.size === 0 && targetKeywords.size === 0) return [];
+
+  const scored: Array<{ card: KnowledgeCard; score: number }> = [];
+
+  for (const card of cards) {
+    if (target.id && card.id === target.id) continue;
+
+    let baseScore = 0;
+    if (targetTags.size > 0 && card.tags.length > 0) {
+      const seenTags = new Set<string>();
+      for (const rawTag of card.tags) {
+        const norm = rawTag.trim().toLowerCase();
+        if (!norm || seenTags.has(norm)) continue;
+        seenTags.add(norm);
+        if (targetTags.has(norm)) baseScore += 3;
+      }
+    }
+
+    if (targetKeywords.size > 0) {
+      const cardKeywords = extractKeywords([card.title, card.core, card.original].join(' '));
+      for (const kw of targetKeywords) {
+        if (cardKeywords.has(kw)) baseScore += 1;
+      }
+    }
+
+    if (baseScore < 3) continue;
+
+    const bonus = target.source && card.source === target.source ? 0.5 : 0;
+    scored.push({ card, score: baseScore + bonus });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return b.card.created_at.localeCompare(a.card.created_at);
+  });
+
+  return scored.slice(0, limit).map((entry) => entry.card);
+}
+
+/** 书架页码边界收敛（0..totalPages） */
+export function clampBookPage(currentPage: number, totalPages: number): number {
+  const safeTotal =
+    Number.isFinite(totalPages) && totalPages >= 1 ? Math.floor(totalPages) : 1;
+  if (!Number.isFinite(currentPage)) return 0;
+  return Math.max(0, Math.min(safeTotal, Math.round(currentPage)));
 }
 
 /** AI 不可用时：直接用原话生成可复习的卡片 */

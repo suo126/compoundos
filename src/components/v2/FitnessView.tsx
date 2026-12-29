@@ -10,7 +10,19 @@ import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store
 import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
 import { useV2 } from './context';
 import { formatRest } from './RestMiniBar';
+import { BodyPrSection } from './fitness/BodyPrSection';
 import { Button, Chip, IconButton, SectionLabel, cx } from './ui';
+
+type FitnessSectionId = 'log' | 'body';
+
+const FITNESS_SECTIONS: ReadonlyArray<{ id: FitnessSectionId; label: string }> = [
+  { id: 'log', label: '记录' },
+  { id: 'body', label: '身体与PR' },
+];
+
+function isFitnessSection(val: string | null): val is FitnessSectionId {
+  return val === 'log' || val === 'body';
+}
 
 const SPLIT_ORDER: WorkoutSplitType[] = ['chest', 'back', 'legs', 'shoulders_arms', 'push', 'pull', 'full'];
 const REST_PRESETS = [60, 90, 120, 180] as const;
@@ -20,8 +32,11 @@ function fmtKg(n: number): string {
 }
 
 export function FitnessView() {
-  const { toast } = useV2();
+  const { toast, targetSection, clearTargetSection } = useV2();
   const prefs = useWorkbenchPreferences();
+  const [section, setSection] = useState<FitnessSectionId>(() =>
+    isFitnessSection(targetSection) ? targetSection : 'log',
+  );
   const [overview, setOverview] = useState<FitnessOverviewData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [split, setSplit] = useState<WorkoutSplitType | null>(null);
@@ -32,6 +47,34 @@ export function FitnessView() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!targetSection) return;
+    if (isFitnessSection(targetSection)) {
+      const next = targetSection;
+      const t = window.setTimeout(() => {
+        setSection(next);
+        clearTargetSection();
+      }, 0);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [targetSection, clearTargetSection]);
+
+  function selectSection(next: FitnessSectionId) {
+    setSection(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'fitness');
+      if (next === 'log') url.searchParams.delete('section');
+      else url.searchParams.set('section', next);
+      try {
+        window.history.replaceState({ tab: 'fitness', section: next }, '', `${url.pathname}${url.search}`);
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   const load = useCallback(async () => {
     const res = await fetchFitnessOverview();
@@ -136,7 +179,38 @@ export function FitnessView() {
   );
 
   return (
-    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
+    <div className="pt-1">
+      <div
+        role="tablist"
+        aria-label="健身分区"
+        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3 sm:mx-0 sm:px-0"
+      >
+        {FITNESS_SECTIONS.map((item) => {
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectSection(item.id)}
+              className={cx(
+                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                active
+                  ? 'border-transparent bg-v2-ink text-v2-bg'
+                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {section === 'body' ? (
+        <BodyPrSection overview={overview} loadError={loadError} onRefresh={load} toast={toast} />
+      ) : (
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
       <div className="min-w-0">
         <section aria-label="记一组">
           <div className="flex items-start justify-between gap-3">
@@ -146,7 +220,7 @@ export function FitnessView() {
                 {history ? (
                   <>
                     上次 <span className="v2-num">{fmtKg(history.last.weight_kg)}kg × {history.last.reps}</span>
-                    <span className="mx-2 text-v2-line-strong">|</span>
+                    <span aria-hidden="true" className="mx-2 text-v2-ink-3">|</span>
                     最佳 <span className="v2-num">{fmtKg(history.best_pr.weight_kg)}kg × {history.best_pr.reps}</span>
                   </>
                 ) : (
@@ -160,7 +234,7 @@ export function FitnessView() {
               )}
             </div>
             <Button
-              size="sm"
+              size="md"
               variant="secondary"
               className="shrink-0 lg:hidden"
               aria-expanded={pickerOpen}
@@ -196,7 +270,7 @@ export function FitnessView() {
                     setPickerOpen(false);
                   }}
                   className={cx(
-                    'h-10 rounded-[10px] border px-3 text-[14px] font-medium transition-colors',
+                    'h-11 rounded-[10px] border px-3.5 text-[14px] font-medium transition-colors',
                     activeExercise === name
                       ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
                       : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:text-v2-ink',
@@ -223,10 +297,10 @@ export function FitnessView() {
                 placeholder="其他动作"
                 aria-label="其他动作名称"
                 maxLength={80}
-                className="h-10 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                className="h-11 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
               />
               {customName.trim() && (
-                <Button size="sm" variant="secondary" type="submit" className="h-10">
+                <Button size="md" variant="secondary" type="submit">
                   用这个
                 </Button>
               )}
@@ -262,11 +336,11 @@ export function FitnessView() {
                       <span
                         key={l.id}
                         className={cx(
-                          'v2-num inline-flex h-8 items-center gap-1 rounded-[8px] pl-2.5 pr-1 text-[13px]',
+                          'v2-num inline-flex h-11 items-center gap-1 rounded-[10px] pl-3 pr-0.5 text-[13px]',
                           l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
                         )}
                       >
-                        <span className="text-v2-ink-3">{i + 1}</span>
+                        <span className={l.is_pr ? 'text-v2-accent-ink' : 'text-v2-ink-3'}>{i + 1}</span>
                         {fmtKg(l.weight_kg)}×{l.reps}
                         {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
                         <button
@@ -274,9 +348,14 @@ export function FitnessView() {
                           aria-label={`删除 ${name} 第 ${i + 1} 组`}
                           disabled={deletingId === l.id}
                           onClick={() => void removeSet(l.id)}
-                          className="flex h-7 w-6 items-center justify-center rounded-[6px] text-v2-ink-3 opacity-60 hover:bg-v2-line hover:opacity-100"
+                          className={cx(
+                            'flex h-11 w-10 items-center justify-center rounded-[8px] transition-colors',
+                            l.is_pr
+                              ? 'text-v2-accent-ink hover:bg-black/5'
+                              : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',
+                          )}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </span>
                     ))}
@@ -291,6 +370,8 @@ export function FitnessView() {
       <div className="hidden lg:block">
         <div className="sticky top-10">{restPanel}</div>
       </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -333,7 +414,7 @@ function Stepper({
             if (Number.isFinite(n)) onChange(clamp(n));
           }}
           aria-label={label}
-          className="v2-num w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+          className="v2-num h-11 w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
         />
         <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
           <Plus className="h-5 w-5" />
@@ -367,7 +448,7 @@ function RestTimerPanel({
     <section aria-label="组间休息" className="rounded-[20px] border border-v2-line bg-v2-surface p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold text-v2-ink">组间休息</h2>
-        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
           记完自动开始
           <button
             type="button"
@@ -375,17 +456,21 @@ function RestTimerPanel({
             aria-checked={autoRest}
             aria-label="记完一组自动开始休息"
             onClick={onToggleAuto}
-            className={cx(
-              'relative h-6 w-10 rounded-full transition-colors',
-              autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
-            )}
+            className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
           >
             <span
               className={cx(
-                'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200',
-                autoRest ? 'left-[18px]' : 'left-0.5',
+                'relative block h-6 w-10 rounded-full transition-colors',
+                autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
               )}
-            />
+            >
+              <span
+                className={cx(
+                  'absolute top-0.5 h-5 w-5 rounded-full bg-v2-surface shadow transition-[left] duration-200',
+                  autoRest ? 'left-[18px]' : 'left-0.5',
+                )}
+              />
+            </span>
           </button>
         </label>
       </div>
