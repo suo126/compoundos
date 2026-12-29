@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Upload } from 'lucide-react';
 import type {
   CodingMicroNote,
   CodingMicroNoteTag,
@@ -18,6 +18,7 @@ import {
 } from '@/lib/v2/client';
 import { useV2 } from '../context';
 import { Button, SectionLabel, Sheet, Tag } from '../ui';
+import { HistoryImportSheet } from './HistoryImportSheet';
 
 const NOTE_TAG_LABELS: Record<CodingMicroNoteTag, string> = {
   blocker: '卡点',
@@ -33,7 +34,7 @@ const GROUPS: ReadonlyArray<{ status: CodingMilestoneStatus; label: string; acti
 ];
 
 export function CodingSection() {
-  const { data, navigate, setOutputPreset, toast } = useV2();
+  const { data, navigate, refresh, setOutputPreset, toast } = useV2();
   const [milestones, setMilestones] = useState<CodingMilestone[]>([]);
   const [summary, setSummary] = useState<CodingMilestonesSummary | null>(null);
   const [notes, setNotes] = useState<CodingMicroNote[]>([]);
@@ -41,6 +42,7 @@ export function CodingSection() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<CodingMilestone | 'new' | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const loadRoadmap = useCallback(async () => {
     setLoading(true);
@@ -118,7 +120,7 @@ export function CodingSection() {
   return (
     <div className="space-y-8">
       <section aria-label="路线图进度">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="v2-num text-[14px] text-v2-ink-2">
               完成 <span className="font-semibold text-v2-ink">{doneCount}/{totalCount}</span>
@@ -128,9 +130,19 @@ export function CodingSection() {
               <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
             </div>
           </div>
-          <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing('new')}>
-            添加节点
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<Upload className="h-4 w-4" />}
+              onClick={() => setImportOpen(true)}
+            >
+              导入历史
+            </Button>
+            <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing('new')}>
+              添加节点
+            </Button>
+          </div>
         </div>
 
         {error && (
@@ -259,6 +271,15 @@ export function CodingSection() {
           void loadRoadmap();
         }}
         onError={(msg) => toast(msg, 'error')}
+      />
+
+      <HistoryImportSheet
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => {
+          void loadRoadmap();
+          void refresh();
+        }}
       />
     </div>
   );

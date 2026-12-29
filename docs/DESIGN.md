@@ -69,3 +69,25 @@
 - 手机（< 1024）：顶栏（页面标题 + 计时胶囊 + 设置）→ 内容 → 底部 4 栏导航（输出 / 复习 / 知识库 / 健身）。组间休息在别的页面进行时，导航上方出现一条休息条。
 - 桌面（≥ 1024）：左侧 232px 导航栏（底部是计时器和设置）；输出页两栏（主区 + 320px 进度右栏）；知识库最大宽 860px；健身记录页两栏（记录 + 吸顶休息计时）。
 - 文案中文、简短、口语，按钮写动作（「让 AI 递一句」「直接存下来」「确认入库」「记一组」）。错误说清问题和下一步。
+
+## 8. v2.2 全功能原生迁移
+
+> 在不破坏 4-Tab 骨架与手机首屏清爽度的前提下，将 `/legacy` 剩余 10 块实用功能全部用 v2 纸质手账语言原生迁入，**明确不搬** XP / 等级 / 7 日四栏分布 / 复习盲盒动画 / 按日期回看当天记录。
+
+### 信息架构（零新增主 Tab）
+- **知识库 → 书架**（`BooksSection.tsx`）：顶部单行可横向滚动分段条切换 `书单 | 灵感箱 | 模型墙`。
+  - **书单**：每本书操作行新增「目录」入口（已配目录安静显示 `N 章`），打开 `BookTocSheet` 支持批量粘贴解析、逐章增删改与读前预热提示词（复制 / 带去输出）。
+  - **灵感箱**（`ReadingInboxSection.tsx`）：书摘 / 推文 / 灵感快速捕获、待整理/已整理筛选、单条/多选打包复制整理提示词、「转去输出」直达输出页。
+  - **模型墙**（`MentalModelsSection.tsx`）：通过 `isQuickReadingLogCard` 过滤快速阅读日志，支持关键词搜索、阅读/思考筛选、高频标签与手风琴式展开（要点、反例与失效边界、应用场景、复习题）。
+- **知识库 → 英语**（`EnglishSection.tsx`）：顶部单行可横向滚动分段条切换 `词库 | 热身 | 采矿`，顶部保留 `四级刷题 ↗`、`实验精学 /lab ↗` 与「联合练习」入口。
+  - **48 词预置词包**（`StarterVocabPacksBlock.tsx`）：收进「导入单词」Sheet 与「采矿」子页，严格通过 `await import('@/components/english/starter-vocab-packs')` 按需动态加载，避免增大首页 JS bundle。
+  - **多词库联合造句**（`MultiDeckBuilderSheet.tsx`）：多选词库、4/6/8 词、只看今天到期开关、换一批确定性抽词、复制提示词或带去输出。
+  - **热身**（`EnglishWarmupSection.tsx`）与 **采矿**（`EnglishMiningSection.tsx`）：安静统计与到期闪卡速热身；词库筛选、单词表检索、SRS 阶段标签、分页与删除。
+- **知识库 → 编程**（`CodingSection.tsx`）：顶部动作区新增「导入历史」打开 `HistoryImportSheet`，支持复制提取提示词、粘贴 JSON 自动解析预览、勾选导入（>10 条自动按每批 10 条分块串行提交）、可选点亮路线图里程碑与五通道回执。
+- **知识库 → 复盘 & 输出页**（`WeeklySection.tsx` / `WeeklyCommitmentsSection.tsx` / `WeeklyCommitmentsStrip.tsx`）：复盘页顶部管理本周 If-Then 承诺（周切换、上周未完成结转、完成勾选、增删与本地降级）；输出页捕获区下方仅放置一条**默认折叠的极薄单行入口**（无承诺时自动隐藏），不占用手机首屏。
+- **输出页 & 卡片详情**（`OutputView.tsx` / `CardsSection.tsx`）：捕获区工具行新增「贴 JSON 结账」（`PasteJsonCheckoutSheet.tsx`，复用 `parseCheckoutText` 与 `POST /api/checkout`，四路同步回执无 XP 弹窗）与「多轮拷问」（`AiInterrogatorSheet.tsx`，四角度切换、`localStorage` 保留历史、60 秒超时可重试、一键「落为知识卡草稿」带回输出页）。
+
+### 数据、持久化与规范
+- **复用现有 API 与存储**：零数据库迁移、零后端路由改动。BookToc 复用 `useBookTocStore`（`localStorage` + `PATCH /api/learning-loop`）；承诺条在未配置或离线时自动降级到 `compoundos_weekly_commitments_local_v1`；多轮拷问历史保存在 `compoundos_v2_interrogator_v1`。
+- **Token / 触控 / 弹层**：沿用 `--v2-*` 全套 token（零硬编码色值）、触控目标 ≥44px、输入框 ≥16px；全部弹层复用 `Sheet`（封装 `ModalShell`）。
+- **测试覆盖**：`scripts/v2-2-features.test.mjs` 覆盖 `src/lib/v2/v22.ts` 纯函数与动态导入、无硬编码色值、无自造弹层、默认折叠等源码守卫。

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck2, CalendarOff, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { CalendarCheck2, CalendarOff, MessageSquare, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { analyzeOutput, deleteCard, updateCard } from '@/lib/v2/client';
 import {
   OUTPUT_SOURCES,
@@ -13,6 +13,7 @@ import {
 } from '@/lib/v2/output';
 import { useV2 } from '../context';
 import { Heatmap } from '../Progress';
+import { AiInterrogatorSheet } from '../AiInterrogatorSheet';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx, relativeDay } from '../ui';
 
 function matches(card: KnowledgeCard, q: string): boolean {
@@ -209,9 +210,13 @@ function CardDetailSheet({
   const { refresh, toast } = useV2();
   const [busy, setBusy] = useState<'ai' | 'delete' | 'srs' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [interrogateOpen, setInterrogateOpen] = useState(false);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setConfirmDelete(false), 0);
+    const t = window.setTimeout(() => {
+      setConfirmDelete(false);
+      setInterrogateOpen(false);
+    }, 0);
     return () => window.clearTimeout(t);
   }, [card?.id]);
 
@@ -318,6 +323,14 @@ function CardDetailSheet({
                 删除
               </Button>
             ))}
+          <Button
+            variant="secondary"
+            icon={<MessageSquare className="h-4 w-4" />}
+            onClick={() => setInterrogateOpen(true)}
+            className={card.legacy ? 'ml-auto' : undefined}
+          >
+            多轮拷问
+          </Button>
           {!card.legacy && (
             <Button
               variant="secondary"
@@ -331,7 +344,6 @@ function CardDetailSheet({
           )}
           {card.ai_status === 'pending' && (
             <Button
-              className={card.legacy ? 'ml-auto' : undefined}
               icon={<Sparkles className="h-4 w-4" />}
               loading={busy === 'ai'}
               onClick={() => void enrich()}
@@ -444,6 +456,15 @@ function CardDetailSheet({
           </div>
         )}
       </div>
+      <AiInterrogatorSheet
+        open={interrogateOpen}
+        onClose={() => setInterrogateOpen(false)}
+        onSentToOutput={onClose}
+        seedText={`${card.core}\n\n${card.original}`}
+        initialSource={card.source}
+        initialRef={card.ref}
+        initialTopic={card.title}
+      />
     </Sheet>
   );
 }

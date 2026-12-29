@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Download, Upload } from 'lucide-react';
+import { ArrowUpRight, Download, Layers, Upload } from 'lucide-react';
 import type { VocabCard, VocabDeckKey } from '@/types/compound';
 import { resolveEnglishLabUrl } from '@/lib/english-lab';
 import type { GetVocabDecksResponse, VocabReviewRating } from '@/lib/vocab-utils';
@@ -15,7 +15,19 @@ import {
 } from '@/lib/v2/client';
 import { CET4_LAB_FALLBACK_URL, CET4_SITE_URL } from '@/lib/v2/extended';
 import { useV2 } from '../context';
-import { Button, Chip, SectionLabel, Sheet, Tag } from '../ui';
+import { Button, Chip, SectionLabel, Sheet, Tag, cx } from '../ui';
+import { StarterVocabPacksBlock } from './StarterVocabPacksBlock';
+import { MultiDeckBuilderSheet } from './MultiDeckBuilderSheet';
+import { EnglishWarmupSection } from './EnglishWarmupSection';
+import { EnglishMiningSection } from './EnglishMiningSection';
+
+type EnglishSubTab = 'decks' | 'warmup' | 'mining';
+
+const ENGLISH_SUB_TABS: ReadonlyArray<{ id: EnglishSubTab; label: string }> = [
+  { id: 'decks', label: '词库' },
+  { id: 'warmup', label: '热身' },
+  { id: 'mining', label: '采矿' },
+];
 
 const DECK_OPTIONS: ReadonlyArray<{ key: VocabDeckKey; label: string }> = [
   { key: 'cet4', label: '四级' },
@@ -26,6 +38,7 @@ const DECK_OPTIONS: ReadonlyArray<{ key: VocabDeckKey; label: string }> = [
 
 export function EnglishSection() {
   const { toast } = useV2();
+  const [subTab, setSubTab] = useState<EnglishSubTab>('decks');
   const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +51,8 @@ export function EnglishSection() {
   const [revealed, setRevealed] = useState(false);
   const [ratingBusy, setRatingBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [importDefaultDeck, setImportDefaultDeck] = useState<VocabDeckKey>('cet4');
+  const [multiDeckOpen, setMultiDeckOpen] = useState(false);
 
   const loadDecks = useCallback(async () => {
     setLoading(true);
@@ -116,18 +131,23 @@ export function EnglishSection() {
     void loadDecks();
   }
 
-  function handleExport() {
+  function handleExport(deck: VocabDeckKey | 'all' = selectedDeck) {
     if (DEMO_MODE) {
       toast('演示模式不导出');
       return;
     }
-    const url = vocabExportUrl(selectedDeck);
+    const url = vocabExportUrl(deck);
     const a = document.createElement('a');
     a.href = url;
     a.download = '';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  }
+
+  function openImport(deck?: VocabDeckKey) {
+    setImportDefaultDeck(deck ?? (selectedDeck === 'all' ? 'cet4' : selectedDeck));
+    setImportOpen(true);
   }
 
   if (loading && !decksData) {
@@ -144,8 +164,36 @@ export function EnglishSection() {
   const currentCard = inSession && !sessionDone ? sessionQueue[sessionIdx] ?? null : null;
 
   return (
-    <div className="space-y-7">
-      {/* 快捷入口（手机左对齐两行，桌面左右分布） */}
+    <div className="space-y-6">
+      {/* 英语子切换：词库 | 热身 | 采矿 */}
+      <div
+        role="tablist"
+        aria-label="英语子分区"
+        className="v2-scroll-x -mx-4 flex gap-2 px-4 sm:mx-0 sm:px-0"
+      >
+        {ENGLISH_SUB_TABS.map((t) => {
+          const active = subTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSubTab(t.id)}
+              className={cx(
+                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                active
+                  ? 'border-transparent bg-v2-ink text-v2-bg'
+                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+              )}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 快捷入口（手机左对齐两行，桌面左右分布；三个子页均保留外链） */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <a
@@ -166,179 +214,221 @@ export function EnglishSection() {
             实验精学 /lab
             <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
           </a>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImportOpen(true)}>
-            导入单词
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<Layers className="h-4 w-4" />}
+            onClick={() => setMultiDeckOpen(true)}
+          >
+            联合练习
           </Button>
-          <Button size="md" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={handleExport}>
-            导出 Anki CSV
-          </Button>
         </div>
+        {subTab === 'decks' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => openImport()}>
+              导入单词
+            </Button>
+            <Button size="md" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => handleExport()}>
+              导出 Anki CSV
+            </Button>
+          </div>
+        )}
       </div>
 
-      {error && (
-        <div role="alert" className="flex items-center justify-between rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
-          <span>词库加载失败：{error}</span>
-          <button type="button" onClick={() => void loadDecks()} className="font-semibold underline underline-offset-4">
-            重试
-          </button>
-        </div>
+      {subTab === 'warmup' && (
+        <EnglishWarmupSection
+          decksData={decksData}
+          onReload={() => void loadDecks()}
+          onOpenMultiDeck={() => setMultiDeckOpen(true)}
+        />
       )}
 
-      {/* 词库筛选与总览 */}
-      {decksData && (
-        <section aria-label="词库总览">
-          <div className="v2-scroll-x flex gap-2">
-            <Chip
-              selected={selectedDeck === 'all'}
-              onClick={() => {
-                setSelectedDeck('all');
-                setSessionQueue(null);
-              }}
-            >
-              全部 <span className="v2-num text-[12px] opacity-70">{decksData.total_count}</span>
-            </Chip>
-            {decksData.decks.map((d) => (
-              <Chip
-                key={d.key}
-                selected={selectedDeck === d.key}
-                onClick={() => {
-                  setSelectedDeck(selectedDeck === d.key ? 'all' : d.key);
-                  setSessionQueue(null);
-                }}
-              >
-                {d.name}
-                <span className="v2-num text-[12px] opacity-70">{d.due > 0 ? `${d.due}到期` : d.total}</span>
-              </Chip>
-            ))}
-          </div>
+      {subTab === 'mining' && (
+        <EnglishMiningSection
+          decksData={decksData}
+          loading={loading}
+          error={error}
+          onReload={() => void loadDecks()}
+          onOpenImport={(deck) => openImport(deck)}
+          onExport={(deck) => handleExport(deck)}
+          onOpenMultiDeck={() => setMultiDeckOpen(true)}
+        />
+      )}
 
-          <ul className="mt-4 divide-y divide-v2-line border-y border-v2-line">
-            {decksData.decks.map((d) => (
-              <li key={d.key}>
-                <button
-                  type="button"
+      {subTab === 'decks' && (
+        <div className="space-y-7">
+          {error && (
+            <div role="alert" className="flex items-center justify-between rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
+              <span>词库加载失败：{error}</span>
+              <button type="button" onClick={() => void loadDecks()} className="font-semibold underline underline-offset-4">
+                重试
+              </button>
+            </div>
+          )}
+
+          {/* 词库筛选与总览 */}
+          {decksData && (
+            <section aria-label="词库总览">
+              <div className="v2-scroll-x flex gap-2">
+                <Chip
+                  selected={selectedDeck === 'all'}
                   onClick={() => {
-                    setSelectedDeck(d.key);
+                    setSelectedDeck('all');
                     setSessionQueue(null);
                   }}
-                  className="block w-full py-3 text-left"
                 >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[15px] font-medium text-v2-ink">{d.name}</span>
-                    <span className="v2-num text-[13px] text-v2-ink-2">
-                      共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
-                    </span>
+                  全部 <span className="v2-num text-[12px] opacity-70">{decksData.total_count}</span>
+                </Chip>
+                {decksData.decks.map((d) => (
+                  <Chip
+                    key={d.key}
+                    selected={selectedDeck === d.key}
+                    onClick={() => {
+                      setSelectedDeck(selectedDeck === d.key ? 'all' : d.key);
+                      setSessionQueue(null);
+                    }}
+                  >
+                    {d.name}
+                    <span className="v2-num text-[12px] opacity-70">{d.due > 0 ? `${d.due}到期` : d.total}</span>
+                  </Chip>
+                ))}
+              </div>
+
+              <ul className="mt-4 divide-y divide-v2-line border-y border-v2-line">
+                {decksData.decks.map((d) => (
+                  <li key={d.key}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDeck(d.key);
+                        setSessionQueue(null);
+                      }}
+                      className="block w-full py-3 text-left"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[15px] font-medium text-v2-ink">{d.name}</span>
+                        <span className="v2-num text-[13px] text-v2-ink-2">
+                          共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                        <div className="h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* 闪卡复习区 */}
+          <section aria-label="词卡复习">
+            <SectionLabel>闪卡复习</SectionLabel>
+            {!inSession ? (
+              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+                {dueCards.length > 0 ? (
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="v2-num text-[16px] font-semibold text-v2-ink">
+                        当前有 {dueCards.length} 张到期词卡
+                      </p>
+                      <p className="mt-1 text-[13px] text-v2-ink-3">先回忆词义，再翻面自评。</p>
+                    </div>
+                    <Button size="lg" onClick={() => startSession(dueCards)}>
+                      开始复习
+                    </Button>
                   </div>
-                  <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                    <div className="h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                ) : (
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-[16px] font-semibold text-v2-ink">今天没有到期的词</p>
+                      <p className="mt-1 text-[13px] text-v2-ink-3">
+                        {nonDueCards.length > 0 ? '可以提前翻一轮未到期的词卡巩固。' : '点右上角「导入单词」先加几张词卡。'}
+                      </p>
+                    </div>
+                    {nonDueCards.length > 0 && (
+                      <Button size="md" variant="secondary" onClick={() => startSession(nonDueCards)}>
+                        背新词
+                      </Button>
+                    )}
                   </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                )}
+              </div>
+            ) : sessionDone ? (
+              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6 text-center">
+                <p className="v2-num text-[18px] font-semibold text-v2-ink">
+                  这轮复习完了 · {sessionQueue.length} 张
+                </p>
+                <div className="mt-5 flex justify-center gap-2">
+                  <Button variant="secondary" onClick={() => setSessionQueue(null)}>
+                    返回总览
+                  </Button>
+                  {dueCards.length > 0 && (
+                    <Button onClick={() => startSession(dueCards)}>再来一轮</Button>
+                  )}
+                </div>
+              </div>
+            ) : currentCard ? (
+              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <Tag>{currentCard.deck.toUpperCase()}</Tag>
+                  <span className="v2-num text-[13px] text-v2-ink-3">
+                    {sessionIdx + 1} / {sessionQueue.length}
+                  </span>
+                </div>
+                <div className="mt-5">
+                  <div className="text-[28px] font-semibold tracking-[-0.02em] text-v2-ink">{currentCard.word}</div>
+                  {currentCard.phonetic && (
+                    <p className="mt-1 text-[14px] text-v2-ink-3">{currentCard.phonetic}</p>
+                  )}
+                </div>
+
+                {!revealed ? (
+                  <Button size="lg" block className="mt-6" onClick={() => setRevealed(true)}>
+                    显示释义
+                  </Button>
+                ) : (
+                  <div className="v2-rise mt-5 border-t border-v2-line pt-4">
+                    <p className="v2-serif text-[16px] text-v2-ink">{currentCard.meaning ?? '暂无释义'}</p>
+                    {currentCard.example && (
+                      <p className="v2-serif mt-2 text-[14px] text-v2-ink-2">{currentCard.example}</p>
+                    )}
+                    <div className="mt-6 grid grid-cols-3 gap-2">
+                      <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('forgot')}>
+                        忘了
+                      </Button>
+                      <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('fuzzy')}>
+                        模糊
+                      </Button>
+                      <Button size="lg" disabled={ratingBusy} onClick={() => void handleRate('know')}>
+                        记得
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </section>
+        </div>
       )}
-
-      {/* 闪卡复习区 */}
-      <section aria-label="词卡复习">
-        <SectionLabel>闪卡复习</SectionLabel>
-        {!inSession ? (
-          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
-            {dueCards.length > 0 ? (
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="v2-num text-[16px] font-semibold text-v2-ink">
-                    当前有 {dueCards.length} 张到期词卡
-                  </p>
-                  <p className="mt-1 text-[13px] text-v2-ink-3">先回忆词义，再翻面自评。</p>
-                </div>
-                <Button size="lg" onClick={() => startSession(dueCards)}>
-                  开始复习
-                </Button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[16px] font-semibold text-v2-ink">今天没有到期的词</p>
-                  <p className="mt-1 text-[13px] text-v2-ink-3">
-                    {nonDueCards.length > 0 ? '可以提前翻一轮未到期的词卡巩固。' : '点右上角「导入单词」先加几张词卡。'}
-                  </p>
-                </div>
-                {nonDueCards.length > 0 && (
-                  <Button size="md" variant="secondary" onClick={() => startSession(nonDueCards)}>
-                    背新词
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        ) : sessionDone ? (
-          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6 text-center">
-            <p className="v2-num text-[18px] font-semibold text-v2-ink">
-              这轮复习完了 · {sessionQueue.length} 张
-            </p>
-            <div className="mt-5 flex justify-center gap-2">
-              <Button variant="secondary" onClick={() => setSessionQueue(null)}>
-                返回总览
-              </Button>
-              {dueCards.length > 0 && (
-                <Button onClick={() => startSession(dueCards)}>再来一轮</Button>
-              )}
-            </div>
-          </div>
-        ) : currentCard ? (
-          <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6">
-            <div className="flex items-center justify-between gap-2">
-              <Tag>{currentCard.deck.toUpperCase()}</Tag>
-              <span className="v2-num text-[13px] text-v2-ink-3">
-                {sessionIdx + 1} / {sessionQueue.length}
-              </span>
-            </div>
-            <div className="mt-5">
-              <div className="text-[28px] font-semibold tracking-[-0.02em] text-v2-ink">{currentCard.word}</div>
-              {currentCard.phonetic && (
-                <p className="mt-1 text-[14px] text-v2-ink-3">{currentCard.phonetic}</p>
-              )}
-            </div>
-
-            {!revealed ? (
-              <Button size="lg" block className="mt-6" onClick={() => setRevealed(true)}>
-                显示释义
-              </Button>
-            ) : (
-              <div className="v2-rise mt-5 border-t border-v2-line pt-4">
-                <p className="v2-serif text-[16px] text-v2-ink">{currentCard.meaning ?? '暂无释义'}</p>
-                {currentCard.example && (
-                  <p className="v2-serif mt-2 text-[14px] text-v2-ink-2">{currentCard.example}</p>
-                )}
-                <div className="mt-6 grid grid-cols-3 gap-2">
-                  <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('forgot')}>
-                    忘了
-                  </Button>
-                  <Button size="lg" variant="secondary" disabled={ratingBusy} onClick={() => void handleRate('fuzzy')}>
-                    模糊
-                  </Button>
-                  <Button size="lg" disabled={ratingBusy} onClick={() => void handleRate('know')}>
-                    记得
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </section>
 
       <ImportVocabSheet
         open={importOpen}
-        defaultDeck={selectedDeck === 'all' ? 'cet4' : selectedDeck}
+        defaultDeck={importDefaultDeck}
         onClose={() => setImportOpen(false)}
         onImported={(inserted, skipped) => {
           toast(`导入 ${inserted} 个，跳过 ${skipped} 个`, 'success');
           void loadDecks();
         }}
+        onStarterImported={() => void loadDecks()}
         onError={(msg) => toast(msg, 'error')}
+      />
+
+      <MultiDeckBuilderSheet
+        open={multiDeckOpen}
+        cards={decksData?.cards ?? []}
+        today={today}
+        onClose={() => setMultiDeckOpen(false)}
       />
     </div>
   );
@@ -349,12 +439,14 @@ function ImportVocabSheet({
   defaultDeck,
   onClose,
   onImported,
+  onStarterImported,
   onError,
 }: {
   open: boolean;
   defaultDeck: VocabDeckKey;
   onClose: () => void;
   onImported: (inserted: number, skipped: number) => void;
+  onStarterImported: () => void;
   onError: (msg: string) => void;
 }) {
   if (!open) return null;
@@ -364,6 +456,7 @@ function ImportVocabSheet({
       defaultDeck={defaultDeck}
       onClose={onClose}
       onImported={onImported}
+      onStarterImported={onStarterImported}
       onError={onError}
     />
   );
@@ -373,11 +466,13 @@ function ImportVocabSheetInner({
   defaultDeck,
   onClose,
   onImported,
+  onStarterImported,
   onError,
 }: {
   defaultDeck: VocabDeckKey;
   onClose: () => void;
   onImported: (inserted: number, skipped: number) => void;
+  onStarterImported: () => void;
   onError: (msg: string) => void;
 }) {
   const [deck, setDeck] = useState<VocabDeckKey>(defaultDeck);
@@ -399,32 +494,38 @@ function ImportVocabSheetInner({
   }
 
   return (
-    <Sheet open onClose={onClose} title="导入单词">
-      <form onSubmit={(e) => void submit(e)} className="space-y-4 pt-1">
-        <div>
-          <span className="text-[13px] font-semibold text-v2-ink-3">目标词库</span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {DECK_OPTIONS.map((d) => (
-              <Chip key={d.key} selected={deck === d.key} onClick={() => setDeck(d.key)}>
-                {d.label}
-              </Chip>
-            ))}
+    <Sheet open onClose={onClose} title="导入单词" wide>
+      <div className="space-y-6 pt-1">
+        <form onSubmit={(e) => void submit(e)} className="space-y-4">
+          <div>
+            <span className="text-[13px] font-semibold text-v2-ink-3">目标词库</span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DECK_OPTIONS.map((d) => (
+                <Chip key={d.key} selected={deck === d.key} onClick={() => setDeck(d.key)}>
+                  {d.label}
+                </Chip>
+              ))}
+            </div>
           </div>
+          <label className="block">
+            <span className="text-[13px] font-semibold text-v2-ink-3">手动粘贴词表</span>
+            <textarea
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              rows={5}
+              placeholder="一行一个：word - meaning"
+              className="mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            />
+          </label>
+          <Button type="submit" size="lg" block loading={busy} disabled={!rawText.trim()}>
+            导入
+          </Button>
+        </form>
+
+        <div className="border-t border-v2-line pt-5">
+          <StarterVocabPacksBlock onImported={onStarterImported} />
         </div>
-        <label className="block">
-          <span className="text-[13px] font-semibold text-v2-ink-3">粘贴词表</span>
-          <textarea
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            rows={6}
-            placeholder="一行一个：word - meaning"
-            className="mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
-          />
-        </label>
-        <Button type="submit" size="lg" block loading={busy} disabled={!rawText.trim()}>
-          导入
-        </Button>
-      </form>
+      </div>
     </Sheet>
   );
 }
