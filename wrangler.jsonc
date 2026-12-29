@@ -4,7 +4,7 @@
   "main": ".open-next/worker.js",
   "workers_dev": false,
   "compatibility_date": "2026-01-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
