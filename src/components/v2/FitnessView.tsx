@@ -1,0 +1,444 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Minus, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import type { WorkoutSplitType } from '@/types/compound';
+import { lookupExerciseSpec, type FitnessOverviewData } from '@/lib/fitness-meta';
+import { SPLIT_META, SPLIT_SCHEME_GROUPS, isWorkoutSplitType } from '@/lib/fitness-split-meta';
+import { saveLocalWorkbenchPreferences, useWorkbenchPreferences } from '@/lib/preferences';
+import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store';
+import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
+import { useV2 } from './context';
+import { formatRest } from './RestMiniBar';
+import { Button, Chip, IconButton, SectionLabel, cx } from './ui';
+
+const SPLIT_ORDER: WorkoutSplitType[] = ['chest', 'back', 'legs', 'shoulders_arms', 'push', 'pull', 'full'];
+const REST_PRESETS = [60, 90, 120, 180] as const;
+
+function fmtKg(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+}
+
+export function FitnessView() {
+  const { toast } = useV2();
+  const prefs = useWorkbenchPreferences();
+  const [overview, setOverview] = useState<FitnessOverviewData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [split, setSplit] = useState<WorkoutSplitType | null>(null);
+  const [exercise, setExercise] = useState<string | null>(null);
+  const [customName, setCustomName] = useState('');
+  const [weight, setWeight] = useState(20);
+  const [reps, setReps] = useState(8);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetchFitnessOverview();
+    if (res.ok) {
+      setOverview(res.data);
+      setLoadError(null);
+    } else if (res.status !== 401) {
+      setLoadError(res.error);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(t);
+  }, [load]);
+
+  const todayLogs = useMemo(() => overview?.today_logs ?? [], [overview?.today_logs]);
+
+  const serverSplit: WorkoutSplitType | null = useMemo(() => {
+    if (!overview) return null;
+    if (isWorkoutSplitType(overview.daily?.split_type)) return overview.daily.split_type;
+    return todayLogs[0]?.split_type ?? null;
+  }, [overview, todayLogs]);
+
+  const activeSplit: WorkoutSplitType =
+    split ?? serverSplit ?? SPLIT_SCHEME_GROUPS[prefs.fitness_default_scheme][0] ?? 'chest';
+
+  const exercises = useMemo(() => {
+    const base = [...SPLIT_META[activeSplit].exercises];
+    const usedToday = todayLogs.filter((l) => l.split_type === activeSplit).map((l) => l.exercise_name);
+    return Array.from(new Set([...usedToday, ...base])).slice(0, 10);
+  }, [activeSplit, todayLogs]);
+
+  const activeExercise = exercise ?? todayLogs[0]?.exercise_name ?? exercises[0] ?? '平板卧推';
+  const history = overview?.exerciseHistoryMap?.[activeExercise] ?? null;
+  const spec = useMemo(() => lookupExerciseSpec(activeExercise), [activeExercise]);
+
+  // 切换动作时，用上次的重量次数作为起点
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (history) {
+        setWeight(history.last.weight_kg);
+        setReps(history.last.reps);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [activeExercise, history]);
+
+  const grouped = useMemo(() => {
+    const m = new Map<string, WorkoutLog[]>();
+    for (const l of [...todayLogs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      const arr = m.get(l.exercise_name) ?? [];
+      arr.push(l);
+      m.set(l.exercise_name, arr);
+    }
+    return [...m.entries()].reverse();
+  }, [todayLogs]);
+
+  const totalSets = todayLogs.reduce((s, l) => s + (l.sets || 1), 0);
+
+  async function logSet() {
+    if (saving) return;
+    setSaving(true);
+    const res = await logWorkoutSet({
+      split_type: activeSplit,
+      exercise_name: activeExercise,
+      weight_kg: weight,
+      reps,
+      sets: 1,
+    });
+    setSaving(false);
+    if (!res.ok) {
+      toast(`没记上：${res.error}`, 'error');
+      return;
+    }
+    const setNo = (grouped.find(([n]) => n === activeExercise)?.[1].length ?? 0) + 1;
+    toast(res.data.is_pr ? `新纪录！${activeExercise} ${fmtKg(weight)}kg × ${reps}` : `第 ${setNo} 组记下了`, 'success');
+    if (prefs.fitness_auto_rest) {
+      startGlobalRestTimer(spec?.restSeconds ?? undefined, { keepAsPreset: false, exerciseName: activeExercise });
+    }
+    void load();
+  }
+
+  async function removeSet(id: string) {
+    setDeletingId(id);
+    const res = await deleteWorkoutSet(id);
+    setDeletingId(null);
+    if (!res.ok) {
+      toast(`删除失败：${res.error}`, 'error');
+      return;
+    }
+    void load();
+  }
+
+  const restPanel = (
+    <RestTimerPanel
+      autoRest={prefs.fitness_auto_rest}
+      onToggleAuto={() => saveLocalWorkbenchPreferences({ fitness_auto_rest: !prefs.fitness_auto_rest })}
+      recommended={spec?.restSeconds ?? null}
+      exerciseName={activeExercise}
+    />
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
+      <div className="min-w-0">
+        <section aria-label="记一组">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-[22px] font-semibold tracking-[-0.01em] text-v2-ink">{activeExercise}</h2>
+              <p className="mt-1 text-[14px] text-v2-ink-2">
+                {history ? (
+                  <>
+                    上次 <span className="v2-num">{fmtKg(history.last.weight_kg)}kg × {history.last.reps}</span>
+                    <span className="mx-2 text-v2-line-strong">|</span>
+                    最佳 <span className="v2-num">{fmtKg(history.best_pr.weight_kg)}kg × {history.best_pr.reps}</span>
+                  </>
+                ) : (
+                  '第一次练这个动作'
+                )}
+              </p>
+              {spec && (
+                <p className="mt-0.5 text-[13px] text-v2-ink-3">
+                  建议 {spec.repRange} 次 · 休息 {spec.restSeconds}s
+                </p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0 lg:hidden"
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((v) => !v)}
+            >
+              {pickerOpen ? '收起' : '换动作'}
+            </Button>
+          </div>
+
+          <div className={cx('mt-5', pickerOpen ? 'block' : 'hidden', 'lg:block')}>
+            <div className="v2-scroll-x -mx-4 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+              {SPLIT_ORDER.map((s) => (
+                <Chip
+                  key={s}
+                  selected={activeSplit === s}
+                  onClick={() => {
+                    setSplit(s);
+                    setExercise(null);
+                  }}
+                >
+                  {SPLIT_META[s].label}
+                </Chip>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {exercises.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={activeExercise === name}
+                  onClick={() => {
+                    setExercise(name);
+                    setPickerOpen(false);
+                  }}
+                  className={cx(
+                    'h-10 rounded-[10px] border px-3 text-[14px] font-medium transition-colors',
+                    activeExercise === name
+                      ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
+                      : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:text-v2-ink',
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = customName.trim();
+                if (!n) return;
+                setExercise(n);
+                setCustomName('');
+                setPickerOpen(false);
+              }}
+            >
+              <input
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="其他动作"
+                aria-label="其他动作名称"
+                maxLength={80}
+                className="h-10 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              />
+              {customName.trim() && (
+                <Button size="sm" variant="secondary" type="submit" className="h-10">
+                  用这个
+                </Button>
+              )}
+            </form>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <Stepper label="重量" unit="kg" value={weight} step={2.5} min={0} max={1000} onChange={setWeight} format={fmtKg} />
+            <Stepper label="次数" unit="次" value={reps} step={1} min={1} max={500} onChange={setReps} format={String} />
+          </div>
+
+          <Button size="lg" block className="mt-4" loading={saving} onClick={() => void logSet()}>
+            记一组
+          </Button>
+          {loadError && <p className="mt-3 text-[14px] text-v2-danger">{loadError}</p>}
+        </section>
+
+        <div className="mt-8 lg:hidden">{restPanel}</div>
+
+        <section aria-label="今天的训练" className="mt-10">
+          <SectionLabel>
+            今天 · <span className="v2-num">{totalSets}</span> 组
+          </SectionLabel>
+          {grouped.length === 0 ? (
+            <p className="mt-3 text-[14px] text-v2-ink-3">还没记录。练完一组点上面的按钮。</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
+              {grouped.map(([name, logs]) => (
+                <li key={name} className="py-3">
+                  <div className="text-[15px] font-medium text-v2-ink">{name}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {logs.map((l, i) => (
+                      <span
+                        key={l.id}
+                        className={cx(
+                          'v2-num inline-flex h-8 items-center gap-1 rounded-[8px] pl-2.5 pr-1 text-[13px]',
+                          l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
+                        )}
+                      >
+                        <span className="text-v2-ink-3">{i + 1}</span>
+                        {fmtKg(l.weight_kg)}×{l.reps}
+                        {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
+                        <button
+                          type="button"
+                          aria-label={`删除 ${name} 第 ${i + 1} 组`}
+                          disabled={deletingId === l.id}
+                          onClick={() => void removeSet(l.id)}
+                          className="flex h-7 w-6 items-center justify-center rounded-[6px] text-v2-ink-3 opacity-60 hover:bg-v2-line hover:opacity-100"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="hidden lg:block">
+        <div className="sticky top-10">{restPanel}</div>
+      </div>
+    </div>
+  );
+}
+
+function Stepper({
+  label,
+  unit,
+  value,
+  step,
+  min,
+  max,
+  onChange,
+  format,
+}: {
+  label: string;
+  unit: string;
+  value: number;
+  step: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+  format: (n: number) => string;
+}) {
+  const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v * 100) / 100));
+  return (
+    <div className="rounded-[14px] border border-v2-line bg-v2-surface p-2">
+      <div className="px-2 pt-1 text-[12px] text-v2-ink-3">
+        {label}（{unit}）
+      </div>
+      <div className="flex items-center justify-between">
+        <IconButton label={`${label}减少`} onClick={() => onChange(clamp(value - step))}>
+          <Minus className="h-5 w-5" />
+        </IconButton>
+        <input
+          type="number"
+          inputMode="decimal"
+          value={format(value)}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isFinite(n)) onChange(clamp(n));
+          }}
+          aria-label={label}
+          className="v2-num w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+        />
+        <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
+          <Plus className="h-5 w-5" />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+function RestTimerPanel({
+  autoRest,
+  onToggleAuto,
+  recommended,
+  exerciseName,
+}: {
+  autoRest: boolean;
+  onToggleAuto: () => void;
+  recommended: number | null;
+  exerciseName: string;
+}) {
+  const rest = useGlobalRestTimer();
+  const { state } = rest;
+  const running = state.status === 'running';
+  const paused = state.status === 'paused';
+  const done = state.status === 'done';
+  const total = Math.max(1, state.totalSeconds * 1000);
+  const progress = state.status === 'idle' ? 0 : Math.min(1, 1 - state.remainingMs / total);
+  const display = state.status === 'idle' ? state.presetSeconds * 1000 : state.remainingMs;
+
+  return (
+    <section aria-label="组间休息" className="rounded-[20px] border border-v2-line bg-v2-surface p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-v2-ink">组间休息</h2>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
+          记完自动开始
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoRest}
+            aria-label="记完一组自动开始休息"
+            onClick={onToggleAuto}
+            className={cx(
+              'relative h-6 w-10 rounded-full transition-colors',
+              autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
+            )}
+          >
+            <span
+              className={cx(
+                'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200',
+                autoRest ? 'left-[18px]' : 'left-0.5',
+              )}
+            />
+          </button>
+        </label>
+      </div>
+
+      <div className="mt-4 flex items-end justify-between gap-3">
+        <div aria-live="off" className={cx('v2-num text-[56px] font-semibold leading-none tracking-[-0.03em]', done ? 'text-v2-accent' : 'text-v2-ink')}>
+          {done ? '0:00' : formatRest(display)}
+        </div>
+        <p className="pb-1 text-right text-[13px] text-v2-ink-3">
+          {done ? '该下一组了' : running ? (state.exerciseName ?? '休息中') : paused ? '已暂停' : recommended && recommended !== state.presetSeconds ? `本动作建议 ${recommended}s` : '准备好了'}
+        </p>
+      </div>
+      <div className="mt-4 h-1 overflow-hidden rounded-full bg-v2-well" aria-hidden>
+        <div className="h-full rounded-full bg-v2-accent transition-[width] duration-500 ease-linear" style={{ width: `${progress * 100}%` }} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {REST_PRESETS.map((s) => (
+          <Chip key={s} selected={state.presetSeconds === s && !running} onClick={() => rest.selectPreset(s)} className="v2-num">
+            {s}s
+          </Chip>
+        ))}
+      </div>
+
+      <div className="mt-4 flex items-center gap-2">
+        <Button variant="secondary" size="lg" className="w-14 shrink-0 px-0" aria-label="减 15 秒" onClick={() => rest.adjustSeconds(-15)}>
+          −15
+        </Button>
+        {running || paused ? (
+          <Button size="lg" block icon={running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />} onClick={rest.togglePauseResume}>
+            {running ? '暂停' : '继续'}
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            block
+            icon={<Play className="h-4 w-4" />}
+            onClick={() =>
+              startGlobalRestTimer(undefined, { keepAsPreset: false, exerciseName })
+            }
+          >
+            {done ? '再休息一轮' : '开始休息'}
+          </Button>
+        )}
+        <Button variant="secondary" size="lg" className="w-14 shrink-0 px-0" aria-label="加 15 秒" onClick={() => rest.adjustSeconds(15)}>
+          +15
+        </Button>
+        {state.status !== 'idle' && (
+          <IconButton label="重置休息" onClick={rest.reset}>
+            <RotateCcw className="h-4 w-4" />
+          </IconButton>
+        )}
+      </div>
+    </section>
+  );
+}

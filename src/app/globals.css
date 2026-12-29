@@ -37,6 +37,24 @@
   --color-coral-ink: var(--tone-coral-text);
   --color-violet-accent: var(--tone-violet);
   --color-violet-ink: var(--tone-violet-text);
+
+  /* v2 输出闭环设计体系（token 定义见 src/app/v2.css） */
+  --color-v2-bg: var(--v2-bg);
+  --color-v2-surface: var(--v2-surface);
+  --color-v2-well: var(--v2-well);
+  --color-v2-line: var(--v2-line);
+  --color-v2-line-strong: var(--v2-line-strong);
+  --color-v2-ink: var(--v2-ink);
+  --color-v2-ink-2: var(--v2-ink-2);
+  --color-v2-ink-3: var(--v2-ink-3);
+  --color-v2-accent: var(--v2-accent);
+  --color-v2-on-accent: var(--v2-on-accent);
+  --color-v2-accent-ink: var(--v2-accent-ink);
+  --color-v2-accent-soft: var(--v2-accent-soft);
+  --color-v2-warn: var(--v2-warn);
+  --color-v2-warn-soft: var(--v2-warn-soft);
+  --color-v2-danger: var(--v2-danger);
+  --color-v2-danger-soft: var(--v2-danger-soft);
 }
 
 @layer base {

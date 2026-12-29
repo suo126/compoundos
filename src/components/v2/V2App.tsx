@@ -1,0 +1,420 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  BookOpenCheck,
+  Dumbbell,
+  Library,
+  PenLine,
+  Settings2,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  getElapsedWholeMinutes,
+  getLiveElapsedMs,
+  usePomodoroTimer,
+} from '@/lib/pomodoro-store';
+import { useGlobalRestTimer } from '@/lib/rest-timer-store';
+import { applyThemeToDocument, readStoredTheme } from '@/lib/theme-core';
+import {
+  DEMO_MODE,
+  UNAUTHORIZED_EVENT,
+  checkAuth,
+  fetchCards,
+  submitPin,
+} from '@/lib/v2/client';
+import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
+import {
+  V2Context,
+  V2_TABS,
+  readLastSession,
+  writeLastSession,
+  type TimerSession,
+  type ToastTone,
+  type V2ContextValue,
+  type V2Tab,
+} from './context';
+import { Button, IconButton, cx } from './ui';
+import { OutputView } from './OutputView';
+import { ReviewView } from './ReviewView';
+import { LibraryView } from './LibraryView';
+import { FitnessView } from './FitnessView';
+import { TimerPill, TimerSheet } from './TimerSheet';
+import { RestMiniBar } from './RestMiniBar';
+import { SettingsSheet } from './SettingsSheet';
+
+const TAB_ICONS: Record<V2Tab, LucideIcon> = {
+  output: PenLine,
+  review: BookOpenCheck,
+  library: Library,
+  fitness: Dumbbell,
+};
+
+const PAGE_TITLES: Record<V2Tab, string> = {
+  output: '输出',
+  review: '复习',
+  library: '知识库',
+  fitness: '健身',
+};
+
+function readTabFromUrl(): V2Tab {
+  if (typeof window === 'undefined') return 'output';
+  const raw = new URLSearchParams(window.location.search).get('tab');
+  return raw === 'review' || raw === 'library' || raw === 'fitness' ? raw : 'output';
+}
+
+function readSharePreset(): string | null {
+  if (typeof window === 'undefined') return null;
+  const p = new URLSearchParams(window.location.search);
+  const parts = [p.get('share_title'), p.get('share_text'), p.get('share_url')]
+    .map((v) => v?.trim())
+    .filter(Boolean);
+  return parts.length ? parts.join('\n') : null;
+}
+
+type AuthState = 'checking' | 'locked' | 'ready';
+
+export function V2App() {
+  const [auth, setAuth] = useState<AuthState>(DEMO_MODE ? 'ready' : 'checking');
+  const [tab, setTab] = useState<V2Tab>('output');
+  const [data, setData] = useState<CardsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ id: number; message: string; tone: ToastTone } | null>(null);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [lastSession, setLastSession] = useState<TimerSession | null>(null);
+  const [focusCardId, setFocusCardId] = useState<string | null>(null);
+  const [sharePreset, setSharePreset] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const restStatus = useGlobalRestTimer().state.status;
+
+  // ---- 初始化：主题 / 路由 / 分享 / 上次计时 ----
+  useEffect(() => {
+    applyThemeToDocument(readStoredTheme(window.localStorage), document);
+    const t = window.setTimeout(() => {
+      setTab(readTabFromUrl());
+      setSharePreset(readSharePreset());
+      setLastSession(readLastSession());
+    }, 0);
+    const onPop = () => setTab(readTabFromUrl());
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, []);
+
+  const toast = useCallback((message: string, tone: ToastTone = 'neutral') => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    setToastState({ id: Date.now(), message, tone });
+    toastTimer.current = window.setTimeout(() => setToastState(null), 2600);
+  }, []);
+
+  // ---- 鉴权 ----
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    let cancelled = false;
+    void checkAuth().then((s) => {
+      if (cancelled) return;
+      setAuth(!s.pinRequired || s.authenticated ? 'ready' : 'locked');
+    });
+    const onUnauthorized = () => setAuth('locked');
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const res = await fetchCards();
+    if (res.ok) {
+      setData(res.data);
+      setLoadError(null);
+    } else if (res.status !== 401) {
+      setLoadError(res.error);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (auth !== 'ready') return;
+    const t = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(t);
+  }, [auth, refresh]);
+
+  // ---- 全局计时器（复用番茄钟 store：持久化、零漂移、结算写 focus_sessions） ----
+  const recordSession = useCallback(
+    (session: TimerSession) => {
+      writeLastSession(session);
+      setLastSession(session);
+    },
+    [],
+  );
+
+  const pomodoro = usePomodoroTimer({
+    onSettled: () => {
+      void refresh();
+    },
+    onCompleted: (pillar, minutes) => {
+      recordSession({ pillar, minutes, endedAt: Date.now() });
+      toast(`${timerLabelForPillar(pillar)} ${minutes} 分钟完成，趁热写一条输出`, 'success');
+    },
+    onUnauthorized: () => setAuth('locked'),
+    onNotify: ({ message, tone }) => {
+      toast(message, tone === 'error' ? 'error' : tone === 'success' ? 'success' : 'neutral');
+    },
+  });
+
+  const pomodoroFinishEarly = pomodoro.finishEarly;
+  const pomodoroGetState = pomodoro.getState;
+  const finishTimer = useCallback(() => {
+    const current = pomodoroGetState();
+    const minutes = getElapsedWholeMinutes(getLiveElapsedMs(current, Date.now()));
+    if (minutes >= 1) {
+      recordSession({ pillar: current.pillar, minutes, endedAt: Date.now() });
+    }
+    pomodoroFinishEarly();
+  }, [pomodoroFinishEarly, pomodoroGetState, recordSession]);
+
+  const pomodoroWithFinish = useMemo(
+    () => ({ ...pomodoro, finishEarly: finishTimer }),
+    [pomodoro, finishTimer],
+  );
+
+  const navigate = useCallback((next: V2Tab, opts?: { cardId?: string }) => {
+    setTab(next);
+    if (opts?.cardId) setFocusCardId(opts.cardId);
+    const url = new URL(window.location.href);
+    ['share_title', 'share_text', 'share_url', 'view', 'focus'].forEach((k) => url.searchParams.delete(k));
+    if (next === 'output') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', next);
+    try {
+      window.history.pushState({ tab: next }, '', `${url.pathname}${url.search}`);
+    } catch {
+      // ignore
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const clearLastSession = useCallback(() => {
+    writeLastSession(null);
+    setLastSession(null);
+  }, []);
+
+  const ctx: V2ContextValue = useMemo(
+    () => ({
+      tab,
+      navigate,
+      data,
+      loading,
+      loadError,
+      refresh,
+      toast,
+      pomodoro: pomodoroWithFinish,
+      openTimer: () => setTimerOpen(true),
+      lastSession,
+      clearLastSession,
+      focusCardId,
+      setFocusCardId,
+      sharePreset,
+    }),
+    [tab, navigate, data, loading, loadError, refresh, toast, pomodoroWithFinish, lastSession, clearLastSession, focusCardId, sharePreset],
+  );
+
+  if (auth === 'checking') {
+    return <div className="v2-root" aria-busy="true" />;
+  }
+  if (auth === 'locked') {
+    return <PinScreen onUnlocked={() => setAuth('ready')} />;
+  }
+
+  const dueCount = data?.stats.due_count ?? 0;
+  const restBarVisible = tab !== 'fitness' && restStatus !== 'idle';
+
+  return (
+    <V2Context.Provider value={ctx}>
+      <div className="v2-root">
+        {/* 桌面左侧导航 */}
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col border-r border-v2-line bg-v2-bg px-4 pb-6 pt-7 lg:flex">
+          <div className="px-3 text-[15px] font-semibold tracking-[-0.01em] text-v2-ink">CompoundOS</div>
+          <nav aria-label="主导航" className="mt-8 flex flex-col gap-1">
+            {V2_TABS.map((t) => {
+              const Icon = TAB_ICONS[t.id];
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => navigate(t.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cx(
+                    'flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15px] font-medium transition-colors',
+                    active ? 'bg-v2-surface text-v2-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] ring-1 ring-v2-line' : 'text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink',
+                  )}
+                >
+                  <Icon aria-hidden className={cx('h-[18px] w-[18px]', active ? 'text-v2-accent' : '')} strokeWidth={1.8} />
+                  <span className="flex-1 text-left">{t.label}</span>
+                  {t.id === 'review' && dueCount > 0 && (
+                    <span className="v2-num min-w-6 rounded-full bg-v2-accent-soft px-1.5 text-center text-[12px] font-semibold leading-6 text-v2-accent-ink">
+                      {dueCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="mt-auto flex flex-col gap-2">
+            <TimerPill variant="rail" />
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15px] font-medium text-v2-ink-2 transition-colors hover:bg-v2-well hover:text-v2-ink"
+            >
+              <Settings2 aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              设置
+            </button>
+          </div>
+        </aside>
+
+        <div className="lg:pl-[232px]">
+          {/* 手机顶栏 */}
+          <header className="v2-pt-safe sticky top-0 z-20 bg-v2-bg lg:hidden">
+            <div className="flex h-14 items-center gap-2 px-4">
+              <h1 className="flex-1 text-[22px] font-semibold tracking-[-0.02em] text-v2-ink">{PAGE_TITLES[tab]}</h1>
+              <TimerPill variant="header" />
+              <IconButton label="设置" onClick={() => setSettingsOpen(true)} className="-mr-2">
+                <Settings2 className="h-5 w-5" strokeWidth={1.8} />
+              </IconButton>
+            </div>
+          </header>
+
+          <main className={cx('v2-pb-tabbar mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-12 lg:pt-10', restBarVisible && 'v2-pb-tabbar-rest')}>
+            <h1 className="mb-8 hidden text-[28px] font-semibold tracking-[-0.02em] text-v2-ink lg:block">{PAGE_TITLES[tab]}</h1>
+            {(loadError || (data && !data.configured)) && (
+              <div role="status" className="mb-6 flex items-center gap-3 rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
+                <span className="min-w-0 flex-1">
+                  {loadError ? `数据没加载出来：${loadError}` : (data?.warning ?? '还没连接数据库，卡片暂时存不进去')}
+                </span>
+                {loadError && (
+                  <button type="button" onClick={() => void refresh()} className="shrink-0 font-semibold underline underline-offset-4">
+                    重试
+                  </button>
+                )}
+              </div>
+            )}
+            {tab === 'output' && <OutputView />}
+            {tab === 'review' && <ReviewView />}
+            {tab === 'library' && <LibraryView />}
+            {tab === 'fitness' && <FitnessView />}
+          </main>
+        </div>
+
+        {/* 手机底部导航（拇指区） */}
+        <nav
+          aria-label="主导航"
+          className="v2-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-v2-line bg-v2-surface lg:hidden"
+        >
+          <div className="mx-auto grid h-16 max-w-[520px] grid-cols-4">
+            {V2_TABS.map((t) => {
+              const Icon = TAB_ICONS[t.id];
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => navigate(t.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cx(
+                    'relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+                    active ? 'text-v2-ink' : 'text-v2-ink-3',
+                  )}
+                >
+                  <span className="relative">
+                    <Icon aria-hidden className={cx('h-[22px] w-[22px]', active && 'text-v2-accent')} strokeWidth={active ? 2.1 : 1.8} />
+                    {t.id === 'review' && dueCount > 0 && (
+                      <span className="v2-num absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-v2-accent px-1 text-center text-[10px] font-semibold leading-[18px] text-v2-on-accent">
+                        {dueCount}
+                      </span>
+                    )}
+                  </span>
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {tab !== 'fitness' && <RestMiniBar onOpen={() => navigate('fitness')} />}
+
+        <TimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} />
+        <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLocked={() => setAuth('locked')} />
+
+        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[90] flex justify-center px-4 lg:bottom-6 lg:top-auto">
+          {toastState && (
+            <div
+              key={toastState.id}
+              className={cx(
+                'v2-rise pointer-events-auto max-w-[420px] rounded-[14px] px-4 py-3 text-[14px] font-medium shadow-[var(--v2-shadow-pop)]',
+                toastState.tone === 'error'
+                  ? 'bg-v2-danger-soft text-v2-danger ring-1 ring-v2-line'
+                  : 'bg-v2-ink text-v2-bg',
+              )}
+            >
+              {toastState.message}
+            </div>
+          )}
+        </div>
+      </div>
+    </V2Context.Provider>
+  );
+}
+
+function PinScreen({ onUnlocked }: { onUnlocked: () => void }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    applyThemeToDocument(readStoredTheme(window.localStorage), document);
+  }, []);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!pin.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await submitPin(pin.trim());
+    setBusy(false);
+    if (res.ok && res.data.authenticated) {
+      onUnlocked();
+      return;
+    }
+    setPin('');
+    setError(res.ok ? '口令不对，再试一次' : res.error);
+  }
+
+  return (
+    <div className="v2-root flex items-center justify-center px-6">
+      <form onSubmit={onSubmit} className="w-full max-w-[320px]">
+        <div className="text-[15px] font-semibold text-v2-ink">CompoundOS</div>
+        <h1 className="mt-6 text-[24px] font-semibold tracking-[-0.02em] text-v2-ink">输入口令</h1>
+        <input
+          type="password"
+          inputMode="numeric"
+          autoComplete="current-password"
+          autoFocus
+          value={pin}
+          onChange={(e) => setPin(e.target.value)}
+          aria-label="访问口令"
+          className="mt-6 h-12 w-full rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 tracking-[0.3em] text-v2-ink outline-none focus:border-v2-accent"
+        />
+        {error && <p className="mt-2 text-[14px] text-v2-danger">{error}</p>}
+        <Button type="submit" size="lg" block loading={busy} className="mt-4">
+          解锁
+        </Button>
+      </form>
+    </div>
+  );
+}

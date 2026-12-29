@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { THEME_COLORS, THEME_INIT_INLINE_SCRIPT } from '@/lib/theme-core';
 import { ObservabilityBoot } from '@/components/ObservabilityBoot';
 import './globals.css';
+import './v2.css';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -19,8 +20,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   applicationName: 'CompoundOS',
-  title: 'CompoundOS · 个人复利学习指挥舱',
-  description: '个人主力学习与复利知识平台 — 英语 / 编程 / 阅读 / 健身 / 思维复利',
+  title: 'CompoundOS · 学了就输出',
+  description: '个人学习闭环：输入之后用自己的话输出，AI 当场纠错，知识卡片自动排进复习',
   manifest: '/manifest.json',
   icons: {
     icon: [
