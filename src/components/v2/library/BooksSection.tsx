@@ -121,7 +121,7 @@ export function BooksSection() {
               (clampBookPage(b.current_page, b.total_pages) / Math.max(1, b.total_pages)) * 100,
             );
             return (
-              <li key={b.id} className="flex items-center gap-3 py-4">
+              <li key={b.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
                 <button
                   type="button"
                   onClick={() => setEditingBook(b)}
@@ -141,20 +141,20 @@ export function BooksSection() {
                     {b.category ? ` · ${b.category}` : ''}
                   </p>
                 </button>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <Button
-                    size="sm"
+                    size="md"
                     variant="secondary"
-                    className="h-10 px-3"
+                    className="px-4"
                     onClick={() => setProgressBook(b)}
                   >
                     +页
                   </Button>
                   {b.status !== 'finished' && (
                     <Button
-                      size="sm"
+                      size="md"
                       variant="ghost"
-                      className="h-10 px-3 text-v2-accent-ink"
+                      className="px-3.5 text-v2-accent-ink"
                       onClick={() => askAi(b)}
                     >
                       问问 AI

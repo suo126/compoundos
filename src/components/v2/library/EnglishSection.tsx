@@ -145,31 +145,33 @@ export function EnglishSection() {
 
   return (
     <div className="space-y-7">
-      {/* 快捷入口 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <a
-          href={siteUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
-        >
-          四级刷题
-          <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
-        </a>
-        <a
-          href={labUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
-        >
-          实验精学 /lab
-          <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
-        </a>
-        <div className="ml-auto flex items-center gap-2">
+      {/* 快捷入口（手机左对齐两行，桌面左右分布） */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={siteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          >
+            四级刷题
+            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+          </a>
+          <a
+            href={labUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          >
+            实验精学 /lab
+            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+          </a>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImportOpen(true)}>
             导入单词
           </Button>
-          <Button size="md" variant="ghost" icon={<Download className="h-4 w-4" />} onClick={handleExport}>
+          <Button size="md" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={handleExport}>
             导出 Anki CSV
           </Button>
         </div>

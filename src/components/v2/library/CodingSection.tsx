@@ -163,7 +163,7 @@ export function CodingSection() {
                 </SectionLabel>
                 <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
                   {items.map((m) => (
-                    <li key={m.id} className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:gap-3">
+                    <li key={m.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
                       <button
                         type="button"
                         onClick={() => setEditing(m)}
@@ -175,28 +175,28 @@ export function CodingSection() {
                           <span className="mt-0.5 block truncate text-[13px] text-v2-ink-2">{m.description}</span>
                         )}
                       </button>
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         <Button
-                          size="sm"
+                          size="md"
                           variant={g.status === 'in_progress' ? 'primary' : 'secondary'}
                           loading={busyId === m.id}
                           onClick={() => void moveStatus(m, g.nextStatus)}
-                          className="h-10 px-3"
+                          className="px-4"
                         >
                           {g.actionLabel}
                         </Button>
                         <Button
-                          size="sm"
+                          size="md"
                           variant="ghost"
-                          className="h-10 px-2.5 text-v2-accent-ink"
+                          className="px-3.5 text-v2-accent-ink"
                           onClick={() => askAiBreakdown(m)}
                         >
                           让 AI 拆解
                         </Button>
                         <Button
-                          size="sm"
+                          size="md"
                           variant="ghost"
-                          className="h-10 px-2.5"
+                          className="px-3.5"
                           onClick={() => setEditing(m)}
                         >
                           编辑

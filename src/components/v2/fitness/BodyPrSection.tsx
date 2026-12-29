@@ -211,7 +211,7 @@ export function BodyPrSection({
       <section aria-label="今日补剂" className="border-t border-v2-line pt-7">
         <SectionLabel>今日补剂</SectionLabel>
         <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
-          <li className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+          <li className="flex min-h-[52px] items-center justify-between gap-3 py-1.5">
             <div>
               <span className="block text-[15px] font-medium text-v2-ink">蛋白粉</span>
               <span className="block text-[12px] text-v2-ink-3">今日已补足蛋白摄入</span>
@@ -223,20 +223,24 @@ export function BodyPrSection({
               aria-label="蛋白粉打卡"
               disabled={suppSaving === 'protein'}
               onClick={() => void toggleSupplement('protein')}
-              className={cx(
-                'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                proteinTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
-              )}
+              className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
             >
               <span
                 className={cx(
-                  'absolute top-0.5 h-6 w-6 rounded-full bg-v2-surface shadow transition-[left] duration-200',
-                  proteinTaken ? 'left-[22px]' : 'left-0.5',
+                  'relative block h-6 w-10 rounded-full transition-colors',
+                  proteinTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
                 )}
-              />
+              >
+                <span
+                  className={cx(
+                    'absolute top-0.5 h-5 w-5 rounded-full bg-v2-surface shadow transition-[left] duration-200',
+                    proteinTaken ? 'left-[18px]' : 'left-0.5',
+                  )}
+                />
+              </span>
             </button>
           </li>
-          <li className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+          <li className="flex min-h-[52px] items-center justify-between gap-3 py-1.5">
             <div>
               <span className="block text-[15px] font-medium text-v2-ink">肌酸</span>
               <span className="block text-[12px] text-v2-ink-3">每日 3–5g 持续维持</span>
@@ -248,17 +252,21 @@ export function BodyPrSection({
               aria-label="肌酸打卡"
               disabled={suppSaving === 'creatine'}
               onClick={() => void toggleSupplement('creatine')}
-              className={cx(
-                'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                creatineTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
-              )}
+              className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
             >
               <span
                 className={cx(
-                  'absolute top-0.5 h-6 w-6 rounded-full bg-v2-surface shadow transition-[left] duration-200',
-                  creatineTaken ? 'left-[22px]' : 'left-0.5',
+                  'relative block h-6 w-10 rounded-full transition-colors',
+                  creatineTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
                 )}
-              />
+              >
+                <span
+                  className={cx(
+                    'absolute top-0.5 h-5 w-5 rounded-full bg-v2-surface shadow transition-[left] duration-200',
+                    creatineTaken ? 'left-[18px]' : 'left-0.5',
+                  )}
+                />
+              </span>
             </button>
           </li>
         </ul>

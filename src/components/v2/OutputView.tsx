@@ -269,7 +269,7 @@ export function OutputView() {
     const el = textRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(420, Math.max(132, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(420, Math.max(112, el.scrollHeight))}px`;
   }, [text, phase]);
 
   const toggleDictation = useCallback(() => {
@@ -485,26 +485,26 @@ export function OutputView() {
                   onChange={(e) => setText(e.target.value)}
                   disabled={phase === 'analyzing'}
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
-                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-2 pt-4 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
-                  rows={5}
+                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-2 pt-3.5 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
+                  rows={4}
                   maxLength={4000}
                 />
-                <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3">
                   {attachedSession ? (
-                    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-v2-accent-soft pl-3 pr-1 text-[13px] font-medium text-v2-accent-ink">
+                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full bg-v2-accent-soft pl-3.5 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       {timerLabelForPillar(attachedSession.pillar)} {attachedSession.minutes} 分钟
                       <button
                         type="button"
                         aria-label="不挂这次计时"
                         onClick={() => setSessionDetached(true)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5"
+                        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/5"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </span>
                   ) : minutesOpen ? (
-                    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2 text-[13px] text-v2-ink-2">
+                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       <input
                         type="number"
@@ -515,7 +515,7 @@ export function OutputView() {
                         value={manualMinutes}
                         onChange={(e) => setManualMinutes(e.target.value)}
                         aria-label="学习时长（分钟）"
-                        className="v2-num h-7 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
+                        className="v2-num h-10 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
                       />
                       分钟
                     </span>
@@ -523,7 +523,7 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setMinutesOpen(true)}
-                      className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Plus aria-hidden className="h-3.5 w-3.5" />
                       时长
@@ -533,7 +533,7 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setRefOpen(true)}
-                      className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Link2 aria-hidden className="h-3.5 w-3.5" />
                       链接或书名
@@ -546,7 +546,7 @@ export function OutputView() {
                       disabled={phase === 'analyzing'}
                       onClick={toggleDictation}
                       className={cx(
-                        'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+                        'inline-flex h-11 -my-1 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
                         listening
                           ? 'bg-v2-accent-soft text-v2-accent-ink'
                           : 'text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2',
@@ -559,14 +559,14 @@ export function OutputView() {
                   <span className="v2-num ml-auto pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
                 </div>
                 {refOpen && (
-                  <div className="border-t border-v2-line px-4 py-2">
+                  <div className="border-t border-v2-line px-4 py-1.5">
                     <input
                       value={ref}
                       onChange={(e) => setRef(e.target.value)}
                       placeholder="链接或书名（可选）"
                       aria-label="链接或书名"
                       maxLength={300}
-                      className="h-10 w-full bg-transparent text-v2-ink outline-none placeholder:text-v2-ink-3"
+                      className="h-11 w-full bg-transparent text-v2-ink outline-none placeholder:text-v2-ink-3"
                     />
                   </div>
                 )}
@@ -576,7 +576,11 @@ export function OutputView() {
                 <span className="text-[13px] font-semibold text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
-                <div role="group" aria-labelledby="v2-source-label" className="mt-2 flex flex-wrap gap-2">
+                <div
+                  role="group"
+                  aria-labelledby="v2-source-label"
+                  className="v2-scroll-x -mx-4 mt-2 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+                >
                   {OUTPUT_SOURCES.map((s) => (
                     <Chip key={s} selected={source === s} onClick={() => setSource(s)}>
                       {OUTPUT_SOURCE_LABELS[s]}
@@ -593,11 +597,11 @@ export function OutputView() {
                       {aiError} 先把原话存成卡片，之后在知识库里一键补 AI 整理。
                     </span>
                   </p>
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" onClick={() => void persist('raw')}>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="md" onClick={() => void persist('raw')}>
                       存原话卡片
                     </Button>
-                    <Button size="sm" variant="secondary" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={submit}>
+                    <Button size="md" variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={submit}>
                       再试一次
                     </Button>
                   </div>
@@ -894,11 +898,11 @@ function FeedbackPanel(props: {
             disabled={props.refining}
             className="v2-serif mt-3 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
           />
-          <div className="mt-3 flex gap-2">
-            <Button size="sm" loading={props.refining} disabled={!props.followAnswer.trim()} onClick={props.onFollowSubmit}>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="md" loading={props.refining} disabled={!props.followAnswer.trim()} onClick={props.onFollowSubmit}>
               补答
             </Button>
-            <Button size="sm" variant="ghost" disabled={props.refining} onClick={props.onFollowSkip}>
+            <Button size="md" variant="ghost" disabled={props.refining} onClick={props.onFollowSkip}>
               跳过
             </Button>
           </div>
@@ -918,7 +922,7 @@ function FeedbackPanel(props: {
             <button
               type="button"
               onClick={() => props.setEditing(!props.editing)}
-              className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
             >
               <Pencil aria-hidden className="h-3.5 w-3.5" />
               {props.editing ? '完成' : '改一改'}
@@ -1030,7 +1034,7 @@ function EditField({
       {multiline ? (
         <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'v2-serif resize-none')} />
       ) : (
-        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'h-10')} />
+        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'h-11')} />
       )}
     </label>
   );

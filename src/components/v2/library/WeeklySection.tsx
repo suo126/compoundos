@@ -105,7 +105,7 @@ export function WeeklySection() {
             aria-label="周复盘 Markdown 文本"
             className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
           />
-          <Button size="sm" variant="ghost" onClick={() => setFallbackMd(null)}>
+          <Button size="md" variant="ghost" onClick={() => setFallbackMd(null)}>
             收起
           </Button>
         </div>

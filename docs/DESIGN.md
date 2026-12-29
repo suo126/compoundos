@@ -50,8 +50,10 @@
 
 ## 5. 组件与子分区（Segmented Sub-tabs）
 
-- `Button`：primary（强调色实心）/ secondary（白底描边）/ ghost / danger；sm 36 · md 44 · lg 48。
-- `Chip`：单选胶囊，选中为反色（ink 底）。用于来源、分化、预设时长、词库与书架筛选。
+- `Button`：primary（强调色实心）/ secondary（白底描边）/ ghost / danger；默认 `md` 44px · `lg` 48px（行内与子页交互按钮统一用 ≥44px）。
+- `Chip`：单选胶囊，高度 `44px`（`h-11`，触控达标），选中为反色（ink 底）。用于来源、分化、预设时长、词库与书架筛选。
+- 开关（`role="switch"`）与 `TimerPill`：所有开关外层按钮固定 `44×48px`（`h-11 w-12`）触控区，内层绘制 `24×40px` 视觉轨道，兼顾克制视觉与触控精度；顶栏/侧栏 `TimerPill` 高度 ≥`44px`（header `h-11`、rail `h-14`）。
+- 装饰分隔符（`·` / `|`）：文本节点一律使用 `text-v2-ink-3` 并标注 `aria-hidden="true"`，禁止用 `text-v2-line-strong` 充当文字色；`bg-v2-accent-soft` 上文字与图标统一使用 `text-v2-accent-ink`。
 - `Tag`：只读小标签，neutral / accent / warn。
 - `Sheet`：手机底部面板、桌面居中对话框；Esc / 点遮罩关闭，锁滚动，回焦。
 - **子分区（Segmented Sub-tabs）**：主导航严格保持 4 个 Tab（输出 / 复习 / 知识库 / 健身），绝不新增第五个主 Tab。知识库（卡片 / 书架 / 编程 / 英语 / 复盘）与健身（记录 / 身体与PR）使用顶部单行可横向滚动分段条（`.v2-scroll-x`，每项 `h-11`），并与 URL `?tab=...&section=...` 同步。

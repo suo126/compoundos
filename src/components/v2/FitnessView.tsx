@@ -220,7 +220,7 @@ export function FitnessView() {
                 {history ? (
                   <>
                     上次 <span className="v2-num">{fmtKg(history.last.weight_kg)}kg × {history.last.reps}</span>
-                    <span className="mx-2 text-v2-line-strong">|</span>
+                    <span aria-hidden="true" className="mx-2 text-v2-ink-3">|</span>
                     最佳 <span className="v2-num">{fmtKg(history.best_pr.weight_kg)}kg × {history.best_pr.reps}</span>
                   </>
                 ) : (
@@ -234,7 +234,7 @@ export function FitnessView() {
               )}
             </div>
             <Button
-              size="sm"
+              size="md"
               variant="secondary"
               className="shrink-0 lg:hidden"
               aria-expanded={pickerOpen}
@@ -270,7 +270,7 @@ export function FitnessView() {
                     setPickerOpen(false);
                   }}
                   className={cx(
-                    'h-10 rounded-[10px] border px-3 text-[14px] font-medium transition-colors',
+                    'h-11 rounded-[10px] border px-3.5 text-[14px] font-medium transition-colors',
                     activeExercise === name
                       ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
                       : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:text-v2-ink',
@@ -297,10 +297,10 @@ export function FitnessView() {
                 placeholder="其他动作"
                 aria-label="其他动作名称"
                 maxLength={80}
-                className="h-10 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                className="h-11 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
               />
               {customName.trim() && (
-                <Button size="sm" variant="secondary" type="submit" className="h-10">
+                <Button size="md" variant="secondary" type="submit">
                   用这个
                 </Button>
               )}
@@ -336,11 +336,11 @@ export function FitnessView() {
                       <span
                         key={l.id}
                         className={cx(
-                          'v2-num inline-flex h-8 items-center gap-1 rounded-[8px] pl-2.5 pr-1 text-[13px]',
+                          'v2-num inline-flex h-11 items-center gap-1 rounded-[10px] pl-3 pr-0.5 text-[13px]',
                           l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
                         )}
                       >
-                        <span className="text-v2-ink-3">{i + 1}</span>
+                        <span className={l.is_pr ? 'text-v2-accent-ink' : 'text-v2-ink-3'}>{i + 1}</span>
                         {fmtKg(l.weight_kg)}×{l.reps}
                         {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
                         <button
@@ -348,9 +348,14 @@ export function FitnessView() {
                           aria-label={`删除 ${name} 第 ${i + 1} 组`}
                           disabled={deletingId === l.id}
                           onClick={() => void removeSet(l.id)}
-                          className="flex h-7 w-6 items-center justify-center rounded-[6px] text-v2-ink-3 opacity-60 hover:bg-v2-line hover:opacity-100"
+                          className={cx(
+                            'flex h-11 w-10 items-center justify-center rounded-[8px] transition-colors',
+                            l.is_pr
+                              ? 'text-v2-accent-ink hover:bg-black/5'
+                              : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',
+                          )}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </span>
                     ))}
@@ -409,7 +414,7 @@ function Stepper({
             if (Number.isFinite(n)) onChange(clamp(n));
           }}
           aria-label={label}
-          className="v2-num w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+          className="v2-num h-11 w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
         />
         <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
           <Plus className="h-5 w-5" />
@@ -443,7 +448,7 @@ function RestTimerPanel({
     <section aria-label="组间休息" className="rounded-[20px] border border-v2-line bg-v2-surface p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold text-v2-ink">组间休息</h2>
-        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
           记完自动开始
           <button
             type="button"
@@ -451,17 +456,21 @@ function RestTimerPanel({
             aria-checked={autoRest}
             aria-label="记完一组自动开始休息"
             onClick={onToggleAuto}
-            className={cx(
-              'relative h-6 w-10 rounded-full transition-colors',
-              autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
-            )}
+            className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
           >
             <span
               className={cx(
-                'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200',
-                autoRest ? 'left-[18px]' : 'left-0.5',
+                'relative block h-6 w-10 rounded-full transition-colors',
+                autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
               )}
-            />
+            >
+              <span
+                className={cx(
+                  'absolute top-0.5 h-5 w-5 rounded-full bg-v2-surface shadow transition-[left] duration-200',
+                  autoRest ? 'left-[18px]' : 'left-0.5',
+                )}
+              />
+            </span>
           </button>
         </label>
       </div>

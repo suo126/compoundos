@@ -286,7 +286,7 @@ export function SettingsSheet({
                 type="button"
                 onClick={() => void loadAi()}
                 disabled={aiLoading}
-                className="inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
+                className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
               >
                 <RefreshCw aria-hidden className={cx('h-3.5 w-3.5', aiLoading && 'animate-spin')} />
                 重试
@@ -365,17 +365,21 @@ export function SettingsSheet({
                 aria-label="开启 iPhone 后台推送"
                 disabled={!pushCanToggle || pushBusy !== null}
                 onClick={() => void handleTogglePush()}
-                className={cx(
-                  'relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-45',
-                  pushSubscribed ? 'bg-v2-accent' : 'bg-v2-line-strong',
-                )}
+                className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full disabled:opacity-45"
               >
                 <span
                   className={cx(
-                    'absolute top-0.5 h-6 w-6 rounded-full bg-v2-surface shadow transition-[left] duration-200',
-                    pushSubscribed ? 'left-[22px]' : 'left-0.5',
+                    'relative block h-6 w-10 rounded-full transition-colors',
+                    pushSubscribed ? 'bg-v2-accent' : 'bg-v2-line-strong',
                   )}
-                />
+                >
+                  <span
+                    className={cx(
+                      'absolute top-0.5 h-5 w-5 rounded-full bg-v2-surface shadow transition-[left] duration-200',
+                      pushSubscribed ? 'left-[18px]' : 'left-0.5',
+                    )}
+                  />
+                </span>
               </button>
             </div>
             {pushReason && (
@@ -401,9 +405,9 @@ export function SettingsSheet({
           <SectionLabel
             action={
               <Button
-                size="sm"
+                size="md"
                 variant="secondary"
-                className="h-10 px-3"
+                className="px-3.5"
                 disabled={!outbox || outbox.pending_count === 0 || retryingOutbox}
                 loading={retryingOutbox}
                 onClick={() => void handleRetryOutbox()}
@@ -421,7 +425,7 @@ export function SettingsSheet({
               <>
                 <p className="v2-num text-[14px] text-v2-ink-2">
                   待补发 <span className="font-semibold text-v2-ink">{outbox.pending_count}</span>
-                  <span className="mx-2 text-v2-line-strong">·</span>
+                  <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
                   已放弃 <span className="font-semibold text-v2-ink">{outbox.abandoned_count}</span>
                 </p>
                 {outbox.items.length > 0 && (

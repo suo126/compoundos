@@ -101,7 +101,7 @@ export function OutputStrip() {
     : 0;
 
   return (
-    <section aria-label="接着上次" className="mb-7">
+    <section aria-label="接着上次" className="mb-5">
       <h2 className="text-[13px] font-semibold text-v2-ink-3">接着上次</h2>
       <ul className="mt-2 divide-y divide-v2-line border-y border-v2-line">
         {/* 英语行 */}
@@ -121,7 +121,7 @@ export function OutputStrip() {
               <button
                 type="button"
                 onClick={() => navigate('library', { section: 'english' })}
-                className="v2-num inline-flex h-10 items-center rounded-full px-2.5 text-[13px] font-medium text-v2-accent-ink hover:bg-v2-accent-soft"
+                className="v2-num inline-flex h-11 items-center rounded-full px-3 text-[13px] font-medium text-v2-accent-ink hover:bg-v2-accent-soft"
               >
                 {vocabDue > 0 ? `词卡 ${vocabDue} 待复习` : '词卡'}
               </button>
@@ -151,7 +151,7 @@ export function OutputStrip() {
               <button
                 type="button"
                 onClick={() => navigate('library', { section: 'coding' })}
-                className="min-w-0 flex-1 py-1.5 text-left"
+                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-1 text-left"
               >
                 <span className="block truncate text-[11px] text-v2-ink-3">{milestone.phase}</span>
                 <span className="block truncate text-[14px] font-medium text-v2-ink">
@@ -190,7 +190,7 @@ export function OutputStrip() {
               <button
                 type="button"
                 onClick={() => navigate('library', { section: 'books' })}
-                className="min-w-0 flex-1 py-1.5 text-left"
+                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-1 text-left"
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="v2-serif-title min-w-0 truncate text-[14px] text-v2-ink">
@@ -208,10 +208,10 @@ export function OutputStrip() {
                 </div>
               </button>
               <Button
-                size="sm"
+                size="md"
                 variant="ghost"
                 onClick={() => setProgressBook(book)}
-                className="-mr-2 h-10 shrink-0 px-3 text-v2-accent-ink"
+                className="-mr-2 shrink-0 px-3 text-v2-accent-ink"
               >
                 +页
               </Button>

@@ -392,7 +392,7 @@ export function V2App() {
         <TimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} />
         <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLocked={() => setAuth('locked')} />
 
-        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[90] flex justify-center px-4 lg:bottom-6 lg:top-auto">
+        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
           {toastState && (
             <div
               key={toastState.id}

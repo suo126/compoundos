@@ -74,7 +74,7 @@ export function Chip({ selected, className, children, ...rest }: ChipProps) {
       type="button"
       aria-pressed={selected}
       className={cx(
-        'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors duration-150',
+        'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors duration-150',
         selected
           ? 'border-transparent bg-v2-ink text-v2-bg'
           : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',

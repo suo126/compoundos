@@ -76,9 +76,9 @@ export function CardsSection() {
         <section aria-label="输出记录统计" className="mb-6 border-b border-v2-line pb-5">
           <p className="v2-num text-[14px] text-v2-ink-2">
             连续 <span className="font-semibold text-v2-ink">{stats.streak_days}</span> 天
-            <span className="mx-2 text-v2-line-strong">·</span>
+            <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
             本周 <span className="font-semibold text-v2-ink">{stats.week_outputs}</span> 条
-            <span className="mx-2 text-v2-line-strong">·</span>
+            <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
             <span className="font-semibold text-v2-ink">{formatMinutes(stats.week_minutes)}</span>
           </p>
           <div className="mt-4">
@@ -102,7 +102,7 @@ export function CardsSection() {
             type="button"
             aria-label="清空搜索"
             onClick={() => setQuery('')}
-            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-v2-ink-3 hover:bg-v2-well"
+            className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-v2-ink-3 hover:bg-v2-well"
           >
             <X className="h-4 w-4" />
           </button>
@@ -129,7 +129,7 @@ export function CardsSection() {
               aria-pressed={tag === t}
               onClick={() => setTag(tag === t ? null : t)}
               className={cx(
-                'h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-colors',
+                'h-11 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition-colors',
                 tag === t ? 'bg-v2-accent text-v2-on-accent' : 'text-v2-ink-2 hover:bg-v2-well',
               )}
             >

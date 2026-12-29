@@ -583,7 +583,7 @@ function buildResponse(): CardsResponse {
   return {
     ok: true,
     today,
-    cards: s.cards,
+    cards: [...s.cards],
     stats: computeOutputStats({
       today,
       outputDates: [
@@ -712,7 +712,7 @@ export async function demoUpdateCard(input: UpdateCardInput): Promise<ApiResult<
     id: prev.id,
     srs: nextSrs,
   } as KnowledgeCard;
-  s.cards[idx] = next;
+  s.cards = s.cards.map((c, i) => (i === idx ? next : c));
   return { ok: true, data: next };
 }
 

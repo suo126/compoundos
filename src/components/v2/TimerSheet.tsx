@@ -59,7 +59,7 @@ export function TimerPill({ variant }: { variant: 'header' | 'rail' }) {
       onClick={openTimer}
       aria-label={isActive ? `${label}计时 ${clock}，打开计时器` : '打开计时器'}
       className={cx(
-        'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium transition-colors',
+        'inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors',
         isActive
           ? 'bg-v2-accent-soft text-v2-accent-ink'
           : done
@@ -111,7 +111,7 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 disabled={!idle}
                 onClick={() => pomodoro.setPillar(k.pillar)}
                 className={cx(
-                  'h-10 rounded-[10px] text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
+                  'h-11 rounded-[10px] text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
                   selected ? 'bg-v2-surface text-v2-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]' : 'text-v2-ink-2',
                   !idle && !selected && 'opacity-40',
                 )}
