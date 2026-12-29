@@ -88,6 +88,6 @@
 - **输出页 & 卡片详情**（`OutputView.tsx` / `CardsSection.tsx`）：捕获区工具行新增「贴 JSON 结账」（`PasteJsonCheckoutSheet.tsx`，复用 `parseCheckoutText` 与 `POST /api/checkout`，四路同步回执无 XP 弹窗）与「多轮拷问」（`AiInterrogatorSheet.tsx`，四角度切换、`localStorage` 保留历史、60 秒超时可重试、一键「落为知识卡草稿」带回输出页）。
 
 ### 数据、持久化与规范
-- **复用现有 API 与存储**：零数据库迁移、零后端路由改动。BookToc 复用 `useBookTocStore`（`localStorage` + `PATCH /api/learning-loop`）；承诺条在未配置或离线时自动降级到 `compoundos_weekly_commitments_local_v1`；多轮拷问历史保存在 `compoundos_v2_interrogator_v1`。
+- **复用现有 API 与存储**：零数据库迁移、零后端路由改动。BookToc 由 v2 本地 hook（`useV2BookTocStore`）持久化（与 v1 同 `localStorage` 键 `compoundos_v8_book_toc_v1` / `_meta_v1`；DEMO 仅本地零请求；非 DEMO 时读/写 `/api/learning-loop`）；承诺条在未配置或离线时自动降级到 `compoundos_weekly_commitments_local_v1`；多轮拷问历史保存在 `compoundos_v2_interrogator_v1`。
 - **Token / 触控 / 弹层**：沿用 `--v2-*` 全套 token（零硬编码色值）、触控目标 ≥44px、输入框 ≥16px；全部弹层复用 `Sheet`（封装 `ModalShell`）。
 - **测试覆盖**：`scripts/v2-2-features.test.mjs` 覆盖 `src/lib/v2/v22.ts` 纯函数与动态导入、无硬编码色值、无自造弹层、默认折叠等源码守卫。

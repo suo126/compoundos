@@ -72,6 +72,10 @@ import {
   type HistoricalImportResponse,
 } from '@/lib/coding-utils';
 import {
+  DEFAULT_CODING_COMPANION_STATE,
+  type LearningLoopPatchBody,
+} from '@/lib/learning-loop-sync';
+import {
   filterCommitmentsByWeek,
   getCommitmentWeekContext,
 } from '@/lib/weekly-commitments';
@@ -1151,6 +1155,22 @@ export async function demoFetchLearningLoop(): Promise<ApiResult<LearningLoopPay
           },
         ],
       },
+      configured: true,
+    },
+  };
+}
+
+export async function demoPatchLearningLoop(
+  patch: LearningLoopPatchBody,
+): Promise<ApiResult<LearningLoopPayload>> {
+  await wait(60);
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      book_toc: patch.book_toc ?? {},
+      book_toc_meta: patch.book_toc_meta ?? {},
+      coding_companion: patch.coding_companion ?? DEFAULT_CODING_COMPANION_STATE,
       configured: true,
     },
   };

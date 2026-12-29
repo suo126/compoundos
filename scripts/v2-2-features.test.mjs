@@ -448,3 +448,43 @@ test('v2.2 守卫: 新增与改动组件包含关键文案、复用 Sheet（无 
     'package.json test 脚本必须包含 scripts/v2-2-features.test.mjs',
   );
 });
+
+test('v2.2 R2 守卫: BookToc 走演示安全本地 hook、client 含 patchLearningLoop、采矿子页无重复联合练习', () => {
+  const booksSrc = read('src/components/v2/library/BooksSection.tsx');
+  assert.doesNotMatch(
+    booksSrc,
+    /@\/lib\/learning-loop-storage/,
+    'BooksSection 不得再 import @/lib/learning-loop-storage',
+  );
+  assert.doesNotMatch(
+    booksSrc,
+    /\buseBookTocStore\b/,
+    'BooksSection 不得直接引用 v1 useBookTocStore',
+  );
+  assert.match(booksSrc, /\buseV2BookTocStore\b/, 'BooksSection 应使用 useV2BookTocStore');
+
+  const hookPath = 'src/components/v2/library/useV2BookTocStore.ts';
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), hookPath)), '缺少 useV2BookTocStore.ts');
+  const hookSrc = read(hookPath);
+  assert.match(hookSrc, /\bDEMO_MODE\b/, 'useV2BookTocStore 必须判断 DEMO_MODE');
+  assert.ok(
+    hookSrc.includes('compoundos_v8_book_toc_v1'),
+    'useV2BookTocStore 必须复用键名 compoundos_v8_book_toc_v1',
+  );
+  assert.doesNotMatch(hookSrc, /\bfetch\s*\(/, 'useV2BookTocStore 不得直接调用 fetch');
+
+  const clientSrc = read('src/lib/v2/client.ts');
+  assert.match(clientSrc, /export async function patchLearningLoop\b/, 'client.ts 必须导出 patchLearningLoop');
+  assert.match(
+    clientSrc,
+    /\/api\/learning-loop[\s\S]{0,120}method:\s*['"]PATCH['"]/,
+    'client.ts patchLearningLoop 必须使用 PATCH /api/learning-loop',
+  );
+
+  const miningSrc = read('src/components/v2/library/EnglishMiningSection.tsx');
+  assert.equal(
+    miningSrc.includes('联合练习'),
+    false,
+    'EnglishMiningSection 不得重复包含「联合练习」文案',
+  );
+});

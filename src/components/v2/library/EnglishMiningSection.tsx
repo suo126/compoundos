@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Layers, Search, Trash2, Upload, X } from 'lucide-react';
+import { Download, Search, Trash2, Upload, X } from 'lucide-react';
 import type { VocabDeckKey } from '@/types/compound';
 import { getVocabStageLabel, type GetVocabDecksResponse } from '@/lib/vocab-utils';
 import { deleteVocabCard } from '@/lib/v2/client';
@@ -25,7 +25,6 @@ export function EnglishMiningSection({
   onReload,
   onOpenImport,
   onExport,
-  onOpenMultiDeck,
 }: {
   decksData: GetVocabDecksResponse | null;
   loading: boolean;
@@ -33,7 +32,6 @@ export function EnglishMiningSection({
   onReload: () => void;
   onOpenImport: (deck?: VocabDeckKey) => void;
   onExport: (deck: VocabDeckKey | 'all') => void;
-  onOpenMultiDeck: () => void;
 }) {
   const { toast } = useV2();
   const [selectedDeck, setSelectedDeck] = useState<VocabDeckKey | 'all'>('all');
@@ -159,14 +157,6 @@ export function EnglishMiningSection({
         >
           导出 Anki CSV
         </Button>
-        <Button
-          size="md"
-          variant="secondary"
-          icon={<Layers className="h-4 w-4" />}
-          onClick={onOpenMultiDeck}
-        >
-          联合练习
-        </Button>
       </div>
 
       {/* 预置词包区块（动态加载） */}
@@ -207,7 +197,7 @@ export function EnglishMiningSection({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="v2-scroll-x flex gap-2">
+          <div className="v2-scroll-x flex min-w-0 max-w-full gap-2 pr-4 sm:pr-0">
             <Chip
               selected={selectedDeck === 'all'}
               onClick={() => {
@@ -229,6 +219,7 @@ export function EnglishMiningSection({
                 {DECK_LABELS[k]}
               </Chip>
             ))}
+            <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
           </div>
 
           <div className="flex min-h-[44px] items-center gap-2">

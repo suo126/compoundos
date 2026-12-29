@@ -37,6 +37,7 @@ import type {
   CreateWorkoutLogExtendedResponse,
   FitnessOverviewData,
 } from '@/lib/fitness-meta';
+import type { LearningLoopPatchBody } from '@/lib/learning-loop-sync';
 import type { InterrogationPillar } from '@/lib/prompts';
 import type {
   CreateReadingInboxExtendedResponse,
@@ -323,6 +324,16 @@ export async function deleteMilestone(id: string): Promise<ApiResult<DeleteCodin
 export async function fetchLearningLoop(): Promise<ApiResult<LearningLoopPayload>> {
   if (DEMO_MODE) return (await demo()).demoFetchLearningLoop();
   return request<LearningLoopPayload>('/api/learning-loop');
+}
+
+export async function patchLearningLoop(
+  patch: LearningLoopPatchBody,
+): Promise<ApiResult<LearningLoopPayload>> {
+  if (DEMO_MODE) return (await demo()).demoPatchLearningLoop(patch);
+  return request<LearningLoopPayload>('/api/learning-loop', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
 }
 
 // ---------------------------------------------------------------------------

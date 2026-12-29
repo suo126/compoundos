@@ -204,7 +204,7 @@ export function ReadingInboxSection() {
 
       {/* 筛选与多选打包条 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="v2-scroll-x flex gap-2">
+        <div className="v2-scroll-x flex min-w-0 max-w-full gap-2 pr-4 sm:pr-0">
           <Chip selected={filter === 'unprocessed'} onClick={() => setFilter('unprocessed')}>
             待整理 <span className="v2-num text-[12px] opacity-70">{unprocessedCount}</span>
           </Chip>
@@ -214,6 +214,7 @@ export function ReadingInboxSection() {
           <Chip selected={filter === 'all'} onClick={() => setFilter('all')}>
             全部 <span className="v2-num text-[12px] opacity-70">{items.length}</span>
           </Chip>
+          <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
         </div>
 
         {selectedItems.length > 0 && (

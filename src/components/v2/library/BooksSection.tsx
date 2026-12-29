@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Plus, Trash2 } from 'lucide-react';
 import type { BookItem, BookStatus, BookTocChapter } from '@/types/compound';
 import { getBookIdStorageKey } from '@/lib/book-toc';
-import { useBookTocStore } from '@/lib/learning-loop-storage';
 import { normalizeBookKey, resolveBookTocChapters } from '@/lib/reading-domain';
 import { createBook, deleteBook, fetchBooks, updateBook } from '@/lib/v2/client';
 import { clampBookPage } from '@/lib/v2/output';
@@ -14,6 +13,7 @@ import { Button, Chip, Sheet, Tag, cx } from '../ui';
 import { BookTocSheet } from './BookTocSheet';
 import { ReadingInboxSection } from './ReadingInboxSection';
 import { MentalModelsSection } from './MentalModelsSection';
+import { useV2BookTocStore } from './useV2BookTocStore';
 
 type BooksSubTab = 'books' | 'inbox' | 'models';
 
@@ -33,7 +33,7 @@ const STATUS_ORDER: readonly BookStatus[] = ['reading', 'wishlist', 'finished'];
 
 export function BooksSection() {
   const { navigate, setOutputPreset, toast } = useV2();
-  const { bookTocMap, saveBookToc } = useBookTocStore();
+  const { bookTocMap, saveBookToc } = useV2BookTocStore();
   const [subTab, setSubTab] = useState<BooksSubTab>('books');
   const [books, setBooks] = useState<BookItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +101,7 @@ export function BooksSection() {
       <div
         role="tablist"
         aria-label="书架子分区"
-        className="v2-scroll-x -mx-4 mb-5 flex gap-2 px-4 sm:mx-0 sm:px-0"
+        className="v2-scroll-x -mx-4 mb-5 flex gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
       >
         {BOOKS_SUB_TABS.map((t) => {
           const active = subTab === t.id;
@@ -138,7 +138,7 @@ export function BooksSection() {
         ) : (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="v2-scroll-x flex gap-2">
+              <div className="v2-scroll-x flex min-w-0 max-w-full gap-2 pr-4 sm:pr-0">
                 <Chip selected={filter === 'all'} onClick={() => setFilter('all')}>
                   全部 <span className="v2-num text-[12px] opacity-70">{books.length}</span>
                 </Chip>
@@ -148,6 +148,7 @@ export function BooksSection() {
                     <span className="v2-num text-[12px] opacity-70">{counts[st]}</span>
                   </Chip>
                 ))}
+                <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
               </div>
               <Button size="md" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingBook('new')}>
                 添加书

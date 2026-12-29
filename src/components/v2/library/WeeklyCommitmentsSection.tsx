@@ -343,7 +343,7 @@ export function WeeklyCommitmentsSection() {
 
       {/* 新增 If-Then 表单 */}
       <form onSubmit={(e) => void handleAdd(e)} className="space-y-3 pt-1">
-        <div className="v2-scroll-x flex gap-2">
+        <div className="v2-scroll-x -mx-4 flex gap-2 px-4 sm:mx-0 sm:px-0">
           <Chip selected={pillar === null} onClick={() => setPillar(null)}>
             不限支柱
           </Chip>
@@ -356,6 +356,7 @@ export function WeeklyCommitmentsSection() {
               {opt.label}
             </Chip>
           ))}
+          <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
         </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <input

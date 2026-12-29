@@ -343,7 +343,7 @@ function AiInterrogatorSheetInner({
     >
       <div className="space-y-4 pt-1">
         {/* 角度选择 */}
-        <div className="v2-scroll-x flex gap-2">
+        <div className="v2-scroll-x flex gap-2 pr-4 sm:pr-0">
           {PILLAR_OPTIONS.map((opt) => (
             <Chip
               key={opt.id}
@@ -353,6 +353,7 @@ function AiInterrogatorSheetInner({
               {opt.label}
             </Chip>
           ))}
+          <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
         </div>
 
         {/* 站内 AI 网关未配置提示 */}

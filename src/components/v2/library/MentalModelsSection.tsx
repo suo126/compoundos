@@ -92,7 +92,7 @@ export function MentalModelsSection() {
 
       {/* 支柱筛选与计数 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="v2-scroll-x flex gap-2">
+        <div className="v2-scroll-x flex min-w-0 max-w-full gap-2 pr-4 sm:pr-0">
           <Chip selected={pillar === 'all'} onClick={() => setPillar('all')}>
             全部
           </Chip>
@@ -102,13 +102,14 @@ export function MentalModelsSection() {
           <Chip selected={pillar === 'thinking'} onClick={() => setPillar('thinking')}>
             思考
           </Chip>
+          <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
         </div>
         <span className="v2-num text-[13px] text-v2-ink-3">共 {filtered.length} 个模型</span>
       </div>
 
       {/* 高频标签 */}
       {topTags.length > 0 && (
-        <div className="v2-scroll-x -mx-4 flex gap-1.5 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="v2-scroll-x -mx-4 flex gap-1.5 px-4 pr-6 sm:mx-0 sm:flex-wrap sm:px-0">
           {topTags.map((t) => (
             <button
               key={t.tag}
@@ -125,6 +126,7 @@ export function MentalModelsSection() {
               #{t.tag}
             </button>
           ))}
+          <span aria-hidden="true" className="w-3 shrink-0 sm:hidden" />
         </div>
       )}
 

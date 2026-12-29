@@ -169,7 +169,7 @@ export function EnglishSection() {
       <div
         role="tablist"
         aria-label="英语子分区"
-        className="v2-scroll-x -mx-4 flex gap-2 px-4 sm:mx-0 sm:px-0"
+        className="v2-scroll-x -mx-4 flex gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
       >
         {ENGLISH_SUB_TABS.map((t) => {
           const active = subTab === t.id;
@@ -193,45 +193,56 @@ export function EnglishSection() {
         })}
       </div>
 
-      {/* 快捷入口（手机左对齐两行，桌面左右分布；三个子页均保留外链） */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={siteUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
-          >
-            四级刷题
-            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
-          </a>
-          <a
-            href={labUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-4 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
-          >
-            实验精学 /lab
-            <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
-          </a>
-          <Button
-            size="md"
-            variant="secondary"
-            icon={<Layers className="h-4 w-4" />}
-            onClick={() => setMultiDeckOpen(true)}
-          >
-            联合练习
-          </Button>
-        </div>
+      {/* 快捷入口（统一容器自然换行；三个子页均保留外链与联合练习） */}
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={siteUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+        >
+          四级刷题
+          <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+        </a>
+        <a
+          href={labUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+        >
+          实验精学 /lab
+          <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
+        </a>
+        <Button
+          size="md"
+          variant="secondary"
+          icon={<Layers className="h-4 w-4" />}
+          onClick={() => setMultiDeckOpen(true)}
+          className="px-3"
+        >
+          联合练习
+        </Button>
         {subTab === 'decks' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => openImport()}>
+          <>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<Upload className="h-4 w-4" />}
+              onClick={() => openImport()}
+              className="px-3"
+            >
               导入单词
             </Button>
-            <Button size="md" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => handleExport()}>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<Download className="h-4 w-4" />}
+              onClick={() => handleExport()}
+              className="px-3"
+            >
               导出 Anki CSV
             </Button>
-          </div>
+          </>
         )}
       </div>
 
@@ -251,7 +262,6 @@ export function EnglishSection() {
           onReload={() => void loadDecks()}
           onOpenImport={(deck) => openImport(deck)}
           onExport={(deck) => handleExport(deck)}
-          onOpenMultiDeck={() => setMultiDeckOpen(true)}
         />
       )}
 
@@ -269,7 +279,7 @@ export function EnglishSection() {
           {/* 词库筛选与总览 */}
           {decksData && (
             <section aria-label="词库总览">
-              <div className="v2-scroll-x flex gap-2">
+              <div className="v2-scroll-x -mx-4 flex gap-2 px-4 sm:mx-0 sm:px-0">
                 <Chip
                   selected={selectedDeck === 'all'}
                   onClick={() => {
@@ -292,6 +302,7 @@ export function EnglishSection() {
                     <span className="v2-num text-[12px] opacity-70">{d.due > 0 ? `${d.due}到期` : d.total}</span>
                   </Chip>
                 ))}
+                <span aria-hidden="true" className="w-2 shrink-0 sm:hidden" />
               </div>
 
               <ul className="mt-4 divide-y divide-v2-line border-y border-v2-line">
