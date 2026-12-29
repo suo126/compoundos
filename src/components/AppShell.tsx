@@ -18,10 +18,13 @@ import {
   LayoutDashboard,
   Library,
   RefreshCw,
+  Sparkles,
   WifiOff,
 } from 'lucide-react';
 import {
   DEFAULT_DAILY_TARGETS,
+  type AiQuickDrawerContext,
+  type AiQuickDrawerTask,
   type ApiErrorResponse,
   type CheckoutRequest,
   type CheckoutResponse,
@@ -183,11 +186,14 @@ const loadSettingsModal = () =>
   import('./SettingsModal').then((m) => m.SettingsModal);
 const loadPomodoroTimer = () =>
   import('./PomodoroTimer').then((m) => m.PomodoroTimer);
+const loadAiQuickDrawer = () =>
+  import('./ai/AiQuickDrawer').then((m) => m.AiQuickDrawer);
 const loadPinGate = () => import('./PinGate').then((m) => m.PinGate);
 
 const CheckoutModal = dynamic(loadCheckoutModal, { ssr: false });
 const SettingsModal = dynamic(loadSettingsModal, { ssr: false });
 const PomodoroTimer = dynamic(loadPomodoroTimer, { ssr: false });
+const AiQuickDrawer = dynamic(loadAiQuickDrawer, { ssr: false });
 const PinGate = dynamic(loadPinGate, { ssr: false });
 
 let modalChunksWarmed = false;
@@ -204,6 +210,7 @@ function warmCriticalModalChunks(): void {
     loadPomodoroTimer(),
     loadCheckoutModal(),
     loadSettingsModal(),
+    loadAiQuickDrawer(),
     loadPinGate(),
   ]);
 }
@@ -361,6 +368,16 @@ export function AppShell() {
     fromPomodoro: false,
   });
 
+  const [aiDrawerState, setAiDrawerState] = useState<{
+    open: boolean;
+    task: AiQuickDrawerTask;
+    context?: AiQuickDrawerContext;
+  }>({
+    open: false,
+    task: 'vault_polish',
+    context: undefined,
+  });
+
   // ==========================================================================
   // Toasts & Auth
   // ==========================================================================
@@ -476,6 +493,11 @@ export function AppShell() {
       ...prev,
       open: false,
       focusEnglishUrl: false,
+    }));
+    setAiDrawerState((prev) => ({
+      ...prev,
+      open: false,
+      context: undefined,
     }));
     setRequiresPin(true);
   }, []);
@@ -1146,6 +1168,16 @@ export function AppShell() {
     [openCheckoutModal],
   );
 
+  const handleOpenAiQuickDrawer = useCallback(
+    (
+      task: AiQuickDrawerTask = 'vault_polish',
+      context?: AiQuickDrawerContext,
+    ) => {
+      setAiDrawerState({ open: true, task, context });
+    },
+    [],
+  );
+
   const handleOpenIntegrationsSettings = useCallback(() => {
     handleOpenSettings('integrations');
   }, [handleOpenSettings]);
@@ -1275,6 +1307,7 @@ export function AppShell() {
       onRefresh: refreshAll,
       onStartFocus: handleStartFocus,
       onOpenCheckout: handleTabOpenCheckout,
+      onOpenAiQuickDrawer: handleOpenAiQuickDrawer,
       onOpenSettings: handleOpenSettings,
       onToast: handleTabToast,
     }),
@@ -1283,6 +1316,7 @@ export function AppShell() {
       refreshAll,
       handleStartFocus,
       handleTabOpenCheckout,
+      handleOpenAiQuickDrawer,
       handleOpenSettings,
       handleTabToast,
     ],
@@ -1785,6 +1819,11 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
             syncHasError={syncHasError}
             syncHasOk={syncHasOk}
             onPrefetchTab={prefetchTabChunk}
+            onOpenAiDrawer={() =>
+              handleOpenAiQuickDrawer('vault_polish', {
+                pillar: defaultCheckoutPillar,
+              })
+            }
             onOpenVaultDefault={handleOpenVaultDefault}
             onOpenSettings={handleOpenSettings}
           />
@@ -1797,7 +1836,28 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
               sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[240px]'
             }`}
           >
-            <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:py-2 xl:px-10 wide:py-3">
+            <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:pt-0 lg:pb-2 xl:px-10 wide:pt-0 wide:pb-3">
+              {/* Desktop minimal top utility bar (lg+ only, 28px height -> <=20px net delta) */}
+              <div className="hidden h-7 items-center justify-end lg:flex">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleOpenAiQuickDrawer('vault_polish', {
+                      pillar: defaultCheckoutPillar,
+                    })
+                  }
+                  aria-label="打开 AI 快捷助手"
+                  title="AI 快捷助手（润色 / 费曼追问 / 编程拆解 / 报错速诊）"
+                  data-testid="ai-quick-entry"
+                  className="v13-jelly inline-flex h-[26px] items-center gap-1 rounded-full bg-brand-teal px-2.5 text-[11.5px] font-bold text-white shadow-[0_3px_10px_-4px_rgba(29,62,66,0.35)] transition hover:opacity-95 dark:border dark:border-amber-accent/35 dark:bg-amber-accent/18 dark:text-amber-ink"
+                >
+                  <Sparkles
+                    className="h-3 w-3 shrink-0 text-[#FCE1A6] dark:text-amber-accent"
+                    aria-hidden="true"
+                  />
+                  <span>AI</span>
+                </button>
+              </div>
               {(isOffline || outboxCount > 0 || quarantinedCount > 0) && (
                 <div
                   role="status"
@@ -2038,6 +2098,36 @@ APP_SESSION_SECRET=至少32字符的随机高熵密钥`}
                 onSyncingChange={setCheckoutSyncing}
                 onUnauthorized={handleUnauthorized}
                 onNotify={pushToast}
+              />
+            </ModalErrorBoundary>
+          )}
+
+          {aiDrawerState.open && (
+            <ModalErrorBoundary
+              modalName="AI 快捷助手"
+              open={aiDrawerState.open}
+              onClose={() =>
+                setAiDrawerState((prev) => ({
+                  ...prev,
+                  open: false,
+                  context: undefined,
+                }))
+              }
+            >
+              <AiQuickDrawer
+                open={aiDrawerState.open}
+                initialTask={aiDrawerState.task}
+                initialContext={aiDrawerState.context}
+                onClose={() =>
+                  setAiDrawerState((prev) => ({
+                    ...prev,
+                    open: false,
+                    context: undefined,
+                  }))
+                }
+                onOpenCheckout={handleTabOpenCheckout}
+                onUnauthorized={handleUnauthorized}
+                onToast={handleTabToast}
               />
             </ModalErrorBoundary>
           )}

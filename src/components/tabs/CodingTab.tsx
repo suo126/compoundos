@@ -300,6 +300,10 @@ export const CodingTab = memo(function CodingTab({
     null,
   );
   const [directQuickLogOpen, setDirectQuickLogOpen] = useState(false);
+  const [assistPanel, setAssistPanel] = useState<'breakdown' | 'debug' | null>(
+    null,
+  );
+  const [assistFocusSeq, setAssistFocusSeq] = useState(0);
   const batchMilestoneLock = useSubmitLock();
 
   const hasLoadedOnceRef = useRef(Boolean(initialCached));
@@ -1239,6 +1243,20 @@ export const CodingTab = memo(function CodingTab({
               </a>
             )}
 
+            <button
+              type="button"
+              onClick={() => {
+                setSectionView('companion');
+                setAssistPanel('breakdown');
+                setAssistFocusSeq((n) => n + 1);
+              }}
+              title="展开下方 AI 冲刺助手：拆解目标或速诊报错"
+              className="v13-jelly inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_-6px_rgba(0,0,0,0.32)] sm:h-9 sm:min-h-[36px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/24"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FCE1A6]" aria-hidden="true" />
+              <span>拆解 / 速诊</span>
+            </button>
+
             <MoreMenu
               variant="hero"
               items={codingMoreItems}
@@ -1350,6 +1368,9 @@ export const CodingTab = memo(function CodingTab({
                 ? companion.milestoneSourceUrls[activeBoss.id]
                 : undefined
             }
+            assistPanel={assistPanel}
+            onAssistPanelChange={setAssistPanel}
+            assistFocusSeq={assistFocusSeq}
             onUpdateCompanion={updateCompanion}
             onAddNote={addMicroNote}
             onDeleteNote={deleteMicroNote}

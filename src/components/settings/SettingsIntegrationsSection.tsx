@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { SyncChannel, SystemDiagnostics, ToastTone } from '@/types/compound';
+import type { AiUsageErrorCode } from '@/lib/ai-gateway';
 import { INTEGRATION_CHANNELS, type ChannelBadge } from './constants';
 import { SyncOutboxManager } from './SyncOutboxManager';
 
@@ -32,6 +33,30 @@ interface AiStatusResponse {
   model_reasoning: string;
   fallback_models: string[];
   usage: AiStatusUsage | null;
+  usage_error?: AiUsageErrorCode | null;
+}
+
+function formatUsageErrorLabel(code: AiUsageErrorCode | null | undefined): string {
+  switch (code) {
+    case 'timeout':
+      return '查用量超时，点重试';
+    case 'http_401':
+      return '密钥未通过（401），请检查网关 Key';
+    case 'http_403':
+      return '上游暂拒 403，点重试';
+    case 'http_404':
+      return '用量接口不存在（404）';
+    case 'http_429':
+      return '查询过频（429），稍后重试';
+    case 'http_5xx':
+      return '上游服务异常，稍后重试';
+    case 'bad_json':
+      return '用量数据格式异常，点重试';
+    case 'network_error':
+      return '网络不通，点重试';
+    default:
+      return '用量暂不可用';
+  }
 }
 
 function formatBeijingHHMM(isoStr: string | null): string {
@@ -200,34 +225,70 @@ export function SettingsIntegrationsSection({
           </p>
         )}
 
-        <div className="space-y-2 border-t border-hairline pt-3 text-xs">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-ink-muted">主力模型</span>
-            <span className="min-w-0 break-all text-right font-mono text-[11.5px] font-semibold text-ink">
-              {aiStatus
-                ? `${aiStatus.model_reasoning}（深度任务） · ${aiStatus.model_fast}（快润色）`
-                : '—'}
-            </span>
+        <div className="space-y-2.5 border-t border-hairline pt-3 text-xs">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+            <span className="shrink-0 text-ink-muted">主力模型</span>
+            {aiStatus ? (
+              <div className="flex min-w-0 flex-col gap-0.5 sm:items-end sm:text-right">
+                <div className="flex items-baseline justify-between gap-2 sm:justify-end">
+                  <span className="shrink-0 text-[11px] text-ink-muted">深度任务</span>
+                  <span className="min-w-0 break-words font-mono text-[11.5px] font-semibold text-ink">
+                    {aiStatus.model_reasoning}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 sm:justify-end">
+                  <span className="shrink-0 text-[11px] text-ink-muted">快润色</span>
+                  <span className="min-w-0 break-words font-mono text-[11.5px] font-semibold text-ink">
+                    {aiStatus.model_fast}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <span className="font-mono text-[11.5px] font-semibold text-ink sm:text-right">
+                —
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-ink-muted">回退链</span>
-            <span className="min-w-0 break-all text-right font-mono text-[11.5px] text-ink-2">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+            <span className="shrink-0 text-ink-muted">回退链</span>
+            <span className="min-w-0 break-words font-mono text-[11.5px] text-ink-2 sm:text-right">
               {aiStatus && aiStatus.fallback_models.length > 0
                 ? aiStatus.fallback_models.join(' → ')
                 : '—'}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-ink-muted">今日剩余</span>
-            <span className="min-w-0 break-words text-right font-mono text-[11.5px] tabular-nums text-ink-2">
-              {!aiStatus || !aiStatus.configured
-                ? '—'
-                : aiStatus.usage
-                  ? `${formatNumberCompact(aiStatus.usage.remaining)} / ${formatNumberCompact(aiStatus.usage.daily_limit)} pts · ${formatNumberCompact(aiStatus.usage.rpm_limit)} RPM · 北京时间 ${formatBeijingHHMM(aiStatus.usage.reset_at)} 重置`
-                  : '用量暂不可用'}
-            </span>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+            <span className="shrink-0 text-ink-muted">今日剩余</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+              {!aiStatus || !aiStatus.configured ? (
+                <span className="font-mono text-[11.5px] tabular-nums text-ink-2">
+                  —
+                </span>
+              ) : aiStatus.usage ? (
+                <span className="min-w-0 break-words font-mono text-[11.5px] tabular-nums text-ink-2 sm:text-right">
+                  {`${formatNumberCompact(aiStatus.usage.remaining)} / ${formatNumberCompact(aiStatus.usage.daily_limit)} pts · ${formatNumberCompact(aiStatus.usage.rpm_limit)} RPM · 北京时间 ${formatBeijingHHMM(aiStatus.usage.reset_at)} 重置`}
+                </span>
+              ) : (
+                <>
+                  <span className="min-w-0 break-words text-[11.5px] font-medium text-amber-ink sm:text-right">
+                    {formatUsageErrorLabel(aiStatus.usage_error)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={aiStatusLoading}
+                    onClick={() => void fetchAiStatus()}
+                    className="btn-tertiary inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50 sm:min-h-0 sm:h-6"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${aiStatusLoading ? 'animate-spin' : ''}`}
+                    />
+                    <span>重试</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
