@@ -29,6 +29,7 @@ import {
   submitPin,
 } from '@/lib/v2/client';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
+import { resolveDynamicPill } from '@/lib/v2/v24';
 import {
   V2Context,
   V2_TABS,
@@ -315,6 +316,13 @@ export function V2App() {
 
   const dueCount = data?.stats.due_count ?? 0;
   const restBarVisible = tab !== 'fitness' && restStatus !== 'idle';
+  const pillKind = resolveDynamicPill({
+    aiBusy,
+    timerStatus: pomodoro.state.status,
+    restStatus,
+    syncing: false,
+    tab,
+  });
   const activeTabIndex = Math.max(
     0,
     V2_TABS.findIndex((t) => t.id === tab),
@@ -364,7 +372,7 @@ export function V2App() {
               <Sparkles aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.8} />
               AI 助手
             </button>
-            <TimerPill variant="rail" />
+            <TimerPill variant="rail" hideClock={pillKind === 'timer'} />
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -387,7 +395,7 @@ export function V2App() {
               <IconButton label="AI 助手" onClick={() => setAiQuickOpen(true)} className="v2-shimmer">
                 <Sparkles className="h-5 w-5" strokeWidth={1.8} />
               </IconButton>
-              <TimerPill variant="header" />
+              <TimerPill variant="header" hideClock={pillKind === 'timer'} />
               <IconButton label="设置" onClick={() => setSettingsOpen(true)} className="-mr-2">
                 <Settings2 className="h-5 w-5" strokeWidth={1.8} />
               </IconButton>

@@ -158,7 +158,7 @@
 
 ### 隐藏式动态胶囊（`DynamicPill.tsx`）与微动效触发点
 - **状态优先级**（纯函数 `resolveDynamicPill`）：`ai`（AI 思考中）> `timer`（番茄计时 `running`/`paused`）> `rest`（组间休息 `running`/`paused` 且位于 `tab === 'fitness'`）> `sync`（手动 `refresh()` 超过 350ms，首次加载不触发）> `null`（空闲完全不渲染，零文档流高度）。
-- **交互**：`fixed z-[60]` 浮于顶栏下方 / 桌面主区上方居中，高度 ≥44px，`role="status" aria-live="polite"` 仅播报状态文案，点击胶囊通过 `aria-expanded` 展开快捷操作（暂停/继续、打开计时器、去健身、打开 AI 助手）。
+- **交互与布局**：采用 `<header>` 与 `<main>` 之间的 normal-flow 弹性折叠槽位（`.v2-dynamic-pill-pos` → `.v2-pill-collapse` `0fr→1fr` 展开，空闲 0 节点不占位，激活时顺滑推开主内容、零压盖）；`DynamicPill` 显示计时态时，手机顶栏与桌面侧栏 `TimerPill` 经 `hideClock` 降级为纯入口按钮，确保全视口仅保留一处倒计时读数；高度 ≥44px，`role="status" aria-live="polite"` 仅播报状态文案，点击胶囊通过 `aria-expanded` 内联展开快捷操作，并支持点击外部或按 `Escape` 收起（归还焦点至主按钮）。
 - **页面弹簧进入（`.v2-spring-in`）**：主 Tab、`LibraryView` 五分区、`FitnessView` 两分区、`BooksSection` 与 `EnglishSection` 各自三子页切入均执行 240ms 8px 轻弹进入。
 - **微粒反馈（`ParticleBurstLayer` + `triggerParticleBurst`）**：5 处轻量触发——输出入库成功圆环（8 颗 mint）、盲盒「揭晓答案」（8 颗 celebration）、编程里程碑完成（8 颗 mint）、健身补剂打卡开启（7 颗 mint）、大满贯横幅首次出现（8 颗 celebration）。
 - **卡片层叠与翻牌弹簧（`.v2-card-stack` / `.v2-flip-spring`）**：`ReviewView` 答案卡与 `BlindBoxSheet` 卡面下方提供两层轻纸边（`+8px` 底部留白不遮挡按钮），揭晓采用 320ms 3D 翻牌弹簧；进度条统一 `.v2-bar-elastic`，可交互热力格悬停/点击 `.v2-heat-cell-interactive` 微弹 `scale(1.12)`。

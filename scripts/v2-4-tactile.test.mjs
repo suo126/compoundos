@@ -254,12 +254,26 @@ test('v2.4 守卫: DynamicPill、粒子触发、触感按键、液态指示器�
   const pillSrc = read(pillPath);
   assert.match(pillSrc, /\baria-expanded=/);
   assert.match(pillSrc, /role="status"/);
+  assert.doesNotMatch(pillSrc, /\bfixed\b/, 'DynamicPill 不得使用 fixed 定位压盖正文');
+  assert.match(pillSrc, /\bv2-pill-collapse\b/);
+  assert.match(pillSrc, /Escape/);
+  assert.match(pillSrc, /pointerdown|mousedown/);
 
   const v2App = read('src/components/v2/V2App.tsx');
   assert.match(v2App, /<DynamicPill\b/);
   assert.match(v2App, /<ParticleBurstLayer\b/);
   assert.match(v2App, /\bv2-spring-in\b/);
   assert.match(v2App, /\bv2-liquid-indicator\b/);
+  assert.match(v2App, /\bresolveDynamicPill\b/);
+  assert.match(v2App, /\bpillKind\b/);
+  assert.ok(
+    (v2App.match(/hideClock=\{pillKind === 'timer'\}/g) ?? []).length >= 2,
+    'V2App 顶栏与侧栏 TimerPill 均需传 hideClock={pillKind === \'timer\'}',
+  );
+
+  const timerSheetSrc = read('src/components/v2/TimerSheet.tsx');
+  assert.match(timerSheetSrc, /\bhideClock\b/);
+  assert.match(timerSheetSrc, /aria-label="打开计时器"/);
 
   const ctxSrc = read('src/components/v2/context.tsx');
   assert.match(ctxSrc, /\baiBusy:/);
@@ -296,13 +310,21 @@ test('v2.4 守卫: DynamicPill、粒子触发、触感按键、液态指示器�
     '.v2-bar-elastic',
     '.v2-hero-banner',
     '.v2-asset-icon',
+    '@keyframes v2-pill-collapse-in',
+    '.v2-pill-collapse',
   ]) {
     assert.ok(css.includes(marker), `v2.css 缺少 ${marker}`);
   }
   const reducedIdx = css.lastIndexOf('@media (prefers-reduced-motion: reduce)');
   assert.ok(reducedIdx > 0, 'v2.css 缺少 v2.4 prefers-reduced-motion 区块');
   const reducedBlock = css.slice(reducedIdx);
-  for (const cls of ['.v2-tactile-btn', '.v2-liquid-indicator', '.v2-spring-in', '.v2-flip-spring']) {
+  for (const cls of [
+    '.v2-tactile-btn',
+    '.v2-liquid-indicator',
+    '.v2-spring-in',
+    '.v2-flip-spring',
+    '.v2-pill-collapse',
+  ]) {
     assert.ok(reducedBlock.includes(cls), `v2.css reduced-motion 区块缺少 ${cls}`);
   }
 });

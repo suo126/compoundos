@@ -436,16 +436,31 @@ html[data-theme='dark'] .v2-hero-banner {
   animation: v2-shimmer-spin 3.2s linear infinite;
 }
 
-/* 动态胶囊位置与弹簧进入 */
+/* 动态胶囊文档流弹性折叠槽位（0fr→1fr 推开主内容，零压盖） */
 .v2-dynamic-pill-pos {
-  top: calc(env(safe-area-inset-top, 0px) + 60px);
+  width: 100%;
 }
 
-@media (min-width: 1024px) {
-  .v2-dynamic-pill-pos {
-    top: 20px;
-    left: 232px;
+@keyframes v2-pill-collapse-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0.35;
   }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.v2-pill-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: v2-pill-collapse-in 260ms var(--v2-ease-spring) both;
+}
+
+.v2-pill-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
 }
 
 @keyframes v2-pill-enter {
@@ -563,6 +578,10 @@ html[data-theme='dark'] .v2-hero-banner {
   }
   .v2-liquid-indicator {
     transition: none !important;
+  }
+  .v2-pill-collapse {
+    animation: none !important;
+    grid-template-rows: 1fr !important;
   }
   .v2-tab-icon-bounce,
   .v2-spring-in,
