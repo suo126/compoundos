@@ -109,3 +109,60 @@
 - **数据流（零数据库迁移）**：`V2App` 在 auth 就绪与 `refresh()` 时统一拉取 `GET /api/dashboard` 并经 `V2Context` 下发；按日期回看复用 `GET /api/vault?date=YYYY-MM-DD&include_micro=true&limit=100`；全局 AI 速问复用 `POST /api/ai/interrogate`（向后兼容新增可选 `mode: 'fast' | 'reasoning'`，默认 `reasoning`）、`POST /api/ai/assist` 与 `GET /api/ai/status`。所有新接口均经 `src/lib/v2/client.ts` 提供 `DEMO_MODE` 端到端 mock。
 - **无障碍与触控**：可交互热力图使用 WAI-ARIA `role="grid"` / `role="gridcell"` + `tabIndex={0}` + `Enter`/`Space` 触发，并在手机端以 `.v2-scroll-x` 容器保证 20×20px 可点尺寸且默认滚至最近日期；移动端捕获区工具行与 AI 模式 Chips 采用紧凑单行/换行，不裁切不隐藏；其余按钮与切换项均保持 ≥44px 触控目标与 ≥16px 输入字号；所有弹层复用 `Sheet`。
 - **测试覆盖**：`scripts/v2-3-features.test.mjs` 覆盖 `src/lib/v2/v23.ts` 纯函数单测及 v2.3 全量源码守卫（文案、无障碍属性、无硬编码色值、无 `confetti`/`level_up`、单文件 ≤1200 行、复用 `Sheet` 等）。
+
+## 10. v2.4 可爱 3D 图标、定制 SVG、触感按键与微动效
+
+> 在守住 v2 纸质手账骨架（暖白底、深绿强调、1px 细线分区、零卡片套卡片、无悬浮金标）与手机首屏一屏露出节奏的前提下，将仓库已有的 26 张 3D `.webp` 资产、5 类 `TactileIcons` 定制 SVG、软压感触感按键、液态底栏指示胶囊与隐藏式动态胶囊原生融入 v2。
+
+### 26 张 `.webp` 一槽一图映射表（注册表：`src/lib/v2/v24.ts`）
+
+所有路径统一经 `V24_ASSETS` 引入，`src/components/v2/**` 内禁止手写 `/images/` 字面量；同一视图（不含 Sheet Portal）内每个资产仅渲染一次，经 `V2Media.tsx`（`AssetIcon` / `HeroBanner`）承载并在暗色主题自动降亮（`filter: brightness(0.88) saturate(0.96)`）。
+
+| 资产键（`V24_ASSETS`） | 文件路径 | 落点视图与位置 |
+| --- | --- | --- |
+| `outputQuill` | `/images/v13/icon-vault-quill.webp` | 输出页 `OutputView`「刚学了什么？」标签行内左侧 22px（不增行高） |
+| `outputVaultHero` | `/images/v12/hero-vault.webp` | 输出页桌面右栏 `aside.hidden.lg:block` 顶部 `HeroBanner`（手机不渲染） |
+| `reviewCards` | `/images/v13/icon-eng-cards.webp` | 复习页 `ReviewView` 队列进度左侧 24px / 空态 56px（互斥） |
+| `reviewDice` | `/images/v13/icon-eng-dice.webp` | 复习页「抽一张盲盒」按钮 18px + `BlindBoxSheet` 标题左侧 28px |
+| `vaultSearch` | `/images/v13/icon-vault-search.webp` | 知识库 → 卡片 `CardsSection` 搜索无结果空态 44px |
+| `vaultBox` | `/images/v12/icon-vault-box.webp` | 知识库 → 卡片 `CardsSection` 全空态 56px |
+| `heroReading` | `/images/v12/hero-reading.webp` | 知识库 → 书架 `BooksSection` 书单子页顶部 `HeroBanner` |
+| `readShelf` | `/images/v13/icon-read-shelf.webp` | 知识库 → 书架 `BooksSection` 筛选行 24px / 全空态 48px（互斥） |
+| `readPrism` | `/images/v13/icon-read-prism.webp` | 知识库 → 书架 → 模型墙 `MentalModelsSection` 标题行左侧 26px |
+| `readingSpark` | `/images/v12/icon-reading-spark.webp` | 知识库 → 书架 → 灵感箱 `ReadingInboxSection` 标题行左侧 26px |
+| `heroCoding` | `/images/v12/hero-coding.webp` | 知识库 → 编程 `CodingSection` 顶部 `HeroBanner` |
+| `codeArchive` | `/images/v13/icon-code-archive.webp` | 知识库 → 编程 `CodingSection`「导入历史」按钮左侧 18px |
+| `codeBug` | `/images/v13/icon-code-bug.webp` | 知识库 → 编程 `CodingSection`「踩坑记录」标题左侧 26px（始终渲染含空态） |
+| `pitfallShield` | `/images/v12/icon-pitfall-shield.webp` | 知识库 → 编程 `CodingSection` 踩坑区底部安静单行防御提示 22px |
+| `heroEnglish` | `/images/v12/hero-english.webp` | 知识库 → 英语 `EnglishSection` 顶部 `HeroBanner`（三子页共用一次） |
+| `labFlask` | `/images/v12/icon-lab-flask.webp` | 知识库 → 英语 `EnglishSection`「CET-4 Lab 对接」标题左侧 24px |
+| `vaultChart` | `/images/v13/icon-vault-chart.webp` | 知识库 → 复盘 `WeeklySection`「7 日与动力」标题左侧 24px |
+| `heroFitness` | `/images/v12/hero-fitness.webp` | 健身 `FitnessView` 分区切换下方顶部 `HeroBanner`（两分区共用一次） |
+| `fitBottle` | `/images/v13/icon-fit-bottle.webp` | 健身 → 身体与PR `BodyPrSection`「今日补剂」标题左侧 24px |
+| `trophyPr` | `/images/v12/icon-trophy-pr.webp` | 健身 → 身体与PR `BodyPrSection`「关键 PR」标题左侧 24px |
+| `vaultSageHero` / `heroStudy` / `pillarCoding` / `pillarEnglish` / `pillarFitness` / `pillarReading` | `/images/v12/alt-hero-vault-sage.webp`、`/images/v11/*.webp` | 资产注册表全量纳管保留（6 张备用，保证 26 项唯一覆盖） |
+
+### `TactileIcons` 五类定制 SVG 落点（只读复用）
+- **`CompoundBrandGlyph`**：桌面左侧栏品牌标题左侧（28px）与手机顶栏页面标题最左侧（24px）。
+- **`FlameStreakSvg`**：输出页 `MotivationPill`（「Lv.X · XXX XP」胶囊）内文字左侧（16px）；`MotivationSheet` 连胜行不再重复放置。
+- **`PillarEmblemSvg`**：`OutputStrip`（「接着上次」三行左侧 28px，附 `sr-only` 文案）、`MotivationSheet`（「今日四栏」每行左侧 28px）、`WeeklyPillarChart`（图例每柱 24px）。
+- **`VocabDeckEmblemSvg`**：`EnglishSection`「词库总览」列表每行左侧（36px，按 `cet4`/`coding`/`tweet`/`daily` 唯一映射）。
+- **`PitfallBadgeSvg`**：`CodingSection`「踩坑记录」首条卡片左侧（或无卡片时首条伴学微笔记右侧，36px，整区至多一枚）。
+
+### 触感 CSS Token、软压感按键与 `prefers-reduced-motion` 策略
+- **Token**（`src/app/v2.css` `/* ===== v2.4 Tactile & Motion ===== */`）：`--v2-ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1)`、`--v2-ease-liquid: cubic-bezier(0.34, 1.38, 0.64, 1)`、`--v2-btn-highlight`、`--v2-btn-shadow`、`--v2-btn-press-shadow`、`--v2-shadow-subtle`、`--v2-pill-bg`（浅 `#1f4b3c` / 深 `#24463a`）、`--v2-pill-ink`（浅 `#f4f7f5` / 深 `#edf6f1`，对比度 ≥ 9:1）、`--v2-pill-indicator-bg`。
+- **软压感按键（`.v2-tactile-btn`）**：统一施加于 `ui.tsx` 的 `Button`/`Chip`/`IconButton`、底栏导航、桌面侧栏及知识库/健身/书架/英语子 Tab；桌面悬浮轻浮 `translateY(-1px)`，按下 `scale(0.96)` + 内阴影，零布局位移。
+- **底栏液态指示胶囊（`.v2-liquid-indicator`）**：手机 `nav.v2-tabbar` 内绝对定位胶囊随活跃 Tab 索引平滑弹性滑动（`280ms var(--v2-ease-liquid)`），激活图标附 `.v2-tab-icon-bounce`，不增底栏高度。
+- **克制 1px 细环流光（`.v2-focus-glow` / `.v2-shimmer`）**：基于 `--v2-accent` 半透明锥形渐变，仅输出框 `:focus-within`、「让 AI 递一句」hover / `analyzing` 思考中及「AI 助手」入口 hover 时轻亮。
+- **无障碍降级**：`@media (prefers-reduced-motion: reduce)` 关闭 `.v2-tactile-btn` 位移、`.v2-liquid-indicator` 滑动、`.v2-spring-in` / `.v2-flip-spring` / `.v2-pill-enter` / `.v2-tab-icon-bounce` / `.v2-spin-slow` 动画、`.v2-bar-elastic` 与热力图 `.v2-heat-cell-interactive` 缩放，以及细环流光；`ParticleBurstLayer` 内部已自带 `shouldReduceMotion()` 零节点保护。
+
+### 隐藏式动态胶囊（`DynamicPill.tsx`）与微动效触发点
+- **状态优先级**（纯函数 `resolveDynamicPill`）：`ai`（AI 思考中）> `timer`（番茄计时 `running`/`paused`）> `rest`（组间休息 `running`/`paused` 且位于 `tab === 'fitness'`）> `sync`（手动 `refresh()` 超过 350ms，首次加载不触发）> `null`（空闲完全不渲染，零文档流高度）。
+- **交互**：`fixed z-[60]` 浮于顶栏下方 / 桌面主区上方居中，高度 ≥44px，`role="status" aria-live="polite"` 仅播报状态文案，点击胶囊通过 `aria-expanded` 展开快捷操作（暂停/继续、打开计时器、去健身、打开 AI 助手）。
+- **页面弹簧进入（`.v2-spring-in`）**：主 Tab、`LibraryView` 五分区、`FitnessView` 两分区、`BooksSection` 与 `EnglishSection` 各自三子页切入均执行 240ms 8px 轻弹进入。
+- **微粒反馈（`ParticleBurstLayer` + `triggerParticleBurst`）**：5 处轻量触发——输出入库成功圆环（8 颗 mint）、盲盒「揭晓答案」（8 颗 celebration）、编程里程碑完成（8 颗 mint）、健身补剂打卡开启（7 颗 mint）、大满贯横幅首次出现（8 颗 celebration）。
+- **卡片层叠与翻牌弹簧（`.v2-card-stack` / `.v2-flip-spring`）**：`ReviewView` 答案卡与 `BlindBoxSheet` 卡面下方提供两层轻纸边（`+8px` 底部留白不遮挡按钮），揭晓采用 320ms 3D 翻牌弹簧；进度条统一 `.v2-bar-elastic`，可交互热力格悬停/点击 `.v2-heat-cell-interactive` 微弹 `scale(1.12)`。
+
+### 375×812 / 390×844 输出页首屏 Fold 收紧
+- 在不缩字号、不改 `textarea rows={3}`、所有可点按钮保持 ≥44px 的前提下，轻量收紧手机顶栏 `h-14→h-[52px]`、`OutputStrip` 外边距 `mb-5→mb-4` 与行高 `min-h-[48px] py-1.5→min-h-[44px] py-0.5`、捕获区各段间距（`mt-2.5→mt-2`、`mt-3→mt-2`、`mt-4→mt-2.5`），修复基线在 375×812 下「今日待复习」被底栏截断 25px 的问题，使 390×844 与 375×812 均满足 `dueBottom ≤ tabbarTop − 8` 与 `saveBottom ≤ tabbarTop − 8`。
+- **测试覆盖**：`scripts/v2-4-tactile.test.mjs` 覆盖 26 项 `.webp` 资产磁盘一致性、`resolveDynamicPill` / `formatPillClock` 纯函数单测及全量源码/样式/色值/红线守卫。

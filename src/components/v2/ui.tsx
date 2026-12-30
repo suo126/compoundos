@@ -50,7 +50,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type="button"
       disabled={disabled || loading}
       className={cx(
-        'inline-flex select-none items-center justify-center font-semibold transition-[background-color,filter,opacity] duration-150 disabled:cursor-not-allowed',
+        'v2-tactile-btn inline-flex select-none items-center justify-center font-semibold disabled:cursor-not-allowed',
+        (variant === 'ghost' || variant === 'danger') && 'v2-tactile-flat',
         VARIANT[variant],
         SIZE[size],
         block && 'w-full',
@@ -75,7 +76,7 @@ export function Chip({ selected, compact, className, children, ...rest }: ChipPr
       type="button"
       aria-pressed={selected}
       className={cx(
-        'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors duration-150',
+        'v2-tactile-btn inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border font-medium',
         compact ? 'min-w-[38px] px-2.5 text-[13px] sm:min-w-0 sm:px-3.5 sm:text-[14px]' : 'px-3.5 text-[14px]',
         selected
           ? 'border-transparent bg-v2-ink text-v2-bg'
@@ -116,7 +117,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-v2-ink-2 transition-colors hover:bg-v2-well hover:text-v2-ink active:bg-v2-well',
+        'v2-tactile-btn v2-tactile-flat inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink active:bg-v2-well',
         className,
       )}
       {...rest}
@@ -134,6 +135,7 @@ export function Sheet({
   open,
   onClose,
   title,
+  icon,
   children,
   footer,
   wide,
@@ -141,6 +143,7 @@ export function Sheet({
   open: boolean;
   onClose: () => void;
   title: string;
+  icon?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
@@ -161,7 +164,10 @@ export function Sheet({
       >
         <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3 lg:pt-4">
           <span aria-hidden className="absolute left-1/2 top-2 h-1 w-9 -translate-x-1/2 rounded-full bg-v2-line-strong lg:hidden" />
-          <h2 className="min-w-0 truncate pt-2 text-[17px] font-semibold text-v2-ink">{title}</h2>
+          <div className="flex min-w-0 items-center gap-2.5 pt-2">
+            {icon}
+            <h2 className="min-w-0 truncate text-[17px] font-semibold text-v2-ink">{title}</h2>
+          </div>
           <IconButton label="关闭" onClick={onClose} className="-mr-2 mt-1">
             <X className="h-5 w-5" />
           </IconButton>

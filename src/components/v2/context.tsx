@@ -41,6 +41,10 @@ export interface V2ContextValue {
   toast: (message: string, tone?: ToastTone) => void;
   pomodoro: ReturnType<typeof usePomodoroTimer>;
   openTimer: () => void;
+  openAiQuick: () => void;
+  aiBusy: boolean;
+  setAiBusy: (busy: boolean) => void;
+  syncing: boolean;
   lastSession: TimerSession | null;
   clearLastSession: () => void;
   /** 知识库里要打开的卡片（从首页「最近」或相关旧卡点进来） */

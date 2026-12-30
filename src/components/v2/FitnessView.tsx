@@ -8,9 +8,11 @@ import { SPLIT_META, SPLIT_SCHEME_GROUPS, isWorkoutSplitType } from '@/lib/fitne
 import { saveLocalWorkbenchPreferences, useWorkbenchPreferences } from '@/lib/preferences';
 import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store';
 import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from './context';
 import { formatRest } from './RestMiniBar';
 import { BodyPrSection } from './fitness/BodyPrSection';
+import { HeroBanner } from './V2Media';
 import { Button, Chip, IconButton, SectionLabel, cx } from './ui';
 
 type FitnessSectionId = 'log' | 'body';
@@ -195,7 +197,7 @@ export function FitnessView() {
               aria-selected={active}
               onClick={() => selectSection(item.id)}
               className={cx(
-                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
                 active
                   ? 'border-transparent bg-v2-ink text-v2-bg'
                   : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
@@ -207,6 +209,9 @@ export function FitnessView() {
         })}
       </div>
 
+      <HeroBanner src={V24_ASSETS.heroFitness} className="mb-6" />
+
+      <div key={section} className="v2-spring-in">
       {section === 'body' ? (
         <BodyPrSection overview={overview} loadError={loadError} onRefresh={load} toast={toast} />
       ) : (
@@ -372,6 +377,7 @@ export function FitnessView() {
       </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -484,7 +490,7 @@ function RestTimerPanel({
         </p>
       </div>
       <div className="mt-4 h-1 overflow-hidden rounded-full bg-v2-well" aria-hidden>
-        <div className="h-full rounded-full bg-v2-accent transition-[width] duration-500 ease-linear" style={{ width: `${progress * 100}%` }} />
+        <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${progress * 100}%` }} />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">

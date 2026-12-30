@@ -9,6 +9,7 @@ import {
 } from '@/types/compound';
 import { PILLAR_LABELS_CN } from '@/lib/v2/extended';
 import { buildWeeklyPillarSeries } from '@/lib/v2/v23';
+import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { cx } from './ui';
 
 const BAR_CLASS: Record<DailyCorePillar, string> = {
@@ -103,7 +104,7 @@ export function WeeklyPillarChart({
         {DAILY_CORE_PILLARS.map((p) => (
           <div key={p} className="flex items-center justify-between gap-2 sm:justify-start">
             <dt className="flex items-center gap-1.5 text-v2-ink-2">
-              <span aria-hidden className={cx('h-2.5 w-2.5 shrink-0 rounded-[2px]', BAR_CLASS[p])} />
+              <PillarEmblemSvg pillar={p} className="h-6 w-6 rounded-[8px]" />
               <span>{PILLAR_LABELS_CN[p]}</span>
             </dt>
             <dd className="v2-num font-medium text-v2-ink">{effectiveTotals[p]} 分</dd>

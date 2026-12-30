@@ -5,6 +5,8 @@ import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { isQuickReadingLogCard, type MentalModelCard } from '@/lib/reading-domain';
 import { fetchReadingOverview } from '@/lib/v2/client';
 import { filterMentalModels, getTopModelTags } from '@/lib/v2/v22';
+import { V24_ASSETS } from '@/lib/v2/v24';
+import { AssetIcon } from '../V2Media';
 import { Button, Chip, SectionLabel, Tag, cx } from '../ui';
 
 export function MentalModelsSection() {
@@ -64,6 +66,11 @@ export function MentalModelsSection() {
 
   return (
     <div className="space-y-5">
+      <div className="flex items-center gap-2.5">
+        <AssetIcon src={V24_ASSETS.readPrism} size={26} />
+        <h2 className="text-[16px] font-semibold text-v2-ink">思维模型墙</h2>
+      </div>
+
       {/* 搜索框 */}
       <div className="relative">
         <Search

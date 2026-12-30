@@ -112,7 +112,7 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 onClick={() => pomodoro.setPillar(k.pillar)}
                 className={cx(
                   'h-11 rounded-[10px] text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
-                  selected ? 'bg-v2-surface text-v2-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]' : 'text-v2-ink-2',
+                  selected ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]' : 'text-v2-ink-2',
                   !idle && !selected && 'opacity-40',
                 )}
               >

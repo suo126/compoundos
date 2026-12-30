@@ -11,10 +11,12 @@ import {
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
 import { Heatmap } from '../Progress';
 import { DayReplaySheet } from '../DayReplaySheet';
 import { AiInterrogatorSheet } from '../AiInterrogatorSheet';
+import { AssetIcon } from '../V2Media';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx, relativeDay } from '../ui';
 
 function matches(card: KnowledgeCard, q: string): boolean {
@@ -150,6 +152,7 @@ export function CardsSection() {
 
       {cards.length === 0 ? (
         <div className="pt-12">
+          <AssetIcon src={V24_ASSETS.vaultBox} size={56} className="mb-3 rounded-[14px]" />
           <h2 className="text-[18px] font-semibold text-v2-ink">知识库还是空的</h2>
           <p className="mt-2 text-[15px] text-v2-ink-2">每写一条输出，这里就多一张可检索的知识卡片。</p>
           <Button className="mt-6" onClick={() => navigate('output')}>
@@ -157,7 +160,10 @@ export function CardsSection() {
           </Button>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="pt-12 text-[15px] text-v2-ink-2">没有符合条件的卡片。</p>
+        <div className="flex items-center gap-3 pt-12">
+          <AssetIcon src={V24_ASSETS.vaultSearch} size={44} className="rounded-[10px]" />
+          <p className="text-[15px] text-v2-ink-2">没有符合条件的卡片。</p>
+        </div>
       ) : (
         <ul className="mt-4 divide-y divide-v2-line border-t border-v2-line">
           {filtered.map((c) => (

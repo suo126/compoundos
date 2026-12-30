@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { rateCard, type ReviewRating } from '@/lib/v2/client';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard } from '@/lib/v2/output';
 import { pickBlindBoxCard } from '@/lib/v2/v23';
+import { V24_ASSETS } from '@/lib/v2/v24';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
+import { AssetIcon } from './V2Media';
 import { Button, Sheet, Spinner, Tag } from './ui';
 
 const RATINGS: ReadonlyArray<{ id: ReviewRating; label: string; hint: string }> = [
@@ -41,6 +44,7 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
   const [drawnCount, setDrawnCount] = useState<number>(() => (currentId ? 1 : 0));
   const [revealed, setRevealed] = useState(false);
   const [ratingBusy, setRatingBusy] = useState<ReviewRating | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const currentCard: KnowledgeCard | null = useMemo(() => {
     if (!currentId) return null;
@@ -97,7 +101,13 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet open onClose={onClose} title="复习盲盒" wide>
+    <Sheet
+      open
+      onClose={onClose}
+      title="复习盲盒"
+      icon={<AssetIcon src={V24_ASSETS.reviewDice} size={28} />}
+      wide
+    >
       {allCards.length === 0 ? (
         <div className="py-8 text-center">
           <p className="text-[15px] text-v2-ink-2">知识库还没有卡片，先去写一条输出</p>
@@ -120,53 +130,64 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
             </p>
           )}
 
-          {/* 纸质卡面 */}
-          <article className="rounded-[16px] border border-v2-line bg-v2-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Tag>{OUTPUT_SOURCE_LABELS[currentCard.source]}</Tag>
-                {currentCard.tags.slice(0, 2).map((t) => (
-                  <Tag key={t} tone="accent">
-                    {t}
-                  </Tag>
-                ))}
+          {/* 纸质卡面（带轻量后卡纸边层叠） */}
+          <div ref={cardRef} className="v2-card-stack">
+            <span aria-hidden className="v2-card-stack-back-2" />
+            <span aria-hidden className="v2-card-stack-back-1" />
+            <article className="relative z-10 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Tag>{OUTPUT_SOURCE_LABELS[currentCard.source]}</Tag>
+                  {currentCard.tags.slice(0, 2).map((t) => (
+                    <Tag key={t} tone="accent">
+                      {t}
+                    </Tag>
+                  ))}
+                </div>
+                <span className="v2-num text-[12px] text-v2-ink-3">
+                  盲盒 · 第 {drawnCount} 张 / 池中 {pool.length} 张
+                </span>
               </div>
-              <span className="v2-num text-[12px] text-v2-ink-3">
-                盲盒 · 第 {drawnCount} 张 / 池中 {pool.length} 张
-              </span>
-            </div>
 
-            <h3 className="v2-serif-title mt-4 text-[20px] text-v2-ink">
-              {currentCard.review_question}
-            </h3>
+              <h3 className="v2-serif-title mt-4 text-[20px] text-v2-ink">
+                {currentCard.review_question}
+              </h3>
 
-            {currentCard.ref && (
-              <p className="mt-2 text-[13px] text-v2-ink-3">来自「{currentCard.ref}」</p>
-            )}
+              {currentCard.ref && (
+                <p className="mt-2 text-[13px] text-v2-ink-3">来自「{currentCard.ref}」</p>
+              )}
 
-            {revealed && (
-              <div
-                key={`rev-${currentCard.id}-${drawnCount}`}
-                className="v2-blind-reveal mt-5 border-t border-v2-line pt-4"
-              >
-                <h4 className="v2-serif-title text-[17px] text-v2-ink">{currentCard.title}</h4>
-                <p className="v2-serif mt-2 text-[15px] text-v2-ink">{currentCard.core}</p>
-                {currentCard.correction && (
-                  <div className="mt-4 border-t border-v2-line pt-3">
-                    <span className="text-[12px] font-semibold text-v2-ink-3">纠正</span>
-                    <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">
-                      {currentCard.correction}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-          </article>
+              {revealed && (
+                <div
+                  key={`rev-${currentCard.id}-${drawnCount}`}
+                  className="v2-blind-reveal v2-flip-spring mt-5 border-t border-v2-line pt-4"
+                >
+                  <h4 className="v2-serif-title text-[17px] text-v2-ink">{currentCard.title}</h4>
+                  <p className="v2-serif mt-2 text-[15px] text-v2-ink">{currentCard.core}</p>
+                  {currentCard.correction && (
+                    <div className="mt-4 border-t border-v2-line pt-3">
+                      <span className="text-[12px] font-semibold text-v2-ink-3">纠正</span>
+                      <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">
+                        {currentCard.correction}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          </div>
 
           {/* 底部交互区 */}
           {!revealed ? (
             <div className="flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-start">
-              <Button size="lg" onClick={() => setRevealed(true)} className="sm:min-w-[180px]">
+              <Button
+                size="lg"
+                onClick={() => {
+                  setRevealed(true);
+                  triggerParticleBurst(cardRef.current, { count: 8, tone: 'celebration' });
+                }}
+                className="sm:min-w-[180px]"
+              >
                 揭晓答案
               </Button>
               {pool.length > 1 && (
@@ -189,7 +210,7 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
                     type="button"
                     disabled={ratingBusy !== null}
                     onClick={() => void handleRate(r.id, r.label)}
-                    className="flex h-[56px] flex-col items-center justify-center rounded-[12px] border border-v2-line-strong bg-v2-surface text-center transition-colors hover:bg-v2-well disabled:cursor-wait disabled:opacity-50"
+                    className="v2-tactile-btn flex h-[56px] flex-col items-center justify-center rounded-[12px] border border-v2-line-strong bg-v2-surface text-center hover:bg-v2-well disabled:cursor-wait disabled:opacity-50"
                   >
                     <span className="text-[15px] font-semibold text-v2-ink">
                       {ratingBusy === r.id ? <Spinner className="mx-auto" /> : r.label}

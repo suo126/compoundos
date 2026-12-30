@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpCircle, Trophy, X } from 'lucide-react';
 import {
   MILESTONE_DISMISSED_KEY,
   MILESTONE_SEEN_LEVEL_KEY,
   getMilestoneBanner,
 } from '@/lib/v2/v23';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 
 function readStoredNumber(key: string): number | null {
@@ -35,6 +36,8 @@ export function MilestoneBanner() {
   const [hydrated, setHydrated] = useState(false);
   const [seenLevel, setSeenLevel] = useState<number | null>(null);
   const [dismissedSig, setDismissedSig] = useState<string | null>(null);
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const burstedSigRef = useRef<string | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -65,7 +68,20 @@ export function MilestoneBanner() {
     }
   }, [hydrated, dashboard, seenLevel, banner]);
 
-  if (!banner || dismissedSig === banner.signature) return null;
+  const isVisible = Boolean(banner && dismissedSig !== banner.signature);
+
+  // 大满贯横幅首次出现时触发轻量庆祝微粒
+  useEffect(() => {
+    if (!isVisible || !banner?.grandSlam) return;
+    if (burstedSigRef.current === banner.signature) return;
+    burstedSigRef.current = banner.signature;
+    const t = window.setTimeout(() => {
+      triggerParticleBurst(bannerRef.current, { count: 8, tone: 'celebration' });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [isVisible, banner]);
+
+  if (!isVisible || !banner) return null;
 
   function handleDismiss() {
     if (!banner) return;
@@ -80,6 +96,7 @@ export function MilestoneBanner() {
 
   return (
     <div
+      ref={bannerRef}
       role="status"
       aria-label="进度里程碑提示"
       className="v2-rise mt-4 flex items-center gap-3 border-y border-v2-line bg-v2-well px-3.5 py-2.5"
