@@ -8,6 +8,7 @@ import { PILLAR_LABELS_CN, buildWeeklyMarkdown } from '@/lib/v2/extended';
 import { formatMinutes } from '@/lib/v2/output';
 import { useV2 } from '../context';
 import { Button, SectionLabel, Tag } from '../ui';
+import { WeeklyCommitmentsSection } from './WeeklyCommitmentsSection';
 
 export function WeeklySection() {
   const { navigate, toast } = useV2();
@@ -51,32 +52,47 @@ export function WeeklySection() {
 
   if (loading && !insights) {
     return (
-      <div aria-hidden className="space-y-4">
-        <div className="v2-skeleton h-6 w-44" />
-        <div className="v2-skeleton h-16 w-full" />
-        <div className="v2-skeleton h-24 w-full" />
+      <div className="space-y-8">
+        <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
+          <WeeklyCommitmentsSection />
+        </section>
+        <div aria-hidden className="space-y-4">
+          <div className="v2-skeleton h-6 w-44" />
+          <div className="v2-skeleton h-16 w-full" />
+          <div className="v2-skeleton h-24 w-full" />
+        </div>
       </div>
     );
   }
 
   if (error && !insights) {
     return (
-      <div className="pt-6">
-        <p className="text-[15px] text-v2-ink-2">周复盘没加载出来：{error}</p>
-        <Button variant="secondary" className="mt-4" onClick={() => void load()}>
-          重试
-        </Button>
+      <div className="space-y-8">
+        <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
+          <WeeklyCommitmentsSection />
+        </section>
+        <div className="pt-2">
+          <p className="text-[15px] text-v2-ink-2">周复盘没加载出来：{error}</p>
+          <Button variant="secondary" className="mt-4" onClick={() => void load()}>
+            重试
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (!insights) {
     return (
-      <div className="pt-6">
-        <p className="text-[15px] text-v2-ink-2">暂时还没有本周复盘数据。</p>
-        <Button variant="secondary" className="mt-4" onClick={() => void load()}>
-          重新读取
-        </Button>
+      <div className="space-y-8">
+        <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
+          <WeeklyCommitmentsSection />
+        </section>
+        <div className="pt-2">
+          <p className="text-[15px] text-v2-ink-2">暂时还没有本周复盘数据。</p>
+          <Button variant="secondary" className="mt-4" onClick={() => void load()}>
+            重新读取
+          </Button>
+        </div>
       </div>
     );
   }
@@ -85,6 +101,11 @@ export function WeeklySection() {
 
   return (
     <div className="space-y-8">
+      {/* 本周 If-Then 承诺管理区 */}
+      <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
+        <WeeklyCommitmentsSection />
+      </section>
+
       {/* 头部日期窗口 + 复制 Markdown */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="v2-num text-[13px] text-v2-ink-3">

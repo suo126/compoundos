@@ -5,8 +5,10 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  ClipboardPaste,
   Clock3,
   Link2,
+  MessageSquare,
   Mic,
   MicOff,
   Pencil,
@@ -34,6 +36,9 @@ import {
 import { useV2 } from './context';
 import { OutputStrip } from './OutputStrip';
 import { Heatmap, StatsRow } from './Progress';
+import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
+import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
+import { AiInterrogatorSheet } from './AiInterrogatorSheet';
 import { Button, Chip, SectionLabel, Tag, cx, relativeDay } from './ui';
 
 type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved' | 'ai_failed';
@@ -119,6 +124,8 @@ export function OutputView() {
   const [sessionDetached, setSessionDetached] = useState(false);
   const [deepMode, setDeepMode] = useState(false);
   const [fsrsOptIn, setFsrsOptIn] = useState(false);
+  const [pasteJsonOpen, setPasteJsonOpen] = useState(false);
+  const [interrogatorOpen, setInterrogatorOpen] = useState(false);
 
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -556,6 +563,24 @@ export function OutputView() {
                       {listening ? '在听…点此停止' : '语音口述'}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    disabled={phase === 'analyzing'}
+                    onClick={() => setPasteJsonOpen(true)}
+                    className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                  >
+                    <ClipboardPaste aria-hidden className="h-3.5 w-3.5" />
+                    贴 JSON 结账
+                  </button>
+                  <button
+                    type="button"
+                    disabled={phase === 'analyzing'}
+                    onClick={() => setInterrogatorOpen(true)}
+                    className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                  >
+                    <MessageSquare aria-hidden className="h-3.5 w-3.5" />
+                    多轮拷问
+                  </button>
                   <span className="v2-num ml-auto pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
                 </div>
                 {refOpen && (
@@ -661,6 +686,9 @@ export function OutputView() {
                   <ArrowRight aria-hidden className="h-4 w-4" />
                 </button>
               )}
+
+              {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
+              {phase === 'compose' && <WeeklyCommitmentsStrip />}
 
               {phase === 'compose' && composeRelated.length > 0 && (
                 <RelatedCardsList
@@ -768,6 +796,15 @@ export function OutputView() {
           )}
         </div>
       </aside>
+
+      <PasteJsonCheckoutSheet open={pasteJsonOpen} onClose={() => setPasteJsonOpen(false)} />
+      <AiInterrogatorSheet
+        open={interrogatorOpen}
+        onClose={() => setInterrogatorOpen(false)}
+        seedText={text}
+        initialSource={source}
+        initialRef={ref.trim() || null}
+      />
     </div>
   );
 }

@@ -2,14 +2,18 @@
 
 import type {
   ApiErrorResponse,
+  CheckoutResponse,
   CreateBookRequest,
   CreateBookResponse,
   CreateCodingMilestoneRequest,
   CreateCodingMilestoneResponse,
+  CreateVocabCardInput,
   CreateVocabCardsResponse,
   CreateWorkoutLogRequest,
   DeleteBookResponse,
   DeleteCodingMilestoneResponse,
+  DeleteReadingInboxResponse,
+  DeleteVocabCardResponse,
   GetBooksResponse,
   GetCodingMilestonesResponse,
   GetSettingsResponse,
@@ -18,22 +22,37 @@ import type {
   PatchBookResponse,
   PatchCodingMilestoneRequest,
   PatchCodingMilestoneResponse,
+  PatchReadingInboxResponse,
   PatchSettingsRequest,
   PatchSettingsResponse,
+  Pillar,
+  ReadingInboxSourceType,
   UpsertFitnessDailyResponse,
   VocabDeckKey,
   WeeklyInsightsResponse,
   WorkoutLog,
 } from '@/types/compound';
+import type { HistoricalImportResponse } from '@/lib/coding-utils';
 import type {
   CreateWorkoutLogExtendedResponse,
   FitnessOverviewData,
 } from '@/lib/fitness-meta';
+import type { LearningLoopPatchBody } from '@/lib/learning-loop-sync';
+import type { InterrogationPillar } from '@/lib/prompts';
+import type {
+  CreateReadingInboxExtendedResponse,
+  GetReadingInboxExtendedResponse,
+  ReadingOverviewResponse,
+} from '@/lib/reading-domain';
 import type {
   GetVocabDecksResponse,
   PatchVocabReviewResponse,
   VocabReviewRating,
 } from '@/lib/vocab-utils';
+import {
+  filterCommitmentsByWeek,
+  getCommitmentWeekContext,
+} from '@/lib/weekly-commitments';
 import type { V2AiUsageErrorCode } from './extended';
 import type {
   AnalyzeRequest,
@@ -45,6 +64,13 @@ import type {
   RecallResult,
   UpdateCardInput,
 } from './output';
+import {
+  LOCAL_COMMITMENTS_STORAGE_KEY,
+  applyLocalCommitmentMutation,
+  sanitizeLocalCommitmentsList,
+  type InterrogatorMessage,
+  type WeeklyCommitmentRecord,
+} from './v22';
 
 // ============================================================================
 // v2 客户端数据层。所有页面只通过这里取数。
@@ -148,7 +174,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<ApiResult<T>
       };
     }
     return { ok: true, data: body as T };
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, error: '请求超时，请重试', code: 'TIMEOUT', status: 408 };
+    }
     return { ok: false, error: '网络不通，稍后再试', code: 'NETWORK', status: 0 };
   }
 }
@@ -297,6 +326,16 @@ export async function fetchLearningLoop(): Promise<ApiResult<LearningLoopPayload
   return request<LearningLoopPayload>('/api/learning-loop');
 }
 
+export async function patchLearningLoop(
+  patch: LearningLoopPatchBody,
+): Promise<ApiResult<LearningLoopPayload>> {
+  if (DEMO_MODE) return (await demo()).demoPatchLearningLoop(patch);
+  return request<LearningLoopPayload>('/api/learning-loop', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 英语词库（/api/vocab/cards, /api/vocab/review, /api/vocab/export）
 // ---------------------------------------------------------------------------
@@ -339,6 +378,360 @@ export async function importVocab(
 
 export function vocabExportUrl(deck: VocabDeckKey | 'all'): string {
   return `/api/vocab/export?deck=${encodeURIComponent(deck)}`;
+}
+
+export async function importVocabCards(
+  deck: VocabDeckKey,
+  cards: CreateVocabCardInput[],
+): Promise<ApiResult<CreateVocabCardsResponse>> {
+  if (DEMO_MODE) return (await demo()).demoImportVocabCards(deck, cards);
+  return request<CreateVocabCardsResponse>('/api/vocab/cards', {
+    method: 'POST',
+    body: JSON.stringify({ deck, cards }),
+  });
+}
+
+export async function deleteVocabCard(id: string): Promise<ApiResult<DeleteVocabCardResponse>> {
+  if (DEMO_MODE) return (await demo()).demoDeleteVocabCard(id);
+  return request<DeleteVocabCardResponse>(`/api/vocab/cards?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 阅读总览与灵感收件箱（/api/reading/overview, /api/reading/inbox）
+// ---------------------------------------------------------------------------
+
+export async function fetchReadingOverview(): Promise<ApiResult<ReadingOverviewResponse>> {
+  if (DEMO_MODE) return (await demo()).demoFetchReadingOverview();
+  return request<ReadingOverviewResponse>('/api/reading/overview');
+}
+
+export async function fetchReadingInbox(
+  processed: 'false' | 'true' | 'all' = 'all',
+): Promise<ApiResult<GetReadingInboxExtendedResponse & { configured?: boolean; warning?: string }>> {
+  if (DEMO_MODE) return (await demo()).demoFetchReadingInbox(processed);
+  return request<GetReadingInboxExtendedResponse & { configured?: boolean; warning?: string }>(
+    `/api/reading/inbox?processed=${encodeURIComponent(processed)}`,
+  );
+}
+
+export async function createReadingInbox(input: {
+  source_type?: ReadingInboxSourceType;
+  source_title?: string | null;
+  content: string;
+}): Promise<ApiResult<CreateReadingInboxExtendedResponse>> {
+  if (DEMO_MODE) return (await demo()).demoCreateReadingInbox(input);
+  return request<CreateReadingInboxExtendedResponse>('/api/reading/inbox', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function setReadingInboxProcessed(input: {
+  ids?: string[];
+  id?: string;
+  processed: boolean;
+}): Promise<ApiResult<PatchReadingInboxResponse>> {
+  if (DEMO_MODE) return (await demo()).demoSetReadingInboxProcessed(input);
+  return request<PatchReadingInboxResponse>('/api/reading/inbox', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteReadingInbox(
+  id: string,
+): Promise<ApiResult<DeleteReadingInboxResponse>> {
+  if (DEMO_MODE) return (await demo()).demoDeleteReadingInbox(id);
+  return request<DeleteReadingInboxResponse>(`/api/reading/inbox?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 编程历史记录批量导入（/api/coding/import-history）
+// ---------------------------------------------------------------------------
+
+export interface ImportCodingHistoryInput {
+  items?: unknown[];
+  raw_json?: string;
+  log_date?: string;
+  sync_to_roadmap?: boolean;
+  roadmap_phase?: string;
+}
+
+export async function importCodingHistory(
+  input: ImportCodingHistoryInput,
+): Promise<ApiResult<HistoricalImportResponse>> {
+  if (DEMO_MODE) return (await demo()).demoImportCodingHistory(input);
+  return request<HistoricalImportResponse>('/api/coding/import-history', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 本周 If-Then 承诺（/api/commitments，支持 localStorage 降级）
+// ---------------------------------------------------------------------------
+
+export interface GetCommitmentsResponse {
+  ok: true;
+  week_key: string;
+  current_week_key: string;
+  next_week_key: string;
+  prev_week_key: string;
+  recommended_week_key: string;
+  is_weekend: boolean;
+  commitments: WeeklyCommitmentRecord[];
+  carryover_candidates: WeeklyCommitmentRecord[];
+  configured: boolean;
+  storage?: string;
+  local?: boolean;
+}
+
+export interface CreateCommitmentInput {
+  week_key?: string;
+  pillar?: Pillar | null;
+  trigger_if: string;
+  action_then: string;
+}
+
+export interface UpdateCommitmentInput {
+  id: string;
+  completed?: boolean;
+  trigger_if?: string;
+  action_then?: string;
+  week_key?: string;
+}
+
+function todaySgtIso(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function readLocalCommitments(): WeeklyCommitmentRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_COMMITMENTS_STORAGE_KEY);
+    if (!raw) return [];
+    const cleaned = sanitizeLocalCommitmentsList(JSON.parse(raw));
+    return cleaned;
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCommitments(items: WeeklyCommitmentRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      LOCAL_COMMITMENTS_STORAGE_KEY,
+      JSON.stringify(items.slice(0, 40)),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function buildLocalCommitmentsResponse(week?: string): GetCommitmentsResponse {
+  const ctx = getCommitmentWeekContext(todaySgtIso());
+  const targetWeek = week || ctx.currentWeekKey;
+  const all = readLocalCommitments();
+  return {
+    ok: true,
+    week_key: targetWeek,
+    current_week_key: ctx.currentWeekKey,
+    next_week_key: ctx.nextWeekKey,
+    prev_week_key: ctx.prevWeekKey,
+    recommended_week_key: ctx.recommendedWeekKey,
+    is_weekend: ctx.isWeekend,
+    commitments: filterCommitmentsByWeek(all, targetWeek),
+    carryover_candidates:
+      targetWeek === ctx.currentWeekKey
+        ? filterCommitmentsByWeek(all, ctx.prevWeekKey).filter((c) => !c.completed)
+        : [],
+    configured: false,
+    storage: 'local',
+    local: true,
+  };
+}
+
+export async function fetchCommitments(
+  week?: string,
+): Promise<ApiResult<GetCommitmentsResponse>> {
+  if (DEMO_MODE) return (await demo()).demoFetchCommitments(week);
+  const qs = week ? `?week=${encodeURIComponent(week)}` : '';
+  const res = await request<GetCommitmentsResponse>(`/api/commitments${qs}`);
+  if (res.ok) {
+    if (res.data.configured === false) {
+      return { ok: true, data: buildLocalCommitmentsResponse(week ?? res.data.week_key) };
+    }
+    return res;
+  }
+  if (res.status === 401) return res;
+  return { ok: true, data: buildLocalCommitmentsResponse(week) };
+}
+
+export async function createCommitment(
+  input: CreateCommitmentInput,
+  opts?: { forceLocal?: boolean },
+): Promise<ApiResult<{ ok: true; commitment: WeeklyCommitmentRecord; local?: boolean }>> {
+  if (DEMO_MODE) return (await demo()).demoCreateCommitment(input);
+  const createLocally = (): ApiResult<{
+    ok: true;
+    commitment: WeeklyCommitmentRecord;
+    local: true;
+  }> => {
+    const ctx = getCommitmentWeekContext(todaySgtIso());
+    const item: WeeklyCommitmentRecord = {
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      week_key: input.week_key || ctx.currentWeekKey,
+      pillar: input.pillar ?? null,
+      trigger_if: input.trigger_if.trim(),
+      action_then: input.action_then.trim(),
+      completed: false,
+      completed_at: null,
+      created_at: new Date().toISOString(),
+    };
+    const next = applyLocalCommitmentMutation(readLocalCommitments(), { type: 'create', item });
+    writeLocalCommitments(next);
+    return { ok: true, data: { ok: true, commitment: item, local: true } };
+  };
+
+  if (opts?.forceLocal) return createLocally();
+  const res = await request<{ ok: true; commitment: WeeklyCommitmentRecord }>('/api/commitments', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (res.ok || res.status === 401 || res.status === 400) return res;
+  return createLocally();
+}
+
+export async function updateCommitment(
+  input: UpdateCommitmentInput,
+  opts?: { forceLocal?: boolean },
+): Promise<ApiResult<{ ok: true; commitment: WeeklyCommitmentRecord; local?: boolean }>> {
+  if (DEMO_MODE) return (await demo()).demoUpdateCommitment(input);
+  const updateLocally = (): ApiResult<{
+    ok: true;
+    commitment: WeeklyCommitmentRecord;
+    local: true;
+  }> => {
+    const current = readLocalCommitments();
+    const next = applyLocalCommitmentMutation(current, {
+      type: 'update',
+      id: input.id,
+      patch: {
+        completed: input.completed,
+        trigger_if: input.trigger_if,
+        action_then: input.action_then,
+        week_key: input.week_key,
+      },
+    });
+    const found = next.find((i) => i.id === input.id);
+    if (!found) return { ok: false, error: '未找到该条承诺', status: 404 };
+    writeLocalCommitments(next);
+    return { ok: true, data: { ok: true, commitment: found, local: true } };
+  };
+
+  if (opts?.forceLocal || input.id.startsWith('local-')) return updateLocally();
+  const res = await request<{ ok: true; commitment: WeeklyCommitmentRecord }>('/api/commitments', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+  if (res.ok || res.status === 401 || res.status === 400 || res.status === 404) return res;
+  return updateLocally();
+}
+
+export async function deleteCommitment(
+  id: string,
+  opts?: { forceLocal?: boolean },
+): Promise<ApiResult<{ ok: true; id: string; local?: boolean }>> {
+  if (DEMO_MODE) return (await demo()).demoDeleteCommitment(id);
+  const deleteLocally = (): ApiResult<{ ok: true; id: string; local: true }> => {
+    const next = applyLocalCommitmentMutation(readLocalCommitments(), { type: 'delete', id });
+    writeLocalCommitments(next);
+    return { ok: true, data: { ok: true, id, local: true } };
+  };
+
+  if (opts?.forceLocal || id.startsWith('local-')) return deleteLocally();
+  const res = await request<{ ok: true; id: string }>(
+    `/api/commitments?id=${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+  if (res.ok || res.status === 401 || res.status === 400) return res;
+  return deleteLocally();
+}
+
+// ---------------------------------------------------------------------------
+// 贴 JSON 结账（/api/checkout）
+// ---------------------------------------------------------------------------
+
+export interface CheckoutJsonInput {
+  raw_json?: string;
+  payload?: unknown;
+  duration_minutes?: number;
+  log_date?: string;
+}
+
+export async function checkoutJson(
+  input: CheckoutJsonInput,
+): Promise<ApiResult<CheckoutResponse>> {
+  if (DEMO_MODE) return (await demo()).demoCheckoutJson(input);
+  return request<CheckoutResponse>('/api/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'gemini_json', ...input }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 多轮 AI 拷问（/api/ai/interrogate）
+// ---------------------------------------------------------------------------
+
+export interface InterrogateStatusResponse {
+  ok: true;
+  server_gemini_configured: boolean;
+  ai_gateway_configured: boolean;
+  model_fast: string;
+  model_reasoning: string;
+  fallback_models: string[];
+}
+
+export interface InterrogateChatInput {
+  pillar: InterrogationPillar;
+  action: 'chat';
+  messages: InterrogatorMessage[];
+  system_prompt_override?: string;
+}
+
+export interface InterrogateChatResponse {
+  ok: true;
+  action: 'chat';
+  reply: string;
+  model_used: string | null;
+  fallback_from: string | null;
+}
+
+export async function fetchInterrogateStatus(): Promise<ApiResult<InterrogateStatusResponse>> {
+  if (DEMO_MODE) return (await demo()).demoFetchInterrogateStatus();
+  return request<InterrogateStatusResponse>('/api/ai/interrogate');
+}
+
+export async function interrogate(
+  input: InterrogateChatInput,
+  signal?: AbortSignal,
+): Promise<ApiResult<InterrogateChatResponse>> {
+  if (DEMO_MODE) return (await demo()).demoInterrogate(input);
+  return request<InterrogateChatResponse>('/api/ai/interrogate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+    signal,
+  });
 }
 
 // ---------------------------------------------------------------------------
