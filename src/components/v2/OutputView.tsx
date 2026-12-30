@@ -49,30 +49,14 @@ type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'sav
 const DRAFT_KEY = 'compoundos_v2_draft';
 const SOURCE_KEY = 'compoundos_v2_last_source';
 
-interface Draft {
-  text: string;
-  source: OutputSource;
-  ref: string;
-}
+interface Draft { text: string; source: OutputSource; ref: string }
 
-interface SpeechRecognitionResultAlternativeLike {
-  transcript: string;
-}
-interface SpeechRecognitionResultLike {
-  0?: SpeechRecognitionResultAlternativeLike;
-}
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-interface SpeechRecognitionErrorEventLike {
-  error?: string;
-}
 interface SpeechRecognitionLike {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
+  onresult: ((e: { results: ArrayLike<{ 0?: { transcript: string } }> }) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -82,10 +66,7 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
+  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
@@ -525,7 +506,7 @@ export function OutputView() {
                   rows={3}
                   maxLength={4000}
                 />
-                <div className="v2-scroll-x flex flex-nowrap items-center gap-0.5 px-2 pb-2 sm:flex-wrap">
+                <div className="flex flex-wrap items-center gap-0.5 px-1.5 pb-2 sm:gap-1 sm:px-3">
                   {attachedSession ? (
                     <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full bg-v2-accent-soft pl-3 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
@@ -558,57 +539,71 @@ export function OutputView() {
                   ) : (
                     <button
                       type="button"
+                      aria-label="时长"
+                      title="时长"
                       onClick={() => setMinutesOpen(true)}
-                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
                     >
-                      <Plus aria-hidden className="h-3.5 w-3.5" />
-                      时长
+                      <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                      <span>时长</span>
                     </button>
                   )}
                   {!refOpen && (
                     <button
                       type="button"
+                      aria-label="链接或书名"
+                      title="链接或书名"
                       onClick={() => setRefOpen(true)}
-                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
                     >
-                      <Link2 aria-hidden className="h-3.5 w-3.5" />
-                      链接或书名
+                      <Link2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">链接</span>
+                      <span className="hidden sm:inline">链接或书名</span>
                     </button>
                   )}
                   {speechSupported && (
                     <button
                       type="button"
+                      aria-label={listening ? '在听…点此停止' : '语音口述'}
+                      title={listening ? '在听…点此停止' : '语音口述'}
                       aria-pressed={listening}
                       disabled={phase === 'analyzing'}
                       onClick={toggleDictation}
                       className={cx(
-                        'inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition-colors',
+                        'inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium transition-colors sm:gap-1 sm:px-2.5',
                         listening
                           ? 'bg-v2-accent-soft text-v2-accent-ink'
                           : 'text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2',
                       )}
                     >
-                      {listening ? <MicOff aria-hidden className="h-3.5 w-3.5" /> : <Mic aria-hidden className="h-3.5 w-3.5" />}
-                      {listening ? '在听…点此停止' : '语音口述'}
+                      {listening ? <MicOff aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <Mic aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+                      <span className="sm:hidden">{listening ? '在听…' : '语音'}</span>
+                      <span className="hidden sm:inline">{listening ? '在听…点此停止' : '语音口述'}</span>
                     </button>
                   )}
                   <button
                     type="button"
+                    aria-label="贴 JSON 结账"
+                    title="贴 JSON 结账"
                     disabled={phase === 'analyzing'}
                     onClick={() => setPasteJsonOpen(true)}
-                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
                   >
-                    <ClipboardPaste aria-hidden className="h-3.5 w-3.5" />
-                    贴 JSON 结账
+                    <ClipboardPaste aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                    <span className="sm:hidden">贴JSON</span>
+                    <span className="hidden sm:inline">贴 JSON 结账</span>
                   </button>
                   <button
                     type="button"
+                    aria-label="多轮拷问"
+                    title="多轮拷问"
                     disabled={phase === 'analyzing'}
                     onClick={() => setInterrogatorOpen(true)}
-                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
                   >
-                    <MessageSquare aria-hidden className="h-3.5 w-3.5" />
-                    多轮拷问
+                    <MessageSquare aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                    <span className="sm:hidden">拷问</span>
+                    <span className="hidden sm:inline">多轮拷问</span>
                   </button>
                   <span className="v2-num ml-auto shrink-0 pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
                 </div>
@@ -626,17 +621,22 @@ export function OutputView() {
                 )}
               </div>
 
-              <div className="mt-3 flex items-center gap-2">
-                <span className="shrink-0 text-[13px] font-semibold text-v2-ink-3" id="v2-source-label">
+              <div className="mt-2.5">
+                <span className="block text-[12px] font-semibold leading-4 text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
                 <div
                   role="group"
                   aria-labelledby="v2-source-label"
-                  className="v2-scroll-x flex min-w-0 flex-1 gap-1.5 pr-2 sm:flex-wrap sm:pr-0"
+                  className="mt-1.5 flex flex-wrap gap-1.5 sm:gap-2"
                 >
                   {OUTPUT_SOURCES.map((s) => (
-                    <Chip key={s} selected={source === s} onClick={() => setSource(s)}>
+                    <Chip
+                      key={s}
+                      selected={source === s}
+                      onClick={() => setSource(s)}
+                      className="min-w-[44px] justify-center px-2.5 text-[13px] sm:px-3.5 sm:text-[14px]"
+                    >
                       {OUTPUT_SOURCE_LABELS[s]}
                     </Chip>
                   ))}
@@ -663,7 +663,7 @@ export function OutputView() {
               )}
 
               {phase !== 'ai_failed' && (
-                <div className="mt-3.5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
                   <Button
                     size="lg"
                     onClick={submit}

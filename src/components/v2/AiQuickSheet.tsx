@@ -410,7 +410,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
         <div
           role="tablist"
           aria-label="AI 速问模式"
-          className="v2-scroll-x -mx-1 flex gap-2 px-1 after:block after:w-2 after:shrink-0 after:content-[''] sm:after:hidden"
+          className="flex flex-wrap gap-2"
         >
           {MODES.map((m) => {
             const active = mode === m.id;
@@ -422,7 +422,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
                 aria-selected={active}
                 onClick={() => setMode(m.id)}
                 className={cx(
-                  'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                  'inline-flex h-11 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-medium transition-colors',
                   active
                     ? 'border-transparent bg-v2-ink text-v2-bg'
                     : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',

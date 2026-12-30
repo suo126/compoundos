@@ -387,6 +387,33 @@ test('v2.3 守卫: V2App / OutputView / 新组件 / 热力图 / 复盘 / 复习 
   const interrogatorSheet = read('src/components/v2/AiInterrogatorSheet.tsx');
   assert.match(interrogatorSheet, /flex flex-wrap gap-2/);
 
+  // R2 守卫：OutputView 工具行与来源行、AiQuickSheet 模式行不横滚不裁切
+  assert.doesNotMatch(
+    outputView,
+    /v2-scroll-x flex flex-nowrap/,
+    'OutputView 捕获区工具行不得使用 v2-scroll-x flex flex-nowrap 裁切入口',
+  );
+  assert.doesNotMatch(
+    outputView,
+    /aria-labelledby="v2-source-label"[\s\S]{0,120}min-w-0 flex-1/,
+    'OutputView 来源 chips 行不得与 label 同行压缩宽度',
+  );
+  assert.match(
+    outputView,
+    /aria-labelledby="v2-source-label"[\s\S]{0,120}flex flex-wrap/,
+    'OutputView 来源 chips 行应使用 flex-wrap 完整展示',
+  );
+  assert.match(
+    sources.AiQuickSheet,
+    /aria-label="AI 速问模式"[\s\S]{0,80}flex flex-wrap/,
+    'AiQuickSheet 模式 chips 行应使用 flex-wrap 完整展示',
+  );
+  assert.doesNotMatch(
+    sources.AiQuickSheet,
+    /aria-label="AI 速问模式"[\s\S]{0,80}v2-scroll-x/,
+    'AiQuickSheet 模式 chips 行不得使用 v2-scroll-x 裁切末项',
+  );
+
   // interrogate route 支持可选 mode 且默认 reasoning
   const interrogateRoute = read('src/app/api/ai/interrogate/route.ts');
   assert.match(interrogateRoute, /mode:\s*z\.enum\(\['fast',\s*'reasoning'\]\)\.optional\(\)/);

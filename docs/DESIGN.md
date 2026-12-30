@@ -107,5 +107,5 @@
 
 ### 数据、交互与无障碍
 - **数据流（零数据库迁移）**：`V2App` 在 auth 就绪与 `refresh()` 时统一拉取 `GET /api/dashboard` 并经 `V2Context` 下发；按日期回看复用 `GET /api/vault?date=YYYY-MM-DD&include_micro=true&limit=100`；全局 AI 速问复用 `POST /api/ai/interrogate`（向后兼容新增可选 `mode: 'fast' | 'reasoning'`，默认 `reasoning`）、`POST /api/ai/assist` 与 `GET /api/ai/status`。所有新接口均经 `src/lib/v2/client.ts` 提供 `DEMO_MODE` 端到端 mock。
-- **无障碍与触控**：可交互热力图使用 WAI-ARIA `role="grid"` / `role="gridcell"` + `tabIndex={0}` + `Enter`/`Space` 触发，并在手机端以 `.v2-scroll-x` 容器保证 20×20px 可点尺寸且默认滚至最近日期；其余按钮与切换项均保持 ≥44px 触控目标与 ≥16px 输入字号；所有弹层复用 `Sheet`。
+- **无障碍与触控**：可交互热力图使用 WAI-ARIA `role="grid"` / `role="gridcell"` + `tabIndex={0}` + `Enter`/`Space` 触发，并在手机端以 `.v2-scroll-x` 容器保证 20×20px 可点尺寸且默认滚至最近日期；移动端捕获区工具行与 AI 模式 Chips 采用紧凑单行/换行，不裁切不隐藏；其余按钮与切换项均保持 ≥44px 触控目标与 ≥16px 输入字号；所有弹层复用 `Sheet`。
 - **测试覆盖**：`scripts/v2-3-features.test.mjs` 覆盖 `src/lib/v2/v23.ts` 纯函数单测及 v2.3 全量源码守卫（文案、无障碍属性、无硬编码色值、无 `confetti`/`level_up`、单文件 ≤1200 行、复用 `Sheet` 等）。
