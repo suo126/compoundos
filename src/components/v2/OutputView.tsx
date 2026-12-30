@@ -628,15 +628,10 @@ export function OutputView() {
                 <div
                   role="group"
                   aria-labelledby="v2-source-label"
-                  className="mt-1.5 flex flex-wrap gap-1.5 sm:gap-2"
+                  className="mt-1.5 flex flex-wrap gap-1 sm:gap-2"
                 >
                   {OUTPUT_SOURCES.map((s) => (
-                    <Chip
-                      key={s}
-                      selected={source === s}
-                      onClick={() => setSource(s)}
-                      className="min-w-[44px] justify-center px-2.5 text-[13px] sm:px-3.5 sm:text-[14px]"
-                    >
+                    <Chip key={s} compact selected={source === s} onClick={() => setSource(s)}>
                       {OUTPUT_SOURCE_LABELS[s]}
                     </Chip>
                   ))}
