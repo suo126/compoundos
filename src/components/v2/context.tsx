@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import type { Pillar } from '@/types/compound';
+import type { DashboardResponse, Pillar } from '@/types/compound';
 import type { usePomodoroTimer } from '@/lib/pomodoro-store';
 import type { CardsResponse, OutputSource } from '@/lib/v2/output';
 
@@ -35,6 +35,9 @@ export interface V2ContextValue {
   loading: boolean;
   loadError: string | null;
   refresh: () => Promise<void>;
+  dashboard: DashboardResponse | null;
+  dashboardLoading: boolean;
+  refreshDashboard: () => Promise<void>;
   toast: (message: string, tone?: ToastTone) => void;
   pomodoro: ReturnType<typeof usePomodoroTimer>;
   openTimer: () => void;

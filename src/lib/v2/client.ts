@@ -10,6 +10,7 @@ import type {
   CreateVocabCardInput,
   CreateVocabCardsResponse,
   CreateWorkoutLogRequest,
+  DashboardResponse,
   DeleteBookResponse,
   DeleteCodingMilestoneResponse,
   DeleteReadingInboxResponse,
@@ -17,6 +18,7 @@ import type {
   GetBooksResponse,
   GetCodingMilestonesResponse,
   GetSettingsResponse,
+  GetVaultResponse,
   LearningLoopPayload,
   PatchBookRequest,
   PatchBookResponse,
@@ -32,6 +34,13 @@ import type {
   WeeklyInsightsResponse,
   WorkoutLog,
 } from '@/types/compound';
+import type {
+  AssistRequest,
+  CodingBreakdownResult,
+  CodingDebugResult,
+  ReadingPromptsResult,
+  VaultPolishResult,
+} from '@/lib/ai-assist';
 import type { HistoricalImportResponse } from '@/lib/coding-utils';
 import type {
   CreateWorkoutLogExtendedResponse,
@@ -705,6 +714,7 @@ export interface InterrogateStatusResponse {
 export interface InterrogateChatInput {
   pillar: InterrogationPillar;
   action: 'chat';
+  mode?: 'fast' | 'reasoning';
   messages: InterrogatorMessage[];
   system_prompt_override?: string;
 }
@@ -821,6 +831,64 @@ export async function patchSettings(
 export async function fetchSettingsBackup(): Promise<ApiResult<SettingsBackupResponse>> {
   if (DEMO_MODE) return (await demo()).demoFetchSettingsBackup();
   return request<SettingsBackupResponse>('/api/settings/backup');
+}
+
+// ---------------------------------------------------------------------------
+// v2.3 仪表盘 / 按日期回看 / AI 辅助（/api/dashboard, /api/vault, /api/ai/assist）
+// ---------------------------------------------------------------------------
+
+export async function fetchDashboard(): Promise<ApiResult<DashboardResponse>> {
+  if (DEMO_MODE) return (await demo()).demoFetchDashboard();
+  return request<DashboardResponse>('/api/dashboard');
+}
+
+export async function fetchVaultDay(date: string): Promise<ApiResult<GetVaultResponse>> {
+  if (DEMO_MODE) return (await demo()).demoFetchVaultDay(date);
+  return request<GetVaultResponse>(
+    `/api/vault?date=${encodeURIComponent(date)}&include_micro=true&limit=100`,
+  );
+}
+
+export type AiAssistResponse =
+  | {
+      ok: true;
+      task: 'reading_prompts';
+      result: ReadingPromptsResult;
+      model_used: string | null;
+      fallback_from: string | null;
+    }
+  | {
+      ok: true;
+      task: 'vault_polish';
+      result: VaultPolishResult;
+      model_used: string | null;
+      fallback_from: string | null;
+    }
+  | {
+      ok: true;
+      task: 'coding_breakdown';
+      result: CodingBreakdownResult;
+      model_used: string | null;
+      fallback_from: string | null;
+    }
+  | {
+      ok: true;
+      task: 'coding_debug';
+      result: CodingDebugResult;
+      model_used: string | null;
+      fallback_from: string | null;
+    };
+
+export async function aiAssist(
+  input: AssistRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<AiAssistResponse>> {
+  if (DEMO_MODE) return (await demo()).demoAiAssist(input);
+  return request<AiAssistResponse>('/api/ai/assist', {
+    method: 'POST',
+    body: JSON.stringify(input),
+    signal,
+  });
 }
 
 export type { WorkoutLog };

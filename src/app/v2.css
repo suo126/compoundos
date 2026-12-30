@@ -28,6 +28,10 @@ html[data-theme='light'] {
   --v2-heat-2: #8cbfa3;
   --v2-heat-3: #4b9372;
   --v2-heat-4: #1f6b4e;
+  --v2-bar-english: #1f6b4e;
+  --v2-bar-coding: #4b9372;
+  --v2-bar-reading: #7db497;
+  --v2-bar-fitness: #b5d3c2;
   --v2-shadow-sheet: 0 -8px 32px rgb(27 28 25 / 0.12);
   --v2-shadow-pop: 0 6px 20px rgb(27 28 25 / 0.10);
   --v2-scrim: rgb(27 28 25 / 0.32);
@@ -55,6 +59,10 @@ html[data-theme='dark'] {
   --v2-heat-2: #2a6046;
   --v2-heat-3: #3f9068;
   --v2-heat-4: #74d2a3;
+  --v2-bar-english: #74d2a3;
+  --v2-bar-coding: #47a377;
+  --v2-bar-reading: #2f7353;
+  --v2-bar-fitness: #244f3b;
   --v2-shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
   --v2-shadow-pop: 0 6px 20px rgb(0 0 0 / 0.4);
   --v2-scrim: rgb(0 0 0 / 0.55);
@@ -176,6 +184,12 @@ html:has(.v2-root) .cockpit-backdrop {
 .v2-heat-3 { background: var(--v2-heat-3); }
 .v2-heat-4 { background: var(--v2-heat-4); }
 
+/* 7 日四栏堆叠柱状图色阶 */
+.v2-bar-english { background: var(--v2-bar-english); }
+.v2-bar-coding { background: var(--v2-bar-coding); }
+.v2-bar-reading { background: var(--v2-bar-reading); }
+.v2-bar-fitness { background: var(--v2-bar-fitness); }
+
 /* ---- 动效：只有一处被设计的时刻（入库成功），其余只做状态过渡 ---- */
 @keyframes v2-check-draw {
   from { stroke-dashoffset: 28; }
@@ -202,6 +216,10 @@ html:has(.v2-root) .cockpit-backdrop {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes v2-blind-reveal {
+  from { transform: rotateX(-8deg) translateY(4px); opacity: 0; }
+  to { transform: rotateX(0) translateY(0); opacity: 1; }
+}
 @keyframes v2-shimmer {
   0% { background-position: -200px 0; }
   100% { background-position: 200px 0; }
@@ -216,6 +234,9 @@ html:has(.v2-root) .cockpit-backdrop {
 }
 .v2-rise {
   animation: v2-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.v2-blind-reveal {
+  animation: v2-blind-reveal 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .v2-cell-pop {
   animation: v2-cell-pop 700ms 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -237,6 +258,7 @@ html:has(.v2-root) .cockpit-backdrop {
   .v2-success-ring,
   .v2-success-check,
   .v2-rise,
+  .v2-blind-reveal,
   .v2-cell-pop,
   .v2-sheet,
   .v2-fade,

@@ -7,8 +7,10 @@ import {
   Library,
   PenLine,
   Settings2,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
+import type { DashboardResponse } from '@/types/compound';
 import {
   getElapsedWholeMinutes,
   getLiveElapsedMs,
@@ -21,6 +23,7 @@ import {
   UNAUTHORIZED_EVENT,
   checkAuth,
   fetchCards,
+  fetchDashboard,
   submitPin,
 } from '@/lib/v2/client';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
@@ -43,6 +46,7 @@ import { FitnessView } from './FitnessView';
 import { TimerPill, TimerSheet } from './TimerSheet';
 import { RestMiniBar } from './RestMiniBar';
 import { SettingsSheet } from './SettingsSheet';
+import { AiQuickSheet } from './AiQuickSheet';
 
 const TAB_ICONS: Record<V2Tab, LucideIcon> = {
   output: PenLine,
@@ -87,9 +91,12 @@ export function V2App() {
   const [data, setData] = useState<CardsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [toastState, setToastState] = useState<{ id: number; message: string; tone: ToastTone } | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiQuickOpen, setAiQuickOpen] = useState(false);
   const [lastSession, setLastSession] = useState<TimerSession | null>(null);
   const [focusCardId, setFocusCardId] = useState<string | null>(null);
   const [targetSection, setTargetSection] = useState<string | null>(null);
@@ -140,16 +147,24 @@ export function V2App() {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
-    const res = await fetchCards();
+  const refreshDashboard = useCallback(async () => {
+    const res = await fetchDashboard();
     if (res.ok) {
-      setData(res.data);
+      setDashboard(res.data);
+    }
+    setDashboardLoading(false);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const [cardsRes] = await Promise.all([fetchCards(), refreshDashboard()]);
+    if (cardsRes.ok) {
+      setData(cardsRes.data);
       setLoadError(null);
-    } else if (res.status !== 401) {
-      setLoadError(res.error);
+    } else if (cardsRes.status !== 401) {
+      setLoadError(cardsRes.error);
     }
     setLoading(false);
-  }, []);
+  }, [refreshDashboard]);
 
   useEffect(() => {
     if (auth !== 'ready') return;
@@ -232,6 +247,9 @@ export function V2App() {
       loading,
       loadError,
       refresh,
+      dashboard,
+      dashboardLoading,
+      refreshDashboard,
       toast,
       pomodoro: pomodoroWithFinish,
       openTimer: () => setTimerOpen(true),
@@ -252,6 +270,9 @@ export function V2App() {
       loading,
       loadError,
       refresh,
+      dashboard,
+      dashboardLoading,
+      refreshDashboard,
       toast,
       pomodoroWithFinish,
       lastSession,
@@ -307,6 +328,14 @@ export function V2App() {
             })}
           </nav>
           <div className="mt-auto flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setAiQuickOpen(true)}
+              className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15px] font-medium text-v2-ink-2 transition-colors hover:bg-v2-well hover:text-v2-ink"
+            >
+              <Sparkles aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              AI 助手
+            </button>
             <TimerPill variant="rail" />
             <button
               type="button"
@@ -322,8 +351,13 @@ export function V2App() {
         <div className="lg:pl-[232px]">
           {/* 手机顶栏 */}
           <header className="v2-pt-safe sticky top-0 z-20 bg-v2-bg lg:hidden">
-            <div className="flex h-14 items-center gap-2 px-4">
-              <h1 className="flex-1 text-[22px] font-semibold tracking-[-0.02em] text-v2-ink">{PAGE_TITLES[tab]}</h1>
+            <div className="flex h-14 items-center gap-1.5 px-4">
+              <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-[-0.02em] text-v2-ink">
+                {PAGE_TITLES[tab]}
+              </h1>
+              <IconButton label="AI 助手" onClick={() => setAiQuickOpen(true)}>
+                <Sparkles className="h-5 w-5" strokeWidth={1.8} />
+              </IconButton>
               <TimerPill variant="header" />
               <IconButton label="设置" onClick={() => setSettingsOpen(true)} className="-mr-2">
                 <Settings2 className="h-5 w-5" strokeWidth={1.8} />
@@ -391,6 +425,7 @@ export function V2App() {
 
         <TimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} />
         <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLocked={() => setAuth('locked')} />
+        <AiQuickSheet open={aiQuickOpen} onClose={() => setAiQuickOpen(false)} />
 
         <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
           {toastState && (

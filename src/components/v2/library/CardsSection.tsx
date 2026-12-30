@@ -13,6 +13,7 @@ import {
 } from '@/lib/v2/output';
 import { useV2 } from '../context';
 import { Heatmap } from '../Progress';
+import { DayReplaySheet } from '../DayReplaySheet';
 import { AiInterrogatorSheet } from '../AiInterrogatorSheet';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx, relativeDay } from '../ui';
 
@@ -33,6 +34,7 @@ export function CardsSection() {
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<OutputSource | 'all'>('all');
   const [tag, setTag] = useState<string | null>(null);
+  const [replayDate, setReplayDate] = useState<string | null>(null);
 
   const cards = useMemo(() => data?.cards ?? [], [data?.cards]);
   const today = data?.today ?? '';
@@ -83,7 +85,13 @@ export function CardsSection() {
             <span className="font-semibold text-v2-ink">{formatMinutes(stats.week_minutes)}</span>
           </p>
           <div className="mt-4">
-            <Heatmap stats={stats} today={today || null} weeks={24} />
+            <Heatmap
+              stats={stats}
+              today={today || null}
+              weeks={24}
+              onSelectDate={setReplayDate}
+              selectedDate={replayDate}
+            />
           </div>
         </section>
       )}
@@ -190,6 +198,7 @@ export function CardsSection() {
         onSelectCard={(id) => setFocusCardId(id)}
         onClose={() => setFocusCardId(null)}
       />
+      <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
     </div>
   );
 }

@@ -20,14 +20,18 @@ import {
   type CreateVocabCardInput,
   type CreateVocabCardsResponse,
   type CreateWorkoutLogRequest,
+  type DashboardResponse,
   type DeleteBookResponse,
   type DeleteCodingMilestoneResponse,
   type DeleteReadingInboxResponse,
   type DeleteVocabCardResponse,
   type FitnessDaily,
+  type FocusSessionRecord,
   type GetBooksResponse,
   type GetCodingMilestonesResponse,
   type GetSettingsResponse,
+  type GetVaultResponse,
+  type HeatmapDay,
   type LearningLoopPayload,
   type PatchBookRequest,
   type PatchBookResponse,
@@ -36,15 +40,20 @@ import {
   type PatchReadingInboxResponse,
   type PatchSettingsRequest,
   type PatchSettingsResponse,
+  type Pillar,
   type ReadingInboxItem,
   type ReadingInboxSourceType,
   type SystemDiagnostics,
+  type TodayLootReceipt,
   type UpsertFitnessDailyResponse,
+  type VaultItem,
   type VocabCard,
   type VocabDeckKey,
   type WeeklyInsightsResponse,
+  type WeeklyPillarDay,
   type WorkoutLog,
 } from '@/types/compound';
+import type { AssistRequest } from '@/lib/ai-assist';
 import type {
   CreateWorkoutLogExtendedResponse,
   ExerciseHistorySummary,
@@ -80,6 +89,7 @@ import {
   getCommitmentWeekContext,
 } from '@/lib/weekly-commitments';
 import type {
+  AiAssistResponse,
   AiStatusResponse,
   ApiResult,
   CheckoutJsonInput,
@@ -102,6 +112,7 @@ import {
   buildFallbackCard,
   clampBookPage,
   computeOutputStats,
+  pillarForSource,
   type AnalyzeRequest,
   type AnalyzeResult,
   type CardsResponse,
@@ -2201,9 +2212,11 @@ export async function demoInterrogate(
     };
   }
 
-  await wait(350);
+  await wait(input.mode === 'reasoning' ? 1200 : 350);
   const lastUser = [...input.messages].reverse().find((m) => m.role === 'user');
   const content = (lastUser?.content ?? '').trim();
+  const modelUsed =
+    input.mode === 'reasoning' ? 'DeepSeek-V4.1-Reasoning' : 'DeepSeek-V4.1-Flash';
   if (Array.from(content).length < 4) {
     return {
       ok: true,
@@ -2211,7 +2224,7 @@ export async function demoInterrogate(
         ok: true,
         action: 'chat',
         reply: '再展开一点：你具体指的是什么？',
-        model_used: 'demo-socratic',
+        model_used: modelUsed,
         fallback_from: null,
       },
     };
@@ -2219,13 +2232,532 @@ export async function demoInterrogate(
   const keyword = Array.from(content.replace(/\s+/g, ' '))
     .slice(0, 14)
     .join('');
+
+  if (input.pillar === 'english') {
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        action: 'chat',
+        reply: `1. 语法与搭配：「${keyword}」意思清楚，但动词搭配和时态可以更自然。\n2. 地道改写：We should take concrete steps to mitigate the inevitable risks before shipping.\n3. 词卡顺手练：试着把 ubiquitous 或 mitigate 用进下一句。`,
+        model_used: modelUsed,
+        fallback_from: null,
+      },
+    };
+  }
+
+  if (input.pillar === 'reading') {
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        action: 'chat',
+        reply: `关于「${keyword}」：这一段真正依赖的因果链是「激励结构决定长期选择」。\n\n反问一句：如果套到你最近的一个决定上，哪一个前提失效会让它不成立？`,
+        model_used: modelUsed,
+        fallback_from: null,
+      },
+    };
+  }
+
+  if (input.pillar === 'coding') {
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        action: 'chat',
+        reply: `针对「${keyword}」：优先怀疑状态边界或异步竞态导致旧值覆盖新值。\n\n最小检查：在请求发出前与返回后各打一行日志，核对输入参数和返回顺序是否一致。`,
+        model_used: modelUsed,
+        fallback_from: null,
+      },
+    };
+  }
+
   return {
     ok: true,
     data: {
       ok: true,
       action: 'chat',
       reply: `你说到「${keyword}」——它成立的隐含前提是什么？如果这个前提不成立，会怎样？`,
-      model_used: 'demo-socratic',
+      model_used: modelUsed,
+      fallback_from: null,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// v2.3 演示接口：Dashboard / 按日期回看 / AI Assist
+// ---------------------------------------------------------------------------
+
+export async function demoFetchDashboard(): Promise<ApiResult<DashboardResponse>> {
+  await wait(90);
+  const s = getState();
+  const today = todayStr();
+  const empty = param('demo_empty') === '1';
+
+  const heatmap90d: HeatmapDay[] = [];
+  if (empty) {
+    for (let i = 89; i >= 0; i -= 1) {
+      heatmap90d.push({
+        date: addDays(today, -i),
+        total_minutes: 0,
+        xp_earned: 0,
+        logs_count: 0,
+        level: 0,
+      });
+    }
+    const weeklyEmpty: WeeklyPillarDay[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      weeklyEmpty.push({
+        date: addDays(today, -i),
+        english: 0,
+        coding: 0,
+        reading: 0,
+        thinking: 0,
+        fitness: 0,
+        total_minutes: 0,
+      });
+    }
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        date: today,
+        pillars: {
+          english: { pillar: 'english', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, icebreaker_completed: false, logs_count: 0 },
+          coding: { pillar: 'coding', focused_minutes: 0, target_minutes: 60, completion_percent: 0, completed: false, icebreaker_completed: false, logs_count: 0 },
+          reading: { pillar: 'reading', focused_minutes: 0, target_minutes: 45, completion_percent: 0, completed: false, icebreaker_completed: false, logs_count: 0 },
+          fitness: { pillar: 'fitness', focused_minutes: 0, target_minutes: 45, completion_percent: 0, completed: false, icebreaker_completed: false, logs_count: 0 },
+        },
+        overall_progress_percent: 0,
+        stats: {
+          total_xp: 0,
+          level: 1,
+          current_level_xp: 0,
+          next_level_xp: 200,
+          current_streak: 0,
+          best_streak: 0,
+          shield_remaining: 0,
+          shield_active: false,
+          last_perfect_date: null,
+        },
+        today_loot: [],
+        heatmap_90d: heatmap90d,
+        weekly_pillar_distribution: weeklyEmpty,
+        weekly_pillar_totals: { english: 0, coding: 0, reading: 0, thinking: 0, fitness: 0 },
+        english_site_url: s.settings.english_site_url || CET4_SITE_URL,
+        pending_vocab_count: 0,
+        timezone: 'Asia/Singapore',
+        preferences: s.settings.preferences ?? DEFAULT_WORKBENCH_PREFERENCES,
+      },
+    };
+  }
+
+  const dateCounts = new Map<string, number>();
+  for (const c of s.cards) {
+    dateCounts.set(c.date, (dateCounts.get(c.date) ?? 0) + 1);
+  }
+  for (const h of s.history) {
+    dateCounts.set(h, (dateCounts.get(h) ?? 0) + 1);
+  }
+  const sessionMinsByDate = new Map<string, number>();
+  for (const sess of s.sessions) {
+    sessionMinsByDate.set(sess.date, (sessionMinsByDate.get(sess.date) ?? 0) + sess.minutes);
+  }
+
+  for (let i = 89; i >= 0; i -= 1) {
+    const d = addDays(today, -i);
+    const logsCount = dateCounts.get(d) ?? 0;
+    const totalMinutes = sessionMinsByDate.get(d) ?? logsCount * 25;
+    const xpEarned = logsCount * 35 + Math.round(totalMinutes * 0.6);
+    const level: 0 | 1 | 2 | 3 | 4 =
+      d === today
+        ? 4
+        : logsCount === 0 && totalMinutes === 0
+          ? 0
+          : logsCount >= 3 || totalMinutes >= 120
+            ? 3
+            : logsCount >= 2 || totalMinutes >= 50
+              ? 2
+              : 1;
+    heatmap90d.push({
+      date: d,
+      total_minutes: totalMinutes,
+      xp_earned: xpEarned,
+      logs_count: logsCount,
+      level,
+    });
+  }
+
+  const weeklyDistribution: WeeklyPillarDay[] = [];
+  const weeklyTotals: Record<Pillar, number> = {
+    english: 0,
+    coding: 0,
+    reading: 0,
+    thinking: 0,
+    fitness: 0,
+  };
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = addDays(today, -i);
+    const dayTotal = sessionMinsByDate.get(d) ?? 0;
+    const english = i === 0 ? 35 : Math.round(dayTotal * 0.25);
+    const coding = i === 0 ? 50 : Math.round(dayTotal * 0.35);
+    const reading = i === 0 ? 30 : Math.round(dayTotal * 0.22);
+    const fitness = i === 0 ? 0 : Math.max(0, dayTotal - english - coding - reading);
+    const sum = english + coding + reading + fitness;
+    weeklyTotals.english += english;
+    weeklyTotals.coding += coding;
+    weeklyTotals.reading += reading;
+    weeklyTotals.fitness += fitness;
+    weeklyDistribution.push({
+      date: d,
+      english,
+      coding,
+      reading,
+      thinking: 0,
+      fitness,
+      total_minutes: sum,
+      completed_pillars: i === 0 ? ['english', 'coding', 'reading'] : ['english', 'coding'],
+    });
+  }
+
+  const todayLoot: TodayLootReceipt[] = [
+    ...s.cards
+      .filter((c) => c.date === today)
+      .map((c) => ({
+        id: c.id,
+        log_date: c.date,
+        pillar: pillarForSource(c.source),
+        title: c.title,
+        loot_summary: c.core,
+        xp_earned: 40,
+        notion_url: null,
+        doc_ref: null,
+        created_at: c.created_at,
+      })),
+    ...s.logs.map((l) => ({
+      id: l.id,
+      log_date: l.log_date,
+      pillar: 'fitness' as Pillar,
+      title: `${l.exercise_name} ${l.weight_kg}kg × ${l.reps}`,
+      loot_summary: l.notes ?? `${l.sets} 组训练记录`,
+      xp_earned: 15,
+      notion_url: null,
+      doc_ref: null,
+      created_at: l.created_at,
+    })),
+  ];
+
+  const targets = s.settings.daily_targets;
+  const dueVocab = s.vocab.filter((v) => !v.next_review_date || v.next_review_date <= today).length;
+
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      date: today,
+      pillars: {
+        english: {
+          pillar: 'english',
+          focused_minutes: 35,
+          target_minutes: targets.english,
+          completion_percent: Math.min(100, Math.round((35 / Math.max(1, targets.english)) * 100)),
+          completed: true,
+          icebreaker_completed: true,
+          logs_count: 1,
+        },
+        coding: {
+          pillar: 'coding',
+          focused_minutes: 50,
+          target_minutes: targets.coding,
+          completion_percent: Math.min(100, Math.round((50 / Math.max(1, targets.coding)) * 100)),
+          completed: true,
+          icebreaker_completed: true,
+          logs_count: 1,
+        },
+        reading: {
+          pillar: 'reading',
+          focused_minutes: 30,
+          target_minutes: targets.reading,
+          completion_percent: Math.min(100, Math.round((30 / Math.max(1, targets.reading)) * 100)),
+          completed: true,
+          icebreaker_completed: true,
+          logs_count: 1,
+        },
+        fitness: {
+          pillar: 'fitness',
+          focused_minutes: 0,
+          target_minutes: targets.fitness,
+          completion_percent: 0,
+          completed: false,
+          icebreaker_completed: false,
+          logs_count: 0,
+        },
+      },
+      overall_progress_percent: 75,
+      stats: {
+        total_xp: 3420,
+        level: 5,
+        current_level_xp: 420,
+        next_level_xp: 900,
+        current_streak: 6,
+        best_streak: 12,
+        shield_remaining: 1,
+        shield_active: true,
+        last_perfect_date: today,
+      },
+      today_loot: todayLoot,
+      heatmap_90d: heatmap90d,
+      weekly_pillar_distribution: weeklyDistribution,
+      weekly_pillar_totals: weeklyTotals,
+      english_site_url: s.settings.english_site_url || CET4_SITE_URL,
+      pending_vocab_count: dueVocab,
+      timezone: 'Asia/Singapore',
+      preferences: s.settings.preferences ?? DEFAULT_WORKBENCH_PREFERENCES,
+    },
+  };
+}
+
+export async function demoFetchVaultDay(date: string): Promise<ApiResult<GetVaultResponse>> {
+  await wait(80);
+  const s = getState();
+  const today = todayStr();
+
+  const items: VaultItem[] = [];
+  for (const c of s.cards) {
+    if (c.date !== date) continue;
+    items.push({
+      id: c.id,
+      log_date: c.date,
+      pillar: pillarForSource(c.source),
+      title: c.title,
+      loot_summary: c.core,
+      xp_earned: 40,
+      notion_url: null,
+      doc_ref: null,
+      created_at: c.created_at,
+      takeaways: [c.core],
+      action_scenario: '',
+      review_question: c.review_question,
+      tags: c.tags,
+      full_notes: c.original,
+      source_type: c.source,
+      source_name: c.ref,
+      chapter: null,
+      srs: {
+        stage: c.srs.stage,
+        next_review_date: c.srs.next_review_date,
+        last_reviewed_at: null,
+        review_count: c.srs.review_count,
+        is_due: c.srs.is_due,
+        eligible: c.srs.enrolled,
+      },
+      is_micro_log: false,
+      is_workout_linked: false,
+    });
+  }
+
+  if (date === today) {
+    for (const l of s.logs) {
+      if (l.log_date !== date) continue;
+      items.push({
+        id: l.id,
+        log_date: l.log_date,
+        pillar: 'fitness',
+        title: `${l.exercise_name} ${l.weight_kg}kg × ${l.reps}`,
+        loot_summary: l.notes ?? `${l.sets} 组训练记录`,
+        xp_earned: 15,
+        notion_url: null,
+        doc_ref: null,
+        created_at: l.created_at,
+        takeaways: [],
+        action_scenario: '',
+        review_question: '',
+        tags: ['健身'],
+        full_notes: '',
+        source_type: 'fitness',
+        source_name: null,
+        chapter: null,
+        srs: {
+          stage: 0,
+          next_review_date: addDays(today, 1),
+          last_reviewed_at: null,
+          review_count: 0,
+          is_due: false,
+          eligible: false,
+        },
+        is_micro_log: true,
+        is_workout_linked: true,
+      });
+    }
+  }
+
+  const historyMatches = s.history.filter((d) => d === date);
+  if (items.length === 0 && historyMatches.length > 0) {
+    const samplePillars: Pillar[] = ['reading', 'coding', 'english', 'thinking'];
+    historyMatches.forEach((_, idx) => {
+      const p = samplePillars[idx % samplePillars.length]!;
+      items.push({
+        id: `demo-hist-${date}-${idx}`,
+        log_date: date,
+        pillar: p,
+        title: idx === 0 ? `复利输出回顾（${date}）` : `随手复盘笔记 #${idx + 1}`,
+        loot_summary: '把当天学到的核心概念用自己的话复述了一遍，并提炼了一个反例。',
+        xp_earned: 30,
+        notion_url: null,
+        doc_ref: null,
+        created_at: `${date}T${String(10 + idx * 3).padStart(2, '0')}:20:00.000Z`,
+        takeaways: ['复述暴露盲区'],
+        action_scenario: '',
+        review_question: '这件事的边界条件是什么？',
+        tags: ['复盘'],
+        full_notes: '',
+        source_type: 'other',
+        source_name: null,
+        chapter: null,
+        srs: {
+          stage: 1,
+          next_review_date: addDays(today, 5),
+          last_reviewed_at: null,
+          review_count: 1,
+          is_due: false,
+          eligible: true,
+        },
+        is_micro_log: false,
+        is_workout_linked: false,
+      });
+    });
+  }
+
+  items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+  const pillarCounts: Record<Pillar, number> = {
+    english: 0,
+    coding: 0,
+    reading: 0,
+    thinking: 0,
+    fitness: 0,
+  };
+  for (const it of items) {
+    pillarCounts[it.pillar] += 1;
+  }
+
+  const sessionPillars: Pillar[] = ['coding', 'reading', 'english', 'fitness'];
+  const daySessions: FocusSessionRecord[] = s.sessions
+    .filter((sess) => sess.date === date)
+    .map((sess, idx) => ({
+      id: `demo-sess-${date}-${idx}`,
+      pillar: sessionPillars[idx % sessionPillars.length]!,
+      duration_minutes: sess.minutes,
+      xp_earned: Math.round(sess.minutes * 0.5),
+      created_at: `${date}T${String(9 + idx * 4).padStart(2, '0')}:00:00.000Z`,
+    }));
+
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      items,
+      total_count: items.length,
+      due_count: items.filter((i) => i.srs.is_due).length,
+      has_more: false,
+      pillar_counts: pillarCounts,
+      top_tags: [],
+      date_filter: date,
+      day_sessions: daySessions,
+      configured: true,
+      warning: null,
+    },
+  };
+}
+
+export async function demoAiAssist(
+  input: AssistRequest,
+): Promise<ApiResult<AiAssistResponse>> {
+  await wait(320);
+  if (param('demo_ai') === 'fail') {
+    return {
+      ok: false,
+      error: '演示错误：AI 辅助服务暂不可用',
+      code: 'AI_UPSTREAM_ERROR',
+      status: 502,
+    };
+  }
+
+  if (input.task === 'reading_prompts') {
+    const loc =
+      input.progress.mode === 'page'
+        ? `第 ${input.progress.from_page} 页附近`
+        : input.progress.chapter_label;
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        task: 'reading_prompts',
+        result: {
+          prompts: [
+            { question: `合上《${input.book_title}》，用两句话讲清 ${loc} 最核心的因果机制是什么？` },
+            { question: `在你的工作或生活里，举一个能验证或推翻《${input.book_title}》这一段观点的真实例子。` },
+            { question: '如果外部条件反过来，这一段结论在什么边界下会失效？' },
+          ],
+        },
+        model_used: 'DeepSeek-V4.1-Reasoning',
+        fallback_from: null,
+      },
+    };
+  }
+
+  if (input.task === 'coding_debug') {
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        task: 'coding_debug',
+        result: {
+          root_cause:
+            '报错大概率来自异步边界的状态不同步或入参类型与运行时实际结构不一致（如未处理空值或重复触发副作用）。',
+          checks: [
+            '在报错栈最接近业务代码的那一行打印输入对象与字段类型，核对是否出现 undefined / null。',
+            '检查是否有并发请求或未清理的定时器导致旧回调覆盖最新状态。',
+            '用最小输入在单测或本地复现一次，确认修复后边界用例也能通过。',
+          ],
+        },
+        model_used: 'DeepSeek-V4.1-Flash',
+        fallback_from: null,
+      },
+    };
+  }
+
+  if (input.task === 'coding_breakdown') {
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        task: 'coding_breakdown',
+        result: {
+          steps: [
+            { title: '写清数据结构与边界条件', verify: '把输入输出写成类型定义并通过 2 个边界单测' },
+            { title: '实现最小可运行主路径', verify: '本地跑通端到端操作且无控制台报错' },
+            { title: '补全失败降级与重试', verify: '模拟网络超时或异常返回时页面提示清晰可恢复' },
+          ],
+        },
+        model_used: 'DeepSeek-V4.1-Reasoning',
+        fallback_from: null,
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      ok: true,
+      task: 'vault_polish',
+      result: {
+        title: input.title_hint?.trim() || '提纯后的复利卡片',
+        takeaways: ['抓住了核心机制与关键约束', '把零散观察压缩成可复用的判断标准'],
+        action_scenario: '下次遇到同类决策或排障场景时，先对照这一条核对前提。',
+        review_question: '不看笔记，这条结论成立的关键前提是什么？',
+      },
+      model_used: 'DeepSeek-V4.1-Flash',
       fallback_from: null,
     },
   };
