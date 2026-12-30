@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Download, Layers, Upload } from 'lucide-react';
+import { ArrowUpRight, Download, KeyRound, Layers, Upload } from 'lucide-react';
 import type { VocabCard, VocabDeckKey } from '@/types/compound';
-import { resolveEnglishLabUrl } from '@/lib/english-lab';
+import { buildEnglishLabLaunchUrl, resolveEnglishLabUrl } from '@/lib/english-lab';
 import type { GetVocabDecksResponse, VocabReviewRating } from '@/lib/vocab-utils';
 import {
   DEMO_MODE,
@@ -14,6 +14,7 @@ import {
   vocabExportUrl,
 } from '@/lib/v2/client';
 import { CET4_LAB_FALLBACK_URL, CET4_SITE_URL } from '@/lib/v2/extended';
+import { ENGLISH_LAB_AUTH_KEY, extractUrlHost } from '@/lib/v2/v23';
 import { useV2 } from '../context';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx } from '../ui';
 import { StarterVocabPacksBlock } from './StarterVocabPacksBlock';
@@ -37,7 +38,7 @@ const DECK_OPTIONS: ReadonlyArray<{ key: VocabDeckKey; label: string }> = [
 ];
 
 export function EnglishSection() {
-  const { toast } = useV2();
+  const { navigate, setOutputPreset, toast } = useV2();
   const [subTab, setSubTab] = useState<EnglishSubTab>('decks');
   const [decksData, setDecksData] = useState<GetVocabDecksResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +46,10 @@ export function EnglishSection() {
   const [selectedDeck, setSelectedDeck] = useState<VocabDeckKey | 'all'>('all');
   const [labUrl, setLabUrl] = useState(CET4_LAB_FALLBACK_URL);
   const [siteUrl, setSiteUrl] = useState(CET4_SITE_URL);
+  const [labNote, setLabNote] = useState('');
+  const [hasCustomLab, setHasCustomLab] = useState(false);
+  const [labAuthCode, setLabAuthCode] = useState('');
+  const [authInputOpen, setAuthInputOpen] = useState(false);
 
   const [sessionQueue, setSessionQueue] = useState<VocabCard[] | null>(null);
   const [sessionIdx, setSessionIdx] = useState(0);
@@ -68,17 +73,25 @@ export function EnglishSection() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
+      try {
+        window.localStorage.removeItem(ENGLISH_LAB_AUTH_KEY);
+        const savedCode = window.sessionStorage.getItem(ENGLISH_LAB_AUTH_KEY) ?? '';
+        if (savedCode) setLabAuthCode(savedCode);
+      } catch {
+        // ignore storage errors
+      }
       void loadDecks();
       void fetchSettings()
         .then((res) => {
           if (res.ok) {
-            const base = res.data.settings.english_site_url?.trim() || CET4_SITE_URL;
+            const rawSite = res.data.settings.english_site_url?.trim() || '';
+            const rawLab = res.data.settings.preferences?.english_lab_url?.trim() || '';
+            const base = rawSite || CET4_SITE_URL;
             setSiteUrl(base);
-            const resolved = resolveEnglishLabUrl(
-              base,
-              res.data.settings.preferences?.english_lab_url,
-            );
+            const resolved = resolveEnglishLabUrl(base, rawLab);
             setLabUrl(resolved || CET4_LAB_FALLBACK_URL);
+            setHasCustomLab(Boolean((rawSite && rawSite !== CET4_SITE_URL) || rawLab));
+            setLabNote(res.data.settings.preferences?.english_lab_note?.trim() || '');
           }
         })
         .catch(() => {
@@ -87,6 +100,51 @@ export function EnglishSection() {
     }, 0);
     return () => window.clearTimeout(t);
   }, [loadDecks]);
+
+  function updateLabAuthCode(next: string) {
+    const trimmed = next.slice(0, 128);
+    setLabAuthCode(trimmed);
+    try {
+      window.localStorage.removeItem(ENGLISH_LAB_AUTH_KEY);
+      if (trimmed.trim()) window.sessionStorage.setItem(ENGLISH_LAB_AUTH_KEY, trimmed.trim());
+      else window.sessionStorage.removeItem(ENGLISH_LAB_AUTH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function clearLabAuthCode() {
+    setLabAuthCode('');
+    setAuthInputOpen(false);
+    try {
+      window.localStorage.removeItem(ENGLISH_LAB_AUTH_KEY);
+      window.sessionStorage.removeItem(ENGLISH_LAB_AUTH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    toast('已清除本机认证码');
+  }
+
+  function handlePracticeAndLog() {
+    try {
+      window.open(siteUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      // 弹窗拦截不影响跳输出页
+    }
+    setOutputPreset({
+      text: '四级站刷题回记：\n- 今天练了：\n- 错的题/生词：\n- 一句话总结：',
+      source: 'english',
+      ref: siteUrl,
+    });
+    navigate('output');
+    toast('到输出页补完这条回记', 'success');
+  }
+
+  const labLaunchUrl = useMemo(
+    () => buildEnglishLabLaunchUrl(labUrl, labAuthCode) || labUrl,
+    [labUrl, labAuthCode],
+  );
+  const siteHost = useMemo(() => extractUrlHost(siteUrl), [siteUrl]);
 
   const today = decksData?.today ?? '';
 
@@ -275,6 +333,88 @@ export function EnglishSection() {
               </button>
             </div>
           )}
+
+          {/* CET-4 Lab 对接卡 */}
+          <section aria-label="CET-4 Lab 对接" className="space-y-3 border-y border-v2-line py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold text-v2-ink">CET-4 Lab 对接</h2>
+              <Tag tone={hasCustomLab ? 'accent' : 'neutral'}>
+                {hasCustomLab && siteHost
+                  ? `已对接 · ${siteHost}`
+                  : siteHost
+                    ? `使用默认地址 · ${siteHost}`
+                    : '默认地址'}
+              </Tag>
+            </div>
+
+            <p className="text-[13px] leading-relaxed text-v2-ink-2">
+              {labNote || '语境听读挖词 · JSON/Markdown 词卡回流本地 SRS'}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="md" onClick={handlePracticeAndLog}>
+                去四级站刷题并回记
+              </Button>
+              <a
+                href={siteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+              >
+                四级站 ↗
+              </a>
+              <a
+                href={labLaunchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+              >
+                实验精学 /lab ↗
+              </a>
+              <Button size="md" variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => openImport('cet4')}>
+                导入词卡
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                aria-expanded={authInputOpen}
+                onClick={() => setAuthInputOpen((v) => !v)}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+              >
+                <KeyRound aria-hidden className="h-3.5 w-3.5 text-v2-ink-3" />
+                <span>{labAuthCode.trim() ? '本机认证码 · 已开启自动解锁' : '本机认证码'}</span>
+              </button>
+              {labAuthCode.trim() && (
+                <button
+                  type="button"
+                  onClick={clearLabAuthCode}
+                  className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-medium text-v2-danger hover:bg-v2-danger-soft"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+
+            {authInputOpen && (
+              <div className="v2-rise space-y-2 rounded-[12px] bg-v2-well p-3">
+                <input
+                  type="password"
+                  autoComplete="off"
+                  maxLength={128}
+                  value={labAuthCode}
+                  onChange={(e) => updateLabAuthCode(e.target.value)}
+                  placeholder="填你的实验区认证码（留空亦可）"
+                  aria-label="实验精学区本机认证码"
+                  className="h-11 w-full rounded-[10px] border border-v2-line-strong bg-v2-surface px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                />
+                <p className="text-[12px] text-v2-ink-3">
+                  仅保存在当前标签页 sessionStorage，通过本地 Hash 自动解锁，不上传服务端。
+                </p>
+              </div>
+            )}
+          </section>
 
           {/* 词库筛选与总览 */}
           {decksData && (

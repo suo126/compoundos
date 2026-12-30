@@ -39,6 +39,9 @@ import { Heatmap, StatsRow } from './Progress';
 import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
 import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
 import { AiInterrogatorSheet } from './AiInterrogatorSheet';
+import { MotivationSheet } from './MotivationSheet';
+import { MilestoneBanner } from './MilestoneBanner';
+import { DayReplaySheet } from './DayReplaySheet';
 import { Button, Chip, SectionLabel, Tag, cx, relativeDay } from './ui';
 
 type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved' | 'ai_failed';
@@ -106,6 +109,8 @@ export function OutputView() {
     data,
     loading,
     refresh,
+    dashboard,
+    dashboardLoading,
     toast,
     lastSession,
     clearLastSession,
@@ -126,6 +131,8 @@ export function OutputView() {
   const [fsrsOptIn, setFsrsOptIn] = useState(false);
   const [pasteJsonOpen, setPasteJsonOpen] = useState(false);
   const [interrogatorOpen, setInterrogatorOpen] = useState(false);
+  const [motivationOpen, setMotivationOpen] = useState(false);
+  const [replayDate, setReplayDate] = useState<string | null>(null);
 
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -276,7 +283,7 @@ export function OutputView() {
     const el = textRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(420, Math.max(112, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(420, Math.max(88, el.scrollHeight))}px`;
   }, [text, phase]);
 
   const toggleDictation = useCallback(() => {
@@ -479,12 +486,34 @@ export function OutputView() {
         <div>
           {composing && (
             <section aria-label="写输出">
-              <label htmlFor="v2-output-text" className="block text-[20px] font-semibold tracking-[-0.01em] text-v2-ink">
-                刚学了什么？
-              </label>
-              <p className="mt-1 text-[14px] text-v2-ink-3">用你自己的话说，说错也没关系，AI 会帮你找漏洞。</p>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="v2-output-text"
+                  className="min-w-0 text-[20px] font-semibold tracking-[-0.01em] text-v2-ink"
+                >
+                  刚学了什么？
+                </label>
+                {dashboard ? (
+                  <button
+                    type="button"
+                    onClick={() => setMotivationOpen(true)}
+                    aria-label={`动力与复盘：Lv.${dashboard.stats.level}，${dashboard.stats.total_xp} XP，连续 ${dashboard.stats.current_streak} 天`}
+                    className="v2-num inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-v2-line bg-v2-surface px-3.5 text-[13px] font-medium text-v2-ink-2 transition-colors hover:bg-v2-well"
+                  >
+                    Lv.{dashboard.stats.level} · {dashboard.stats.total_xp} XP
+                  </button>
+                ) : dashboardLoading ? (
+                  <span
+                    aria-hidden
+                    className="v2-num inline-flex h-11 shrink-0 items-center rounded-full border border-v2-line bg-v2-surface px-3.5 text-[13px] text-v2-ink-3"
+                  >
+                    — XP
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 text-[14px] text-v2-ink-3">用你自己的话说，说错也没关系，AI 会帮你找漏洞。</p>
 
-              <div className="mt-4 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
+              <div className="mt-2.5 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
                 <textarea
                   id="v2-output-text"
                   ref={textRef}
@@ -492,26 +521,26 @@ export function OutputView() {
                   onChange={(e) => setText(e.target.value)}
                   disabled={phase === 'analyzing'}
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
-                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-2 pt-3.5 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
-                  rows={4}
+                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-1.5 pt-3 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
+                  rows={3}
                   maxLength={4000}
                 />
-                <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3">
+                <div className="v2-scroll-x flex flex-nowrap items-center gap-0.5 px-2 pb-2 sm:flex-wrap">
                   {attachedSession ? (
-                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full bg-v2-accent-soft pl-3.5 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
+                    <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full bg-v2-accent-soft pl-3 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       {timerLabelForPillar(attachedSession.pillar)} {attachedSession.minutes} 分钟
                       <button
                         type="button"
                         aria-label="不挂这次计时"
                         onClick={() => setSessionDetached(true)}
-                        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/5"
+                        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-v2-well"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </span>
                   ) : minutesOpen ? (
-                    <span className="inline-flex h-11 -my-1 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
+                    <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
                       <Clock3 aria-hidden className="h-3.5 w-3.5" />
                       <input
                         type="number"
@@ -530,7 +559,7 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setMinutesOpen(true)}
-                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Plus aria-hidden className="h-3.5 w-3.5" />
                       时长
@@ -540,7 +569,7 @@ export function OutputView() {
                     <button
                       type="button"
                       onClick={() => setRefOpen(true)}
-                      className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                     >
                       <Link2 aria-hidden className="h-3.5 w-3.5" />
                       链接或书名
@@ -553,7 +582,7 @@ export function OutputView() {
                       disabled={phase === 'analyzing'}
                       onClick={toggleDictation}
                       className={cx(
-                        'inline-flex h-11 -my-1 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+                        'inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition-colors',
                         listening
                           ? 'bg-v2-accent-soft text-v2-accent-ink'
                           : 'text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2',
@@ -567,7 +596,7 @@ export function OutputView() {
                     type="button"
                     disabled={phase === 'analyzing'}
                     onClick={() => setPasteJsonOpen(true)}
-                    className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                   >
                     <ClipboardPaste aria-hidden className="h-3.5 w-3.5" />
                     贴 JSON 结账
@@ -576,12 +605,12 @@ export function OutputView() {
                     type="button"
                     disabled={phase === 'analyzing'}
                     onClick={() => setInterrogatorOpen(true)}
-                    className="inline-flex h-11 -my-1 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
+                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2"
                   >
                     <MessageSquare aria-hidden className="h-3.5 w-3.5" />
                     多轮拷问
                   </button>
-                  <span className="v2-num ml-auto pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
+                  <span className="v2-num ml-auto shrink-0 pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
                 </div>
                 {refOpen && (
                   <div className="border-t border-v2-line px-4 py-1.5">
@@ -597,14 +626,14 @@ export function OutputView() {
                 )}
               </div>
 
-              <div className="mt-4">
-                <span className="text-[13px] font-semibold text-v2-ink-3" id="v2-source-label">
+              <div className="mt-3 flex items-center gap-2">
+                <span className="shrink-0 text-[13px] font-semibold text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
                 <div
                   role="group"
                   aria-labelledby="v2-source-label"
-                  className="v2-scroll-x -mx-4 mt-2 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+                  className="v2-scroll-x flex min-w-0 flex-1 gap-1.5 pr-2 sm:flex-wrap sm:pr-0"
                 >
                   {OUTPUT_SOURCES.map((s) => (
                     <Chip key={s} selected={source === s} onClick={() => setSource(s)}>
@@ -615,7 +644,7 @@ export function OutputView() {
               </div>
 
               {phase === 'ai_failed' && (
-                <div ref={alertRef} role="alert" className="v2-rise mt-6 scroll-mb-28 rounded-[14px] bg-v2-warn-soft p-4">
+                <div ref={alertRef} role="alert" className="v2-rise mt-5 scroll-mb-28 rounded-[14px] bg-v2-warn-soft p-4">
                   <p className="flex items-start gap-2 text-[14px] leading-relaxed text-v2-warn">
                     <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
@@ -634,7 +663,7 @@ export function OutputView() {
               )}
 
               {phase !== 'ai_failed' && (
-                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row-reverse sm:items-center sm:justify-end">
+                <div className="mt-3.5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
                   <Button
                     size="lg"
                     onClick={submit}
@@ -680,12 +709,15 @@ export function OutputView() {
                 <button
                   type="button"
                   onClick={() => navigate('review')}
-                  className="mt-5 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
+                  className="mt-4 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
                 >
                   <span className="v2-num">今日待复习 {dueCount} 张</span>
                   <ArrowRight aria-hidden className="h-4 w-4" />
                 </button>
               )}
+
+              {/* 大满贯 / 升级纸质横幅（仅命中时显示，可关闭） */}
+              {phase === 'compose' && <MilestoneBanner />}
 
               {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
               {phase === 'compose' && <WeeklyCommitmentsStrip />}
@@ -752,7 +784,14 @@ export function OutputView() {
           <section>
             <StatsRow stats={stats} loading={loading} />
             <div className="mt-6">
-              <Heatmap stats={stats} today={today} highlightToday={phase === 'saved'} weeks={18} />
+              <Heatmap
+                stats={stats}
+                today={today}
+                highlightToday={phase === 'saved'}
+                weeks={18}
+                onSelectDate={setReplayDate}
+                selectedDate={replayDate}
+              />
             </div>
           </section>
           {dueCount > 0 && (
@@ -805,6 +844,8 @@ export function OutputView() {
         initialSource={source}
         initialRef={ref.trim() || null}
       />
+      <MotivationSheet open={motivationOpen} onClose={() => setMotivationOpen(false)} />
+      <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
     </div>
   );
 }

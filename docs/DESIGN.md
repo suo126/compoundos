@@ -91,3 +91,21 @@
 - **复用现有 API 与存储**：零数据库迁移、零后端路由改动。BookToc 由 v2 本地 hook（`useV2BookTocStore`）持久化（与 v1 同 `localStorage` 键 `compoundos_v8_book_toc_v1` / `_meta_v1`；DEMO 仅本地零请求；非 DEMO 时读/写 `/api/learning-loop`）；承诺条在未配置或离线时自动降级到 `compoundos_weekly_commitments_local_v1`；多轮拷问历史保存在 `compoundos_v2_interrogator_v1`。
 - **Token / 触控 / 弹层**：沿用 `--v2-*` 全套 token（零硬编码色值）、触控目标 ≥44px、输入框 ≥16px；全部弹层复用 `Sheet`（封装 `ModalShell`）。
 - **测试覆盖**：`scripts/v2-2-features.test.mjs` 覆盖 `src/lib/v2/v22.ts` 纯函数与动态导入、无硬编码色值、无自造弹层、默认折叠等源码守卫。
+
+## 9. v2.3 剩余 6 块 + Lab 对接
+
+> 在保留 4-Tab 骨架、纸质克制风与手机首屏清爽度的前提下，将 `/legacy` 剩余 6 块功能与英语 CET-4 Lab 对接卡全部用 v2 语言原生迁入；此轮合法引入 XP / 等级 / 连胜 / 大满贯，但不引入 3D 大图、悬浮金标、动态岛或重动效。
+
+### 信息架构（零新增主 Tab）
+- **输出页标题行胶囊 → `MotivationSheet`**（`OutputView.tsx` / `MotivationSheet.tsx`）：标题「刚学了什么？」同一行右侧放置极简可点胶囊 `Lv.{level} · {total_xp} XP`（`h-11`），点击打开「动力与复盘」宽抽屉，内部分割线呈现等级 XP 进度、连胜与护盾、今日四栏打卡状态、7 日四栏分布与默认折叠的原子习惯四定律轻提示。
+- **大满贯 / 升级纸质横幅**（`MilestoneBanner.tsx`）：位于输出页主按钮区下方、「本周承诺」上方，不挤压手机首屏输入区；大满贯或升级命中时安静展示，支持一键关闭并记录到 `localStorage` 当天不再重复。
+- **7 日四栏分布与动力**（`WeeklyPillarChart.tsx` / `MotivationPanel.tsx`）：纯 CSS 绿阶堆叠柱状图（`--v2-bar-english/coding/reading/fitness`，浅深双主题均定义）、本周动力摘要与「今日最小动作建议」（调用 `pomodoro.start(pillar, 2)` 破冰），复用于「知识库 → 复盘」顶部与 `MotivationSheet`。
+- **复习盲盒**（`ReviewView.tsx` / `BlindBoxSheet.tsx`）：复习页顶部与空态新增「抽一张盲盒」入口，有到期卡走评分模式（`PATCH /api/reviews`），无到期卡走知识库随机温习模式；揭晓区使用 240ms `.v2-blind-reveal` 轻过渡并在 `prefers-reduced-motion: reduce` 下关闭。
+- **热力图按日期回看**（`Progress.tsx` / `DayReplaySheet.tsx`）：输出页桌面右栏（18 周）与知识库卡片页（24 周）热力图支持 `onSelectDate` 交互；点选或键盘 `Enter`/`Space` 打开「回看 YYYY-MM-DD」抽屉，展示当天记录、专注时段、XP 汇总与「去知识库看 / 补记一条」入口。
+- **全局 AI 速问抽屉**（`V2App.tsx` / `AiQuickSheet.tsx`）：手机顶栏与桌面侧栏底部新增「AI 助手」入口，打开四模式抽屉（`快问` / `阅读伴读` / `编程排错` / `英语造句`），支持快/深切换、按需懒加载书架/路线图/词卡上下文、结果区纸质展示与一键「存为草稿」带回输出页。
+- **英语 CET-4 Lab 对接卡**（`EnglishSection.tsx`）：位于「英语 → 词库」子页顶部快捷行下方，展示对接状态、外链直达（`#invite=` 本地 Hash 自动解锁，认证码仅存 `sessionStorage` 不上传）、导入词卡以及「去四级站刷题并回记」闭环按钮。
+
+### 数据、交互与无障碍
+- **数据流（零数据库迁移）**：`V2App` 在 auth 就绪与 `refresh()` 时统一拉取 `GET /api/dashboard` 并经 `V2Context` 下发；按日期回看复用 `GET /api/vault?date=YYYY-MM-DD&include_micro=true&limit=100`；全局 AI 速问复用 `POST /api/ai/interrogate`（向后兼容新增可选 `mode: 'fast' | 'reasoning'`，默认 `reasoning`）、`POST /api/ai/assist` 与 `GET /api/ai/status`。所有新接口均经 `src/lib/v2/client.ts` 提供 `DEMO_MODE` 端到端 mock。
+- **无障碍与触控**：可交互热力图使用 WAI-ARIA `role="grid"` / `role="gridcell"` + `tabIndex={0}` + `Enter`/`Space` 触发，并在手机端以 `.v2-scroll-x` 容器保证 20×20px 可点尺寸且默认滚至最近日期；其余按钮与切换项均保持 ≥44px 触控目标与 ≥16px 输入字号；所有弹层复用 `Sheet`。
+- **测试覆盖**：`scripts/v2-3-features.test.mjs` 覆盖 `src/lib/v2/v23.ts` 纯函数单测及 v2.3 全量源码守卫（文案、无障碍属性、无硬编码色值、无 `confetti`/`level_up`、单文件 ≤1200 行、复用 `Sheet` 等）。

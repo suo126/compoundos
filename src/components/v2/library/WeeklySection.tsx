@@ -7,6 +7,7 @@ import { fetchWeeklyInsights } from '@/lib/v2/client';
 import { PILLAR_LABELS_CN, buildWeeklyMarkdown } from '@/lib/v2/extended';
 import { formatMinutes } from '@/lib/v2/output';
 import { useV2 } from '../context';
+import { MotivationPanel } from '../MotivationPanel';
 import { Button, SectionLabel, Tag } from '../ui';
 import { WeeklyCommitmentsSection } from './WeeklyCommitmentsSection';
 
@@ -104,6 +105,14 @@ export function WeeklySection() {
       {/* 本周 If-Then 承诺管理区 */}
       <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
         <WeeklyCommitmentsSection />
+      </section>
+
+      {/* 7 日四栏分布与动力 */}
+      <section aria-label="7 日四栏分布与动力" className="border-b border-v2-line pb-7">
+        <SectionLabel>7 日与动力</SectionLabel>
+        <div className="mt-3">
+          <MotivationPanel weeklyInsights={insights} />
+        </div>
       </section>
 
       {/* 头部日期窗口 + 复制 Markdown */}

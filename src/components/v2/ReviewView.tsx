@@ -1,10 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Dices, Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
 import { useV2 } from './context';
+import { BlindBoxSheet } from './BlindBoxSheet';
 import { Button, SectionLabel, Spinner, Tag, cx, relativeDay } from './ui';
 
 const RATINGS: Array<{ id: ReviewRating; label: string; hint: string }> = [
@@ -18,6 +19,7 @@ export function ReviewView() {
   // 进入页面时锁定今日队列，打完分的卡片留在本轮里统计
   const [queueIds, setQueueIds] = useState<string[] | null>(null);
   const [done, setDone] = useState<Record<string, ReviewRating>>({});
+  const [blindBoxOpen, setBlindBoxOpen] = useState(false);
 
   const dueCards = useMemo(
     () => (data?.cards ?? []).filter((c) => c.srs.is_due).sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date)),
@@ -63,9 +65,20 @@ export function ReviewView() {
             ))}
           </ul>
         )}
-        <Button className="mt-8" variant="secondary" onClick={() => navigate('output')}>
-          去写输出
-        </Button>
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => navigate('output')}>
+            去写输出
+          </Button>
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<Dices className="h-4 w-4" />}
+            onClick={() => setBlindBoxOpen(true)}
+          >
+            抽一张盲盒
+          </Button>
+        </div>
+        <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
       </div>
     );
   }
@@ -74,21 +87,31 @@ export function ReviewView() {
 
   return (
     <div className="max-w-[640px] pt-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="v2-num text-[14px] text-v2-ink-3">
-          第 {position} 张 / 共 {queue.length} 张
-        </p>
-        <div aria-hidden className="flex gap-1">
-          {queue.map((c) => (
-            <span
-              key={c.id}
-              className={cx(
-                'h-1.5 w-5 rounded-full',
-                done[c.id] ? 'bg-v2-accent' : c.id === current.id ? 'bg-v2-ink-3' : 'bg-v2-line-strong',
-              )}
-            />
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <p className="v2-num text-[14px] text-v2-ink-3">
+            第 {position} 张 / 共 {queue.length} 张
+          </p>
+          <div aria-hidden className="flex gap-1">
+            {queue.map((c) => (
+              <span
+                key={c.id}
+                className={cx(
+                  'h-1.5 w-5 rounded-full',
+                  done[c.id] ? 'bg-v2-accent' : c.id === current.id ? 'bg-v2-ink-3' : 'bg-v2-line-strong',
+                )}
+              />
+            ))}
+          </div>
         </div>
+        <Button
+          size="md"
+          variant="secondary"
+          icon={<Dices className="h-4 w-4" />}
+          onClick={() => setBlindBoxOpen(true)}
+        >
+          抽一张盲盒
+        </Button>
       </div>
       <ReviewCardFlow
         key={current.id}
@@ -105,6 +128,7 @@ export function ReviewView() {
           return true;
         }}
       />
+      <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
     </div>
   );
 }

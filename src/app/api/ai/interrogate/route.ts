@@ -19,6 +19,7 @@ const messageSchema = z.object({
 const interrogateRequestSchema = z.object({
   pillar: z.enum(['english', 'coding', 'reading', 'thinking']),
   action: z.enum(['chat', 'checkout']).default('chat'),
+  mode: z.enum(['fast', 'reasoning']).optional(),
   provider: z.enum(['gemini', 'openai_compat']).default('gemini'),
   model: z.string().trim().min(1).max(120).optional(),
   base_url: z.string().trim().max(300).optional(),
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { pillar, action, provider, model, base_url, messages, system_prompt_override } =
+  const { pillar, action, mode, provider, model, base_url, messages, system_prompt_override } =
     parsed.data;
 
   const headerKey = request.headers.get('x-ai-api-key')?.trim() || '';
@@ -166,7 +167,7 @@ export async function POST(request: NextRequest) {
         { role: 'system', content: serverSystemPrompt },
         ...effectiveMessages.map((m) => ({ role: m.role, content: m.content })),
       ],
-      mode: action === 'checkout' ? 'fast' : 'reasoning',
+      mode: action === 'checkout' ? 'fast' : (mode ?? 'reasoning'),
       temperature: action === 'checkout' ? 0.2 : 0.65,
       maxTokens: action === 'checkout' ? 2048 : 1200,
     });
