@@ -62,7 +62,7 @@ export function AiQuickSheet({
 }
 
 function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
-  const { dashboard, navigate, setOutputPreset, toast } = useV2();
+  const { dashboard, navigate, setOutputPreset, toast, setAiBusy } = useV2();
 
   const [mode, setMode] = useState<QuickAskMode>('quick');
   const [deep, setDeep] = useState(false);
@@ -170,8 +170,9 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
         abortRef.current.abort();
         abortRef.current = null;
       }
+      setAiBusy(false);
     };
-  }, []);
+  }, [setAiBusy]);
 
   const current = byMode[mode];
   const gatewayUnconfigured = status !== null && !status.configured;
@@ -212,12 +213,14 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
     abortRef.current = controller;
     const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     setBusyMode(tag);
+    setAiBusy(true);
     return {
       signal: controller.signal,
       done: () => {
         window.clearTimeout(timeoutId);
         if (abortRef.current === controller) abortRef.current = null;
         setBusyMode(null);
+        setAiBusy(false);
       },
     };
   }
@@ -422,7 +425,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
                 aria-selected={active}
                 onClick={() => setMode(m.id)}
                 className={cx(
-                  'inline-flex h-11 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-medium transition-colors',
+                  'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-medium',
                   active
                     ? 'border-transparent bg-v2-ink text-v2-bg'
                     : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',

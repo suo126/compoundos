@@ -19,16 +19,41 @@ function useClock(state: PomodoroState, active = true): string {
   return formatElapsedClockMs(state.mode === 'countdown' ? remaining + 999 : elapsed);
 }
 
-/** 顶栏 / 侧栏里的计时胶囊：空闲时是入口，运行时显示实时读数 */
-export function TimerPill({ variant }: { variant: 'header' | 'rail' }) {
+/** 顶栏 / 侧栏里的计时胶囊：空闲时是入口，运行时显示实时读数；当 DynamicPill 已显示计时时可 hideClock 去重 */
+export function TimerPill({
+  variant,
+  hideClock = false,
+}: {
+  variant: 'header' | 'rail';
+  hideClock?: boolean;
+}) {
   const { pomodoro, openTimer } = useV2();
   const { state } = pomodoro;
-  const clock = useClock(state);
   const label = timerLabelForPillar(state.pillar);
   const isActive = state.status === 'running' || state.status === 'paused';
   const done = state.status === 'completed';
+  const clock = useClock(state, !(hideClock && isActive));
 
   if (variant === 'rail') {
+    if (hideClock && isActive) {
+      return (
+        <button
+          type="button"
+          onClick={openTimer}
+          aria-label="打开计时器"
+          className="v2-tactile-btn flex h-14 items-center gap-3 rounded-[14px] border border-v2-line bg-v2-surface px-3 text-left transition-colors hover:bg-v2-well"
+        >
+          <Timer aria-hidden className="h-[18px] w-[18px] text-v2-accent" strokeWidth={1.8} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] text-v2-ink-3">
+              {state.status === 'paused' ? `${label} · 已暂停` : `${label} · 计时中`}
+            </span>
+            <span className="block text-[15px] font-semibold text-v2-ink">打开计时器</span>
+          </span>
+        </button>
+      );
+    }
+
     return (
       <button
         type="button"
@@ -49,6 +74,20 @@ export function TimerPill({ variant }: { variant: 'header' | 'rail' }) {
             {isActive || done ? clock : '读书 / 单词 / 编程'}
           </span>
         </span>
+      </button>
+    );
+  }
+
+  if (hideClock && isActive) {
+    return (
+      <button
+        type="button"
+        onClick={openTimer}
+        aria-label="打开计时器"
+        title="打开计时器"
+        className="v2-tactile-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-v2-line bg-v2-surface text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+      >
+        <Timer aria-hidden className="h-4 w-4" strokeWidth={1.8} />
       </button>
     );
   }
@@ -112,7 +151,7 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 onClick={() => pomodoro.setPillar(k.pillar)}
                 className={cx(
                   'h-11 rounded-[10px] text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
-                  selected ? 'bg-v2-surface text-v2-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]' : 'text-v2-ink-2',
+                  selected ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]' : 'text-v2-ink-2',
                   !idle && !selected && 'opacity-40',
                 )}
               >

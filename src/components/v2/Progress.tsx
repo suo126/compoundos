@@ -108,7 +108,9 @@ export function Heatmap({
         const isSelected = Boolean(selectedDate && selectedDate === c.date);
         const cellCls = cx(
           'rounded-[2px]',
-          interactive ? 'h-5 w-5 cursor-pointer lg:h-auto lg:w-auto lg:aspect-square' : 'aspect-square',
+          interactive
+            ? 'v2-heat-cell-interactive h-5 w-5 cursor-pointer lg:h-auto lg:w-auto lg:aspect-square'
+            : 'aspect-square',
           `v2-heat-${level(c.count)}`,
           highlightToday && c.date === today && 'v2-cell-pop',
           isSelected && 'ring-2 ring-v2-accent ring-offset-1 ring-offset-v2-bg',

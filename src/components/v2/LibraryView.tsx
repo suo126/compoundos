@@ -74,7 +74,7 @@ export function LibraryView() {
               aria-selected={active}
               onClick={() => selectSection(item.id)}
               className={cx(
-                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
                 active
                   ? 'border-transparent bg-v2-ink text-v2-bg'
                   : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
@@ -86,11 +86,13 @@ export function LibraryView() {
         })}
       </div>
 
-      {section === 'cards' && <CardsSection />}
-      {section === 'books' && <BooksSection />}
-      {section === 'coding' && <CodingSection />}
-      {section === 'english' && <EnglishSection />}
-      {section === 'weekly' && <WeeklySection />}
+      <div key={section} className="v2-spring-in">
+        {section === 'cards' && <CardsSection />}
+        {section === 'books' && <BooksSection />}
+        {section === 'coding' && <CodingSection />}
+        {section === 'english' && <EnglishSection />}
+        {section === 'weekly' && <WeeklySection />}
+      </div>
     </div>
   );
 }

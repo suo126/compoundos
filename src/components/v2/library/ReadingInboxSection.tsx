@@ -11,7 +11,9 @@ import {
   setReadingInboxProcessed,
 } from '@/lib/v2/client';
 import { mapInboxSourceToOutputSource } from '@/lib/v2/v22';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
+import { AssetIcon } from '../V2Media';
 import { Button, Chip, Tag, cx } from '../ui';
 
 const SOURCE_OPTIONS: ReadonlyArray<{ value: ReadingInboxSourceType; label: string }> = [
@@ -162,6 +164,11 @@ export function ReadingInboxSection() {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center gap-2.5">
+        <AssetIcon src={V24_ASSETS.readingSpark} size={26} />
+        <h2 className="text-[16px] font-semibold text-v2-ink">灵感收件箱</h2>
+      </div>
+
       {/* 快速收集区 */}
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 border-b border-v2-line pb-6">
         <div className="flex flex-wrap items-center gap-2">

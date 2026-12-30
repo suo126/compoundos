@@ -269,3 +269,340 @@ html:has(.v2-root) .cockpit-backdrop {
     stroke-dashoffset: 0;
   }
 }
+
+/* ===== v2.4 Tactile & Motion ===== */
+:root,
+html[data-theme='light'] {
+  --v2-ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --v2-ease-liquid: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --v2-btn-highlight: rgba(255, 255, 255, 0.55);
+  --v2-btn-shadow: rgb(27 28 25 / 0.08);
+  --v2-btn-press-shadow: inset 0 1.5px 3px rgb(27 28 25 / 0.14);
+  --v2-shadow-subtle: 0 1px 2px rgb(27 28 25 / 0.07);
+  --v2-pill-bg: #1f4b3c;
+  --v2-pill-ink: #f4f7f5;
+  --v2-pill-btn-bg: rgba(255, 255, 255, 0.14);
+  --v2-pill-indicator-bg: #e2eee7;
+}
+
+html[data-theme='dark'] {
+  --v2-btn-highlight: rgba(255, 255, 255, 0.08);
+  --v2-btn-shadow: rgb(0 0 0 / 0.32);
+  --v2-btn-press-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.45);
+  --v2-shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.35);
+  --v2-pill-bg: #24463a;
+  --v2-pill-ink: #edf6f1;
+  --v2-pill-btn-bg: rgba(255, 255, 255, 0.12);
+  --v2-pill-indicator-bg: #1c2f25;
+}
+
+/* 轻量 3D .webp 图标与紧凑圆角头图 */
+.v2-asset-icon {
+  display: inline-block;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.v2-hero-banner {
+  width: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 1px solid var(--v2-line);
+  height: clamp(72px, 20vw, 88px);
+}
+
+@media (min-width: 1024px) {
+  .v2-hero-banner {
+    height: 104px;
+  }
+}
+
+html[data-theme='dark'] .v2-asset-icon,
+html[data-theme='dark'] .v2-hero-banner {
+  filter: brightness(0.88) saturate(0.96);
+}
+
+/* 软压感触感按键 */
+.v2-tactile-btn {
+  transition:
+    transform 180ms var(--v2-ease-spring),
+    box-shadow 160ms ease,
+    background-color 150ms ease,
+    filter 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+  box-shadow: inset 0 1px 0 var(--v2-btn-highlight), 0 1px 1.5px var(--v2-btn-shadow);
+}
+
+.v2-tactile-flat {
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v2-tactile-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+
+.v2-tactile-btn:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: var(--v2-btn-press-shadow);
+  transition-duration: 90ms;
+}
+
+/* 底栏液态滑动指示胶囊 */
+.v2-liquid-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc(25% - 12px);
+  border-radius: 14px;
+  background: var(--v2-pill-indicator-bg);
+  pointer-events: none;
+  transition: transform 280ms var(--v2-ease-liquid);
+  will-change: transform;
+}
+
+@keyframes v2-tab-bounce {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1.04); }
+}
+
+.v2-tab-icon-bounce {
+  transform: scale(1.04);
+  animation: v2-tab-bounce 220ms var(--v2-ease-spring) both;
+}
+
+/* 克制 1px 细环流光（仅 focus-within / hover / AI 思考中） */
+@keyframes v2-shimmer-spin {
+  to {
+    --v13-angle: 360deg;
+  }
+}
+
+.v2-focus-shimmer,
+.v2-focus-glow,
+.v2-shimmer {
+  position: relative;
+  isolation: isolate;
+}
+
+.v2-focus-shimmer::before,
+.v2-focus-glow::before,
+.v2-shimmer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--v13-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--v2-accent) 55%, transparent) 55deg,
+    color-mix(in srgb, var(--v2-accent) 18%, transparent) 120deg,
+    transparent 200deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.v2-focus-glow:focus-within::before,
+.v2-focus-shimmer:focus-within::before {
+  opacity: 1;
+  animation: v2-shimmer-spin 5.2s linear 1;
+}
+
+.v2-shimmer:hover:not(:disabled)::before,
+.v2-shimmer:focus-visible:not(:disabled)::before {
+  opacity: 0.9;
+  animation: v2-shimmer-spin 5.2s linear 1;
+}
+
+.v2-shimmer-active::before {
+  opacity: 1;
+  animation: v2-shimmer-spin 3.2s linear infinite;
+}
+
+/* 动态胶囊文档流弹性折叠槽位（0fr→1fr 推开主内容，零压盖） */
+.v2-dynamic-pill-pos {
+  width: 100%;
+}
+
+@keyframes v2-pill-collapse-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0.35;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.v2-pill-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: v2-pill-collapse-in 260ms var(--v2-ease-spring) both;
+}
+
+.v2-pill-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes v2-pill-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.v2-pill-enter {
+  animation: v2-pill-enter 220ms var(--v2-ease-spring) both;
+}
+
+@keyframes v2-spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.v2-spin-slow {
+  animation: v2-spin-slow 2.4s linear infinite;
+}
+
+/* 页面 / 子页弹簧进入 */
+@keyframes v2-spring-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.v2-spring-in {
+  animation: v2-spring-in 240ms var(--v2-ease-spring) both;
+}
+
+/* 复习 / 盲盒后卡纸边层叠 + 翻牌弹簧 */
+.v2-card-stack {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 8px;
+}
+
+.v2-card-stack-back-1 {
+  position: absolute;
+  inset: 0 0 8px 0;
+  z-index: 2;
+  transform: translateY(3px) scale(0.99);
+  border-radius: 16px;
+  border: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  pointer-events: none;
+}
+
+.v2-card-stack-back-2 {
+  position: absolute;
+  inset: 0 0 8px 0;
+  z-index: 1;
+  transform: translateY(6px) scale(0.98);
+  border-radius: 16px;
+  border: 1px solid var(--v2-line);
+  background: var(--v2-surface);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+@keyframes v2-flip-spring {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-10deg) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.v2-flip-spring {
+  transform-origin: top center;
+  animation: v2-flip-spring 320ms var(--v2-ease-spring) both;
+}
+
+/* 进度条弹性过渡与热力图微弹 */
+.v2-bar-elastic {
+  transition: width 420ms var(--v2-ease-spring);
+}
+
+.v2-heat-cell-interactive {
+  transition: transform 160ms var(--v2-ease-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v2-heat-cell-interactive:hover {
+    transform: scale(1.12);
+  }
+}
+
+.v2-heat-cell-interactive:active {
+  transform: scale(1.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-tactile-btn,
+  .v2-tactile-btn:hover:not(:disabled),
+  .v2-tactile-btn:active:not(:disabled) {
+    transform: none !important;
+    transition-property: background-color, box-shadow, color, filter, border-color !important;
+  }
+  .v2-liquid-indicator {
+    transition: none !important;
+  }
+  .v2-pill-collapse {
+    animation: none !important;
+    grid-template-rows: 1fr !important;
+  }
+  .v2-tab-icon-bounce,
+  .v2-spring-in,
+  .v2-flip-spring,
+  .v2-pill-enter,
+  .v2-spin-slow {
+    animation: none !important;
+    transform: none !important;
+  }
+  .v2-bar-elastic,
+  .v2-heat-cell-interactive {
+    transition: none !important;
+  }
+  .v2-heat-cell-interactive:hover,
+  .v2-heat-cell-interactive:active {
+    transform: none !important;
+  }
+  .v2-focus-shimmer::before,
+  .v2-focus-glow::before,
+  .v2-shimmer::before,
+  .v2-shimmer-active::before {
+    animation: none !important;
+  }
+}

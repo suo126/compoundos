@@ -33,6 +33,8 @@ import {
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
+import { V24_ASSETS } from '@/lib/v2/v24';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 import { OutputStrip } from './OutputStrip';
 import { Heatmap, StatsRow } from './Progress';
@@ -40,8 +42,11 @@ import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
 import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
 import { AiInterrogatorSheet } from './AiInterrogatorSheet';
 import { MotivationSheet } from './MotivationSheet';
+import { MotivationPill } from './MotivationPill';
 import { MilestoneBanner } from './MilestoneBanner';
 import { DayReplaySheet } from './DayReplaySheet';
+import { AssetIcon, HeroBanner } from './V2Media';
+import { EditField, RelatedCardsList } from './OutputParts';
 import { Button, Chip, SectionLabel, Tag, cx, relativeDay } from './ui';
 
 type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved' | 'ai_failed';
@@ -99,6 +104,7 @@ export function OutputView() {
     sharePreset,
     outputPreset,
     setOutputPreset,
+    setAiBusy,
   } = useV2();
 
   const [text, setText] = useState('');
@@ -329,31 +335,36 @@ export function OutputView() {
     async (followup?: { question: string; answer: string }) => {
       setAiError(null);
       setPhase(followup ? 'refining' : 'analyzing');
-      const res = await analyzeOutput({
-        text: trimmed,
-        source,
-        mode: deepMode ? 'reasoning' : 'fast',
-        ...(ref.trim() ? { ref: ref.trim() } : {}),
-        ...(minutes ? { minutes } : {}),
-        ...(followup ? { followup } : {}),
-      });
-      if (!res.ok) {
-        if (followup) {
-          setFollowDone(followup);
-          setPhase('feedback');
-          toast('补答没能让 AI 看到，卡片按第一轮结果保存', 'error');
+      setAiBusy(true);
+      try {
+        const res = await analyzeOutput({
+          text: trimmed,
+          source,
+          mode: deepMode ? 'reasoning' : 'fast',
+          ...(ref.trim() ? { ref: ref.trim() } : {}),
+          ...(minutes ? { minutes } : {}),
+          ...(followup ? { followup } : {}),
+        });
+        if (!res.ok) {
+          if (followup) {
+            setFollowDone(followup);
+            setPhase('feedback');
+            toast('补答没能让 AI 看到，卡片按第一轮结果保存', 'error');
+            return;
+          }
+          setAiError(res.code === 'AI_NOT_CONFIGURED' ? 'AI 还没配置。' : `AI 暂时用不了（${res.error.replace(/[。.]$/, '')}）。`);
+          setPhase('ai_failed');
           return;
         }
-        setAiError(res.code === 'AI_NOT_CONFIGURED' ? 'AI 还没配置。' : `AI 暂时用不了（${res.error.replace(/[。.]$/, '')}）。`);
-        setPhase('ai_failed');
-        return;
+        setAnalysis(res.data);
+        setCard(res.data.card);
+        if (followup) setFollowDone(followup);
+        setPhase('feedback');
+      } finally {
+        setAiBusy(false);
       }
-      setAnalysis(res.data);
-      setCard(res.data.card);
-      if (followup) setFollowDone(followup);
-      setPhase('feedback');
     },
-    [trimmed, source, deepMode, ref, minutes, toast],
+    [trimmed, source, deepMode, ref, minutes, toast, setAiBusy],
   );
 
   function submit() {
@@ -468,33 +479,25 @@ export function OutputView() {
           {composing && (
             <section aria-label="写输出">
               <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="v2-output-text"
-                  className="min-w-0 text-[20px] font-semibold tracking-[-0.01em] text-v2-ink"
-                >
-                  刚学了什么？
-                </label>
-                {dashboard ? (
-                  <button
-                    type="button"
-                    onClick={() => setMotivationOpen(true)}
-                    aria-label={`动力与复盘：Lv.${dashboard.stats.level}，${dashboard.stats.total_xp} XP，连续 ${dashboard.stats.current_streak} 天`}
-                    className="v2-num inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-v2-line bg-v2-surface px-3.5 text-[13px] font-medium text-v2-ink-2 transition-colors hover:bg-v2-well"
+                <div className="flex min-w-0 items-center gap-2">
+                  <AssetIcon src={V24_ASSETS.outputQuill} size={22} eager />
+                  <label
+                    htmlFor="v2-output-text"
+                    className="min-w-0 truncate text-[20px] font-semibold tracking-[-0.01em] text-v2-ink"
                   >
-                    Lv.{dashboard.stats.level} · {dashboard.stats.total_xp} XP
-                  </button>
-                ) : dashboardLoading ? (
-                  <span
-                    aria-hidden
-                    className="v2-num inline-flex h-11 shrink-0 items-center rounded-full border border-v2-line bg-v2-surface px-3.5 text-[13px] text-v2-ink-3"
-                  >
-                    — XP
-                  </span>
-                ) : null}
+                    刚学了什么？
+                  </label>
+                </div>
+                {/* 动力胶囊：Lv.X · XP */}
+                <MotivationPill
+                  dashboard={dashboard}
+                  loading={dashboardLoading}
+                  onOpen={() => setMotivationOpen(true)}
+                />
               </div>
               <p className="mt-0.5 text-[14px] text-v2-ink-3">用你自己的话说，说错也没关系，AI 会帮你找漏洞。</p>
 
-              <div className="mt-2.5 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
+              <div className="v2-focus-glow mt-2 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
                 <textarea
                   id="v2-output-text"
                   ref={textRef}
@@ -621,14 +624,14 @@ export function OutputView() {
                 )}
               </div>
 
-              <div className="mt-2.5">
+              <div className="mt-2">
                 <span className="block text-[12px] font-semibold leading-4 text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
                 <div
                   role="group"
                   aria-labelledby="v2-source-label"
-                  className="mt-1.5 flex flex-wrap gap-1 sm:gap-2"
+                  className="mt-1 flex flex-wrap gap-1 sm:gap-2"
                 >
                   {OUTPUT_SOURCES.map((s) => (
                     <Chip key={s} compact selected={source === s} onClick={() => setSource(s)}>
@@ -658,13 +661,16 @@ export function OutputView() {
               )}
 
               {phase !== 'ai_failed' && (
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
                   <Button
                     size="lg"
                     onClick={submit}
                     loading={phase === 'analyzing'}
                     disabled={!canSubmit}
-                    className="w-full sm:w-auto sm:min-w-[200px]"
+                    className={cx(
+                      'v2-shimmer w-full sm:w-auto sm:min-w-[200px]',
+                      phase === 'analyzing' && 'v2-shimmer-active',
+                    )}
                   >
                     {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
                   </Button>
@@ -684,7 +690,7 @@ export function OutputView() {
                       disabled={phase === 'analyzing'}
                       onClick={() => setDeepMode((v) => !v)}
                       className={cx(
-                        'inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium transition-colors',
+                        'v2-tactile-btn inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium',
                         deepMode
                           ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
                           : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
@@ -704,7 +710,7 @@ export function OutputView() {
                 <button
                   type="button"
                   onClick={() => navigate('review')}
-                  className="mt-4 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
+                  className="v2-tactile-btn mt-2.5 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
                 >
                   <span className="v2-num">今日待复习 {dueCount} 张</span>
                   <ArrowRight aria-hidden className="h-4 w-4" />
@@ -775,7 +781,8 @@ export function OutputView() {
 
       {/* 桌面右栏：进度 + 最近 */}
       <aside aria-label="学习进度" className="hidden lg:block">
-        <div className="sticky top-10 flex flex-col gap-8">
+        <div className="sticky top-10 flex flex-col gap-6">
+          <HeroBanner src={V24_ASSETS.outputVaultHero} eager />
           <section>
             <StatsRow stats={stats} loading={loading} />
             <div className="mt-6">
@@ -841,41 +848,6 @@ export function OutputView() {
       />
       <MotivationSheet open={motivationOpen} onClose={() => setMotivationOpen(false)} />
       <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
-    </div>
-  );
-}
-
-function RelatedCardsList({
-  cards,
-  today,
-  onOpen,
-}: {
-  cards: KnowledgeCard[];
-  today: string | null;
-  onOpen: (id: string) => void;
-}) {
-  if (cards.length === 0) return null;
-  return (
-    <div className="mt-6 border-t border-v2-line pt-4">
-      <h3 className="text-[13px] font-semibold text-v2-ink-3">之前你也记过相关的</h3>
-      <ul className="mt-1 divide-y divide-v2-line">
-        {cards.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(c.id)}
-              className="flex h-11 w-full items-center justify-between gap-3 text-left"
-            >
-              <span className="v2-serif-title min-w-0 flex-1 truncate text-[14px] text-v2-ink hover:text-v2-accent">
-                {c.title}
-              </span>
-              {today && (
-                <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -1086,33 +1058,6 @@ function FeedbackPanel(props: {
   );
 }
 
-function EditField({
-  label,
-  value,
-  onChange,
-  max,
-  multiline,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  max: number;
-  multiline?: boolean;
-}) {
-  const cls =
-    'mt-1 block w-full rounded-[10px] border border-v2-line bg-v2-well px-3 py-2 leading-[1.55] text-v2-ink outline-none focus:border-v2-accent';
-  return (
-    <label className="block">
-      <span className="text-[13px] font-semibold text-v2-ink-3">{label}</span>
-      {multiline ? (
-        <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'v2-serif resize-none')} />
-      ) : (
-        <input value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} className={cx(cls, 'h-11')} />
-      )}
-    </label>
-  );
-}
-
 function SavedPanel({
   card,
   streak,
@@ -1130,20 +1075,31 @@ function SavedPanel({
   onAgain: () => void;
   onLibrary: () => void;
 }) {
+  const ringWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      triggerParticleBurst(ringWrapRef.current, { count: 8, tone: 'mint' });
+    }, 180);
+    return () => window.clearTimeout(t);
+  }, [card.id]);
+
   return (
     <section aria-live="polite" className="flex flex-col items-center py-10 text-center">
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="v2-success-ring">
-        <circle cx="32" cy="32" r="30" fill="var(--v2-accent-soft)" />
-        <path
-          className="v2-success-check"
-          d="M22 33 L29 40 L43 25"
-          fill="none"
-          stroke="var(--v2-accent)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <div ref={ringWrapRef} className="inline-flex">
+        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="v2-success-ring">
+          <circle cx="32" cy="32" r="30" fill="var(--v2-accent-soft)" />
+          <path
+            className="v2-success-check"
+            d="M22 33 L29 40 L43 25"
+            fill="none"
+            stroke="var(--v2-accent)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
       <h2 className="v2-rise mt-5 text-[22px] font-semibold tracking-[-0.01em] text-v2-ink" style={{ animationDelay: '200ms' }}>
         已入库
       </h2>

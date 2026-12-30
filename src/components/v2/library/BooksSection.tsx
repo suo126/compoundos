@@ -7,8 +7,10 @@ import { getBookIdStorageKey } from '@/lib/book-toc';
 import { normalizeBookKey, resolveBookTocChapters } from '@/lib/reading-domain';
 import { createBook, deleteBook, fetchBooks, updateBook } from '@/lib/v2/client';
 import { clampBookPage } from '@/lib/v2/output';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
 import { BookProgressSheet } from '../BookProgressSheet';
+import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, Chip, Sheet, Tag, cx } from '../ui';
 import { BookTocSheet } from './BookTocSheet';
 import { ReadingInboxSection } from './ReadingInboxSection';
@@ -113,7 +115,7 @@ export function BooksSection() {
               aria-selected={active}
               onClick={() => setSubTab(t.id)}
               className={cx(
-                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
                 active
                   ? 'border-transparent bg-v2-ink text-v2-bg'
                   : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
@@ -125,20 +127,25 @@ export function BooksSection() {
         })}
       </div>
 
+      <div key={subTab} className="v2-spring-in">
       {subTab === 'inbox' && <ReadingInboxSection />}
       {subTab === 'models' && <MentalModelsSection />}
 
       {subTab === 'books' &&
         (loading && books.length === 0 ? (
           <div aria-hidden className="space-y-3">
+            <HeroBanner src={V24_ASSETS.heroReading} className="mb-5" />
             <div className="v2-skeleton h-10 w-48" />
             <div className="v2-skeleton h-16 w-full" />
             <div className="v2-skeleton h-16 w-full" />
           </div>
         ) : (
           <div>
+            <HeroBanner src={V24_ASSETS.heroReading} className="mb-5" />
+
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="v2-scroll-x flex min-w-0 max-w-full gap-2 pr-4 sm:pr-0">
+              <div className="v2-scroll-x flex min-w-0 max-w-full items-center gap-2 pr-4 sm:pr-0">
+                {books.length > 0 && <AssetIcon src={V24_ASSETS.readShelf} size={24} />}
                 <Chip selected={filter === 'all'} onClick={() => setFilter('all')}>
                   全部 <span className="v2-num text-[12px] opacity-70">{books.length}</span>
                 </Chip>
@@ -166,6 +173,7 @@ export function BooksSection() {
 
             {books.length === 0 && !error ? (
               <div className="pt-12">
+                <AssetIcon src={V24_ASSETS.readShelf} size={48} className="mb-3 rounded-[12px]" />
                 <h2 className="text-[18px] font-semibold text-v2-ink">书架还是空的</h2>
                 <p className="mt-2 text-[15px] text-v2-ink-2">记下正在读的书，进度和输出会连在一起。</p>
                 <Button className="mt-6" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingBook('new')}>
@@ -195,7 +203,7 @@ export function BooksSection() {
                           {b.status === 'wishlist' && <Tag>想读</Tag>}
                         </div>
                         <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                          <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                          <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
                         </div>
                         <p className="v2-num mt-1.5 text-[13px] text-v2-ink-3">
                           {b.current_page}/{b.total_pages} 页 · {pct}%
@@ -269,6 +277,7 @@ export function BooksSection() {
             />
           </div>
         ))}
+      </div>
     </div>
   );
 }

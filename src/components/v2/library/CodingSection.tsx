@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type {
   CodingMicroNote,
   CodingMicroNoteTag,
@@ -16,7 +16,11 @@ import {
   fetchLearningLoop,
   updateMilestone,
 } from '@/lib/v2/client';
+import { V24_ASSETS } from '@/lib/v2/v24';
+import { PitfallBadgeSvg } from '@/components/TactileIcons';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from '../context';
+import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, SectionLabel, Sheet, Tag } from '../ui';
 import { HistoryImportSheet } from './HistoryImportSheet';
 
@@ -78,7 +82,11 @@ export function CodingSection() {
     [data?.cards],
   );
 
-  async function moveStatus(m: CodingMilestone, nextStatus: CodingMilestoneStatus) {
+  async function moveStatus(
+    m: CodingMilestone,
+    nextStatus: CodingMilestoneStatus,
+    anchorEl?: HTMLElement | null,
+  ) {
     if (busyId) return;
     setBusyId(m.id);
     const res = await updateMilestone({ id: m.id, status: nextStatus });
@@ -86,6 +94,9 @@ export function CodingSection() {
     if (!res.ok) {
       toast(`更新状态失败：${res.error}`, 'error');
       return;
+    }
+    if (nextStatus === 'done') {
+      triggerParticleBurst(anchorEl ?? null, { count: 8, tone: 'mint' });
     }
     toast(
       nextStatus === 'done' ? '节点已完成' : nextStatus === 'in_progress' ? '已切到进行中' : '已重新打开',
@@ -119,6 +130,8 @@ export function CodingSection() {
 
   return (
     <div className="space-y-8">
+      <HeroBanner src={V24_ASSETS.heroCoding} />
+
       <section aria-label="路线图进度">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -127,14 +140,14 @@ export function CodingSection() {
               <span className="ml-2 text-v2-ink-3">{pct}%</span>
             </p>
             <div className="mt-2 h-[3px] w-full max-w-[320px] overflow-hidden rounded-full bg-v2-well" aria-hidden>
-              <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+              <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="md"
               variant="secondary"
-              icon={<Upload className="h-4 w-4" />}
+              icon={<AssetIcon src={V24_ASSETS.codeArchive} size={18} />}
               onClick={() => setImportOpen(true)}
             >
               导入历史
@@ -192,7 +205,7 @@ export function CodingSection() {
                           size="md"
                           variant={g.status === 'in_progress' ? 'primary' : 'secondary'}
                           loading={busyId === m.id}
-                          onClick={() => void moveStatus(m, g.nextStatus)}
+                          onClick={(e) => void moveStatus(m, g.nextStatus, e.currentTarget)}
                           className="px-4"
                         >
                           {g.actionLabel}
@@ -223,45 +236,66 @@ export function CodingSection() {
         </div>
       )}
 
-      {/* 踩坑记录区 */}
-      {(codingCards.length > 0 || notes.length > 0) && (
-        <section aria-label="踩坑记录" className="border-t border-v2-line pt-7">
-          <SectionLabel>踩坑记录</SectionLabel>
-          {codingCards.length > 0 && (
-            <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
-              {codingCards.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigate('library', { cardId: c.id, section: 'cards' })}
-                    className="block w-full py-3.5 text-left"
-                  >
-                    <div className="v2-serif-title truncate text-[15px] text-v2-ink">{c.title}</div>
-                    <p className="v2-serif mt-0.5 truncate text-[13px] text-v2-ink-2">
-                      {c.verdict?.gaps[0] || c.core}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {notes.length > 0 && (
-            <div className="mt-5">
-              <p className="text-[12px] font-semibold text-v2-ink-3">伴学微笔记</p>
+      {/* 踩坑记录区（始终渲染，无数据时提供安静空态出口） */}
+      <section aria-label="踩坑记录" className="border-t border-v2-line pt-7">
+        <SectionLabel>
+          <span className="inline-flex items-center gap-2">
+            <AssetIcon src={V24_ASSETS.codeBug} size={26} />
+            <span>踩坑记录</span>
+          </span>
+        </SectionLabel>
+        {codingCards.length === 0 && notes.length === 0 ? (
+          <p className="mt-3 text-[14px] text-v2-ink-3">还没有踩坑记录 · 遇到坑先写一条</p>
+        ) : (
+          <>
+            {codingCards.length > 0 && (
               <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
-                {notes.map((n) => (
-                  <li key={n.id} className="flex items-start gap-2.5 py-3">
-                    <Tag tone={n.tag === 'error' || n.tag === 'blocker' ? 'warn' : 'neutral'}>
-                      {NOTE_TAG_LABELS[n.tag]}
-                    </Tag>
-                    <p className="v2-serif min-w-0 flex-1 truncate text-[14px] text-v2-ink-2">{n.content}</p>
+                {codingCards.map((c, idx) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigate('library', { cardId: c.id, section: 'cards' })}
+                      className="flex w-full items-center gap-3 py-3.5 text-left"
+                    >
+                      {idx === 0 && (
+                        <PitfallBadgeSvg tag={c.tags[0]} className="h-9 w-9" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="v2-serif-title truncate text-[15px] text-v2-ink">{c.title}</div>
+                        <p className="v2-serif mt-0.5 truncate text-[13px] text-v2-ink-2">
+                          {c.verdict?.gaps[0] || c.core}
+                        </p>
+                      </div>
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </section>
-      )}
+            )}
+            {notes.length > 0 && (
+              <div className="mt-5">
+                <p className="text-[12px] font-semibold text-v2-ink-3">伴学微笔记</p>
+                <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
+                  {notes.map((n, idx) => (
+                    <li key={n.id} className="flex items-center gap-2.5 py-3">
+                      <Tag tone={n.tag === 'error' || n.tag === 'blocker' ? 'warn' : 'neutral'}>
+                        {NOTE_TAG_LABELS[n.tag]}
+                      </Tag>
+                      <p className="v2-serif min-w-0 flex-1 truncate text-[14px] text-v2-ink-2">{n.content}</p>
+                      {codingCards.length === 0 && idx === 0 && (
+                        <PitfallBadgeSvg tag={n.tag} className="h-9 w-9" />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+        <div className="mt-4 flex items-center gap-2.5 border-t border-v2-line pt-3 text-[13px] text-v2-ink-3">
+          <AssetIcon src={V24_ASSETS.pitfallShield} size={22} />
+          <p className="min-w-0 flex-1">防御提示 · 先复现再修，把当时的幻觉写进卡片，下次先查它。</p>
+        </div>
+      </section>
 
       <MilestoneSheet
         target={editing}

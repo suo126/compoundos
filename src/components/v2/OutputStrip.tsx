@@ -11,6 +11,7 @@ import {
 } from '@/lib/v2/client';
 import { CET4_SITE_URL } from '@/lib/v2/extended';
 import { clampBookPage } from '@/lib/v2/output';
+import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { useV2 } from './context';
 import { BookProgressSheet } from './BookProgressSheet';
 import { Button, IconButton } from './ui';
@@ -101,12 +102,15 @@ export function OutputStrip() {
     : 0;
 
   return (
-    <section aria-label="接着上次" className="mb-5">
+    <section aria-label="接着上次" className="mb-4">
       <h2 className="text-[13px] font-semibold text-v2-ink-3">接着上次</h2>
-      <ul className="mt-2 divide-y divide-v2-line border-y border-v2-line">
+      <ul className="mt-1.5 divide-y divide-v2-line border-y border-v2-line">
         {/* 英语行 */}
-        <li className="flex min-h-[48px] items-center gap-3 py-1.5">
-          <span className="w-9 shrink-0 text-[12px] font-medium text-v2-ink-3">英语</span>
+        <li className="flex min-h-[44px] items-center gap-2.5 py-0.5">
+          <span className="inline-flex shrink-0 items-center">
+            <PillarEmblemSvg pillar="english" className="h-7 w-7 rounded-[10px]" />
+            <span className="sr-only">英语</span>
+          </span>
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <a
               href={CET4_SITE_URL}
@@ -140,8 +144,11 @@ export function OutputStrip() {
         </li>
 
         {/* 编程行 */}
-        <li className="flex min-h-[48px] items-center gap-3 py-1.5">
-          <span className="w-9 shrink-0 text-[12px] font-medium text-v2-ink-3">编程</span>
+        <li className="flex min-h-[44px] items-center gap-2.5 py-0.5">
+          <span className="inline-flex shrink-0 items-center">
+            <PillarEmblemSvg pillar="coding" className="h-7 w-7 rounded-[10px]" />
+            <span className="sr-only">编程</span>
+          </span>
           {!codingLoaded ? (
             <div className="flex-1 py-2">
               <div className="v2-skeleton h-4 w-40" />
@@ -151,7 +158,7 @@ export function OutputStrip() {
               <button
                 type="button"
                 onClick={() => navigate('library', { section: 'coding' })}
-                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-1 text-left"
+                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-0.5 text-left"
               >
                 <span className="block truncate text-[11px] text-v2-ink-3">{milestone.phase}</span>
                 <span className="block truncate text-[14px] font-medium text-v2-ink">
@@ -179,8 +186,11 @@ export function OutputStrip() {
         </li>
 
         {/* 阅读行 */}
-        <li className="flex min-h-[48px] items-center gap-3 py-1.5">
-          <span className="w-9 shrink-0 text-[12px] font-medium text-v2-ink-3">阅读</span>
+        <li className="flex min-h-[44px] items-center gap-2.5 py-0.5">
+          <span className="inline-flex shrink-0 items-center">
+            <PillarEmblemSvg pillar="reading" className="h-7 w-7 rounded-[10px]" />
+            <span className="sr-only">阅读</span>
+          </span>
           {!booksLoaded ? (
             <div className="flex-1 py-2">
               <div className="v2-skeleton h-4 w-44" />
@@ -190,7 +200,7 @@ export function OutputStrip() {
               <button
                 type="button"
                 onClick={() => navigate('library', { section: 'books' })}
-                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-1 text-left"
+                className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center py-0.5 text-left"
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="v2-serif-title min-w-0 truncate text-[14px] text-v2-ink">
@@ -200,9 +210,9 @@ export function OutputStrip() {
                     {book.current_page}/{book.total_pages} 页
                   </span>
                 </div>
-                <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                <div className="mt-1 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
                   <div
-                    className="h-full rounded-full bg-v2-accent transition-[width] duration-300"
+                    className="v2-bar-elastic h-full rounded-full bg-v2-accent"
                     style={{ width: `${bookPct}%` }}
                   />
                 </div>

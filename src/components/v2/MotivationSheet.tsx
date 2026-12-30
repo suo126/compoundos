@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Shield } from 'lucide-react';
 import { DAILY_CORE_PILLARS } from '@/types/compound';
 import { PILLAR_LABELS_CN } from '@/lib/v2/extended';
+import { PillarEmblemSvg } from '@/components/TactileIcons';
 import { useV2 } from './context';
 import { MotivationPanel } from './MotivationPanel';
 import { Button, SectionLabel, Sheet, Tag, cx } from './ui';
@@ -74,7 +75,7 @@ export function MotivationSheet({
               aria-valuemax={100}
               className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-v2-well"
             >
-              <div className="h-full rounded-full bg-v2-accent" style={{ width: `${xpPct}%` }} />
+              <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${xpPct}%` }} />
             </div>
           </section>
 
@@ -121,9 +122,10 @@ export function MotivationSheet({
                     : '还没动';
                 return (
                   <li key={pillar} className="py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-[14px] font-medium text-v2-ink">
-                        {PILLAR_LABELS_CN[pillar]}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2.5 text-[14px] font-medium text-v2-ink">
+                        <PillarEmblemSvg pillar={pillar} className="h-7 w-7 rounded-[10px]" />
+                        <span>{PILLAR_LABELS_CN[pillar]}</span>
                       </span>
                       <div className="flex items-baseline gap-2.5">
                         <span className="v2-num text-[13px] text-v2-ink-2">
@@ -140,7 +142,7 @@ export function MotivationSheet({
                       </div>
                     </div>
                     <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                      <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                      <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
                     </div>
                   </li>
                 );

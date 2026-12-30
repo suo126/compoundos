@@ -268,7 +268,7 @@ export function SettingsSheet({
                 onClick={() => choose(id)}
                 className={cx(
                   'flex h-11 items-center justify-center gap-2 rounded-[10px] text-[15px] font-medium transition-colors',
-                  theme === id ? 'bg-v2-surface text-v2-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]' : 'text-v2-ink-2',
+                  theme === id ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]' : 'text-v2-ink-2',
                 )}
               >
                 <Icon aria-hidden className="h-4 w-4" />

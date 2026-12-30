@@ -12,8 +12,11 @@ import {
   type FitnessOverviewData,
 } from '@/lib/fitness-meta';
 import { updateFitnessDaily } from '@/lib/v2/client';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { MuscleAnatomySvg } from '@/components/fitness/MuscleAnatomySvg';
+import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import type { ToastTone } from '../context';
+import { AssetIcon } from '../V2Media';
 import { Button, SectionLabel, cx } from '../ui';
 
 function fmtKg(n: number): string {
@@ -135,7 +138,7 @@ export function BodyPrSection({
     void onRefresh();
   }
 
-  async function toggleSupplement(kind: 'protein' | 'creatine') {
+  async function toggleSupplement(kind: 'protein' | 'creatine', anchorEl?: HTMLElement | null) {
     if (suppSaving) return;
     const current =
       kind === 'protein' ? Boolean(overview?.daily?.protein_taken) : Boolean(overview?.daily?.creatine_taken);
@@ -149,6 +152,9 @@ export function BodyPrSection({
       return;
     }
     const label = kind === 'protein' ? '蛋白粉' : '肌酸';
+    if (!current) {
+      triggerParticleBurst(anchorEl ?? null, { count: 7, tone: 'mint' });
+    }
     toast(!current ? `${label}已打卡` : `已取消${label}打卡`, 'success');
     void onRefresh();
   }
@@ -209,7 +215,12 @@ export function BodyPrSection({
 
       {/* 补剂清单 */}
       <section aria-label="今日补剂" className="border-t border-v2-line pt-7">
-        <SectionLabel>今日补剂</SectionLabel>
+        <SectionLabel>
+          <span className="inline-flex items-center gap-2">
+            <AssetIcon src={V24_ASSETS.fitBottle} size={24} />
+            <span>今日补剂</span>
+          </span>
+        </SectionLabel>
         <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
           <li className="flex min-h-[52px] items-center justify-between gap-3 py-1.5">
             <div>
@@ -222,7 +233,7 @@ export function BodyPrSection({
               aria-checked={proteinTaken}
               aria-label="蛋白粉打卡"
               disabled={suppSaving === 'protein'}
-              onClick={() => void toggleSupplement('protein')}
+              onClick={(e) => void toggleSupplement('protein', e.currentTarget)}
               className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
             >
               <span
@@ -251,7 +262,7 @@ export function BodyPrSection({
               aria-checked={creatineTaken}
               aria-label="肌酸打卡"
               disabled={suppSaving === 'creatine'}
-              onClick={() => void toggleSupplement('creatine')}
+              onClick={(e) => void toggleSupplement('creatine', e.currentTarget)}
               className="inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full"
             >
               <span
@@ -312,7 +323,7 @@ export function BodyPrSection({
                     </div>
                     <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
                       <div
-                        className="h-full rounded-full bg-v2-accent transition-[width] duration-300"
+                        className="v2-bar-elastic h-full rounded-full bg-v2-accent"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -326,7 +337,12 @@ export function BodyPrSection({
 
       {/* 关键 PR */}
       <section aria-label="关键 PR" className="border-t border-v2-line pt-7">
-        <SectionLabel>关键 PR</SectionLabel>
+        <SectionLabel>
+          <span className="inline-flex items-center gap-2">
+            <AssetIcon src={V24_ASSETS.trophyPr} size={24} />
+            <span>关键 PR</span>
+          </span>
+        </SectionLabel>
         {mergedPrs.length === 0 ? (
           <p className="mt-3 text-[14px] text-v2-ink-3">还没有 PR 记录，去记一组。</p>
         ) : (

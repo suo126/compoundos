@@ -1,11 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Dices, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from './context';
 import { BlindBoxSheet } from './BlindBoxSheet';
+import { AssetIcon } from './V2Media';
 import { Button, SectionLabel, Spinner, Tag, cx, relativeDay } from './ui';
 
 const RATINGS: Array<{ id: ReviewRating; label: string; hint: string }> = [
@@ -49,6 +51,7 @@ export function ReviewView() {
       .sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date))[0];
     return (
       <div className="max-w-[640px] pt-6">
+        <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
         <h2 className="text-[20px] font-semibold text-v2-ink">{doneCount > 0 ? `今天复习完了，${doneCount} 张` : '今天没有到期的卡片'}</h2>
         <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
           {upcoming && data
@@ -72,7 +75,7 @@ export function ReviewView() {
           <Button
             size="md"
             variant="secondary"
-            icon={<Dices className="h-4 w-4" />}
+            icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
             onClick={() => setBlindBoxOpen(true)}
           >
             抽一张盲盒
@@ -88,7 +91,8 @@ export function ReviewView() {
   return (
     <div className="max-w-[640px] pt-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <AssetIcon src={V24_ASSETS.reviewCards} size={24} />
           <p className="v2-num text-[14px] text-v2-ink-3">
             第 {position} 张 / 共 {queue.length} 张
           </p>
@@ -107,7 +111,7 @@ export function ReviewView() {
         <Button
           size="md"
           variant="secondary"
-          icon={<Dices className="h-4 w-4" />}
+          icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
           onClick={() => setBlindBoxOpen(true)}
         >
           抽一张盲盒
@@ -210,16 +214,20 @@ function ReviewCardFlow({
             </div>
           )}
 
-          <article className={cx('rounded-[16px] border border-v2-line bg-v2-surface p-5', answer.trim() && 'mt-6')}>
-            <h3 className="v2-serif-title text-[17px] text-v2-ink">{card.title}</h3>
-            <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
-            {card.correction && (
-              <div className="mt-4 border-t border-v2-line pt-4">
-                <h4 className="text-[13px] font-semibold text-v2-ink-3">纠正</h4>
-                <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
-              </div>
-            )}
-          </article>
+          <div className={cx('v2-card-stack', answer.trim() && 'mt-6')}>
+            <span aria-hidden className="v2-card-stack-back-2" />
+            <span aria-hidden className="v2-card-stack-back-1" />
+            <article className="v2-flip-spring relative z-10 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+              <h3 className="v2-serif-title text-[17px] text-v2-ink">{card.title}</h3>
+              <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
+              {card.correction && (
+                <div className="mt-4 border-t border-v2-line pt-4">
+                  <h4 className="text-[13px] font-semibold text-v2-ink-3">纠正</h4>
+                  <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
+                </div>
+              )}
+            </article>
+          </div>
 
           {answer.trim() && (
             <div className="mt-4 flex min-h-11 items-start gap-2.5 rounded-[12px] bg-v2-well px-4 py-3 text-[14px] leading-[1.6]">
@@ -250,7 +258,7 @@ function ReviewCardFlow({
                       if (!ok) setRating(null);
                     }}
                     className={cx(
-                      'relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center transition-colors disabled:cursor-wait',
+                      'v2-tactile-btn relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center disabled:cursor-wait',
                       isSuggested
                         ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
                         : 'border-v2-line-strong bg-v2-surface text-v2-ink hover:bg-v2-well',

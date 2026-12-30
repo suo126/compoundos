@@ -15,7 +15,10 @@ import {
 } from '@/lib/v2/client';
 import { CET4_LAB_FALLBACK_URL, CET4_SITE_URL } from '@/lib/v2/extended';
 import { ENGLISH_LAB_AUTH_KEY, extractUrlHost } from '@/lib/v2/v23';
+import { V24_ASSETS } from '@/lib/v2/v24';
+import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import { useV2 } from '../context';
+import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx } from '../ui';
 import { StarterVocabPacksBlock } from './StarterVocabPacksBlock';
 import { MultiDeckBuilderSheet } from './MultiDeckBuilderSheet';
@@ -239,7 +242,7 @@ export function EnglishSection() {
               aria-selected={active}
               onClick={() => setSubTab(t.id)}
               className={cx(
-                'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium transition-colors',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
                 active
                   ? 'border-transparent bg-v2-ink text-v2-bg'
                   : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
@@ -250,6 +253,8 @@ export function EnglishSection() {
           );
         })}
       </div>
+
+      <HeroBanner src={V24_ASSETS.heroEnglish} />
 
       {/* 快捷入口（统一容器自然换行；三个子页均保留外链与联合练习） */}
       <div className="flex flex-wrap items-center gap-2">
@@ -304,6 +309,7 @@ export function EnglishSection() {
         )}
       </div>
 
+      <div key={subTab} className="v2-spring-in">
       {subTab === 'warmup' && (
         <EnglishWarmupSection
           decksData={decksData}
@@ -337,7 +343,10 @@ export function EnglishSection() {
           {/* CET-4 Lab 对接卡 */}
           <section aria-label="CET-4 Lab 对接" className="space-y-3 border-y border-v2-line py-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold text-v2-ink">CET-4 Lab 对接</h2>
+              <div className="flex items-center gap-2">
+                <AssetIcon src={V24_ASSETS.labFlask} size={24} />
+                <h2 className="text-[15px] font-semibold text-v2-ink">CET-4 Lab 对接</h2>
+              </div>
               <Tag tone={hasCustomLab ? 'accent' : 'neutral'}>
                 {hasCustomLab && siteHost
                   ? `已对接 · ${siteHost}`
@@ -454,16 +463,19 @@ export function EnglishSection() {
                         setSelectedDeck(d.key);
                         setSessionQueue(null);
                       }}
-                      className="block w-full py-3 text-left"
+                      className="flex w-full items-center gap-3 py-3 text-left"
                     >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[15px] font-medium text-v2-ink">{d.name}</span>
-                        <span className="v2-num text-[13px] text-v2-ink-2">
-                          共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                        <div className="h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                      <VocabDeckEmblemSvg deckKey={d.key} className="h-9 w-9" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-[15px] font-medium text-v2-ink">{d.name}</span>
+                          <span className="v2-num text-[13px] text-v2-ink-2">
+                            共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                          <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                        </div>
                       </div>
                     </button>
                   </li>
@@ -562,6 +574,7 @@ export function EnglishSection() {
           </section>
         </div>
       )}
+      </div>
 
       <ImportVocabSheet
         open={importOpen}

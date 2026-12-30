@@ -6,8 +6,10 @@ import type { WeeklyInsightsResponse } from '@/types/compound';
 import { fetchWeeklyInsights } from '@/lib/v2/client';
 import { PILLAR_LABELS_CN, buildWeeklyMarkdown } from '@/lib/v2/extended';
 import { formatMinutes } from '@/lib/v2/output';
+import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
 import { MotivationPanel } from '../MotivationPanel';
+import { AssetIcon } from '../V2Media';
 import { Button, SectionLabel, Tag } from '../ui';
 import { WeeklyCommitmentsSection } from './WeeklyCommitmentsSection';
 
@@ -109,7 +111,12 @@ export function WeeklySection() {
 
       {/* 7 日四栏分布与动力 */}
       <section aria-label="7 日四栏分布与动力" className="border-b border-v2-line pb-7">
-        <SectionLabel>7 日与动力</SectionLabel>
+        <SectionLabel>
+          <span className="inline-flex items-center gap-2">
+            <AssetIcon src={V24_ASSETS.vaultChart} size={24} />
+            <span>7 日与动力</span>
+          </span>
+        </SectionLabel>
         <div className="mt-3">
           <MotivationPanel weeklyInsights={insights} />
         </div>
@@ -186,7 +193,7 @@ export function WeeklySection() {
                   </span>
                 </div>
                 <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                  <div className="h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                  <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
                 </div>
               </li>
             );
