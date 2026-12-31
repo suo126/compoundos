@@ -439,7 +439,6 @@ export function FitnessView() {
           <Button size="lg" block className="mt-4" loading={saving} onClick={() => void logSet()}>
             记一组
           </Button>
-          {loadError && <p className="mt-3 text-[14px] text-v2-danger">{loadError}</p>}
         </section>
 
         <div className="mt-8 lg:hidden">{restPanel}</div>
@@ -448,6 +447,11 @@ export function FitnessView() {
           <SectionLabel>
             今天 · <span className="v2-num">{totalSets}</span> 组
           </SectionLabel>
+          {loadError && (
+            <SoftCapsule className="mt-3" actionLabel="重试" onAction={() => void load()}>
+              健身数据没加载出来：{loadError}
+            </SoftCapsule>
+          )}
           {pendingEntries.length > 0 && (
             <SoftCapsule
               className="mt-3"
@@ -463,7 +467,7 @@ export function FitnessView() {
               <div className="v2-skeleton h-16 w-full" />
               <div className="v2-skeleton h-16 w-full" />
             </div>
-          ) : grouped.length === 0 ? (
+          ) : overview === null && loadError && grouped.length === 0 ? null : grouped.length === 0 ? (
             <p className="mt-3 text-[14px] text-v2-ink-3">还没记录。练完一组点上面的按钮。</p>
           ) : (
             <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">

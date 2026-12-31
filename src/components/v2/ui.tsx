@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, X } from 'lucide-react';
 import { ModalShell } from '../ModalShell';
@@ -139,6 +139,7 @@ export function Sheet({
   children,
   footer,
   wide,
+  resetScrollKey,
 }: {
   open: boolean;
   onClose: () => void;
@@ -147,7 +148,14 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  resetScrollKey?: string;
 }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [resetScrollKey]);
+
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -173,6 +181,7 @@ export function Sheet({
           </IconButton>
         </div>
         <div
+          ref={scrollRef}
           className={cx(
             'min-h-0 flex-1 overflow-y-auto px-5',
             footer ? 'pb-5' : 'pb-[max(20px,env(safe-area-inset-bottom))]',

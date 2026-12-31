@@ -2,16 +2,17 @@
  * CompoundOS Service Worker — iOS/Desktop PWA Offline Shell + Bounded Asset Cache + Web Push.
  *
  * Cache policy:
- *   - /api/* NEVER enters SW cache (fresh auth & live server data).
- *   - HTML navigations use NetworkFirst with cached App Shell ('/') offline fallback
- *     so cold-launching the installed PWA offline boots cleanly and exposes offline-outbox.
+ *   - /api/* and /_next/data/* NEVER enter SW cache (fresh auth & live server data).
+ *   - HTML navigations use bounded NetworkFirst with route-isolated App Shell offline fallback
+ *     ('/legacy' -> '/legacy', all other routes -> '/') so cold-launching offline boots cleanly.
  *   - /manifest.json, /icons/*, /images/* use Stale-While-Revalidate (fast paint + background refresh).
  *   - Content-hashed /_next/static/* uses CacheFirst with bounded entry pruning to protect Safari quota.
  */
 
-const STATIC_CACHE = 'compoundos-static-v14';
-const SHELL_CACHE = 'compoundos-shell-v14';
+const STATIC_CACHE = 'compoundos-static-v15';
+const SHELL_CACHE = 'compoundos-shell-v15';
 const MAX_STATIC_ENTRIES = 200;
+const NAV_TIMEOUT_MS = 4500;
 
 async function pruneCache(cacheName, maxEntries) {
   try {
@@ -96,26 +97,39 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/data/')) return;
 
-  // 1) HTML 导航请求：NetworkFirst + App Shell 离线兜底（地铁/健身房离线冷启动可用）
+  // 1) HTML 导航请求：限时 NetworkFirst + 按路由隔离的 App Shell 离线兜底（地铁/健身房离线冷启动可用）
   if (req.mode === 'navigate') {
+    const cacheKey = url.pathname === '/legacy' ? '/legacy' : '/';
     event.respondWith(
       (async () => {
         const shellCache = await caches.open(SHELL_CACHE);
-        try {
-          const fresh = await fetch(req);
-          if (fresh && fresh.ok && fresh.type === 'basic') {
-            shellCache.put('/', fresh.clone()).catch(() => undefined);
-          }
-          return fresh;
-        } catch {
-          const cachedExact = await shellCache.match(req);
-          if (cachedExact) return cachedExact;
-          const cachedRoot = await shellCache.match('/');
-          if (cachedRoot) return cachedRoot;
-          return Response.error();
+        let timerId;
+        const networkPromise = Promise.resolve()
+          .then(() => fetch(req))
+          .then((fresh) => {
+            if (fresh && fresh.ok && fresh.type === 'basic') {
+              shellCache.put(cacheKey, fresh.clone()).catch(() => undefined);
+            }
+            return fresh;
+          })
+          .catch(() => null);
+        const timeoutPromise = new Promise((resolve) => {
+          timerId = setTimeout(() => resolve(null), NAV_TIMEOUT_MS);
+        });
+        const fresh = await Promise.race([networkPromise, timeoutPromise]);
+        if (timerId !== undefined && typeof clearTimeout === 'function') {
+          clearTimeout(timerId);
         }
+        if (fresh) return fresh;
+        const cachedExact = await shellCache.match(req);
+        if (cachedExact) return cachedExact;
+        const cachedShell = await shellCache.match(cacheKey);
+        if (cachedShell) return cachedShell;
+        const cachedRoot = await shellCache.match('/');
+        if (cachedRoot) return cachedRoot;
+        return Response.error();
       })(),
     );
     return;

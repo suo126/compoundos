@@ -291,7 +291,11 @@ export function OutputProgressAside({
           <section>
             <SectionLabel
               action={
-                <button type="button" onClick={onOpenCards} className="text-[13px] font-medium text-v2-ink-2 hover:text-v2-ink">
+                <button
+                  type="button"
+                  onClick={onOpenCards}
+                  className="inline-flex h-11 -my-3 items-center rounded-full px-2 -mr-2 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+                >
                   全部
                 </button>
               }

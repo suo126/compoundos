@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import {
@@ -10,6 +10,7 @@ import {
   summarizeRound,
 } from '@/lib/v2/calm-review';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
+import { resolveReviewKey } from '@/lib/v2/shortcuts';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
@@ -29,7 +30,7 @@ interface RoundSnapshot {
 }
 
 export function ReviewView() {
-  const { data, loading, refresh, navigate, toast } = useV2();
+  const { data, loading, loadError, refresh, navigate, toast } = useV2();
   // 进入本轮时锁定本轮队列（>8 张时展示「今日先看前 8 张」减压分组），绝不修改未复习卡片的 FSRS 排程
   const [roundSnapshot, setRoundSnapshot] = useState<RoundSnapshot | null>(null);
   const [done, setDone] = useState<Record<string, ReviewRating>>({});
@@ -81,6 +82,17 @@ export function ReviewView() {
       <div aria-hidden className="max-w-[640px] space-y-3 pt-4">
         <div className="v2-skeleton h-5 w-32" />
         <div className="v2-skeleton h-24 w-full" />
+      </div>
+    );
+  }
+
+  if (!loading && !data && loadError) {
+    return (
+      <div className="max-w-[640px] pt-6">
+        <p className="text-[15px] text-v2-ink-2">卡片没加载出来：{loadError}</p>
+        <Button variant="secondary" className="mt-4" onClick={() => void refresh()}>
+          重试
+        </Button>
       </div>
     );
   }
@@ -240,26 +252,81 @@ function ReviewCardFlow({
   const [rating, setRating] = useState<ReviewRating | null>(null);
   const rateLock = useSubmitLock();
 
-  async function reveal(skipAnswer = false) {
-    setRevealed(true);
-    if (skipAnswer || !answer.trim()) {
-      setFeedback(null);
-      return;
-    }
-    setFeedbackState('loading');
-    const res = await recallFeedback({
-      question: card.review_question,
-      core: card.core,
-      ...(card.correction ? { correction: card.correction } : {}),
-      answer: answer.trim(),
-    });
-    if (res.ok) {
-      setFeedback(res.data);
-      setFeedbackState('idle');
-    } else {
-      setFeedbackState('error');
-    }
-  }
+  const reveal = useCallback(
+    async (skipAnswer = false) => {
+      setRevealed(true);
+      if (skipAnswer || !answer.trim()) {
+        setFeedback(null);
+        return;
+      }
+      setFeedbackState('loading');
+      const res = await recallFeedback({
+        question: card.review_question,
+        core: card.core,
+        ...(card.correction ? { correction: card.correction } : {}),
+        answer: answer.trim(),
+      });
+      if (res.ok) {
+        setFeedback(res.data);
+        setFeedbackState('idle');
+      } else {
+        setFeedbackState('error');
+      }
+    },
+    [answer, card.core, card.correction, card.review_question],
+  );
+
+  const submitRating = useCallback(
+    async (id: ReviewRating) => {
+      if (rating !== null || !rateLock.tryLock()) return;
+      setRating(id);
+      try {
+        const ok = await onRated(id);
+        if (!ok) setRating(null);
+      } finally {
+        rateLock.release();
+      }
+    },
+    [onRated, rateLock, rating],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const editable =
+        target !== null &&
+        (target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLSelectElement ||
+          target.isContentEditable);
+      const onControl =
+        target !== null &&
+        target.closest('button, a[href], [role="button"], [role="tab"], [role="switch"]') !== null;
+      const dialogOpen = document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+      const action = resolveReviewKey({
+        key: e.key,
+        revealed,
+        hasAnswer: Boolean(answer.trim()),
+        editable,
+        onControl,
+        dialogOpen,
+        ctrlOrMeta: e.ctrlKey || e.metaKey,
+        alt: e.altKey,
+      });
+      if (!action) return;
+      if (action === 'reveal' || action === 'reveal-skip') {
+        if (rating !== null) return;
+        e.preventDefault();
+        void reveal(action === 'reveal-skip');
+        return;
+      }
+      e.preventDefault();
+      void submitRating(action);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [answer, rating, reveal, revealed, submitRating]);
 
   const suggested: ReviewRating | null = feedback?.suggested ?? (revealed && !answer.trim() ? 'forgot' : null);
 
@@ -274,6 +341,9 @@ function ReviewCardFlow({
         ))}
       </div>
       <h2 className="v2-serif-title mt-3 text-[22px] text-v2-ink">{card.review_question}</h2>
+      <p className="mt-2 hidden text-[12px] text-v2-ink-3 md:block">
+        快捷键：<span className="hidden md:inline">Space 翻面 · 1–3 评分</span>
+      </p>
 
       {!revealed ? (
         <div className="mt-6">
@@ -342,16 +412,7 @@ function ReviewCardFlow({
                     key={r.id}
                     type="button"
                     disabled={rating !== null}
-                    onClick={async () => {
-                      if (!rateLock.tryLock()) return;
-                      setRating(r.id);
-                      try {
-                        const ok = await onRated(r.id);
-                        if (!ok) setRating(null);
-                      } finally {
-                        rateLock.release();
-                      }
-                    }}
+                    onClick={() => void submitRating(r.id)}
                     className={cx(
                       'v2-tactile-btn relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center disabled:cursor-wait',
                       isSuggested
