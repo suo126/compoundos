@@ -5,15 +5,27 @@ import { ArrowRight, Check, Copy, RotateCcw, Trash2 } from 'lucide-react';
 import type { ReadingInboxItem, ReadingInboxSourceType } from '@/types/compound';
 import { buildReadingInboxPrompt } from '@/lib/prompts';
 import {
+  DEMO_MODE,
   createReadingInbox,
   deleteReadingInbox,
   fetchReadingInbox,
+  newIdempotencyKey,
   setReadingInboxProcessed,
 } from '@/lib/v2/client';
+import {
+  DRAFT_KEY_READING_INBOX,
+  normalizeReadingInboxDraft,
+  type ReadingInboxDraft,
+} from '@/lib/v2/draft-store';
 import { mapInboxSourceToOutputSource } from '@/lib/v2/v22';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { AssetIcon } from '../V2Media';
+import { DraftRestoreChip } from '../DraftRestoreChip';
+import { SoftCapsule } from '../SoftCapsule';
+import { useDraftPersist } from '../useDraftPersist';
 import { Button, Chip, Tag, cx } from '../ui';
 
 const SOURCE_OPTIONS: ReadonlyArray<{ value: ReadingInboxSourceType; label: string }> = [
@@ -43,12 +55,32 @@ export function ReadingInboxSection() {
   const [sourceTitle, setSourceTitle] = useState('');
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [offlineQueued, setOfflineQueued] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fallbackPrompt, setFallbackPrompt] = useState<string | null>(null);
+  const submitLock = useSubmitLock();
+  const retryLock = useSubmitLock();
+
+  const inboxDraftValue = useMemo<ReadingInboxDraft>(
+    () => ({ sourceType, sourceTitle, content }),
+    [sourceType, sourceTitle, content],
+  );
+  const handleInboxRestored = useCallback((draft: ReadingInboxDraft) => {
+    setSourceType(draft.sourceType);
+    setSourceTitle(draft.sourceTitle);
+    setContent(draft.content);
+  }, []);
+  const { restoredAt, clear: clearInboxDraft } = useDraftPersist<ReadingInboxDraft>({
+    key: DRAFT_KEY_READING_INBOX,
+    value: inboxDraftValue,
+    validate: normalizeReadingInboxDraft,
+    onRestored: handleInboxRestored,
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,22 +115,65 @@ export function ReadingInboxSection() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const clean = content.trim();
-    if (!clean || submitting) return;
-    setSubmitting(true);
-    const res = await createReadingInbox({
+    if (!clean || submitting || !submitLock.tryLock()) return;
+    const payload = {
       source_type: sourceType,
       source_title: sourceTitle.trim() || null,
       content: clean,
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      toast(`存入失败：${res.error}`, 'error');
-      return;
+    };
+    setSubmitting(true);
+    try {
+      const res = await createReadingInbox(payload);
+      if (!res.ok) {
+        if (res.code === 'NETWORK' || res.status === 0) {
+          await enqueueOfflineWrite({
+            url: '/api/reading/inbox',
+            method: 'POST',
+            body: payload,
+            idempotencyKey: newIdempotencyKey(),
+            label: `闪记：${clean.slice(0, 40)}`,
+          });
+          setContent('');
+          setSourceTitle('');
+          clearInboxDraft();
+          setOfflineQueued(true);
+          return;
+        }
+        toast(`存入失败：${res.error}`, 'error');
+        return;
+      }
+      setContent('');
+      setSourceTitle('');
+      clearInboxDraft();
+      setOfflineQueued(false);
+      toast('已收进灵感箱', 'success');
+      void load();
+    } finally {
+      setSubmitting(false);
+      submitLock.release();
     }
+  }
+
+  async function handleRetrySync() {
+    if (DEMO_MODE || !retryLock.tryLock()) return;
+    setRetryingSync(true);
+    try {
+      const summary = await flushOfflineOutbox();
+      if (summary.replayed > 0) {
+        setOfflineQueued(false);
+        toast('已同步到云端', 'success');
+        void load();
+      }
+    } finally {
+      setRetryingSync(false);
+      retryLock.release();
+    }
+  }
+
+  function handleClearDraft() {
     setContent('');
     setSourceTitle('');
-    toast('已收进灵感箱', 'success');
-    void load();
+    clearInboxDraft();
   }
 
   function toggleSelect(id: string) {
@@ -199,6 +274,11 @@ export function ReadingInboxSection() {
           aria-label="灵感箱内容"
           className="v2-serif block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
         />
+        {restoredAt !== null && (
+          <div className="flex justify-end -mt-2">
+            <DraftRestoreChip updatedAt={restoredAt} onClear={handleClearDraft} />
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <span className="v2-num text-[12px] text-v2-ink-3">
             {content.length > 0 ? `${content.length}/4000` : '随手记下，之后再集中整理'}
@@ -207,6 +287,15 @@ export function ReadingInboxSection() {
             丢进收件箱
           </Button>
         </div>
+        {offlineQueued && (
+          <SoftCapsule
+            actionLabel="重试"
+            actionLoading={retryingSync}
+            onAction={() => void handleRetrySync()}
+          >
+            已存本机，联网后自动同步
+          </SoftCapsule>
+        )}
       </form>
 
       {/* 筛选与多选打包条 */}

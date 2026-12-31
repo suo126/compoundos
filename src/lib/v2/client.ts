@@ -207,11 +207,15 @@ export async function fetchCards(): Promise<ApiResult<CardsResponse>> {
   return request<CardsResponse>('/api/output/cards');
 }
 
-export async function analyzeOutput(input: AnalyzeRequest): Promise<ApiResult<AnalyzeResult>> {
+export async function analyzeOutput(
+  input: AnalyzeRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<AnalyzeResult>> {
   if (DEMO_MODE) return (await demo()).demoAnalyze(input);
   const res = await request<{ result: AnalyzeResult }>('/api/output/analyze', {
     method: 'POST',
     body: JSON.stringify(input),
+    signal,
   });
   return res.ok ? { ok: true, data: res.data.result } : res;
 }

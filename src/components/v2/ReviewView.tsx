@@ -5,6 +5,7 @@ import { Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
 import { BlindBoxSheet } from './BlindBoxSheet';
 import { AssetIcon } from './V2Media';
@@ -149,6 +150,7 @@ function ReviewCardFlow({
   const [feedback, setFeedback] = useState<RecallResult | null>(null);
   const [feedbackState, setFeedbackState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [rating, setRating] = useState<ReviewRating | null>(null);
+  const rateLock = useSubmitLock();
 
   async function reveal(skipAnswer = false) {
     setRevealed(true);
@@ -253,9 +255,14 @@ function ReviewCardFlow({
                     type="button"
                     disabled={rating !== null}
                     onClick={async () => {
+                      if (!rateLock.tryLock()) return;
                       setRating(r.id);
-                      const ok = await onRated(r.id);
-                      if (!ok) setRating(null);
+                      try {
+                        const ok = await onRated(r.id);
+                        if (!ok) setRating(null);
+                      } finally {
+                        rateLock.release();
+                      }
                     }}
                     className={cx(
                       'v2-tactile-btn relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center disabled:cursor-wait',

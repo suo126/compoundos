@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Copy, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { buildInterrogationPrompt, type InterrogationPillar } from '@/lib/prompts';
 import {
@@ -8,6 +8,14 @@ import {
   interrogate,
   type InterrogateStatusResponse,
 } from '@/lib/v2/client';
+import {
+  DRAFT_KEY_INTERROGATOR,
+  clearDraft,
+  normalizeInterrogatorDraftMap,
+  readDraft,
+  writeDraft,
+  type InterrogatorDraftMap,
+} from '@/lib/v2/draft-store';
 import type { OutputSource } from '@/lib/v2/output';
 import {
   buildInterrogatorDraft,
@@ -15,11 +23,13 @@ import {
   trimInterrogatorMessages,
   type InterrogatorMessage,
 } from '@/lib/v2/v22';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
+import { DraftRestoreChip } from './DraftRestoreChip';
 import { Button, Chip, Sheet, cx } from './ui';
 
-const STORAGE_KEY = 'compoundos_v2_interrogator_v1';
 const REQUEST_TIMEOUT_MS = 60_000;
+const DRAFT_DEBOUNCE_MS = 300;
 
 const PILLAR_OPTIONS: ReadonlyArray<{ id: InterrogationPillar; label: string }> = [
   { id: 'reading', label: '阅读拆解' },
@@ -28,34 +38,32 @@ const PILLAR_OPTIONS: ReadonlyArray<{ id: InterrogationPillar; label: string }> 
   { id: 'thinking', label: '灵感提纯' },
 ];
 
-interface StoredByPillar {
-  messages: InterrogatorMessage[];
-  draft: string;
+function readStoredMap(): { map: InterrogatorDraftMap; envelopeUpdatedAt: number | null } {
+  if (typeof window === 'undefined') return { map: {}, envelopeUpdatedAt: null };
+  const res = readDraft<unknown>(window.localStorage, DRAFT_KEY_INTERROGATOR);
+  if (!res.ok) return { map: {}, envelopeUpdatedAt: null };
+  const normalized = normalizeInterrogatorDraftMap(res.data);
+  if (!normalized) return { map: {}, envelopeUpdatedAt: null };
+  return { map: normalized, envelopeUpdatedAt: res.updatedAt };
 }
 
-type StoredInterrogatorState = Partial<Record<InterrogationPillar, StoredByPillar>>;
-
-function readStored(): StoredInterrogatorState {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return parsed as StoredInterrogatorState;
-  } catch {
-    return {};
-  }
-}
-
-function writeStored(pillar: InterrogationPillar, entry: StoredByPillar): void {
+function writeStoredEntry(
+  pillar: InterrogationPillar,
+  messages: InterrogatorMessage[],
+  draft: string,
+): void {
   if (typeof window === 'undefined') return;
-  try {
-    const current = readStored();
-    current[pillar] = entry;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-  } catch {
-    // ignore quota errors
+  const { map } = readStoredMap();
+  const hasContent = messages.length > 0 || draft.trim().length > 0;
+  if (hasContent) {
+    map[pillar] = { messages, draft, updatedAt: Date.now() };
+  } else {
+    delete map[pillar];
+  }
+  if (Object.keys(map).length === 0) {
+    clearDraft(window.localStorage, DRAFT_KEY_INTERROGATOR);
+  } else {
+    writeDraft(window.localStorage, DRAFT_KEY_INTERROGATOR, map);
   }
 }
 
@@ -108,16 +116,9 @@ function AiInterrogatorSheetInner({
   const initialPillar = mapOutputSourceToInterrogationPillar(initialSource);
 
   const [pillar, setPillar] = useState<InterrogationPillar>(initialPillar);
-  const [messages, setMessages] = useState<InterrogatorMessage[]>(() => {
-    const stored = readStored()[initialPillar];
-    return Array.isArray(stored?.messages) ? stored.messages : [];
-  });
-  const [draft, setDraft] = useState<string>(() => {
-    const stored = readStored()[initialPillar];
-    const cleanSeed = seedText?.trim() ?? '';
-    if (cleanSeed && !stored?.draft?.trim()) return cleanSeed;
-    return stored?.draft ?? cleanSeed;
-  });
+  const [messages, setMessages] = useState<InterrogatorMessage[]>([]);
+  const [draft, setDraft] = useState<string>(() => seedText?.trim() ?? '');
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
 
   const [status, setStatus] = useState<InterrogateStatusResponse | null>(null);
   const [sending, setSending] = useState(false);
@@ -130,6 +131,66 @@ function AiInterrogatorSheetInner({
   const abortRef = useRef<AbortController | null>(null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const submitLock = useSubmitLock();
+
+  const latestRef = useRef({ pillar, messages, draft });
+  const hydratedRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const lastSerializedRef = useRef<string | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    latestRef.current = { pillar, messages, draft };
+  }, [pillar, messages, draft]);
+
+  const flushDraft = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
+    const cur = latestRef.current;
+    writeStoredEntry(cur.pillar, cur.messages, cur.draft);
+    lastSerializedRef.current = JSON.stringify({
+      pillar: cur.pillar,
+      messages: cur.messages,
+      draft: cur.draft,
+    });
+  }, []);
+
+  // 首次挂载恢复该 pillar 的对话与草稿（兼容 legacy 格式）
+  useEffect(() => {
+    hydratedRef.current = false;
+    dirtyRef.current = false;
+    const t = window.setTimeout(() => {
+      const { map, envelopeUpdatedAt } = readStoredMap();
+      const stored = map[initialPillar];
+      const cleanSeed = seedText?.trim() ?? '';
+      const hasStoredMessages = Array.isArray(stored?.messages) && stored.messages.length > 0;
+      const hasStoredDraft = Boolean(stored?.draft?.trim());
+      if (stored && (hasStoredMessages || hasStoredDraft)) {
+        const nextMessages = stored.messages;
+        const nextDraft = hasStoredDraft ? stored.draft : cleanSeed;
+        setMessages(nextMessages);
+        setDraft(nextDraft);
+        setRestoredAt(stored.updatedAt ?? envelopeUpdatedAt ?? Date.now());
+        lastSerializedRef.current = JSON.stringify({
+          pillar: initialPillar,
+          messages: nextMessages,
+          draft: nextDraft,
+        });
+      } else {
+        lastSerializedRef.current = JSON.stringify({
+          pillar: initialPillar,
+          messages: [],
+          draft: cleanSeed,
+        });
+      }
+      hydratedRef.current = true;
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [initialPillar, seedText]);
 
   const systemPrompt = useMemo(
     () =>
@@ -165,10 +226,41 @@ function AiInterrogatorSheetInner({
     };
   }, []);
 
-  // 持久化当前角度的对话与草稿
+  // 300ms 防抖持久化当前角度的对话与草稿
   useEffect(() => {
-    writeStored(pillar, { messages, draft });
-  }, [pillar, messages, draft]);
+    if (!hydratedRef.current) return;
+    const serialized = JSON.stringify({ pillar, messages, draft });
+    if (serialized === lastSerializedRef.current) return;
+    dirtyRef.current = true;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      flushDraft();
+    }, DRAFT_DEBOUNCE_MS);
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [pillar, messages, draft, flushDraft]);
+
+  // 切后台 / 离页 / 卸载同步落盘
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushDraft();
+    };
+    const onPageHide = () => flushDraft();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      flushDraft();
+    };
+  }, [flushDraft]);
 
   // 自动滚动到最新回复
   useEffect(() => {
@@ -195,8 +287,12 @@ function AiInterrogatorSheetInner({
 
   async function dispatchMessages(nextMessages: InterrogatorMessage[]) {
     if (sending || gatewayUnavailable) return;
+    if (!submitLock.tryLock()) return;
     const wireMessages = trimInterrogatorMessages(nextMessages, 24);
-    if (wireMessages.length === 0) return;
+    if (wireMessages.length === 0) {
+      submitLock.release();
+      return;
+    }
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -236,12 +332,14 @@ function AiInterrogatorSheetInner({
         message: 'AI 想太久没回，点此重试',
         canRetry: true,
       });
+    } finally {
+      submitLock.release();
     }
   }
 
   function handleSend() {
     const clean = draft.trim();
-    if (!clean || sending || gatewayUnavailable) return;
+    if (!clean || sending || gatewayUnavailable || submitLock.isLocked()) return;
     const nextMessages: InterrogatorMessage[] = [...messages, { role: 'user', content: clean }];
     setMessages(nextMessages);
     setDraft('');
@@ -249,7 +347,7 @@ function AiInterrogatorSheetInner({
   }
 
   function handleRetryLast() {
-    if (sending || messages.length === 0) return;
+    if (sending || messages.length === 0 || submitLock.isLocked()) return;
     void dispatchMessages(messages);
   }
 
@@ -258,12 +356,19 @@ function AiInterrogatorSheetInner({
       abortRef.current.abort();
       abortRef.current = null;
     }
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    dirtyRef.current = false;
     setSending(false);
     setMessages([]);
     setDraft('');
+    setRestoredAt(null);
     setInlineError(null);
     setConfirmClear(false);
-    writeStored(pillar, { messages: [], draft: '' });
+    writeStoredEntry(pillar, [], '');
+    lastSerializedRef.current = JSON.stringify({ pillar, messages: [], draft: '' });
   }
 
   async function copyExternalPrompt() {
@@ -382,6 +487,13 @@ function AiInterrogatorSheetInner({
                 </Button>
               </div>
             )}
+          </div>
+        )}
+
+        {/* 恢复草稿提示 */}
+        {restoredAt !== null && (
+          <div className="flex justify-end -my-2">
+            <DraftRestoreChip updatedAt={restoredAt} onClear={handleClear} />
           </div>
         )}
 

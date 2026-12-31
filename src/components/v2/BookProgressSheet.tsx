@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import type { BookItem } from '@/types/compound';
 import { updateBook } from '@/lib/v2/client';
 import { clampBookPage } from '@/lib/v2/output';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { Button, Sheet } from './ui';
 
 export function BookProgressSheet({
@@ -42,19 +43,24 @@ function BookProgressSheetInner({
 }) {
   const [pageInput, setPageInput] = useState(String(book.current_page));
   const [busy, setBusy] = useState(false);
+  const submitLock = useSubmitLock();
 
   async function submitPage(nextPage: number) {
-    if (busy) return;
+    if (busy || !submitLock.tryLock()) return;
     const clamped = clampBookPage(nextPage, book.total_pages);
     setBusy(true);
-    const res = await updateBook({ id: book.id, current_page: clamped });
-    setBusy(false);
-    if (!res.ok) {
-      onError(`更新进度失败：${res.error}`);
-      return;
+    try {
+      const res = await updateBook({ id: book.id, current_page: clamped });
+      if (!res.ok) {
+        onError(`更新进度失败：${res.error}`);
+        return;
+      }
+      onSaved(res.data.book, res.data.book.current_page);
+      onClose();
+    } finally {
+      setBusy(false);
+      submitLock.release();
     }
-    onSaved(res.data.book, res.data.book.current_page);
-    onClose();
   }
 
   function handleFormSubmit(e: FormEvent) {

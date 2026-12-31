@@ -15,6 +15,7 @@ import { updateFitnessDaily } from '@/lib/v2/client';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { MuscleAnatomySvg } from '@/components/fitness/MuscleAnatomySvg';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import type { ToastTone } from '../context';
 import { AssetIcon } from '../V2Media';
 import { Button, SectionLabel, cx } from '../ui';
@@ -47,6 +48,8 @@ export function BodyPrSection({
   const [bwSaving, setBwSaving] = useState(false);
   const [suppSaving, setSuppSaving] = useState<'protein' | 'creatine' | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<ExerciseMuscleGroup>('chest');
+  const bwLock = useSubmitLock();
+  const suppLock = useSubmitLock();
 
   const latestBw = overview?.latest_bodyweight_kg ?? overview?.daily?.bodyweight_kg ?? null;
   useEffect(() => {
@@ -127,36 +130,45 @@ export function BodyPrSection({
       toast('请输入 20–300 之间的体重（kg）', 'error');
       return;
     }
+    if (bwSaving || !bwLock.tryLock()) return;
     setBwSaving(true);
-    const res = await updateFitnessDaily({ bodyweight_kg: num });
-    setBwSaving(false);
-    if (!res.ok) {
-      toast(`保存体重失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await updateFitnessDaily({ bodyweight_kg: num });
+      if (!res.ok) {
+        toast(`保存体重失败：${res.error}`, 'error');
+        return;
+      }
+      toast(`已记录体重 ${fmtKg(num)} kg`, 'success');
+      void onRefresh();
+    } finally {
+      setBwSaving(false);
+      bwLock.release();
     }
-    toast(`已记录体重 ${fmtKg(num)} kg`, 'success');
-    void onRefresh();
   }
 
   async function toggleSupplement(kind: 'protein' | 'creatine', anchorEl?: HTMLElement | null) {
-    if (suppSaving) return;
+    if (suppSaving || !suppLock.tryLock()) return;
     const current =
       kind === 'protein' ? Boolean(overview?.daily?.protein_taken) : Boolean(overview?.daily?.creatine_taken);
     setSuppSaving(kind);
-    const res = await updateFitnessDaily(
-      kind === 'protein' ? { protein_taken: !current } : { creatine_taken: !current },
-    );
-    setSuppSaving(null);
-    if (!res.ok) {
-      toast(`更新补剂状态失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await updateFitnessDaily(
+        kind === 'protein' ? { protein_taken: !current } : { creatine_taken: !current },
+      );
+      if (!res.ok) {
+        toast(`更新补剂状态失败：${res.error}`, 'error');
+        return;
+      }
+      const label = kind === 'protein' ? '蛋白粉' : '肌酸';
+      if (!current) {
+        triggerParticleBurst(anchorEl ?? null, { count: 7, tone: 'mint' });
+      }
+      toast(!current ? `${label}已打卡` : `已取消${label}打卡`, 'success');
+      void onRefresh();
+    } finally {
+      setSuppSaving(null);
+      suppLock.release();
     }
-    const label = kind === 'protein' ? '蛋白粉' : '肌酸';
-    if (!current) {
-      triggerParticleBurst(anchorEl ?? null, { count: 7, tone: 'mint' });
-    }
-    toast(!current ? `${label}已打卡` : `已取消${label}打卡`, 'success');
-    void onRefresh();
   }
 
   if (loadError && !overview) {

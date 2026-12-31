@@ -15,6 +15,7 @@ import {
   shiftIsoWeekKey,
   type WeeklyCommitmentRecord,
 } from '@/lib/v2/v22';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { Button, Chip, IconButton, SectionLabel, Tag, cx } from '../ui';
 
@@ -56,6 +57,8 @@ export function WeeklyCommitmentsSection() {
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const submitLock = useSubmitLock();
+  const itemLock = useSubmitLock();
 
   const load = useCallback(async (targetWeek: string) => {
     setLoading(true);
@@ -86,81 +89,97 @@ export function WeeklyCommitmentsSection() {
       setFormError('请同时填写「如果…（触发情境）」和「那么…（执行动作）」');
       return;
     }
-    if (submitting) return;
+    if (submitting || !submitLock.tryLock()) return;
     setFormError(null);
     setSubmitting(true);
-    const res = await createCommitment(
-      {
-        week_key: weekKey,
-        pillar,
-        trigger_if: cleanIf,
-        action_then: cleanThen,
-      },
-      { forceLocal: isLocal },
-    );
-    setSubmitting(false);
-    if (!res.ok) {
-      toast(`添加承诺失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await createCommitment(
+        {
+          week_key: weekKey,
+          pillar,
+          trigger_if: cleanIf,
+          action_then: cleanThen,
+        },
+        { forceLocal: isLocal },
+      );
+      if (!res.ok) {
+        toast(`添加承诺失败：${res.error}`, 'error');
+        return;
+      }
+      if (res.data.local) setIsLocal(true);
+      setTriggerIf('');
+      setActionThen('');
+      toast('已加入本周承诺', 'success');
+      void load(weekKey);
+    } finally {
+      setSubmitting(false);
+      submitLock.release();
     }
-    if (res.data.local) setIsLocal(true);
-    setTriggerIf('');
-    setActionThen('');
-    toast('已加入本周承诺', 'success');
-    void load(weekKey);
   }
 
   async function handleToggle(item: WeeklyCommitmentRecord) {
-    if (busyId) return;
+    if (busyId || !itemLock.tryLock()) return;
     setBusyId(item.id);
-    const nextCompleted = !item.completed;
-    const res = await updateCommitment(
-      { id: item.id, completed: nextCompleted },
-      { forceLocal: isLocal },
-    );
-    setBusyId(null);
-    if (!res.ok) {
-      toast(`更新状态失败：${res.error}`, 'error');
-      return;
+    try {
+      const nextCompleted = !item.completed;
+      const res = await updateCommitment(
+        { id: item.id, completed: nextCompleted },
+        { forceLocal: isLocal },
+      );
+      if (!res.ok) {
+        toast(`更新状态失败：${res.error}`, 'error');
+        return;
+      }
+      setCommitments((prev) =>
+        prev.map((c) => (c.id === item.id ? res.data.commitment : c)),
+      );
+    } finally {
+      setBusyId(null);
+      itemLock.release();
     }
-    setCommitments((prev) =>
-      prev.map((c) => (c.id === item.id ? res.data.commitment : c)),
-    );
   }
 
   async function handleDelete(id: string) {
-    if (busyId) return;
+    if (busyId || !itemLock.tryLock()) return;
     setBusyId(id);
-    const res = await deleteCommitment(id, { forceLocal: isLocal });
-    setBusyId(null);
-    if (!res.ok) {
-      toast(`删除承诺失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await deleteCommitment(id, { forceLocal: isLocal });
+      if (!res.ok) {
+        toast(`删除承诺失败：${res.error}`, 'error');
+        return;
+      }
+      setConfirmDeleteId(null);
+      setCommitments((prev) => prev.filter((c) => c.id !== id));
+      toast('已删除');
+    } finally {
+      setBusyId(null);
+      itemLock.release();
     }
-    setConfirmDeleteId(null);
-    setCommitments((prev) => prev.filter((c) => c.id !== id));
-    toast('已删除');
   }
 
   async function handleCarryover(item: WeeklyCommitmentRecord) {
-    if (busyId) return;
+    if (busyId || !itemLock.tryLock()) return;
     setBusyId(item.id);
-    const res = await createCommitment(
-      {
-        week_key: weekKey,
-        pillar: item.pillar,
-        trigger_if: item.trigger_if,
-        action_then: item.action_then,
-      },
-      { forceLocal: isLocal },
-    );
-    setBusyId(null);
-    if (!res.ok) {
-      toast(`结转失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await createCommitment(
+        {
+          week_key: weekKey,
+          pillar: item.pillar,
+          trigger_if: item.trigger_if,
+          action_then: item.action_then,
+        },
+        { forceLocal: isLocal },
+      );
+      if (!res.ok) {
+        toast(`结转失败：${res.error}`, 'error');
+        return;
+      }
+      toast('已结转到本周', 'success');
+      void load(weekKey);
+    } finally {
+      setBusyId(null);
+      itemLock.release();
     }
-    toast('已结转到本周', 'success');
-    void load(weekKey);
   }
 
   const remainingCount = commitments.filter((c) => !c.completed).length;

@@ -18,6 +18,7 @@ import {
 } from '@/lib/pomodoro-store';
 import { useGlobalRestTimer } from '@/lib/rest-timer-store';
 import { applyThemeToDocument, readStoredTheme } from '@/lib/theme-core';
+import { flushOfflineOutbox } from '@/lib/offline-outbox';
 import { CompoundBrandGlyph } from '@/components/TactileIcons';
 import { ParticleBurstLayer } from '@/components/motion/MotionPrimitives';
 import {
@@ -28,6 +29,14 @@ import {
   fetchDashboard,
   submitPin,
 } from '@/lib/v2/client';
+import {
+  DRAFT_KEY_SHARE_PENDING,
+  captureShareIntent,
+  clearDraft,
+  normalizeShareIntentDraft,
+  readDraft,
+  writeDraft,
+} from '@/lib/v2/draft-store';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
 import { resolveDynamicPill } from '@/lib/v2/v24';
 import {
@@ -78,18 +87,26 @@ function readSectionFromUrl(): string | null {
   return raw || null;
 }
 
-function readSharePreset(): string | null {
-  if (typeof window === 'undefined') return null;
-  const p = new URLSearchParams(window.location.search);
-  const parts = [p.get('share_title'), p.get('share_text'), p.get('share_url')]
-    .map((v) => v?.trim())
-    .filter(Boolean);
-  return parts.length ? parts.join('\n') : null;
-}
-
 type AuthState = 'checking' | 'locked' | 'ready';
 
 export function V2App() {
+  // 在任何鉴权/API 请求之前同步抢存 PWA share_target 参数，避免锁屏/跳转丢失
+  const [sharePreset, setSharePreset] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const intent = captureShareIntent(window.location.search);
+    if (!intent) return null;
+    writeDraft(window.localStorage, DRAFT_KEY_SHARE_PENDING, intent, intent.updatedAt);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('share_title');
+      url.searchParams.delete('share_text');
+      url.searchParams.delete('share_url');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore
+    }
+    return intent.raw;
+  });
   const [auth, setAuth] = useState<AuthState>(DEMO_MODE ? 'ready' : 'checking');
   const [tab, setTab] = useState<V2Tab>('output');
   const [data, setData] = useState<CardsResponse | null>(null);
@@ -107,17 +124,24 @@ export function V2App() {
   const [focusCardId, setFocusCardId] = useState<string | null>(null);
   const [targetSection, setTargetSection] = useState<string | null>(null);
   const [outputPreset, setOutputPreset] = useState<OutputPreset | null>(null);
-  const [sharePreset, setSharePreset] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const restStatus = useGlobalRestTimer().state.status;
 
-  // ---- 初始化：主题 / 路由 / 分享 / 上次计时 ----
+  // ---- 初始化：主题 / 路由 / 待消费分享 / 上次计时 ----
   useEffect(() => {
     applyThemeToDocument(readStoredTheme(window.localStorage), document);
     const t = window.setTimeout(() => {
       setTab(readTabFromUrl());
       setTargetSection(readSectionFromUrl());
-      setSharePreset(readSharePreset());
+      const pendingShare = readDraft<unknown>(window.localStorage, DRAFT_KEY_SHARE_PENDING);
+      if (pendingShare.ok) {
+        const normalized = normalizeShareIntentDraft(pendingShare.data);
+        if (normalized) {
+          setSharePreset((prev) => prev ?? normalized.raw);
+        } else {
+          clearDraft(window.localStorage, DRAFT_KEY_SHARE_PENDING);
+        }
+      }
       setLastSession(readLastSession());
     }, 0);
     const onPop = () => {
@@ -188,6 +212,23 @@ export function V2App() {
     return () => window.clearTimeout(t);
   }, [auth, runRefresh]);
 
+  // ---- 回网自动同步本机待同步队列（仅非演示模式） ----
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    const onOnline = () => {
+      void flushOfflineOutbox().then((summary) => {
+        if (summary.replayed > 0) {
+          toast('已同步到云端', 'success');
+          void runRefresh(false);
+        }
+      });
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+    };
+  }, [toast, runRefresh]);
+
   // ---- 全局计时器（复用番茄钟 store：持久化、零漂移、结算写 focus_sessions） ----
   const recordSession = useCallback(
     (session: TimerSession) => {
@@ -255,6 +296,13 @@ export function V2App() {
     setLastSession(null);
   }, []);
 
+  const clearSharePreset = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      clearDraft(window.localStorage, DRAFT_KEY_SHARE_PENDING);
+    }
+    setSharePreset(null);
+  }, []);
+
   const ctx: V2ContextValue = useMemo(
     () => ({
       tab,
@@ -282,6 +330,7 @@ export function V2App() {
       outputPreset,
       setOutputPreset,
       sharePreset,
+      clearSharePreset,
     }),
     [
       tab,
@@ -304,6 +353,7 @@ export function V2App() {
       clearTargetSection,
       outputPreset,
       sharePreset,
+      clearSharePreset,
     ],
   );
 

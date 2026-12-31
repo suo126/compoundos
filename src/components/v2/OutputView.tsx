@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
-  Check,
   ClipboardPaste,
   Clock3,
   Link2,
@@ -13,31 +11,45 @@ import {
   MicOff,
   Pencil,
   Plus,
-  RotateCcw,
   X,
 } from 'lucide-react';
 import {
+  DEMO_MODE,
   analyzeOutput,
   newIdempotencyKey,
   saveCard,
+  type ApiResult,
 } from '@/lib/v2/client';
+import {
+  DRAFT_KEY_AI_SESSION,
+  DRAFT_KEY_OUTPUT,
+  clearDraft,
+  guessSourceFromShareText,
+  hasCompleteAiSessionAnalysis,
+  isAiSessionDraft,
+  normalizeOutputDraft,
+  readDraft,
+  type AiSessionDraft,
+  type OutputDraft,
+} from '@/lib/v2/draft-store';
 import {
   OUTPUT_SOURCES,
   OUTPUT_SOURCE_LABELS,
   buildFallbackCard,
   findRelatedCards,
-  formatMinutes,
   sourceForTimerPillar,
   timerLabelForPillar,
   type AnalyzeResult,
+  type CreateCardInput,
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 import { OutputStrip } from './OutputStrip';
-import { Heatmap, StatsRow } from './Progress';
 import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
 import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
 import { AiInterrogatorSheet } from './AiInterrogatorSheet';
@@ -46,48 +58,29 @@ import { MotivationPill } from './MotivationPill';
 import { MilestoneBanner } from './MilestoneBanner';
 import { DayReplaySheet } from './DayReplaySheet';
 import { AssetIcon, HeroBanner } from './V2Media';
-import { EditField, RelatedCardsList } from './OutputParts';
-import { Button, Chip, SectionLabel, Tag, cx, relativeDay } from './ui';
+import {
+  AnalyzingSkeleton,
+  FeedbackCardArticle,
+  OutputProgressAside,
+  RelatedCardsList,
+  VerdictList,
+  useOutputDictation,
+} from './OutputParts';
+import { DraftRestoreChip } from './DraftRestoreChip';
+import { SoftCapsule } from './SoftCapsule';
+import { useDraftPersist } from './useDraftPersist';
+import { Button, Chip, SectionLabel, cx } from './ui';
 
-type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved' | 'ai_failed';
+type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved';
 
-const DRAFT_KEY = 'compoundos_v2_draft';
 const SOURCE_KEY = 'compoundos_v2_last_source';
+const FAST_ANALYZE_TIMEOUT_MS = 5_000;
+const DEEP_ANALYZE_TIMEOUT_MS = 30_000;
+const AI_BUSY_COPY = 'AI 暂时忙，内容已先存好 · 稍后可补一句追问';
+const OFFLINE_QUEUED_COPY = '已存本机，联网后自动同步';
 
-interface Draft { text: string; source: OutputSource; ref: string }
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((e: { results: ArrayLike<{ 0?: { transcript: string } }> }) => void) | null;
-  onerror: ((e: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
-function readDraft(): Partial<Draft> {
-  try {
-    return JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? '{}') as Partial<Draft>;
-  } catch {
-    return {};
-  }
-}
-
-function guessSourceFromShare(text: string): OutputSource | null {
-  if (/x\.com|twitter\.com/i.test(text)) return 'x';
-  if (/gemini\.google/i.test(text)) return 'gemini';
-  if (/github\.com|stackoverflow/i.test(text)) return 'coding';
-  return null;
+function validateAiSessionDraft(data: unknown): AiSessionDraft | null {
+  return isAiSessionDraft(data) ? data : null;
 }
 
 export function OutputView() {
@@ -102,6 +95,7 @@ export function OutputView() {
     clearLastSession,
     navigate,
     sharePreset,
+    clearSharePreset,
     outputPreset,
     setOutputPreset,
     setAiBusy,
@@ -121,81 +115,173 @@ export function OutputView() {
   const [motivationOpen, setMotivationOpen] = useState(false);
   const [replayDate, setReplayDate] = useState<string | null>(null);
 
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-
   const [phase, setPhase] = useState<Phase>('compose');
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [offlineQueued, setOfflineQueued] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
   const [followAnswer, setFollowAnswer] = useState('');
   const [followDone, setFollowDone] = useState<{ question: string; answer?: string } | null>(null);
   const [card, setCard] = useState<AnalyzeResult['card'] | null>(null);
+  const [sessionUpdatedAt, setSessionUpdatedAt] = useState<number>(0);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<KnowledgeCard | null>(null);
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
   const idemKey = useRef<string>('');
   const textRef = useRef<HTMLTextAreaElement | null>(null);
-  const alertRef = useRef<HTMLDivElement | null>(null);
+  const lastSessionRef = useRef(lastSession);
+  const submitLock = useSubmitLock();
+  const retryLock = useSubmitLock();
 
-  // 客户端探测语音识别能力（避免 hydration 差异）
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      setSpeechSupported(Boolean(getSpeechRecognitionCtor()));
-    }, 0);
-    return () => window.clearTimeout(t);
+    lastSessionRef.current = lastSession;
+  }, [lastSession]);
+
+  const appendDictation = useCallback((chunk: string) => {
+    setText((prev) => {
+      const sep = prev.trim().length > 0 ? (prev.endsWith('\n') || prev.endsWith(' ') ? '' : ' ') : '';
+      return `${prev}${sep}${chunk}`.slice(0, 4000);
+    });
   }, []);
 
-  // 组件卸载或离开 compose 时终止语音识别
-  useEffect(() => {
-    if (phase !== 'compose' && recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-      const t = window.setTimeout(() => setListening(false), 0);
-      return () => window.clearTimeout(t);
+  const { speechSupported, listening, toggleDictation } = useOutputDictation({
+    active: phase === 'compose',
+    onAppend: appendDictation,
+    toast,
+  });
+
+  const attachedSession = lastSession && !sessionDetached ? lastSession : null;
+  const minutes = attachedSession
+    ? attachedSession.minutes
+    : manualMinutes
+      ? Math.max(0, Math.min(600, Math.round(Number(manualMinutes) || 0)))
+      : 0;
+  const trimmed = text.trim();
+  const canSubmit = trimmed.length >= 4;
+
+  // 主输出草稿保护（300ms 防抖 + visibilitychange / pagehide 同步落盘）
+  const outputDraftValue = useMemo<OutputDraft>(() => ({ text, source, ref }), [text, source, ref]);
+  const handleOutputRestored = useCallback((draft: OutputDraft) => {
+    setText((prev) => (prev ? prev : draft.text));
+    if (draft.ref) {
+      setRef((prev) => (prev ? prev : draft.ref));
+      setRefOpen(true);
     }
-    return undefined;
-  }, [phase]);
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // ignore
-        }
-        recognitionRef.current = null;
-      }
-    };
+    setSource(draft.source);
   }, []);
+  const {
+    restoredAt: outputRestoredAt,
+    clear: clearOutputDraft,
+    dismissRestored: dismissOutputRestored,
+  } = useDraftPersist<OutputDraft>({
+    key: DRAFT_KEY_OUTPUT,
+    value: outputDraftValue,
+    enabled: phase === 'compose',
+    validate: normalizeOutputDraft,
+    onRestored: handleOutputRestored,
+  });
 
-  // 恢复草稿 / 分享进来的内容
+  // 多轮 AI 拷问完整会话态保护
+  const aiSessionValue = useMemo<AiSessionDraft>(
+    () => ({
+      rawInput: trimmed,
+      aiQuestion: analysis?.followup ?? null,
+      userReply: followDone?.answer ?? '',
+      linkedTimerContext: attachedSession
+        ? { pillar: attachedSession.pillar, minutes: attachedSession.minutes }
+        : null,
+      updatedAt: sessionUpdatedAt,
+      source,
+      ref,
+      minutes,
+      deepMode,
+      analysis,
+      card,
+      followDone,
+      followAnswer,
+    }),
+    [
+      trimmed,
+      analysis,
+      followDone,
+      attachedSession,
+      sessionUpdatedAt,
+      source,
+      ref,
+      minutes,
+      deepMode,
+      card,
+      followAnswer,
+    ],
+  );
+  const handleAiSessionRestored = useCallback(
+    (draft: AiSessionDraft) => {
+      if (!hasCompleteAiSessionAnalysis(draft)) {
+        setText((prev) => (prev ? prev : draft.rawInput));
+        if (typeof window !== 'undefined') {
+          clearDraft(window.localStorage, DRAFT_KEY_AI_SESSION);
+        }
+        return;
+      }
+      setText(draft.rawInput);
+      setSource(draft.source);
+      setRef(draft.ref);
+      setRefOpen(Boolean(draft.ref));
+      setDeepMode(draft.deepMode);
+      setAnalysis(draft.analysis);
+      setCard(draft.card);
+      setFollowDone(draft.followDone);
+      setFollowAnswer(draft.followAnswer);
+      setSessionUpdatedAt(draft.updatedAt);
+      if (draft.linkedTimerContext === null) {
+        if (lastSessionRef.current) setSessionDetached(true);
+        if (draft.minutes > 0) setManualMinutes(String(draft.minutes));
+      }
+      setPhase('feedback');
+      dismissOutputRestored();
+    },
+    [dismissOutputRestored],
+  );
+  const {
+    restoredAt: aiSessionRestoredAt,
+    clear: clearAiSessionDraft,
+    dismissRestored: dismissAiSessionRestored,
+  } = useDraftPersist<AiSessionDraft>({
+    key: DRAFT_KEY_AI_SESSION,
+    value: aiSessionValue,
+    enabled: phase === 'feedback' || phase === 'refining',
+    validate: validateAiSessionDraft,
+    onRestored: handleAiSessionRestored,
+  });
+
+  // 无草稿时恢复上次使用的来源
   useEffect(() => {
     const t = window.setTimeout(() => {
-      const d = readDraft();
-      const lastSource = window.localStorage.getItem(SOURCE_KEY) as OutputSource | null;
-      if (d.text) setText(d.text);
-      if (d.ref) {
-        setRef(d.ref);
-        setRefOpen(true);
-      }
-      const src = d.source ?? lastSource;
-      if (src && (OUTPUT_SOURCES as readonly string[]).includes(src)) setSource(src);
-      if (sharePreset) {
-        setRef(sharePreset.slice(0, 300));
-        setRefOpen(true);
-        const guessed = guessSourceFromShare(sharePreset);
-        if (guessed) setSource(guessed);
+      const savedDraft = readDraft<unknown>(window.localStorage, DRAFT_KEY_OUTPUT);
+      const hasDraft = savedDraft.ok && normalizeOutputDraft(savedDraft.data) !== null;
+      if (!hasDraft) {
+        const lastSource = window.localStorage.getItem(SOURCE_KEY) as OutputSource | null;
+        if (lastSource && (OUTPUT_SOURCES as readonly string[]).includes(lastSource)) {
+          setSource(lastSource);
+        }
       }
     }, 0);
     return () => window.clearTimeout(t);
-  }, [sharePreset]);
+  }, []);
+
+  // 消费 PWA 分享参数（只填 ref/source，不覆盖已有正文草稿，不显示恢复 chip，消费后即清）
+  useEffect(() => {
+    if (!sharePreset) return;
+    const t = window.setTimeout(() => {
+      setRef(sharePreset.slice(0, 300));
+      setRefOpen(true);
+      const guessed = guessSourceFromShareText(sharePreset);
+      if (guessed) setSource(guessed);
+      clearSharePreset();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [sharePreset, clearSharePreset]);
 
   // 消费跨页预填（书架「问问 AI」/ 编程「让 AI 拆解」）
   useEffect(() => {
@@ -213,40 +299,31 @@ export function OutputView() {
       setAnalysis(null);
       setCard(null);
       setSaved(null);
-      setAiError(null);
+      setAiNotice(null);
+      setOfflineQueued(false);
       setFollowDone(null);
       setFollowAnswer('');
       setEditing(false);
       setFsrsOptIn(false);
+      dismissOutputRestored();
+      clearAiSessionDraft();
       setPhase('compose');
       setOutputPreset(null);
       window.setTimeout(() => textRef.current?.focus(), 60);
     }, 0);
     return () => window.clearTimeout(t);
-  }, [outputPreset, setOutputPreset]);
+  }, [outputPreset, setOutputPreset, dismissOutputRestored, clearAiSessionDraft]);
 
   // 计时会话：自动挂上，并带出对应来源
-  const attachedSession = lastSession && !sessionDetached ? lastSession : null;
   useEffect(() => {
     if (!lastSession) return;
     const t = window.setTimeout(() => {
-      const d = readDraft();
-      if (!d.source) setSource(sourceForTimerPillar(lastSession.pillar));
+      const savedDraft = readDraft<unknown>(window.localStorage, DRAFT_KEY_OUTPUT);
+      const normalized = savedDraft.ok ? normalizeOutputDraft(savedDraft.data) : null;
+      if (!normalized) setSource(sourceForTimerPillar(lastSession.pillar));
     }, 0);
     return () => window.clearTimeout(t);
   }, [lastSession]);
-
-  useEffect(() => {
-    if (phase !== 'compose') return;
-    const t = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ text, source, ref }));
-      } catch {
-        // ignore
-      }
-    }, 300);
-    return () => window.clearTimeout(t);
-  }, [text, source, ref, phase]);
 
   // 防抖相关旧卡查询
   useEffect(() => {
@@ -260,8 +337,6 @@ export function OutputView() {
   useEffect(() => {
     if (phase === 'feedback' || phase === 'saved') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (phase === 'ai_failed') {
-      alertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [phase]);
 
@@ -273,98 +348,63 @@ export function OutputView() {
     el.style.height = `${Math.min(420, Math.max(88, el.scrollHeight))}px`;
   }, [text, phase]);
 
-  const toggleDictation = useCallback(() => {
-    if (listening && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
-    try {
-      const rec = new Ctor();
-      rec.lang = 'zh-CN';
-      rec.interimResults = false;
-      rec.continuous = false;
-      rec.onresult = (event) => {
-        const parts: string[] = [];
-        for (let i = 0; i < event.results.length; i += 1) {
-          const t = event.results[i]?.[0]?.transcript?.trim();
-          if (t) parts.push(t);
-        }
-        const chunk = parts.join(' ').trim();
-        if (chunk) {
-          setText((prev) => {
-            const sep = prev.trim().length > 0 ? (prev.endsWith('\n') || prev.endsWith(' ') ? '' : ' ') : '';
-            return `${prev}${sep}${chunk}`.slice(0, 4000);
-          });
-        }
-      };
-      rec.onerror = (event) => {
-        const code = event.error ?? '';
-        if (code !== 'aborted' && code !== 'no-speech') {
-          toast('没听清，再试一次', 'error');
-        }
-      };
-      rec.onend = () => {
-        recognitionRef.current = null;
-        setListening(false);
-      };
-      recognitionRef.current = rec;
-      setListening(true);
-      rec.start();
-    } catch {
-      recognitionRef.current = null;
-      setListening(false);
-      toast('没听清，再试一次', 'error');
-    }
-  }, [listening, toast]);
-
-  const minutes = attachedSession
-    ? attachedSession.minutes
-    : manualMinutes
-      ? Math.max(0, Math.min(600, Math.round(Number(manualMinutes) || 0)))
-      : 0;
-  const trimmed = text.trim();
-  const canSubmit = trimmed.length >= 4;
-
   const runAnalyze = useCallback(
     async (followup?: { question: string; answer: string }) => {
-      setAiError(null);
+      if (!submitLock.tryLock()) return;
+      setAiNotice(null);
+      setOfflineQueued(false);
       setPhase(followup ? 'refining' : 'analyzing');
       setAiBusy(true);
+      const controller = new AbortController();
+      const timeoutMs = deepMode ? DEEP_ANALYZE_TIMEOUT_MS : FAST_ANALYZE_TIMEOUT_MS;
+      let timerId: number | null = null;
+      const timeoutPromise = new Promise<ApiResult<AnalyzeResult>>((resolve) => {
+        timerId = window.setTimeout(() => {
+          controller.abort();
+          resolve({ ok: false, error: '请求超时，请重试', code: 'TIMEOUT', status: 408 });
+        }, timeoutMs);
+      });
       try {
-        const res = await analyzeOutput({
-          text: trimmed,
-          source,
-          mode: deepMode ? 'reasoning' : 'fast',
-          ...(ref.trim() ? { ref: ref.trim() } : {}),
-          ...(minutes ? { minutes } : {}),
-          ...(followup ? { followup } : {}),
-        });
+        const res = await Promise.race([
+          analyzeOutput(
+            {
+              text: trimmed,
+              source,
+              mode: deepMode ? 'reasoning' : 'fast',
+              ...(ref.trim() ? { ref: ref.trim() } : {}),
+              ...(minutes ? { minutes } : {}),
+              ...(followup ? { followup } : {}),
+            },
+            controller.signal,
+          ),
+          timeoutPromise,
+        ]);
+        if (timerId !== null) window.clearTimeout(timerId);
         if (!res.ok) {
           if (followup) {
             setFollowDone(followup);
+            setSessionUpdatedAt(Date.now());
+            setAiNotice(AI_BUSY_COPY);
             setPhase('feedback');
-            toast('补答没能让 AI 看到，卡片按第一轮结果保存', 'error');
             return;
           }
-          setAiError(res.code === 'AI_NOT_CONFIGURED' ? 'AI 还没配置。' : `AI 暂时用不了（${res.error.replace(/[。.]$/, '')}）。`);
-          setPhase('ai_failed');
+          setAiNotice(AI_BUSY_COPY);
+          setPhase('compose');
           return;
         }
         setAnalysis(res.data);
         setCard(res.data.card);
+        setSessionUpdatedAt(Date.now());
         if (followup) setFollowDone(followup);
+        dismissAiSessionRestored();
         setPhase('feedback');
       } finally {
+        if (timerId !== null) window.clearTimeout(timerId);
         setAiBusy(false);
+        submitLock.release();
       }
     },
-    [trimmed, source, deepMode, ref, minutes, toast, setAiBusy],
+    [trimmed, source, deepMode, ref, minutes, setAiBusy, submitLock, dismissAiSessionRestored],
   );
 
   function submit() {
@@ -380,12 +420,12 @@ export function OutputView() {
   }
 
   async function persist(mode: 'ai' | 'raw') {
+    if (!submitLock.tryLock()) return;
     const base = mode === 'raw' || !card ? buildFallbackCard(trimmed) : card;
     if (!idemKey.current) idemKey.current = newIdempotencyKey();
     const originalWithFollow =
       followDone?.answer && mode === 'ai' ? `${trimmed}\n\n追问：${followDone.question}\n补答：${followDone.answer}` : trimmed;
-    setPhase('saving');
-    const res = await saveCard({
+    const cardInput: CreateCardInput = {
       title: base.title,
       core: base.core,
       original: originalWithFollow,
@@ -402,22 +442,44 @@ export function OutputView() {
       ai_status: mode === 'ai' ? 'done' : 'pending',
       enqueue_review: fsrsOptIn,
       idempotency_key: idemKey.current,
-    });
-    if (!res.ok) {
-      setPhase(mode === 'ai' ? 'feedback' : aiError ? 'ai_failed' : 'compose');
-      toast(`没存上：${res.error}`, 'error');
-      return;
-    }
-    setSaved(res.data);
-    setPhase('saved');
+    };
+    setPhase('saving');
     try {
-      window.localStorage.removeItem(DRAFT_KEY);
-      window.localStorage.setItem(SOURCE_KEY, source);
-    } catch {
-      // ignore
+      const res = await saveCard(cardInput);
+      if (!res.ok) {
+        if (res.code === 'NETWORK' || res.status === 0) {
+          await enqueueOfflineWrite({
+            url: '/api/output/cards',
+            method: 'POST',
+            body: cardInput as unknown as Record<string, unknown>,
+            idempotencyKey: idemKey.current,
+            label: `存卡：${base.title.slice(0, 40)}`,
+          });
+          setOfflineQueued(true);
+          setAiNotice(null);
+          setPhase(mode === 'ai' ? 'feedback' : 'compose');
+          return;
+        }
+        setPhase(mode === 'ai' ? 'feedback' : 'compose');
+        toast(`没存上：${res.error}`, 'error');
+        return;
+      }
+      setSaved(res.data);
+      setOfflineQueued(false);
+      setAiNotice(null);
+      setPhase('saved');
+      clearOutputDraft();
+      clearAiSessionDraft();
+      try {
+        window.localStorage.setItem(SOURCE_KEY, source);
+      } catch {
+        // ignore
+      }
+      if (attachedSession) clearLastSession();
+      void refresh();
+    } finally {
+      submitLock.release();
     }
-    if (attachedSession) clearLastSession();
-    void refresh();
   }
 
   function reset() {
@@ -431,13 +493,54 @@ export function OutputView() {
     setAnalysis(null);
     setCard(null);
     setSaved(null);
-    setAiError(null);
+    setAiNotice(null);
+    setOfflineQueued(false);
     setFollowDone(null);
     setFollowAnswer('');
     setEditing(false);
     idemKey.current = '';
+    clearAiSessionDraft();
     setPhase('compose');
     window.setTimeout(() => textRef.current?.focus(), 50);
+  }
+
+  function handleClearRestored() {
+    setText('');
+    setRef('');
+    setRefOpen(false);
+    clearOutputDraft();
+  }
+
+  function handleClearAiSession() {
+    clearAiSessionDraft();
+    setAnalysis(null);
+    setCard(null);
+    setFollowDone(null);
+    setFollowAnswer('');
+    setEditing(false);
+    setAiNotice(null);
+    setOfflineQueued(false);
+    setPhase('compose');
+  }
+
+  async function handleRetryOfflineSync() {
+    if (DEMO_MODE) return;
+    if (!retryLock.tryLock()) return;
+    setRetryingSync(true);
+    try {
+      const summary = await flushOfflineOutbox();
+      if (summary.replayed > 0) {
+        setOfflineQueued(false);
+        clearOutputDraft();
+        clearAiSessionDraft();
+        reset();
+        toast('已同步到云端', 'success');
+        void refresh();
+      }
+    } finally {
+      setRetryingSync(false);
+      retryLock.release();
+    }
   }
 
   const allCards = useMemo(() => data?.cards ?? [], [data?.cards]);
@@ -445,7 +548,7 @@ export function OutputView() {
   const today = data?.today ?? null;
   const recent = useMemo(() => allCards.slice(0, 5), [allCards]);
   const dueCount = stats?.due_count ?? 0;
-  const composing = phase === 'compose' || phase === 'analyzing' || phase === 'ai_failed';
+  const composing = phase === 'compose' || phase === 'analyzing' || (phase === 'saving' && !analysis);
 
   const composeRelated = useMemo(() => {
     if (debouncedQuery.length < 8) return [];
@@ -622,6 +725,11 @@ export function OutputView() {
                     />
                   </div>
                 )}
+                {outputRestoredAt !== null && (
+                  <div className="flex justify-end px-2 -mt-1">
+                    <DraftRestoreChip updatedAt={outputRestoredAt} onClear={handleClearRestored} />
+                  </div>
+                )}
               </div>
 
               <div className="mt-2">
@@ -641,65 +749,59 @@ export function OutputView() {
                 </div>
               </div>
 
-              {phase === 'ai_failed' && (
-                <div ref={alertRef} role="alert" className="v2-rise mt-5 scroll-mb-28 rounded-[14px] bg-v2-warn-soft p-4">
-                  <p className="flex items-start gap-2 text-[14px] leading-relaxed text-v2-warn">
-                    <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      {aiError} 先把原话存成卡片，之后在知识库里一键补 AI 整理。
-                    </span>
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="md" onClick={() => void persist('raw')}>
-                      存原话卡片
-                    </Button>
-                    <Button size="md" variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={submit}>
-                      再试一次
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {phase !== 'ai_failed' && (
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
+                <Button
+                  size="lg"
+                  onClick={submit}
+                  loading={phase === 'analyzing'}
+                  disabled={!canSubmit || phase === 'saving'}
+                  className={cx(
+                    'v2-shimmer w-full sm:w-auto sm:min-w-[200px]',
+                    phase === 'analyzing' && 'v2-shimmer-active',
+                  )}
+                >
+                  {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
+                </Button>
+                <div className="flex items-center justify-between gap-2 sm:justify-start">
                   <Button
                     size="lg"
-                    onClick={submit}
-                    loading={phase === 'analyzing'}
-                    disabled={!canSubmit}
+                    variant="secondary"
+                    loading={phase === 'saving'}
+                    disabled={!canSubmit || phase === 'analyzing'}
+                    onClick={() => void persist('raw')}
+                    className="flex-1 sm:flex-none"
+                  >
+                    直接存下来
+                  </Button>
+                  <button
+                    type="button"
+                    aria-pressed={deepMode}
+                    disabled={phase === 'analyzing' || phase === 'saving'}
+                    onClick={() => setDeepMode((v) => !v)}
                     className={cx(
-                      'v2-shimmer w-full sm:w-auto sm:min-w-[200px]',
-                      phase === 'analyzing' && 'v2-shimmer-active',
+                      'v2-tactile-btn inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium',
+                      deepMode
+                        ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
+                        : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
                     )}
                   >
-                    {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
-                  </Button>
-                  <div className="flex items-center justify-between gap-2 sm:justify-start">
-                    <Button
-                      size="lg"
-                      variant="secondary"
-                      disabled={!canSubmit || phase === 'analyzing'}
-                      onClick={() => void persist('raw')}
-                      className="flex-1 sm:flex-none"
-                    >
-                      直接存下来
-                    </Button>
-                    <button
-                      type="button"
-                      aria-pressed={deepMode}
-                      disabled={phase === 'analyzing'}
-                      onClick={() => setDeepMode((v) => !v)}
-                      className={cx(
-                        'v2-tactile-btn inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium',
-                        deepMode
-                          ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
-                          : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
-                      )}
-                    >
-                      <span>深度追问</span>
-                    </button>
-                  </div>
+                    <span>深度追问</span>
+                  </button>
                 </div>
+              </div>
+
+              {aiNotice && phase === 'compose' && (
+                <SoftCapsule className="mt-2.5">{aiNotice}</SoftCapsule>
+              )}
+              {offlineQueued && phase === 'compose' && (
+                <SoftCapsule
+                  className="mt-2.5"
+                  actionLabel="重试"
+                  actionLoading={retryingSync}
+                  onAction={() => void handleRetryOfflineSync()}
+                >
+                  {OFFLINE_QUEUED_COPY}
+                </SoftCapsule>
               )}
               {deepMode && phase === 'compose' && (
                 <p className="mt-2 text-[12px] text-v2-ink-3">已开深度追问：慢一些，想更深。</p>
@@ -758,10 +860,24 @@ export function OutputView() {
                 if (!q || !followAnswer.trim()) return;
                 void runAnalyze({ question: q, answer: followAnswer.trim() });
               }}
-              onFollowSkip={() => setFollowDone({ question: analysis.followup ?? '' })}
+              onFollowSkip={() => {
+                setFollowDone({ question: analysis.followup ?? '' });
+                setSessionUpdatedAt(Date.now());
+              }}
               meta={{ source, ref: ref.trim(), minutes }}
+              restoredAt={aiSessionRestoredAt}
+              onClearRestored={handleClearAiSession}
+              aiNotice={aiNotice}
+              offlineQueued={offlineQueued}
+              retryingSync={retryingSync}
+              onRetrySync={() => void handleRetryOfflineSync()}
               onConfirm={() => void persist('ai')}
-              onBack={() => setPhase('compose')}
+              onBack={() => {
+                clearAiSessionDraft();
+                setAiNotice(null);
+                setOfflineQueued(false);
+                setPhase('compose');
+              }}
             />
           )}
 
@@ -780,63 +896,20 @@ export function OutputView() {
       </div>
 
       {/* 桌面右栏：进度 + 最近 */}
-      <aside aria-label="学习进度" className="hidden lg:block">
-        <div className="sticky top-10 flex flex-col gap-6">
-          <HeroBanner src={V24_ASSETS.outputVaultHero} eager />
-          <section>
-            <StatsRow stats={stats} loading={loading} />
-            <div className="mt-6">
-              <Heatmap
-                stats={stats}
-                today={today}
-                highlightToday={phase === 'saved'}
-                weeks={18}
-                onSelectDate={setReplayDate}
-                selectedDate={replayDate}
-              />
-            </div>
-          </section>
-          {dueCount > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate('review')}
-              className="flex h-12 items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink transition-[filter] hover:brightness-[0.98]"
-            >
-              <span>今天有 {dueCount} 张卡片到期</span>
-              <ArrowRight aria-hidden className="h-4 w-4" />
-            </button>
-          )}
-          {recent.length > 0 && today && (
-            <section>
-              <SectionLabel
-                action={
-                  <button type="button" onClick={() => navigate('library', { section: 'cards' })} className="text-[13px] font-medium text-v2-ink-2 hover:text-v2-ink">
-                    全部
-                  </button>
-                }
-              >
-                最近
-              </SectionLabel>
-              <ul className="mt-2 divide-y divide-v2-line">
-                {recent.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate('library', { cardId: c.id, section: 'cards' })}
-                      className="flex w-full items-baseline gap-3 py-3 text-left"
-                    >
-                      <span className="v2-serif-title min-w-0 flex-1 truncate text-[14px] text-v2-ink hover:underline hover:underline-offset-4">
-                        {c.title}
-                      </span>
-                      <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-      </aside>
+      <OutputProgressAside
+        hero={<HeroBanner src={V24_ASSETS.outputVaultHero} eager />}
+        stats={stats}
+        loading={loading}
+        today={today}
+        highlightToday={phase === 'saved'}
+        replayDate={replayDate}
+        onSelectDate={setReplayDate}
+        dueCount={dueCount}
+        recent={recent}
+        onOpenReview={() => navigate('review')}
+        onOpenCards={() => navigate('library', { section: 'cards' })}
+        onOpenCard={(id) => navigate('library', { cardId: id, section: 'cards' })}
+      />
 
       <PasteJsonCheckoutSheet open={pasteJsonOpen} onClose={() => setPasteJsonOpen(false)} />
       <AiInterrogatorSheet
@@ -848,17 +921,6 @@ export function OutputView() {
       />
       <MotivationSheet open={motivationOpen} onClose={() => setMotivationOpen(false)} />
       <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
-    </div>
-  );
-}
-
-function AnalyzingSkeleton() {
-  return (
-    <div aria-hidden className="mt-8 space-y-3">
-      <div className="v2-skeleton h-4 w-24" />
-      <div className="v2-skeleton h-4 w-full" />
-      <div className="v2-skeleton h-4 w-4/5" />
-      <div className="v2-skeleton h-4 w-3/5" />
     </div>
   );
 }
@@ -883,6 +945,12 @@ function FeedbackPanel(props: {
   onFollowSubmit: () => void;
   onFollowSkip: () => void;
   meta: { source: OutputSource; ref: string; minutes: number };
+  restoredAt: number | null;
+  onClearRestored: () => void;
+  aiNotice: string | null;
+  offlineQueued: boolean;
+  retryingSync: boolean;
+  onRetrySync: () => void;
   onConfirm: () => void;
   onBack: () => void;
 }) {
@@ -892,6 +960,22 @@ function FeedbackPanel(props: {
 
   return (
     <section aria-label="AI 反馈" className="v2-rise">
+      {props.restoredAt !== null && (
+        <div className="mb-2 flex justify-end">
+          <DraftRestoreChip updatedAt={props.restoredAt} onClear={props.onClearRestored} />
+        </div>
+      )}
+      {props.aiNotice && <SoftCapsule className="mb-4">{props.aiNotice}</SoftCapsule>}
+      {props.offlineQueued && (
+        <SoftCapsule
+          className="mb-4"
+          actionLabel="重试"
+          actionLoading={props.retryingSync}
+          onAction={props.onRetrySync}
+        >
+          {OFFLINE_QUEUED_COPY}
+        </SoftCapsule>
+      )}
       <button
         type="button"
         onClick={() => setShowOriginal((v) => !v)}
@@ -904,30 +988,7 @@ function FeedbackPanel(props: {
         </p>
       </button>
 
-      <div className="mt-8">
-        <SectionLabel>判断</SectionLabel>
-        <ul className="mt-3 space-y-3">
-          {analysis.verdict.right.map((r, i) => (
-            <li key={`r${i}`} className="flex gap-3 text-[15px] leading-[1.6] text-v2-ink">
-              <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-accent-soft text-v2-accent-ink">
-                <Check aria-label="对" className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </span>
-              {r}
-            </li>
-          ))}
-          {analysis.verdict.gaps.map((g, i) => (
-            <li key={`g${i}`} className="flex gap-3 text-[15px] leading-[1.6] text-v2-ink">
-              <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-warn-soft text-v2-warn">
-                <AlertCircle aria-label="漏洞" className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </span>
-              {g}
-            </li>
-          ))}
-          {analysis.verdict.right.length + analysis.verdict.gaps.length === 0 && (
-            <li className="text-[15px] text-v2-ink-2">没挑出问题。</li>
-          )}
-        </ul>
-      </div>
+      <VerdictList verdict={analysis.verdict} />
 
       {showFollow && (
         <div className="mt-8 border-t border-v2-line pt-6">
@@ -976,50 +1037,12 @@ function FeedbackPanel(props: {
         >
           知识卡片
         </SectionLabel>
-        <article className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
-          {props.editing ? (
-            <div className="space-y-3">
-              <EditField label="标题" value={card.title} max={40} onChange={(v) => props.onCardChange({ ...card, title: v })} />
-              <EditField label="一句话核心" value={card.core} max={160} multiline onChange={(v) => props.onCardChange({ ...card, core: v })} />
-              <EditField
-                label="复习题"
-                value={card.review_question}
-                max={200}
-                multiline
-                onChange={(v) => props.onCardChange({ ...card, review_question: v })}
-              />
-            </div>
-          ) : (
-            <>
-              <h3 className="v2-serif-title text-[18px] text-v2-ink">{card.title}</h3>
-              <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
-            </>
-          )}
-          {card.correction && (
-            <div className="mt-4 border-t border-v2-line pt-4">
-              <h4 className="text-[13px] font-semibold text-v2-ink-3">AI 纠正</h4>
-              <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
-            </div>
-          )}
-          {!props.editing && (
-            <div className="mt-4 border-t border-v2-line pt-4">
-              <h4 className="text-[13px] font-semibold text-v2-ink-3">复习题</h4>
-              <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.review_question}</p>
-            </div>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-1.5">
-            <Tag>{OUTPUT_SOURCE_LABELS[props.meta.source]}</Tag>
-            {props.meta.minutes > 0 && <Tag>{formatMinutes(props.meta.minutes)}</Tag>}
-            {card.tags.map((t) => (
-              <Tag key={t} tone="accent">
-                {t}
-              </Tag>
-            ))}
-            {props.meta.ref && (
-              <span className="min-w-0 max-w-full truncate text-[12px] text-v2-ink-3">{props.meta.ref}</span>
-            )}
-          </div>
-        </article>
+        <FeedbackCardArticle
+          card={card}
+          editing={props.editing}
+          onCardChange={props.onCardChange}
+          meta={props.meta}
+        />
 
         {/* FSRS opt-in 开关 */}
         <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 py-1">

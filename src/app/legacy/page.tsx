@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { AppShell } from '@/components/AppShell';
 
+// 让 HTML 按请求动态渲染，避免静态预渲染的 s-maxage=31536000 被边缘缓存
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'CompoundOS · 旧功能',
 };

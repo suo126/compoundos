@@ -57,6 +57,7 @@ export interface V2ContextValue {
   outputPreset: OutputPreset | null;
   setOutputPreset: (preset: OutputPreset | null) => void;
   sharePreset: string | null;
+  clearSharePreset: () => void;
 }
 
 export const V2Context = createContext<V2ContextValue | null>(null);

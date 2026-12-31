@@ -3,7 +3,8 @@
 // ============================================================================
 // v2 演示数据（仅 NEXT_PUBLIC_COMPOUND_DEMO=1 时被动态加载；生产构建不会走到这里）
 // 用于没有 Supabase / AI 密钥时在本地跑起来与截图。
-// URL 参数：?demo_ai=fail 模拟 AI 不可用；?demo_empty=1 模拟空知识库；
+// URL 参数：?demo_ai=fail 模拟 AI 不可用；?demo_ai=slow 模拟 AI 响应超时；
+// ?demo_net=offline 模拟断网写入失败；?demo_empty=1 模拟空知识库；
 // ?demo_usage_error=timeout 模拟 AI 用量接口失败。
 // ============================================================================
 
@@ -136,6 +137,14 @@ function todayStr(): string {
 function param(name: string): string | null {
   if (typeof window === 'undefined') return null;
   return new URLSearchParams(window.location.search).get(name);
+}
+
+function isDemoOffline(): boolean {
+  return param('demo_net') === 'offline';
+}
+
+function demoNetworkError<T>(): ApiResult<T> {
+  return { ok: false, error: '网络不通，稍后再试', code: 'NETWORK', status: 0 };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -879,7 +888,11 @@ const ATTENTION_RESULT: AnalyzeResult = {
 };
 
 export async function demoAnalyze(input: AnalyzeRequest): Promise<ApiResult<AnalyzeResult>> {
-  await wait(input.mode === 'reasoning' ? 900 : 450);
+  if (param('demo_ai') === 'slow') {
+    await wait(8000);
+  } else {
+    await wait(input.mode === 'reasoning' ? 900 : 450);
+  }
   if (param('demo_ai') === 'fail') {
     return { ok: false, error: 'AI 暂时连不上', code: 'AI_UPSTREAM_ERROR', status: 502 };
   }
@@ -912,6 +925,10 @@ export async function demoAnalyze(input: AnalyzeRequest): Promise<ApiResult<Anal
 }
 
 export async function demoSaveCard(input: CreateCardInput): Promise<ApiResult<KnowledgeCard>> {
+  if (isDemoOffline()) {
+    await wait(120);
+    return demoNetworkError();
+  }
   await wait(250);
   const s = getState();
   const today = todayStr();
@@ -1806,6 +1823,10 @@ export async function demoCreateReadingInbox(input: {
   source_title?: string | null;
   content: string;
 }): Promise<ApiResult<CreateReadingInboxExtendedResponse>> {
+  if (isDemoOffline()) {
+    await wait(120);
+    return demoNetworkError();
+  }
   await wait(90);
   const clean = input.content.trim();
   if (!clean) return { ok: false, error: '闪记内容不能为空', status: 400 };
@@ -2080,6 +2101,10 @@ export async function demoDeleteCommitment(
 export async function demoCheckoutJson(
   input: CheckoutJsonInput,
 ): Promise<ApiResult<CheckoutResponse>> {
+  if (isDemoOffline()) {
+    await wait(120);
+    return demoNetworkError();
+  }
   await wait(160);
   const parsed =
     input.payload !== undefined

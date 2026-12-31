@@ -12,6 +12,7 @@ import {
 import { HISTORICAL_CODING_EXTRACT_PROMPT } from '@/lib/prompts';
 import { importCodingHistory } from '@/lib/v2/client';
 import { chunkImportItems } from '@/lib/v2/v22';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { Button, SectionLabel, Sheet, Tag, cx } from '../ui';
 
@@ -80,6 +81,7 @@ function HistoryImportSheetInner({
   const [progressText, setProgressText] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<AggregatedReceipt | null>(null);
   const [fallbackPrompt, setFallbackPrompt] = useState<string | null>(null);
+  const importLock = useSubmitLock();
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedText(rawText), 400);
@@ -141,81 +143,88 @@ function HistoryImportSheetInner({
   }
 
   async function handleImport() {
-    if (importing || selectedIndices.length === 0) return;
+    if (importing || selectedIndices.length === 0 || !importLock.tryLock()) return;
     const chosen = selectedIndices
       .map((idx) => validItems[idx])
       .filter((x): x is NormalizedHistoricalCodingItem => Boolean(x));
-    if (chosen.length === 0) return;
+    if (chosen.length === 0) {
+      importLock.release();
+      return;
+    }
 
     const chunks = chunkImportItems(chosen, 10);
     const logDate = data?.today || localTodayStr();
 
     setImporting(true);
-    const agg: AggregatedReceipt = {
-      importedCount: 0,
-      failedCount: 0,
-      roadmapSyncedCount: 0,
-      channelSummary: emptySummary(),
-      results: [],
-    };
+    try {
+      const agg: AggregatedReceipt = {
+        importedCount: 0,
+        failedCount: 0,
+        roadmapSyncedCount: 0,
+        channelSummary: emptySummary(),
+        results: [],
+      };
 
-    for (let i = 0; i < chunks.length; i += 1) {
-      const chunk = chunks[i]!;
-      if (chunks.length > 1) {
-        setProgressText(`正在导入第 ${i + 1}/${chunks.length} 批…`);
-      }
-      const res = await importCodingHistory({
-        items: chunk,
-        log_date: logDate,
-        ...(syncToRoadmap ? { sync_to_roadmap: true } : {}),
-        ...(syncToRoadmap && roadmapPhase.trim() ? { roadmap_phase: roadmapPhase.trim() } : {}),
-      });
-
-      if (!res.ok) {
-        agg.failedCount += chunk.length;
-        agg.channelSummary.supabase.error += chunk.length;
-        for (const item of chunk) {
-          agg.results.push({
-            lesson_title: item.lesson_title,
-            ok: false,
-            error: res.error,
-            channels: {
-              supabase: { status: 'error', error: res.error, ref: null },
-              notion: { status: 'skipped', error: null, ref: null },
-              sheets: { status: 'skipped', error: null, ref: null },
-              docs: { status: 'skipped', error: null, ref: null },
-              roadmap: { status: 'skipped', error: null, ref: null },
-            },
-          });
+      for (let i = 0; i < chunks.length; i += 1) {
+        const chunk = chunks[i]!;
+        if (chunks.length > 1) {
+          setProgressText(`正在导入第 ${i + 1}/${chunks.length} 批…`);
         }
-        continue;
-      }
+        const res = await importCodingHistory({
+          items: chunk,
+          log_date: logDate,
+          ...(syncToRoadmap ? { sync_to_roadmap: true } : {}),
+          ...(syncToRoadmap && roadmapPhase.trim() ? { roadmap_phase: roadmapPhase.trim() } : {}),
+        });
 
-      agg.importedCount += res.data.imported_count ?? res.data.importedCount ?? 0;
-      agg.failedCount += res.data.failed_count ?? res.data.failedCount ?? 0;
-      agg.roadmapSyncedCount += res.data.roadmap_synced_count ?? 0;
-      for (const { key } of CHANNEL_LABELS) {
-        const src = res.data.channel_summary?.[key];
-        if (src) {
-          agg.channelSummary[key].ok += src.ok;
-          agg.channelSummary[key].skipped += src.skipped;
-          agg.channelSummary[key].error += src.error;
+        if (!res.ok) {
+          agg.failedCount += chunk.length;
+          agg.channelSummary.supabase.error += chunk.length;
+          for (const item of chunk) {
+            agg.results.push({
+              lesson_title: item.lesson_title,
+              ok: false,
+              error: res.error,
+              channels: {
+                supabase: { status: 'error', error: res.error, ref: null },
+                notion: { status: 'skipped', error: null, ref: null },
+                sheets: { status: 'skipped', error: null, ref: null },
+                docs: { status: 'skipped', error: null, ref: null },
+                roadmap: { status: 'skipped', error: null, ref: null },
+              },
+            });
+          }
+          continue;
+        }
+
+        agg.importedCount += res.data.imported_count ?? res.data.importedCount ?? 0;
+        agg.failedCount += res.data.failed_count ?? res.data.failedCount ?? 0;
+        agg.roadmapSyncedCount += res.data.roadmap_synced_count ?? 0;
+        for (const { key } of CHANNEL_LABELS) {
+          const src = res.data.channel_summary?.[key];
+          if (src) {
+            agg.channelSummary[key].ok += src.ok;
+            agg.channelSummary[key].skipped += src.skipped;
+            agg.channelSummary[key].error += src.error;
+          }
+        }
+        if (Array.isArray(res.data.results)) {
+          agg.results.push(...res.data.results);
         }
       }
-      if (Array.isArray(res.data.results)) {
-        agg.results.push(...res.data.results);
+
+      setReceipt(agg);
+
+      if (agg.importedCount > 0) {
+        toast(`已导入 ${agg.importedCount} 条历史记录`, 'success');
+        onImported();
+      } else {
+        toast('历史记录导入失败，请查看错误详情', 'error');
       }
-    }
-
-    setImporting(false);
-    setProgressText(null);
-    setReceipt(agg);
-
-    if (agg.importedCount > 0) {
-      toast(`已导入 ${agg.importedCount} 条历史记录`, 'success');
-      onImported();
-    } else {
-      toast('历史记录导入失败，请查看错误详情', 'error');
+    } finally {
+      setImporting(false);
+      setProgressText(null);
+      importLock.release();
     }
   }
 
