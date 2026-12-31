@@ -6,13 +6,13 @@ import { analyzeOutput, deleteCard, updateCard } from '@/lib/v2/client';
 import {
   OUTPUT_SOURCES,
   OUTPUT_SOURCE_LABELS,
-  findRelatedCards,
   formatMinutes,
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
+import { CardEchoSection } from '../CardEchoSection';
 import { Heatmap } from '../Progress';
 import { DayReplaySheet } from '../DayReplaySheet';
 import { AiInterrogatorSheet } from '../AiInterrogatorSheet';
@@ -199,7 +199,6 @@ export function CardsSection() {
 
       <CardDetailSheet
         card={selected}
-        allCards={cards}
         today={today}
         onSelectCard={(id) => setFocusCardId(id)}
         onClose={() => setFocusCardId(null)}
@@ -211,13 +210,11 @@ export function CardsSection() {
 
 function CardDetailSheet({
   card,
-  allCards,
   today,
   onSelectCard,
   onClose,
 }: {
   card: KnowledgeCard | null;
-  allCards: KnowledgeCard[];
   today: string;
   onSelectCard: (id: string) => void;
   onClose: () => void;
@@ -234,21 +231,6 @@ function CardDetailSheet({
     }, 0);
     return () => window.clearTimeout(t);
   }, [card?.id]);
-
-  const related = useMemo(() => {
-    if (!card) return [];
-    return findRelatedCards(
-      {
-        id: card.id,
-        title: card.title,
-        text: `${card.core}\n${card.original}`,
-        tags: card.tags,
-        source: card.source,
-      },
-      allCards,
-      2,
-    );
-  }, [card, allCards]);
 
   if (!card) return null;
 
@@ -449,27 +431,7 @@ function CardDetailSheet({
           </div>
         )}
 
-        {related.length > 0 && (
-          <div className="border-t border-v2-line pt-4">
-            <SectionLabel>之前你也记过相关的</SectionLabel>
-            <ul className="mt-1 divide-y divide-v2-line">
-              {related.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectCard(r.id)}
-                    className="flex h-11 w-full items-center justify-between gap-3 text-left"
-                  >
-                    <span className="v2-serif-title min-w-0 flex-1 truncate text-[14px] text-v2-ink hover:text-v2-accent">
-                      {r.title}
-                    </span>
-                    <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(r.date, today)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <CardEchoSection target={card} onOpen={(id) => onSelectCard(id)} />
       </div>
       <AiInterrogatorSheet
         open={interrogateOpen}

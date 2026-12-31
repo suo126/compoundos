@@ -15,6 +15,7 @@ import {
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
 import { recordCompoundActivity } from '@/lib/xp';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   SPLIT_META,
   calcEpley1RM,
@@ -295,6 +296,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(response, { status: 201 });
   } catch (err) {
+    logApiError({
+      route: 'POST /api/fitness/log',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '保存力量训练记录失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -425,7 +432,12 @@ export async function DELETE(request: NextRequest) {
       id: deleted.id,
     });
   } catch (err) {
-    console.error('[fitness/log:DELETE] internal error:', err);
+    logApiError({
+      route: 'DELETE /api/fitness/log',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: '删除训练记录失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },

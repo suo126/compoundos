@@ -13,6 +13,7 @@ import { getConfiguredPin, requireAuth } from '@/lib/auth';
 import { isGoogleDocsConfigured, isGoogleSheetsConfigured } from '@/lib/google';
 import { isNotionConfigured } from '@/lib/notion';
 import { sanitizeWorkbenchPreferences } from '@/lib/preferences-schema';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   DEFAULT_ENGLISH_SITE_URL,
   getAppSettings,
@@ -169,6 +170,12 @@ export async function GET(request: NextRequest) {
       configured: true,
     });
   } catch (err) {
+    logApiError({
+      route: 'GET /api/settings',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '读取系统配置失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -339,6 +346,12 @@ export async function PATCH(request: NextRequest) {
       settings: updated,
     });
   } catch (err) {
+    logApiError({
+      route: 'PATCH /api/settings',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '更新系统配置失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },

@@ -171,6 +171,16 @@ export function BodyPrSection({
     }
   }
 
+  if (overview === null && !loadError) {
+    return (
+      <div aria-hidden className="max-w-[780px] space-y-4 pt-2">
+        <div className="v2-skeleton h-12 w-full" />
+        <div className="v2-skeleton h-20 w-full" />
+        <div className="v2-skeleton h-24 w-full" />
+      </div>
+    );
+  }
+
   if (loadError && !overview) {
     return (
       <div className="pt-4">

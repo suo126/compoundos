@@ -63,6 +63,7 @@ import {
   getCommitmentWeekContext,
 } from '@/lib/weekly-commitments';
 import type { V2AiUsageErrorCode } from './extended';
+import type { CardLink } from './card-echo';
 import type {
   AnalyzeRequest,
   AnalyzeResult,
@@ -241,6 +242,25 @@ export async function updateCard(input: UpdateCardInput): Promise<ApiResult<Know
 export async function deleteCard(id: string): Promise<ApiResult<{ id: string }>> {
   if (DEMO_MODE) return (await demo()).demoDeleteCard(id);
   return request(`/api/output/cards?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function fetchCardLinks(): Promise<
+  ApiResult<{ ok: true; links: CardLink[]; configured?: boolean; warning?: string }>
+> {
+  if (DEMO_MODE) return (await demo()).demoFetchCardLinks();
+  return request<{ ok: true; links: CardLink[]; configured?: boolean; warning?: string }>(
+    '/api/output/links',
+  );
+}
+
+export async function saveCardLinks(
+  links: CardLink[],
+): Promise<ApiResult<{ ok: true; links: CardLink[] }>> {
+  if (DEMO_MODE) return (await demo()).demoSaveCardLinks(links);
+  return request<{ ok: true; links: CardLink[] }>('/api/output/links', {
+    method: 'PUT',
+    body: JSON.stringify({ links }),
+  });
 }
 
 export async function recallFeedback(input: RecallRequest): Promise<ApiResult<RecallResult>> {

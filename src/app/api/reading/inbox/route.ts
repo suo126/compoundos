@@ -15,6 +15,7 @@ import {
   getTodayDateString,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   INBOX_CAPTURE_XP,
   type CreateReadingInboxExtendedResponse,
@@ -121,6 +122,12 @@ export async function GET(request: NextRequest) {
       processed_count: processedCountRes.count ?? 0,
     });
   } catch (err) {
+    logApiError({
+      route: 'GET /api/reading/inbox',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '读取闪记箱失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -202,6 +209,12 @@ export async function POST(request: NextRequest) {
       total_xp: totalXp,
     });
   } catch (err) {
+    logApiError({
+      route: 'POST /api/reading/inbox',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '存入闪记箱失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -268,6 +281,12 @@ export async function PATCH(request: NextRequest) {
       updated_count: (data ?? []).length,
     });
   } catch (err) {
+    logApiError({
+      route: 'PATCH /api/reading/inbox',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '更新闪记状态失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -333,6 +352,12 @@ export async function DELETE(request: NextRequest) {
       id: data.id,
     });
   } catch (err) {
+    logApiError({
+      route: 'DELETE /api/reading/inbox',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '删除闪记条目失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },

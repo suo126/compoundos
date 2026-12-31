@@ -12,6 +12,7 @@ import {
 import { requireAuth } from '@/lib/auth';
 import { getSupabaseClient, supabaseNotConfiguredResponse } from '@/lib/supabase';
 import { recordCompoundActivity } from '@/lib/xp';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   BOOK_FINISHED_BONUS_XP,
   BOOK_PROGRESS_XP,
@@ -96,6 +97,12 @@ export async function GET(request: NextRequest) {
       books: sortBookshelf((data ?? []) as BookItem[]),
     });
   } catch (err) {
+    logApiError({
+      route: 'GET /api/reading/books',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '获取书架失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -173,6 +180,12 @@ export async function POST(request: NextRequest) {
       book: data,
     });
   } catch (err) {
+    logApiError({
+      route: 'POST /api/reading/books',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '添加书籍失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -357,6 +370,12 @@ export async function PATCH(request: NextRequest) {
       shield_remaining: shieldRemaining,
     });
   } catch (err) {
+    logApiError({
+      route: 'PATCH /api/reading/books',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '更新书籍进度失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -422,6 +441,12 @@ export async function DELETE(request: NextRequest) {
       id: data.id,
     });
   } catch (err) {
+    logApiError({
+      route: 'DELETE /api/reading/books',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '删除书籍失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },

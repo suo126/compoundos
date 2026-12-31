@@ -14,6 +14,7 @@ import {
   type WeeklyPillarDay,
 } from '@/types/compound';
 import { requireAuth } from '@/lib/auth';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   DEFAULT_ENGLISH_SITE_URL,
   addDaysToDateString,
@@ -371,6 +372,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (err) {
+    logApiError({
+      route: 'GET /api/dashboard',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '加载仪表盘聚合数据失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },

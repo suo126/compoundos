@@ -4,6 +4,7 @@ import { getClientIp, requireAuth } from '@/lib/auth';
 import { checkAiRateLimit } from '@/lib/ai-safety';
 import { callAiGatewayJson, getAiGatewayConfig } from '@/lib/ai-gateway';
 import { buildRecallPrompt, recallOutputSchema, recallRequestSchema } from '@/lib/v2/output';
+import { logApiError } from '@/lib/v2/api-log';
 import { gatewayErrorStatus, readJsonBody } from '@/lib/v2/route-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -49,9 +50,18 @@ export async function POST(request: NextRequest) {
   );
 
   if (!res.ok) {
+    const status = gatewayErrorStatus(res.code);
+    if (status >= 500) {
+      logApiError({
+        route: 'POST /api/output/recall',
+        status,
+        code: res.code,
+        error: res.error,
+      });
+    }
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: res.error, code: res.code },
-      { status: gatewayErrorStatus(res.code) },
+      { status },
     );
   }
 
