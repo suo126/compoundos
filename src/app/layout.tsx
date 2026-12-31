@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   applicationName: 'CompoundOS',
   title: 'CompoundOS · 学了就输出',
   description: '个人学习闭环：输入之后用自己的话输出，AI 当场纠错，知识卡片自动排进复习',
+  robots: { index: false, follow: false },
   manifest: '/manifest.json',
   icons: {
     icon: [

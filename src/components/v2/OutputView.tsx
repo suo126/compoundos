@@ -48,7 +48,7 @@ import {
   readTimerBridge,
   type TimerBridgeContext,
 } from '@/lib/v2/timer-bridge';
-import { mergePresetWithDraft } from '@/lib/v2/preset';
+import { OUTPUT_TEXT_MAX, mergePresetWithDraft } from '@/lib/v2/preset';
 import { resolveOutputSubmitKey } from '@/lib/v2/shortcuts';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
@@ -169,7 +169,8 @@ export function OutputView() {
       ? Math.max(0, Math.min(600, Math.round(Number(manualMinutes) || 0)))
       : 0;
   const trimmed = text.trim();
-  const canSubmit = trimmed.length >= 4;
+  const overLimit = trimmed.length > OUTPUT_TEXT_MAX;
+  const canSubmit = trimmed.length >= 4 && !overLimit;
 
   // 主输出草稿保护（300ms 防抖 + visibilitychange / pagehide 同步落盘）
   const outputDraftValue = useMemo<OutputDraft>(() => ({ text, source, ref }), [text, source, ref]);
@@ -655,7 +656,6 @@ export function OutputView() {
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
                   className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-1.5 pt-3 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
                   rows={3}
-                  maxLength={4000}
                 />
                 <div className="flex flex-wrap items-center gap-0.5 px-1.5 pb-2 sm:gap-1 sm:px-3">
                   {attachedSession ? (
@@ -759,7 +759,9 @@ export function OutputView() {
                     <span className="sm:hidden">拷问</span>
                     <span className="hidden sm:inline">多轮拷问</span>
                   </button>
-                  <span className="v2-num ml-auto shrink-0 pr-1 text-[12px] text-v2-ink-3">{text.length > 0 ? text.length : ''}</span>
+                  <span className={cx('v2-num ml-auto shrink-0 pr-1 text-[12px]', overLimit ? 'text-v2-warn' : 'text-v2-ink-3')}>
+                    {text.length > 0 ? `${text.length} / ${OUTPUT_TEXT_MAX}` : ''}
+                  </span>
                 </div>
                 {refOpen && (
                   <div className="border-t border-v2-line px-4 py-1.5">
@@ -779,6 +781,11 @@ export function OutputView() {
                   </div>
                 )}
               </div>
+              {overLimit && (
+                <p role="status" className="mt-1.5 text-[13px] text-v2-warn">
+                  已超出 {trimmed.length - OUTPUT_TEXT_MAX} 字（上限 {OUTPUT_TEXT_MAX}）——内容原样保留在框里，删掉一点就能提交
+                </p>
+              )}
 
               <div className="mt-1.5">
                 <span className="block text-[12px] font-semibold leading-4 text-v2-ink-3" id="v2-source-label">

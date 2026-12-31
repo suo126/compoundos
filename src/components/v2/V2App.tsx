@@ -6,6 +6,7 @@ import {
   Dumbbell,
   Library,
   PenLine,
+  Search,
   Settings2,
   Sparkles,
   type LucideIcon,
@@ -38,6 +39,7 @@ import {
   writeDraft,
 } from '@/lib/v2/draft-store';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
+import { isQuickJumpShortcut } from '@/lib/v2/quick-jump';
 import { writeTimerBridge } from '@/lib/v2/timer-bridge';
 import { resolveDynamicPill } from '@/lib/v2/v24';
 import {
@@ -60,6 +62,8 @@ import { TimerPill, TimerSheet } from './TimerSheet';
 import { RestMiniBar } from './RestMiniBar';
 import { SettingsSheet } from './SettingsSheet';
 import { AiQuickSheet } from './AiQuickSheet';
+import { QuickJumpSheet } from './QuickJumpSheet';
+import { BlindBoxSheet } from './BlindBoxSheet';
 import { DynamicPill } from './DynamicPill';
 
 const TAB_ICONS: Record<V2Tab, LucideIcon> = {
@@ -119,6 +123,8 @@ export function V2App() {
   const [timerOpen, setTimerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [blindBoxOpen, setBlindBoxOpen] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSession, setLastSession] = useState<TimerSession | null>(null);
@@ -212,6 +218,36 @@ export function V2App() {
     const t = window.setTimeout(() => void runRefresh(false), 0);
     return () => window.clearTimeout(t);
   }, [auth, runRefresh]);
+
+  // ---- 全局快寻快捷键（Cmd/Ctrl+K） ----
+  useEffect(() => {
+    if (typeof window === 'undefined' || auth !== 'ready') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        !isQuickJumpShortcut({
+          key: e.key,
+          code: e.code,
+          ctrlOrMeta: e.ctrlKey || e.metaKey,
+          alt: e.altKey,
+          shift: e.shiftKey,
+          isComposing: e.isComposing || e.keyCode === 229,
+        })
+      ) {
+        return;
+      }
+      e.preventDefault();
+      if (quickJumpOpen) {
+        setQuickJumpOpen(false);
+        return;
+      }
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) {
+        return;
+      }
+      setQuickJumpOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [auth, quickJumpOpen]);
 
   // ---- 回网自动同步本机待同步队列（仅非演示模式） ----
   useEffect(() => {
@@ -419,6 +455,18 @@ export function V2App() {
               );
             })}
           </nav>
+          <button
+            type="button"
+            onClick={() => setQuickJumpOpen(true)}
+            aria-label="快寻（⌘K）"
+            className="v2-tactile-btn v2-tactile-flat mt-4 flex h-11 items-center gap-3 rounded-[12px] px-3 text-[14px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink"
+          >
+            <Search aria-hidden className="h-4 w-4" strokeWidth={1.8} />
+            <span className="flex-1 text-left">快寻</span>
+            <kbd className="rounded-[6px] border border-v2-line bg-v2-well px-1.5 py-0.5 text-[11px] text-v2-ink-3">
+              ⌘K
+            </kbd>
+          </button>
           <div className="mt-auto flex flex-col gap-2">
             <button
               type="button"
@@ -528,6 +576,15 @@ export function V2App() {
         <TimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} />
         <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLocked={() => setAuth('locked')} />
         <AiQuickSheet open={aiQuickOpen} onClose={() => setAiQuickOpen(false)} />
+        <QuickJumpSheet
+          open={quickJumpOpen}
+          onClose={() => setQuickJumpOpen(false)}
+          onOpenAi={() => setAiQuickOpen(true)}
+          onOpenTimer={() => setTimerOpen(true)}
+          onOpenBlindBox={() => setBlindBoxOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+        <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
         <ParticleBurstLayer />
 
         <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
