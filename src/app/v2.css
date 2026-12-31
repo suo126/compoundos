@@ -95,6 +95,12 @@ html:has(.v2-root) .cockpit-backdrop {
   caret-color: var(--v2-accent);
 }
 
+.v2-ui {
+  font-family: var(--font-inter), -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
 .v2-root ::selection,
 .v2-portal ::selection {
   background: var(--v2-accent-soft);

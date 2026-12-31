@@ -3,6 +3,12 @@
 import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
+import {
+  CALM_REVIEW_ROUND_SIZE,
+  calmRoundHeadline,
+  pickCalmRoundIds,
+  summarizeRound,
+} from '@/lib/v2/calm-review';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
@@ -17,25 +23,58 @@ const RATINGS: Array<{ id: ReviewRating; label: string; hint: string }> = [
   { id: 'remembered', label: '记得', hint: '拉长间隔' },
 ];
 
+interface RoundSnapshot {
+  ids: string[];
+  totalDue: number;
+}
+
 export function ReviewView() {
   const { data, loading, refresh, navigate, toast } = useV2();
-  // 进入页面时锁定今日队列，打完分的卡片留在本轮里统计
-  const [queueIds, setQueueIds] = useState<string[] | null>(null);
+  // 进入本轮时锁定本轮队列（>8 张时展示「今日先看前 8 张」减压分组），绝不修改未复习卡片的 FSRS 排程
+  const [roundSnapshot, setRoundSnapshot] = useState<RoundSnapshot | null>(null);
   const [done, setDone] = useState<Record<string, ReviewRating>>({});
+  const [sessionDoneIds, setSessionDoneIds] = useState<string[]>([]);
   const [blindBoxOpen, setBlindBoxOpen] = useState(false);
 
   const dueCards = useMemo(
     () => (data?.cards ?? []).filter((c) => c.srs.is_due).sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date)),
     [data?.cards],
   );
+  const dueIds = useMemo(() => dueCards.map((c) => c.id), [dueCards]);
+
+  const sessionDoneSet = useMemo(() => {
+    const set = new Set(sessionDoneIds);
+    for (const id of Object.keys(done)) set.add(id);
+    return set;
+  }, [sessionDoneIds, done]);
+
+  const activeRoundIds = useMemo(
+    () => roundSnapshot?.ids ?? pickCalmRoundIds(dueIds, sessionDoneSet, CALM_REVIEW_ROUND_SIZE),
+    [roundSnapshot, dueIds, sessionDoneSet],
+  );
+  const roundTotalDue = roundSnapshot?.totalDue ?? dueIds.filter((id) => !sessionDoneSet.has(id)).length;
+  const calmHeadline = calmRoundHeadline(roundTotalDue);
+
   const queue = useMemo(() => {
-    const ids = queueIds ?? dueCards.map((c) => c.id);
     const byId = new Map((data?.cards ?? []).map((c) => [c.id, c]));
-    return ids.map((id) => byId.get(id)).filter((c): c is KnowledgeCard => Boolean(c));
-  }, [queueIds, dueCards, data?.cards]);
+    return activeRoundIds.map((id) => byId.get(id)).filter((c): c is KnowledgeCard => Boolean(c));
+  }, [activeRoundIds, data?.cards]);
 
   const current = queue.find((c) => !done[c.id]) ?? null;
-  const doneCount = Object.keys(done).length;
+  const doneCount = queue.filter((c) => Boolean(done[c.id])).length;
+  const remainingDueIds = useMemo(
+    () => dueIds.filter((id) => !sessionDoneSet.has(id)),
+    [dueIds, sessionDoneSet],
+  );
+  const roundStatus = summarizeRound(queue.length, doneCount, remainingDueIds.length);
+
+  function startNextRound() {
+    const nextDueIds = dueIds.filter((id) => !sessionDoneSet.has(id));
+    const nextIds = pickCalmRoundIds(nextDueIds, sessionDoneSet, CALM_REVIEW_ROUND_SIZE);
+    setRoundSnapshot({ ids: nextIds, totalDue: nextDueIds.length });
+    setDone({});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   if (loading && !data) {
     return (
@@ -47,6 +86,45 @@ export function ReviewView() {
   }
 
   if (!current) {
+    if (roundStatus === 'calm-round-done') {
+      return (
+        <div className="max-w-[640px] pt-6">
+          <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
+          <h2 className="text-[20px] font-semibold text-v2-ink">这一小轮清完了</h2>
+          <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
+            先休息一下，或者继续下一组
+          </p>
+          {doneCount > 0 && (
+            <ul className="mt-6 divide-y divide-v2-line border-y border-v2-line">
+              {queue.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+                  <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
+                  <span className="shrink-0 text-v2-ink-3">{RATINGS.find((r) => r.id === done[c.id])?.label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-8 flex flex-wrap items-center gap-2">
+            <Button size="md" onClick={startNextRound}>
+              再来一组
+            </Button>
+            <Button variant="secondary" onClick={() => navigate('output')}>
+              去写输出
+            </Button>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
+              onClick={() => setBlindBoxOpen(true)}
+            >
+              抽一张盲盒
+            </Button>
+          </div>
+          <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
+        </div>
+      );
+    }
+
     const upcoming = (data?.cards ?? [])
       .filter((c) => !c.srs.is_due)
       .sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date))[0];
@@ -91,18 +169,23 @@ export function ReviewView() {
 
   return (
     <div className="max-w-[640px] pt-2">
+      {calmHeadline && (
+        <p className="v2-num mb-2 text-[13px] text-v2-ink-2">{calmHeadline}</p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <AssetIcon src={V24_ASSETS.reviewCards} size={24} />
-          <p className="v2-num text-[14px] text-v2-ink-3">
-            第 {position} 张 / 共 {queue.length} 张
+          <p className="v2-num shrink-0 text-[14px] text-v2-ink-3">
+            {calmHeadline
+              ? `第 ${position} 张 / 本轮 ${queue.length} 张`
+              : `第 ${position} 张 / 共 ${queue.length} 张`}
           </p>
-          <div aria-hidden className="flex gap-1">
+          <div aria-hidden className="flex shrink-0 gap-1">
             {queue.map((c) => (
               <span
                 key={c.id}
                 className={cx(
-                  'h-1.5 w-5 rounded-full',
+                  'h-1.5 w-3.5 rounded-full sm:w-5',
                   done[c.id] ? 'bg-v2-accent' : c.id === current.id ? 'bg-v2-ink-3' : 'bg-v2-line-strong',
                 )}
               />
@@ -122,13 +205,18 @@ export function ReviewView() {
         key={current.id}
         card={current}
         onRated={async (rating) => {
-          if (!queueIds) setQueueIds(queue.map((c) => c.id));
+          const snapshot: RoundSnapshot = roundSnapshot ?? {
+            ids: queue.map((c) => c.id),
+            totalDue: roundTotalDue,
+          };
           const res = await rateCard(current.id, rating);
           if (!res.ok) {
             toast(`打分没存上：${res.error}`, 'error');
             return false;
           }
+          if (!roundSnapshot) setRoundSnapshot(snapshot);
           setDone((d) => ({ ...d, [current.id]: rating }));
+          setSessionDoneIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
           void refresh();
           return true;
         }}

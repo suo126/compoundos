@@ -27,11 +27,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
-    'bg-v2-accent text-v2-on-accent hover:brightness-[1.06] active:brightness-95 disabled:opacity-45',
+    'bg-v2-accent text-v2-on-accent hover:brightness-[1.06] active:brightness-95 disabled:opacity-60',
   secondary:
-    'bg-v2-surface text-v2-ink border border-v2-line-strong hover:bg-v2-well active:bg-v2-well disabled:opacity-50',
-  ghost: 'text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink active:bg-v2-well disabled:opacity-50',
-  danger: 'text-v2-danger hover:bg-v2-danger-soft active:bg-v2-danger-soft disabled:opacity-50',
+    'bg-v2-surface text-v2-ink border border-v2-line-strong hover:bg-v2-well active:bg-v2-well disabled:opacity-60',
+  ghost: 'text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink active:bg-v2-well disabled:opacity-55',
+  danger: 'text-v2-danger hover:bg-v2-danger-soft active:bg-v2-danger-soft disabled:opacity-55',
 };
 
 const SIZE: Record<ButtonSize, string> = {
@@ -195,7 +195,7 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 aria-hidden className={cx('h-4 w-4 animate-spin', className)} />;
 }
 
-/** 根据日期给出「今天 / 昨天 / 3 天前 / 12月3日」 */
+/** 根据日期给出「今天 / 昨天 / 3天前 / 12月3日」 */
 export function relativeDay(date: string, today: string): string {
   const toUtc = (d: string) => {
     const [y, m, dd] = d.split('-').map(Number);
@@ -205,8 +205,8 @@ export function relativeDay(date: string, today: string): string {
   if (diff === 0) return '今天';
   if (diff === 1) return '昨天';
   if (diff === -1) return '明天';
-  if (diff > 1 && diff < 7) return `${diff} 天前`;
-  if (diff < -1 && diff > -7) return `${-diff} 天后`;
+  if (diff > 1 && diff < 7) return `${diff}天前`;
+  if (diff < -1 && diff > -7) return `${-diff}天后`;
   const [, m, d] = date.split('-').map(Number);
   return `${m}月${d}日`;
 }
