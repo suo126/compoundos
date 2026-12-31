@@ -1,11 +1,21 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, RotateCcw } from 'lucide-react';
 import type { CheckoutResponse, SyncChannel, SyncChannelResult } from '@/types/compound';
-import { checkoutJson } from '@/lib/v2/client';
+import { DEMO_MODE, checkoutJson, newIdempotencyKey } from '@/lib/v2/client';
+import {
+  DRAFT_KEY_PASTE_JSON,
+  normalizePasteJsonDraft,
+  type PasteJsonDraft,
+} from '@/lib/v2/draft-store';
 import { parseCheckoutPreview } from '@/lib/v2/v22';
+import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
+import { DraftRestoreChip } from './DraftRestoreChip';
+import { SoftCapsule } from './SoftCapsule';
+import { useDraftPersist } from './useDraftPersist';
 import { Button, SectionLabel, Sheet, Tag } from './ui';
 
 const SYNC_CHANNELS: ReadonlyArray<{ key: SyncChannel; label: string }> = [
@@ -49,7 +59,29 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
   const [durationEdited, setDurationEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [offlineQueued, setOfflineQueued] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
   const [receipt, setReceipt] = useState<CheckoutResponse | null>(null);
+  const submitLock = useSubmitLock();
+  const retryLock = useSubmitLock();
+
+  const draftValue = useMemo<PasteJsonDraft>(
+    () => ({ rawText, durationInput, durationEdited }),
+    [rawText, durationInput, durationEdited],
+  );
+  const handleDraftRestored = useCallback((draft: PasteJsonDraft) => {
+    setRawText(draft.rawText);
+    setDebouncedText(draft.rawText);
+    setDurationInput(draft.durationInput);
+    setDurationEdited(draft.durationEdited);
+  }, []);
+  const { restoredAt, clear: clearJsonDraft } = useDraftPersist<PasteJsonDraft>({
+    key: DRAFT_KEY_PASTE_JSON,
+    value: draftValue,
+    enabled: receipt === null,
+    validate: normalizePasteJsonDraft,
+    onRestored: handleDraftRestored,
+  });
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedText(rawText), 400);
@@ -73,38 +105,88 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
   }
 
   async function handleSubmit() {
-    if (submitting) return;
-    const latest = parseCheckoutPreview(rawText);
-    if (!latest.ok) {
-      setDebouncedText(rawText);
-      setSubmitError(latest.error);
-      return;
+    if (submitting || !submitLock.tryLock()) return;
+    try {
+      const latest = parseCheckoutPreview(rawText);
+      if (!latest.ok) {
+        setDebouncedText(rawText);
+        setSubmitError(latest.error);
+        return;
+      }
+
+      const parsedDur = Number(effectiveDurationStr);
+      const durationMinutes =
+        effectiveDurationStr.trim() && Number.isFinite(parsedDur) && parsedDur >= 1
+          ? Math.min(600, Math.round(parsedDur))
+          : undefined;
+
+      const checkoutInput = {
+        raw_json: rawText.trim(),
+        payload: latest.data,
+        ...(durationMinutes ? { duration_minutes: durationMinutes } : {}),
+        ...(data?.today ? { log_date: data.today } : {}),
+      };
+
+      setSubmitting(true);
+      setSubmitError(null);
+      const res = await checkoutJson(checkoutInput);
+      setSubmitting(false);
+
+      if (!res.ok) {
+        if (res.code === 'NETWORK' || res.status === 0) {
+          await enqueueOfflineWrite({
+            url: '/api/checkout',
+            method: 'POST',
+            body: { mode: 'gemini_json', ...checkoutInput },
+            idempotencyKey: newIdempotencyKey(),
+            label: `结账：${latest.summary.title.slice(0, 40) || 'JSON 结账'}`,
+          });
+          setRawText('');
+          setDebouncedText('');
+          setDurationInput('');
+          setDurationEdited(false);
+          clearJsonDraft();
+          setOfflineQueued(true);
+          return;
+        }
+        setSubmitError(res.error);
+        return;
+      }
+
+      clearJsonDraft();
+      setOfflineQueued(false);
+      setReceipt(res.data);
+      toast(`已写入：${res.data.payload.title}`, 'success');
+      void refresh();
+    } finally {
+      setSubmitting(false);
+      submitLock.release();
     }
+  }
 
-    const parsedDur = Number(effectiveDurationStr);
-    const durationMinutes =
-      effectiveDurationStr.trim() && Number.isFinite(parsedDur) && parsedDur >= 1
-        ? Math.min(600, Math.round(parsedDur))
-        : undefined;
+  async function handleRetrySync() {
+    if (DEMO_MODE || !retryLock.tryLock()) return;
+    setRetryingSync(true);
+    try {
+      const summary = await flushOfflineOutbox();
+      if (summary.replayed > 0) {
+        setOfflineQueued(false);
+        toast('已同步到云端', 'success');
+        void refresh();
+      }
+    } finally {
+      setRetryingSync(false);
+      retryLock.release();
+    }
+  }
 
-    setSubmitting(true);
+  function handleClearDraft() {
+    setRawText('');
+    setDebouncedText('');
+    setDurationInput('');
+    setDurationEdited(false);
     setSubmitError(null);
-    const res = await checkoutJson({
-      raw_json: rawText.trim(),
-      payload: latest.data,
-      ...(durationMinutes ? { duration_minutes: durationMinutes } : {}),
-      ...(data?.today ? { log_date: data.today } : {}),
-    });
-    setSubmitting(false);
-
-    if (!res.ok) {
-      setSubmitError(res.error);
-      return;
-    }
-
-    setReceipt(res.data);
-    toast(`已写入：${res.data.payload.title}`, 'success');
-    void refresh();
+    clearJsonDraft();
   }
 
   function resetForAnother() {
@@ -113,7 +195,16 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
     setDurationInput('');
     setDurationEdited(false);
     setSubmitError(null);
+    setOfflineQueued(false);
     setReceipt(null);
+    clearJsonDraft();
+  }
+
+  function handleClose() {
+    if (receipt !== null || offlineQueued) {
+      clearJsonDraft();
+    }
+    onClose();
   }
 
   const canSubmit = Boolean(preview && preview.ok);
@@ -121,7 +212,7 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={handleClose}
       title="贴 JSON 结账"
       wide
       footer={
@@ -130,7 +221,7 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
             <Button size="md" variant="secondary" onClick={resetForAnother}>
               继续贴一条
             </Button>
-            <Button size="md" onClick={onClose}>
+            <Button size="md" onClick={handleClose}>
               完成
             </Button>
           </div>
@@ -207,7 +298,22 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
               placeholder={'粘贴 AI 返回的 ```json 结账卡片，或纯 JSON 对象（前后带寒暄也能自动提取）'}
               className="block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
             />
+            {restoredAt !== null && (
+              <div className="flex justify-end -mt-1">
+                <DraftRestoreChip updatedAt={restoredAt} onClear={handleClearDraft} />
+              </div>
+            )}
           </section>
+
+          {offlineQueued && (
+            <SoftCapsule
+              actionLabel="重试"
+              actionLoading={retryingSync}
+              onAction={() => void handleRetrySync()}
+            >
+              已存本机，联网后自动同步
+            </SoftCapsule>
+          )}
 
           {preview && !preview.ok && (
             <div role="alert" className="rounded-[12px] bg-v2-warn-soft p-3.5 text-[13px] text-v2-warn">

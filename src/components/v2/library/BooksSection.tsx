@@ -8,6 +8,7 @@ import { normalizeBookKey, resolveBookTocChapters } from '@/lib/reading-domain';
 import { createBook, deleteBook, fetchBooks, updateBook } from '@/lib/v2/client';
 import { clampBookPage } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { BookProgressSheet } from '../BookProgressSheet';
 import { AssetIcon, HeroBanner } from '../V2Media';
@@ -327,16 +328,36 @@ function BookEditSheetInner({
   const [status, setStatus] = useState<BookStatus>(existing?.status ?? 'reading');
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const submitLock = useSubmitLock();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const cleanTitle = title.trim();
-    if (!cleanTitle || busy) return;
+    if (!cleanTitle || busy || !submitLock.tryLock()) return;
     const total = Math.max(1, Math.round(Number(totalPages) || 100));
     const current = clampBookPage(Number(currentPage) || 0, total);
     setBusy('save');
-    if (isNew) {
-      const res = await createBook({
+    try {
+      if (isNew) {
+        const res = await createBook({
+          title: cleanTitle,
+          author: author.trim() || null,
+          category: category.trim() || null,
+          total_pages: total,
+          current_page: current,
+          status,
+        });
+        if (!res.ok) {
+          onError(`添加失败：${res.error}`);
+          return;
+        }
+        onClose();
+        onChanged(`已添加《${res.data.book.title}》`);
+        return;
+      }
+      if (!existing) return;
+      const res = await updateBook({
+        id: existing.id,
         title: cleanTitle,
         author: author.trim() || null,
         category: category.trim() || null,
@@ -344,45 +365,33 @@ function BookEditSheetInner({
         current_page: current,
         status,
       });
-      setBusy(null);
       if (!res.ok) {
-        onError(`添加失败：${res.error}`);
+        onError(`保存失败：${res.error}`);
         return;
       }
       onClose();
-      onChanged(`已添加《${res.data.book.title}》`);
-      return;
+      onChanged('书籍信息已保存');
+    } finally {
+      setBusy(null);
+      submitLock.release();
     }
-    if (!existing) return;
-    const res = await updateBook({
-      id: existing.id,
-      title: cleanTitle,
-      author: author.trim() || null,
-      category: category.trim() || null,
-      total_pages: total,
-      current_page: current,
-      status,
-    });
-    setBusy(null);
-    if (!res.ok) {
-      onError(`保存失败：${res.error}`);
-      return;
-    }
-    onClose();
-    onChanged('书籍信息已保存');
   }
 
   async function remove() {
-    if (!existing || busy) return;
+    if (!existing || busy || !submitLock.tryLock()) return;
     setBusy('delete');
-    const res = await deleteBook(existing.id);
-    setBusy(null);
-    if (!res.ok) {
-      onError(`删除失败：${res.error}`);
-      return;
+    try {
+      const res = await deleteBook(existing.id);
+      if (!res.ok) {
+        onError(`删除失败：${res.error}`);
+        return;
+      }
+      onClose();
+      onChanged('已从书架移除');
+    } finally {
+      setBusy(null);
+      submitLock.release();
     }
-    onClose();
-    onChanged('已从书架移除');
   }
 
   const inputCls =

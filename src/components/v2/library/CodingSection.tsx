@@ -19,6 +19,7 @@ import {
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { PitfallBadgeSvg } from '@/components/TactileIcons';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, SectionLabel, Sheet, Tag } from '../ui';
@@ -47,6 +48,7 @@ export function CodingSection() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<CodingMilestone | 'new' | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const statusLock = useSubmitLock();
 
   const loadRoadmap = useCallback(async () => {
     setLoading(true);
@@ -87,22 +89,26 @@ export function CodingSection() {
     nextStatus: CodingMilestoneStatus,
     anchorEl?: HTMLElement | null,
   ) {
-    if (busyId) return;
+    if (busyId || !statusLock.tryLock()) return;
     setBusyId(m.id);
-    const res = await updateMilestone({ id: m.id, status: nextStatus });
-    setBusyId(null);
-    if (!res.ok) {
-      toast(`更新状态失败：${res.error}`, 'error');
-      return;
+    try {
+      const res = await updateMilestone({ id: m.id, status: nextStatus });
+      if (!res.ok) {
+        toast(`更新状态失败：${res.error}`, 'error');
+        return;
+      }
+      if (nextStatus === 'done') {
+        triggerParticleBurst(anchorEl ?? null, { count: 8, tone: 'mint' });
+      }
+      toast(
+        nextStatus === 'done' ? '节点已完成' : nextStatus === 'in_progress' ? '已切到进行中' : '已重新打开',
+        'success',
+      );
+      void loadRoadmap();
+    } finally {
+      setBusyId(null);
+      statusLock.release();
     }
-    if (nextStatus === 'done') {
-      triggerParticleBurst(anchorEl ?? null, { count: 8, tone: 'mint' });
-    }
-    toast(
-      nextStatus === 'done' ? '节点已完成' : nextStatus === 'in_progress' ? '已切到进行中' : '已重新打开',
-      'success',
-    );
-    void loadRoadmap();
   }
 
   function askAiBreakdown(m: CodingMilestone) {
@@ -362,54 +368,62 @@ function MilestoneSheetInner({
   const [keyTakeaway, setKeyTakeaway] = useState(existing?.key_takeaway ?? '');
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const submitLock = useSubmitLock();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!phase.trim() || !title.trim() || busy) return;
+    if (!phase.trim() || !title.trim() || busy || !submitLock.tryLock()) return;
     setBusy('save');
-    if (isNew) {
-      const res = await createMilestone({
+    try {
+      if (isNew) {
+        const res = await createMilestone({
+          phase: phase.trim(),
+          title: title.trim(),
+          description: description.trim() || null,
+        });
+        if (!res.ok) {
+          onError(`添加失败：${res.error}`);
+          return;
+        }
+        onClose();
+        onChanged('节点已添加');
+        return;
+      }
+      if (!existing) return;
+      const res = await updateMilestone({
+        id: existing.id,
         phase: phase.trim(),
         title: title.trim(),
         description: description.trim() || null,
+        key_takeaway: keyTakeaway.trim() || null,
       });
-      setBusy(null);
       if (!res.ok) {
-        onError(`添加失败：${res.error}`);
+        onError(`保存失败：${res.error}`);
         return;
       }
       onClose();
-      onChanged('节点已添加');
-      return;
+      onChanged('节点已保存');
+    } finally {
+      setBusy(null);
+      submitLock.release();
     }
-    if (!existing) return;
-    const res = await updateMilestone({
-      id: existing.id,
-      phase: phase.trim(),
-      title: title.trim(),
-      description: description.trim() || null,
-      key_takeaway: keyTakeaway.trim() || null,
-    });
-    setBusy(null);
-    if (!res.ok) {
-      onError(`保存失败：${res.error}`);
-      return;
-    }
-    onClose();
-    onChanged('节点已保存');
   }
 
   async function remove() {
-    if (!existing || busy) return;
+    if (!existing || busy || !submitLock.tryLock()) return;
     setBusy('delete');
-    const res = await deleteMilestone(existing.id);
-    setBusy(null);
-    if (!res.ok) {
-      onError(`删除失败：${res.error}`);
-      return;
+    try {
+      const res = await deleteMilestone(existing.id);
+      if (!res.ok) {
+        onError(`删除失败：${res.error}`);
+        return;
+      }
+      onClose();
+      onChanged('节点已删除');
+    } finally {
+      setBusy(null);
+      submitLock.release();
     }
-    onClose();
-    onChanged('节点已删除');
   }
 
   const inputCls =

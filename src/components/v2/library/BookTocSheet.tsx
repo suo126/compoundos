@@ -8,6 +8,7 @@ import {
   parseBookTocInput,
 } from '@/lib/book-toc';
 import { serializeBookTocChapters } from '@/lib/v2/v22';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { Button, SectionLabel, Sheet } from '../ui';
 
@@ -107,6 +108,7 @@ function BookTocSheetInner({
   );
   const [parseError, setParseError] = useState<string | null>(null);
   const [fallbackCopy, setFallbackCopy] = useState<string | null>(null);
+  const saveLock = useSubmitLock();
 
   const warmupPrompt = useMemo(
     () => buildBookTocWarmupPrompt(book.title, book.author),
@@ -177,19 +179,24 @@ function BookTocSheetInner({
   }
 
   function handleSave() {
-    const normalized = toBookTocChapters(chapters);
+    if (!saveLock.tryLock()) return;
     try {
-      onSave(book, normalized);
-    } catch {
-      // demo 或存储异常静默降级
+      const normalized = toBookTocChapters(chapters);
+      try {
+        onSave(book, normalized);
+      } catch {
+        // demo 或存储异常静默降级
+      }
+      toast(
+        normalized.length > 0
+          ? `已保存《${book.title}》目录地图（${normalized.length} 章）`
+          : `已清空《${book.title}》目录地图`,
+        'success',
+      );
+      onClose();
+    } finally {
+      saveLock.release();
     }
-    toast(
-      normalized.length > 0
-        ? `已保存《${book.title}》目录地图（${normalized.length} 章）`
-        : `已清空《${book.title}》目录地图`,
-      'success',
-    );
-    onClose();
   }
 
   const inputCls =

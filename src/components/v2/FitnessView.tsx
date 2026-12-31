@@ -9,6 +9,7 @@ import { saveLocalWorkbenchPreferences, useWorkbenchPreferences } from '@/lib/pr
 import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store';
 import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
 import { formatRest } from './RestMiniBar';
 import { BodyPrSection } from './fitness/BodyPrSection';
@@ -49,6 +50,7 @@ export function FitnessView() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const logLock = useSubmitLock();
 
   useEffect(() => {
     if (!targetSection) return;
@@ -138,26 +140,30 @@ export function FitnessView() {
   const totalSets = todayLogs.reduce((s, l) => s + (l.sets || 1), 0);
 
   async function logSet() {
-    if (saving) return;
+    if (saving || !logLock.tryLock()) return;
     setSaving(true);
-    const res = await logWorkoutSet({
-      split_type: activeSplit,
-      exercise_name: activeExercise,
-      weight_kg: weight,
-      reps,
-      sets: 1,
-    });
-    setSaving(false);
-    if (!res.ok) {
-      toast(`没记上：${res.error}`, 'error');
-      return;
+    try {
+      const res = await logWorkoutSet({
+        split_type: activeSplit,
+        exercise_name: activeExercise,
+        weight_kg: weight,
+        reps,
+        sets: 1,
+      });
+      if (!res.ok) {
+        toast(`没记上：${res.error}`, 'error');
+        return;
+      }
+      const setNo = (grouped.find(([n]) => n === activeExercise)?.[1].length ?? 0) + 1;
+      toast(res.data.is_pr ? `新纪录！${activeExercise} ${fmtKg(weight)}kg × ${reps}` : `第 ${setNo} 组记下了`, 'success');
+      if (prefs.fitness_auto_rest) {
+        startGlobalRestTimer(spec?.restSeconds ?? undefined, { keepAsPreset: false, exerciseName: activeExercise });
+      }
+      void load();
+    } finally {
+      setSaving(false);
+      logLock.release();
     }
-    const setNo = (grouped.find(([n]) => n === activeExercise)?.[1].length ?? 0) + 1;
-    toast(res.data.is_pr ? `新纪录！${activeExercise} ${fmtKg(weight)}kg × ${reps}` : `第 ${setNo} 组记下了`, 'success');
-    if (prefs.fitness_auto_rest) {
-      startGlobalRestTimer(spec?.restSeconds ?? undefined, { keepAsPreset: false, exerciseName: activeExercise });
-    }
-    void load();
   }
 
   async function removeSet(id: string) {
