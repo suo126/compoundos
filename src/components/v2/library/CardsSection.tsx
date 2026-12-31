@@ -143,12 +143,6 @@ export function CardsSection() {
         >
           全部
         </Chip>
-        {OUTPUT_SOURCES.filter((s) => sourceCounts.has(s)).map((s) => (
-          <Chip key={s} selected={source === s} onClick={() => setSource(source === s ? 'all' : s)}>
-            {OUTPUT_SOURCE_LABELS[s]}
-            <span className={cx('v2-num text-[12px]', source === s ? 'opacity-70' : 'text-v2-ink-3')}>{sourceCounts.get(s)}</span>
-          </Chip>
-        ))}
         {linkedCount > 0 && (
           <Chip selected={effectiveLinkedOnly} onClick={() => setLinkedOnly((v) => !v)}>
             已连
@@ -157,6 +151,12 @@ export function CardsSection() {
             </span>
           </Chip>
         )}
+        {OUTPUT_SOURCES.filter((s) => sourceCounts.has(s)).map((s) => (
+          <Chip key={s} selected={source === s} onClick={() => setSource(source === s ? 'all' : s)}>
+            {OUTPUT_SOURCE_LABELS[s]}
+            <span className={cx('v2-num text-[12px]', source === s ? 'opacity-70' : 'text-v2-ink-3')}>{sourceCounts.get(s)}</span>
+          </Chip>
+        ))}
       </div>
       {topTags.length > 0 && (
         <div className="v2-scroll-x -mx-4 mt-2 flex gap-1.5 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
