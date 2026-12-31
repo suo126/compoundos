@@ -120,11 +120,11 @@ test('v2.8: mergePresetWithDraft 在空草稿/重复预填/已有草稿/超长�
     preserved: false,
   });
 
-  // 已有内容已以本次预填开头（重复点击同一预填）-> 不重复拼接
+  // 已有内容已以本次预填开头（重复点击同一预填，或已在预填后写了句子）-> 保持现有文本原样，不重复也不丢字
   assert.deepEqual(
     mergePresetWithDraft('用「resilient」造一个句子：', '用「resilient」造一个句子：The team stayed resilient.'),
     {
-      text: '用「resilient」造一个句子：',
+      text: '用「resilient」造一个句子：The team stayed resilient.',
       preserved: false,
     },
   );

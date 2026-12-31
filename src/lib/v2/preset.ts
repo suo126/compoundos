@@ -15,8 +15,12 @@ export function mergePresetWithDraft(
     return { text: existingText, preserved: false };
   }
   const existing = existingText.trim();
-  if (!existing || existing === incoming || existing.startsWith(incoming)) {
+  if (!existing || existing === incoming) {
     return { text: presetText, preserved: false };
+  }
+  // 同一预填再次带入（或已在此预填基础上继续写了内容）：保持用户现有文本原样，不重复也不丢字
+  if (existing.startsWith(incoming)) {
+    return { text: existingText, preserved: false };
   }
   const merged = `${presetText.trimEnd()}\n\n${PRESERVED_DRAFT_MARKER}\n${existing}`.slice(
     0,
