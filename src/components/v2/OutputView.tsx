@@ -49,6 +49,7 @@ import {
   type TimerBridgeContext,
 } from '@/lib/v2/timer-bridge';
 import { mergePresetWithDraft } from '@/lib/v2/preset';
+import { resolveOutputSubmitKey } from '@/lib/v2/shortcuts';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
@@ -638,6 +639,18 @@ export function OutputView() {
                   ref={textRef}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      resolveOutputSubmitKey({
+                        key: e.key,
+                        ctrlOrMeta: e.ctrlKey || e.metaKey,
+                        isComposing: e.nativeEvent.isComposing,
+                      })
+                    ) {
+                      e.preventDefault();
+                      submit();
+                    }
+                  }}
                   disabled={phase === 'analyzing'}
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
                   className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-1.5 pt-3 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"

@@ -16,6 +16,7 @@ import {
   countLinkedCards,
   filterCardsByLinked,
 } from '@/lib/v2/card-linked';
+import { backLinkLabel, popCardVisit, pushCardVisit } from '@/lib/v2/card-nav';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
 import { useCardLinks } from '../useCardLinks';
@@ -39,7 +40,7 @@ function matches(card: KnowledgeCard, q: string): boolean {
 }
 
 export function CardsSection() {
-  const { data, loading, focusCardId, setFocusCardId, navigate, toast } = useV2();
+  const { data, loading, loadError, refresh, focusCardId, setFocusCardId, navigate, toast } = useV2();
   const { links } = useCardLinks(toast);
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<OutputSource | 'all'>('all');
@@ -83,6 +84,17 @@ export function CardsSection() {
         <div className="v2-skeleton h-11 w-full" />
         <div className="v2-skeleton h-16 w-full" />
         <div className="v2-skeleton h-16 w-full" />
+      </div>
+    );
+  }
+
+  if (!loading && !data && loadError) {
+    return (
+      <div className="pt-2">
+        <p className="text-[15px] text-v2-ink-2">卡片没加载出来：{loadError}</p>
+        <Button variant="secondary" className="mt-4" onClick={() => void refresh()}>
+          重试
+        </Button>
       </div>
     );
   }
@@ -234,6 +246,7 @@ export function CardsSection() {
 
       <CardDetailSheet
         card={selected}
+        cards={cards}
         today={today}
         onSelectCard={(id) => setFocusCardId(id)}
         onClose={() => setFocusCardId(null)}
@@ -245,11 +258,13 @@ export function CardsSection() {
 
 function CardDetailSheet({
   card,
+  cards,
   today,
   onSelectCard,
   onClose,
 }: {
   card: KnowledgeCard | null;
+  cards: readonly KnowledgeCard[];
   today: string;
   onSelectCard: (id: string) => void;
   onClose: () => void;
@@ -258,6 +273,7 @@ function CardDetailSheet({
   const [busy, setBusy] = useState<'ai' | 'delete' | 'srs' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [interrogateOpen, setInterrogateOpen] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -267,7 +283,35 @@ function CardDetailSheet({
     return () => window.clearTimeout(t);
   }, [card?.id]);
 
+  useEffect(() => {
+    if (card !== null) return;
+    const t = window.setTimeout(() => {
+      setHistory([]);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [card]);
+
   if (!card) return null;
+
+  const backId = history.length > 0 ? history[history.length - 1] : null;
+  const backTitle = backId ? cards.find((c) => c.id === backId)?.title ?? null : null;
+
+  function handleHop(nextId: string) {
+    if (!card || nextId === card.id) return;
+    setHistory((h) => pushCardVisit(h, card.id, nextId));
+    onSelectCard(nextId);
+  }
+
+  function handleBack() {
+    const { id, stack } = popCardVisit(history);
+    setHistory(stack);
+    if (id) onSelectCard(id);
+  }
+
+  function handleClose() {
+    setHistory([]);
+    onClose();
+  }
 
   async function enrich() {
     if (!card || busy) return;
@@ -327,7 +371,7 @@ function CardDetailSheet({
       toast(`删除失败：${res.error}`, 'error');
       return;
     }
-    onClose();
+    handleClose();
     toast('已删除');
     void refresh();
   }
@@ -335,9 +379,10 @@ function CardDetailSheet({
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={handleClose}
       title={card.title}
       wide
+      resetScrollKey={card.id}
       footer={
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div
@@ -429,6 +474,19 @@ function CardDetailSheet({
       }
     >
       <div className="space-y-6 pt-1">
+        {history.length > 0 && (
+          <div className="-mt-1">
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="返回上一张卡片"
+              className="inline-flex min-h-11 max-w-full items-center gap-1 text-[13px] font-medium text-v2-ink-2 hover:text-v2-ink"
+            >
+              <span className="max-w-full truncate">{backLinkLabel(backTitle)}</span>
+            </button>
+          </div>
+        )}
+
         {card.legacy && (
           <div>
             <Tag>旧版卡片</Tag>
@@ -508,12 +566,12 @@ function CardDetailSheet({
           </div>
         )}
 
-        <CardEchoSection target={card} onOpen={(id) => onSelectCard(id)} />
+        <CardEchoSection target={card} onOpen={handleHop} />
       </div>
       <AiInterrogatorSheet
         open={interrogateOpen}
         onClose={() => setInterrogateOpen(false)}
-        onSentToOutput={onClose}
+        onSentToOutput={handleClose}
         seedText={`${card.core}\n\n${card.original}`}
         initialSource={card.source}
         initialRef={card.ref}
