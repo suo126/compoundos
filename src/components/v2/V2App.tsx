@@ -38,6 +38,7 @@ import {
   writeDraft,
 } from '@/lib/v2/draft-store';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
+import { writeTimerBridge } from '@/lib/v2/timer-bridge';
 import { resolveDynamicPill } from '@/lib/v2/v24';
 import {
   V2Context,
@@ -233,6 +234,11 @@ export function V2App() {
   const recordSession = useCallback(
     (session: TimerSession) => {
       writeLastSession(session);
+      writeTimerBridge({
+        pillar: session.pillar,
+        minutes: session.minutes,
+        endedAt: session.endedAt,
+      });
       setLastSession(session);
     },
     [],

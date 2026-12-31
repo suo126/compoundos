@@ -21,6 +21,7 @@ import {
   type CardsResponse,
   type KnowledgeCard,
 } from '@/lib/v2/output';
+import { logApiError } from '@/lib/v2/api-log';
 import { readJsonBody } from '@/lib/v2/route-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,8 @@ export const dynamic = 'force-dynamic';
 const ROW_COLUMNS =
   'id, log_date, pillar, title, loot_summary, xp_earned, notion_url, doc_ref, raw_payload, created_at';
 
-function internalError(err: unknown, fallback: string) {
+function internalError(route: string, err: unknown, fallback: string) {
+  logApiError({ route, status: 500, code: 'INTERNAL_ERROR', error: err });
   const message = err instanceof Error ? err.message : fallback;
   return NextResponse.json<ApiErrorResponse>(
     { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -111,7 +113,7 @@ export async function GET(request: NextRequest) {
     };
     return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
-    return internalError(err, '读取知识库失败');
+    return internalError('GET /api/output/cards', err, '读取知识库失败');
   }
 }
 
@@ -161,7 +163,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true, card: rowToKnowledgeCard(insert.data, today) }, { status: 201 });
   } catch (err) {
-    return internalError(err, '保存知识卡片失败');
+    return internalError('POST /api/output/cards', err, '保存知识卡片失败');
   }
 }
 
@@ -202,7 +204,7 @@ export async function PATCH(request: NextRequest) {
     if (updateError || !updated) throw new Error(`更新失败：${updateError?.message ?? '未知错误'}`);
     return NextResponse.json({ ok: true, card: rowToKnowledgeCard(updated, today) });
   } catch (err) {
-    return internalError(err, '更新知识卡片失败');
+    return internalError('PATCH /api/output/cards', err, '更新知识卡片失败');
   }
 }
 
@@ -224,6 +226,6 @@ export async function DELETE(request: NextRequest) {
   if (!supabase) return supabaseNotConfiguredResponse('删除知识卡片');
 
   const { error } = await supabase.from('daily_logs').delete().eq('id', id.data);
-  if (error) return internalError(new Error(`删除失败：${error.message}`), '删除失败');
+  if (error) return internalError('DELETE /api/output/cards', new Error(`删除失败：${error.message}`), '删除失败');
   return NextResponse.json({ ok: true, id: id.data });
 }

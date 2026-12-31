@@ -109,6 +109,11 @@ import type {
 } from './client';
 import { CET4_SITE_URL, type V2AiUsageErrorCode } from './extended';
 import {
+  CARD_LINKS_STORAGE_KEY,
+  normalizeCardLinks,
+  type CardLink,
+} from './card-echo';
+import {
   addDays,
   buildFallbackCard,
   clampBookPage,
@@ -996,6 +1001,41 @@ export async function demoDeleteCard(id: string): Promise<ApiResult<{ id: string
   return { ok: true, data: { id } };
 }
 
+export async function demoFetchCardLinks(): Promise<
+  ApiResult<{ ok: true; links: CardLink[]; configured?: boolean; warning?: string }>
+> {
+  await wait(80);
+  if (typeof window === 'undefined') {
+    return { ok: true, data: { ok: true, links: [], configured: true } };
+  }
+  try {
+    const raw = window.localStorage.getItem(CARD_LINKS_STORAGE_KEY);
+    const links = raw ? normalizeCardLinks(JSON.parse(raw)) : [];
+    return { ok: true, data: { ok: true, links, configured: true } };
+  } catch {
+    return { ok: true, data: { ok: true, links: [], configured: true } };
+  }
+}
+
+export async function demoSaveCardLinks(
+  links: CardLink[],
+): Promise<ApiResult<{ ok: true; links: CardLink[] }>> {
+  if (isDemoOffline()) {
+    await wait(120);
+    return demoNetworkError();
+  }
+  await wait(80);
+  const normalized = normalizeCardLinks(links);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CARD_LINKS_STORAGE_KEY, JSON.stringify(normalized));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return { ok: true, data: { ok: true, links: normalized } };
+}
+
 export async function demoRecall(input: RecallRequest): Promise<ApiResult<RecallResult>> {
   await wait(700);
   if (param('demo_ai') === 'fail') {
@@ -1574,6 +1614,10 @@ export async function demoUpdateFitnessDaily(patch: {
 export async function demoLogSet(
   input: CreateWorkoutLogRequest,
 ): Promise<ApiResult<CreateWorkoutLogExtendedResponse>> {
+  if (isDemoOffline()) {
+    await wait(120);
+    return demoNetworkError();
+  }
   await wait(150);
   const s = getState();
   const log: WorkoutLog = {

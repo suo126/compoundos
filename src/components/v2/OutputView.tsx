@@ -36,7 +36,6 @@ import {
   OUTPUT_SOURCES,
   OUTPUT_SOURCE_LABELS,
   buildFallbackCard,
-  findRelatedCards,
   sourceForTimerPillar,
   timerLabelForPillar,
   type AnalyzeResult,
@@ -44,6 +43,11 @@ import {
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
+import {
+  clearTimerBridge,
+  readTimerBridge,
+  type TimerBridgeContext,
+} from '@/lib/v2/timer-bridge';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
@@ -62,10 +66,11 @@ import {
   AnalyzingSkeleton,
   FeedbackCardArticle,
   OutputProgressAside,
-  RelatedCardsList,
   VerdictList,
   useOutputDictation,
 } from './OutputParts';
+import { CardEchoSection } from './CardEchoSection';
+import { TimerBridgeCapsule } from './TimerBridgeCapsule';
 import { DraftRestoreChip } from './DraftRestoreChip';
 import { SoftCapsule } from './SoftCapsule';
 import { useDraftPersist } from './useDraftPersist';
@@ -108,6 +113,8 @@ export function OutputView() {
   const [manualMinutes, setManualMinutes] = useState<string>('');
   const [minutesOpen, setMinutesOpen] = useState(false);
   const [sessionDetached, setSessionDetached] = useState(false);
+  const [timerBridge, setTimerBridge] = useState<TimerBridgeContext | null>(null);
+  const [appliedBridge, setAppliedBridge] = useState<TimerBridgeContext | null>(null);
   const [deepMode, setDeepMode] = useState(false);
   const [fsrsOptIn, setFsrsOptIn] = useState(false);
   const [pasteJsonOpen, setPasteJsonOpen] = useState(false);
@@ -151,7 +158,9 @@ export function OutputView() {
     toast,
   });
 
-  const attachedSession = lastSession && !sessionDetached ? lastSession : null;
+  const bridgePending = timerBridge !== null;
+  const attachedSession =
+    !sessionDetached && !bridgePending ? (appliedBridge ?? lastSession) : null;
   const minutes = attachedSession
     ? attachedSession.minutes
     : manualMinutes
@@ -314,13 +323,16 @@ export function OutputView() {
     return () => window.clearTimeout(t);
   }, [outputPreset, setOutputPreset, dismissOutputRestored, clearAiSessionDraft]);
 
-  // 计时会话：自动挂上，并带出对应来源
+  // 计时会话与静音计时衔接胶囊（2h TTL；挂起期间不重复自动挂载旧 chip）
   useEffect(() => {
-    if (!lastSession) return;
     const t = window.setTimeout(() => {
-      const savedDraft = readDraft<unknown>(window.localStorage, DRAFT_KEY_OUTPUT);
-      const normalized = savedDraft.ok ? normalizeOutputDraft(savedDraft.data) : null;
-      if (!normalized) setSource(sourceForTimerPillar(lastSession.pillar));
+      const bridge = readTimerBridge();
+      setTimerBridge(bridge);
+      if (!bridge && lastSession) {
+        const savedDraft = readDraft<unknown>(window.localStorage, DRAFT_KEY_OUTPUT);
+        const normalized = savedDraft.ok ? normalizeOutputDraft(savedDraft.data) : null;
+        if (!normalized) setSource(sourceForTimerPillar(lastSession.pillar));
+      }
     }, 0);
     return () => window.clearTimeout(t);
   }, [lastSession]);
@@ -475,7 +487,11 @@ export function OutputView() {
       } catch {
         // ignore
       }
-      if (attachedSession) clearLastSession();
+      if (attachedSession) {
+        clearLastSession();
+        clearTimerBridge();
+        setAppliedBridge(null);
+      }
       void refresh();
     } finally {
       submitLock.release();
@@ -489,6 +505,7 @@ export function OutputView() {
     setManualMinutes('');
     setMinutesOpen(false);
     setSessionDetached(false);
+    setAppliedBridge(null);
     setFsrsOptIn(false);
     setAnalysis(null);
     setCard(null);
@@ -543,35 +560,30 @@ export function OutputView() {
     }
   }
 
+  function handleApplyTimerBridge(bridge: TimerBridgeContext) {
+    clearTimerBridge();
+    setTimerBridge(null);
+    setAppliedBridge(bridge);
+    setSessionDetached(false);
+    setSource(sourceForTimerPillar(bridge.pillar));
+    if (!lastSession) {
+      setManualMinutes(String(bridge.minutes));
+    }
+  }
+
+  function handleDismissTimerBridge() {
+    clearTimerBridge();
+    setTimerBridge(null);
+    setAppliedBridge(null);
+    setSessionDetached(true);
+  }
+
   const allCards = useMemo(() => data?.cards ?? [], [data?.cards]);
   const stats = data?.stats ?? null;
   const today = data?.today ?? null;
   const recent = useMemo(() => allCards.slice(0, 5), [allCards]);
   const dueCount = stats?.due_count ?? 0;
   const composing = phase === 'compose' || phase === 'analyzing' || (phase === 'saving' && !analysis);
-
-  const composeRelated = useMemo(() => {
-    if (debouncedQuery.length < 8) return [];
-    return findRelatedCards({ text: `${debouncedQuery} ${ref}`, source, tags: [] }, allCards, 2);
-  }, [debouncedQuery, ref, source, allCards]);
-
-  const feedbackRelated = useMemo(() => {
-    if (!card) return [];
-    return findRelatedCards(
-      { title: card.title, text: `${trimmed}\n${card.core}`, tags: card.tags, source },
-      allCards,
-      2,
-    );
-  }, [card, trimmed, source, allCards]);
-
-  const savedRelated = useMemo(() => {
-    if (!saved) return [];
-    return findRelatedCards(
-      { id: saved.id, title: saved.title, text: `${saved.core}\n${saved.original}`, tags: saved.tags, source: saved.source },
-      allCards,
-      2,
-    );
-  }, [saved, allCards]);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
@@ -600,6 +612,14 @@ export function OutputView() {
               </div>
               <p className="mt-0.5 text-[14px] text-v2-ink-3">用你自己的话说，说错也没关系，AI 会帮你找漏洞。</p>
 
+              {phase === 'compose' && timerBridge && (
+                <TimerBridgeCapsule
+                  bridge={timerBridge}
+                  onApply={handleApplyTimerBridge}
+                  onDismiss={handleDismissTimerBridge}
+                />
+              )}
+
               <div className="v2-focus-glow mt-2 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
                 <textarea
                   id="v2-output-text"
@@ -620,7 +640,10 @@ export function OutputView() {
                       <button
                         type="button"
                         aria-label="不挂这次计时"
-                        onClick={() => setSessionDetached(true)}
+                        onClick={() => {
+                          setSessionDetached(true);
+                          setAppliedBridge(null);
+                        }}
                         className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-v2-well"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -825,12 +848,8 @@ export function OutputView() {
               {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
               {phase === 'compose' && <WeeklyCommitmentsStrip />}
 
-              {phase === 'compose' && composeRelated.length > 0 && (
-                <RelatedCardsList
-                  cards={composeRelated}
-                  today={today}
-                  onOpen={(id) => navigate('library', { cardId: id, section: 'cards' })}
-                />
+              {phase === 'compose' && debouncedQuery.length >= 8 && (
+                <CardEchoSection target={{ original: `${debouncedQuery} ${ref}`.trim(), source, ref: ref.trim() || null }} />
               )}
 
               {phase === 'analyzing' && <AnalyzingSkeleton />}
@@ -852,9 +871,6 @@ export function OutputView() {
               saving={phase === 'saving'}
               fsrsOptIn={fsrsOptIn}
               setFsrsOptIn={setFsrsOptIn}
-              relatedCards={feedbackRelated}
-              today={today}
-              onOpenRelated={(id) => navigate('library', { cardId: id, section: 'cards' })}
               onFollowSubmit={() => {
                 const q = analysis.followup;
                 if (!q || !followAnswer.trim()) return;
@@ -885,9 +901,6 @@ export function OutputView() {
             <SavedPanel
               card={saved}
               streak={stats?.streak_days ?? null}
-              relatedCards={savedRelated}
-              today={today}
-              onOpenRelated={(id) => navigate('library', { cardId: id, section: 'cards' })}
               onAgain={reset}
               onLibrary={() => navigate('library', { cardId: saved.id, section: 'cards' })}
             />
@@ -939,9 +952,6 @@ function FeedbackPanel(props: {
   saving: boolean;
   fsrsOptIn: boolean;
   setFsrsOptIn: (v: boolean) => void;
-  relatedCards: KnowledgeCard[];
-  today: string | null;
-  onOpenRelated: (id: string) => void;
   onFollowSubmit: () => void;
   onFollowSkip: () => void;
   meta: { source: OutputSource; ref: string; minutes: number };
@@ -1059,13 +1069,9 @@ function FeedbackPanel(props: {
         </label>
       </div>
 
-      {props.relatedCards.length > 0 && (
-        <RelatedCardsList
-          cards={props.relatedCards}
-          today={props.today}
-          onOpen={props.onOpenRelated}
-        />
-      )}
+      <CardEchoSection
+        target={{ ...card, original: props.text, source: props.meta.source, ref: props.meta.ref || null }}
+      />
 
       <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 -mx-4 mt-6 bg-v2-bg px-4 pb-2 pt-3 sm:static sm:mx-0 sm:px-0 lg:bottom-0">
         <div className="flex gap-2 sm:flex-row-reverse sm:justify-start">
@@ -1084,17 +1090,11 @@ function FeedbackPanel(props: {
 function SavedPanel({
   card,
   streak,
-  relatedCards,
-  today,
-  onOpenRelated,
   onAgain,
   onLibrary,
 }: {
   card: KnowledgeCard;
   streak: number | null;
-  relatedCards: KnowledgeCard[];
-  today: string | null;
-  onOpenRelated: (id: string) => void;
   onAgain: () => void;
   onLibrary: () => void;
 }) {
@@ -1151,11 +1151,9 @@ function SavedPanel({
           再写一条
         </Button>
       </div>
-      {relatedCards.length > 0 && (
-        <div className="mt-6 w-full max-w-[420px] text-left">
-          <RelatedCardsList cards={relatedCards} today={today} onOpen={onOpenRelated} />
-        </div>
-      )}
+      <div className="mt-6 w-full max-w-[420px] text-left">
+        <CardEchoSection target={card} />
+      </div>
     </section>
   );
 }

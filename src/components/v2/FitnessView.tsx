@@ -1,18 +1,35 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import type { WorkoutSplitType } from '@/types/compound';
+import type { CreateWorkoutLogRequest, WorkoutSplitType } from '@/types/compound';
 import { lookupExerciseSpec, type FitnessOverviewData } from '@/lib/fitness-meta';
 import { SPLIT_META, SPLIT_SCHEME_GROUPS, isWorkoutSplitType } from '@/lib/fitness-split-meta';
+import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
 import { saveLocalWorkbenchPreferences, useWorkbenchPreferences } from '@/lib/preferences';
 import { startGlobalRestTimer, useGlobalRestTimer } from '@/lib/rest-timer-store';
-import { deleteWorkoutSet, fetchFitnessOverview, logWorkoutSet, type WorkoutLog } from '@/lib/v2/client';
+import {
+  DEMO_MODE,
+  deleteWorkoutSet,
+  fetchFitnessOverview,
+  logWorkoutSet,
+  newIdempotencyKey,
+} from '@/lib/v2/client';
+import {
+  createPendingWorkoutLog,
+  groupTodayLogsByExercise,
+  mergeTodayLogs,
+  readPendingWorkoutEntries,
+  removePendingWorkoutEntry,
+  writePendingWorkoutEntries,
+  type PendingWorkoutEntry,
+} from '@/lib/v2/fitness-pending';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
 import { formatRest } from './RestMiniBar';
 import { BodyPrSection } from './fitness/BodyPrSection';
+import { SoftCapsule } from './SoftCapsule';
 import { HeroBanner } from './V2Media';
 import { Button, Chip, IconButton, SectionLabel, cx } from './ui';
 
@@ -50,7 +67,23 @@ export function FitnessView() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingEntries, setPendingEntries] = useState<PendingWorkoutEntry[]>([]);
+  const [retryingSync, setRetryingSync] = useState(false);
   const logLock = useSubmitLock();
+  const syncLock = useSubmitLock();
+  const pendingRef = useRef<PendingWorkoutEntry[]>([]);
+
+  useEffect(() => {
+    pendingRef.current = pendingEntries;
+  }, [pendingEntries]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const stored = readPendingWorkoutEntries();
+      if (stored.length > 0) setPendingEntries(stored);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!targetSection) return;
@@ -127,30 +160,104 @@ export function FitnessView() {
     return () => window.clearTimeout(t);
   }, [activeExercise, history]);
 
-  const grouped = useMemo(() => {
-    const m = new Map<string, WorkoutLog[]>();
-    for (const l of [...todayLogs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
-      const arr = m.get(l.exercise_name) ?? [];
-      arr.push(l);
-      m.set(l.exercise_name, arr);
-    }
-    return [...m.entries()].reverse();
-  }, [todayLogs]);
+  const pendingLogs = useMemo(() => pendingEntries.map((e) => e.log), [pendingEntries]);
+  const pendingIdSet = useMemo(() => new Set(pendingEntries.map((e) => e.log.id)), [pendingEntries]);
+  const mergedTodayLogs = useMemo(
+    () => mergeTodayLogs(todayLogs, pendingLogs),
+    [todayLogs, pendingLogs],
+  );
+  const grouped = useMemo(() => groupTodayLogsByExercise(mergedTodayLogs), [mergedTodayLogs]);
+  const totalSets = mergedTodayLogs.reduce((s, l) => s + (l.sets || 1), 0);
 
-  const totalSets = todayLogs.reduce((s, l) => s + (l.sets || 1), 0);
+  const retryPendingSync = useCallback(async () => {
+    if (!syncLock.tryLock()) return;
+    const current = pendingRef.current;
+    if (current.length === 0) {
+      syncLock.release();
+      return;
+    }
+    setRetryingSync(true);
+    try {
+      if (DEMO_MODE) {
+        const succeededIds = new Set<string>();
+        for (const entry of current) {
+          const res = await logWorkoutSet(entry.input);
+          if (res.ok) succeededIds.add(entry.log.id);
+        }
+        if (succeededIds.size > 0) {
+          const remaining = pendingRef.current.filter((e) => !succeededIds.has(e.log.id));
+          setPendingEntries(remaining);
+          writePendingWorkoutEntries(remaining);
+          void load();
+          toast('已同步到云端', 'success');
+        }
+        return;
+      }
+
+      const summary = await flushOfflineOutbox();
+      if (summary.replayed > 0 || (summary.failed === 0 && current.length > 0)) {
+        setPendingEntries([]);
+        writePendingWorkoutEntries([]);
+        void load();
+        toast('已同步到云端', 'success');
+      }
+    } finally {
+      setRetryingSync(false);
+      syncLock.release();
+    }
+  }, [load, syncLock, toast]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (pendingRef.current.length > 0) {
+        void retryPendingSync();
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+    };
+  }, [retryPendingSync]);
 
   async function logSet() {
     if (saving || !logLock.tryLock()) return;
     setSaving(true);
+    const input: CreateWorkoutLogRequest = {
+      split_type: activeSplit,
+      exercise_name: activeExercise,
+      weight_kg: weight,
+      reps,
+      sets: 1,
+    };
+    const idem = newIdempotencyKey();
     try {
-      const res = await logWorkoutSet({
-        split_type: activeSplit,
-        exercise_name: activeExercise,
-        weight_kg: weight,
-        reps,
-        sets: 1,
-      });
+      const res = await logWorkoutSet(input);
       if (!res.ok) {
+        if (res.code === 'NETWORK' || res.status === 0) {
+          const localLog = createPendingWorkoutLog(input, {
+            today: overview?.date ?? new Date().toISOString().slice(0, 10),
+          });
+          const nextEntries: PendingWorkoutEntry[] = [
+            ...pendingRef.current,
+            { log: localLog, input, idempotencyKey: idem },
+          ];
+          setPendingEntries(nextEntries);
+          writePendingWorkoutEntries(nextEntries);
+          await enqueueOfflineWrite({
+            url: '/api/fitness/log',
+            method: 'POST',
+            body: input as unknown as Record<string, unknown>,
+            idempotencyKey: idem,
+            label: `记一组：${activeExercise} ${fmtKg(weight)}kg×${reps}`,
+          });
+          if (prefs.fitness_auto_rest) {
+            startGlobalRestTimer(spec?.restSeconds ?? undefined, {
+              keepAsPreset: false,
+              exerciseName: activeExercise,
+            });
+          }
+          return;
+        }
         toast(`没记上：${res.error}`, 'error');
         return;
       }
@@ -167,6 +274,12 @@ export function FitnessView() {
   }
 
   async function removeSet(id: string) {
+    if (pendingIdSet.has(id)) {
+      const nextEntries = removePendingWorkoutEntry(pendingRef.current, id);
+      setPendingEntries(nextEntries);
+      writePendingWorkoutEntries(nextEntries);
+      return;
+    }
     setDeletingId(id);
     const res = await deleteWorkoutSet(id);
     setDeletingId(null);
@@ -335,7 +448,22 @@ export function FitnessView() {
           <SectionLabel>
             今天 · <span className="v2-num">{totalSets}</span> 组
           </SectionLabel>
-          {grouped.length === 0 ? (
+          {pendingEntries.length > 0 && (
+            <SoftCapsule
+              className="mt-3"
+              actionLabel="重试"
+              actionLoading={retryingSync}
+              onAction={() => void retryPendingSync()}
+            >
+              已存本机，联网后自动同步
+            </SoftCapsule>
+          )}
+          {overview === null && !loadError && grouped.length === 0 ? (
+            <div aria-hidden className="mt-3 space-y-2.5">
+              <div className="v2-skeleton h-16 w-full" />
+              <div className="v2-skeleton h-16 w-full" />
+            </div>
+          ) : grouped.length === 0 ? (
             <p className="mt-3 text-[14px] text-v2-ink-3">还没记录。练完一组点上面的按钮。</p>
           ) : (
             <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
@@ -343,33 +471,37 @@ export function FitnessView() {
                 <li key={name} className="py-3">
                   <div className="text-[15px] font-medium text-v2-ink">{name}</div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {logs.map((l, i) => (
-                      <span
-                        key={l.id}
-                        className={cx(
-                          'v2-num inline-flex h-11 items-center gap-1 rounded-[10px] pl-3 pr-0.5 text-[13px]',
-                          l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
-                        )}
-                      >
-                        <span className={l.is_pr ? 'text-v2-accent-ink' : 'text-v2-ink-3'}>{i + 1}</span>
-                        {fmtKg(l.weight_kg)}×{l.reps}
-                        {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
-                        <button
-                          type="button"
-                          aria-label={`删除 ${name} 第 ${i + 1} 组`}
-                          disabled={deletingId === l.id}
-                          onClick={() => void removeSet(l.id)}
+                    {logs.map((l, i) => {
+                      const isPending = pendingIdSet.has(l.id);
+                      return (
+                        <span
+                          key={l.id}
                           className={cx(
-                            'flex h-11 w-10 items-center justify-center rounded-[8px] transition-colors',
-                            l.is_pr
-                              ? 'text-v2-accent-ink hover:bg-black/5'
-                              : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',
+                            'v2-num inline-flex h-11 items-center gap-1 rounded-[10px] pl-3 pr-0.5 text-[13px]',
+                            l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
                           )}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
+                          <span className={l.is_pr ? 'text-v2-accent-ink' : 'text-v2-ink-3'}>{i + 1}</span>
+                          {fmtKg(l.weight_kg)}×{l.reps}
+                          {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
+                          {isPending && <span className="text-[11px] font-medium text-v2-ink-3">待同步</span>}
+                          <button
+                            type="button"
+                            aria-label={`删除 ${name} 第 ${i + 1} 组`}
+                            disabled={deletingId === l.id}
+                            onClick={() => void removeSet(l.id)}
+                            className={cx(
+                              'flex h-11 w-10 items-center justify-center rounded-[8px] transition-colors',
+                              l.is_pr
+                                ? 'text-v2-accent-ink hover:bg-black/5'
+                                : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',
+                            )}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
                 </li>
               ))}

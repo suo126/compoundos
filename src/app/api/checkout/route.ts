@@ -19,6 +19,7 @@ import {
   type NotionWriteResult,
 } from '@/lib/notion';
 import { normalizeCheckoutPayload, parseCheckoutText } from '@/lib/parser';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   XP_REWARDS,
   addDaysToDateString,
@@ -821,7 +822,12 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json<CheckoutResponse>(responsePayload);
   } catch (err) {
-    console.error('[checkout] internal error:', err);
+    logApiError({
+      route: 'POST /api/checkout',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: '结账处理失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },

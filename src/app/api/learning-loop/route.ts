@@ -10,6 +10,7 @@ import type {
 import { requireAuth } from '@/lib/auth';
 import { normalizeBookTocKey } from '@/lib/book-toc';
 import { mergeBookTocState, mergeCodingCompanionState } from '@/lib/learning-loop-sync';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   getSupabaseClient,
   supabaseNotConfiguredResponse,
@@ -308,6 +309,12 @@ export async function GET(request: NextRequest) {
       configured: true,
     });
   } catch (err) {
+    logApiError({
+      route: 'GET /api/learning-loop',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '读取学习闭环状态失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
@@ -510,7 +517,12 @@ export async function PATCH(request: NextRequest) {
       configured: true,
     });
   } catch (err) {
-    console.error('[learning-loop:PATCH] internal error:', err);
+    logApiError({
+      route: 'PATCH /api/learning-loop',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: '保存学习闭环状态失败，请稍后重试', code: 'INTERNAL_ERROR' },
       { status: 500 },

@@ -7,6 +7,7 @@ import {
   getSupabaseClient,
   getTodayDateString,
 } from '@/lib/supabase';
+import { logApiError } from '@/lib/v2/api-log';
 import {
   aggregateMuscleLoadByDateWindow,
   calcEpley1RM,
@@ -296,6 +297,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (err) {
+    logApiError({
+      route: 'GET /api/fitness/overview',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      error: err,
+    });
     const message = err instanceof Error ? err.message : '加载健身工作台数据失败';
     return NextResponse.json<ApiErrorResponse>(
       { ok: false, error: message, code: 'INTERNAL_ERROR' },
