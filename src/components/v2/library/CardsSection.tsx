@@ -10,8 +10,15 @@ import {
   type KnowledgeCard,
   type OutputSource,
 } from '@/lib/v2/output';
+import {
+  buildCardLinkDegrees,
+  cardLinkDegreeFor,
+  countLinkedCards,
+  filterCardsByLinked,
+} from '@/lib/v2/card-linked';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useV2 } from '../context';
+import { useCardLinks } from '../useCardLinks';
 import { CardEchoSection } from '../CardEchoSection';
 import { Heatmap } from '../Progress';
 import { DayReplaySheet } from '../DayReplaySheet';
@@ -32,15 +39,21 @@ function matches(card: KnowledgeCard, q: string): boolean {
 }
 
 export function CardsSection() {
-  const { data, loading, focusCardId, setFocusCardId, navigate } = useV2();
+  const { data, loading, focusCardId, setFocusCardId, navigate, toast } = useV2();
+  const { links } = useCardLinks(toast);
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<OutputSource | 'all'>('all');
+  const [linkedOnly, setLinkedOnly] = useState(false);
   const [tag, setTag] = useState<string | null>(null);
   const [replayDate, setReplayDate] = useState<string | null>(null);
 
   const cards = useMemo(() => data?.cards ?? [], [data?.cards]);
   const today = data?.today ?? '';
   const stats = data?.stats ?? null;
+
+  const degrees = useMemo(() => buildCardLinkDegrees(links), [links]);
+  const linkedCount = useMemo(() => countLinkedCards(cards, degrees), [cards, degrees]);
+  const effectiveLinkedOnly = linkedOnly && linkedCount > 0;
 
   const sourceCounts = useMemo(() => {
     const m = new Map<OutputSource, number>();
@@ -56,10 +69,10 @@ export function CardsSection() {
 
   const filtered = useMemo(
     () =>
-      cards.filter(
+      filterCardsByLinked(cards, degrees, effectiveLinkedOnly).filter(
         (c) => (source === 'all' || c.source === source) && (!tag || c.tags.includes(tag)) && matches(c, query.trim()),
       ),
-    [cards, source, tag, query],
+    [cards, degrees, effectiveLinkedOnly, source, tag, query],
   );
 
   const selected = focusCardId ? cards.find((c) => c.id === focusCardId) ?? null : null;
@@ -121,9 +134,23 @@ export function CardsSection() {
       </div>
 
       <div className="v2-scroll-x -mx-4 mt-3 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Chip selected={source === 'all'} onClick={() => setSource('all')}>
+        <Chip
+          selected={source === 'all' && !effectiveLinkedOnly}
+          onClick={() => {
+            setSource('all');
+            setLinkedOnly(false);
+          }}
+        >
           全部
         </Chip>
+        {linkedCount > 0 && (
+          <Chip selected={effectiveLinkedOnly} onClick={() => setLinkedOnly((v) => !v)}>
+            已连
+            <span className={cx('v2-num text-[12px]', effectiveLinkedOnly ? 'opacity-70' : 'text-v2-ink-3')}>
+              {linkedCount}
+            </span>
+          </Chip>
+        )}
         {OUTPUT_SOURCES.filter((s) => sourceCounts.has(s)).map((s) => (
           <Chip key={s} selected={source === s} onClick={() => setSource(source === s ? 'all' : s)}>
             {OUTPUT_SOURCE_LABELS[s]}
@@ -166,34 +193,42 @@ export function CardsSection() {
         </div>
       ) : (
         <ul className="mt-4 divide-y divide-v2-line border-t border-v2-line">
-          {filtered.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => setFocusCardId(c.id)}
-                className="group block w-full py-4 text-left"
-              >
-                <div className="flex items-baseline gap-3">
-                  <h3 className="v2-serif-title min-w-0 flex-1 truncate text-[16px] text-v2-ink group-hover:underline group-hover:underline-offset-4">
-                    {c.title}
-                  </h3>
-                  <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
-                </div>
-                <p className="v2-serif mt-1 line-clamp-2 text-[14px] text-v2-ink-2">{c.core}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <Tag>{OUTPUT_SOURCE_LABELS[c.source]}</Tag>
-                  {c.legacy && <Tag>旧版卡片</Tag>}
-                  {c.ai_status === 'pending' && <Tag tone="warn">待 AI 整理</Tag>}
-                  {c.srs.is_due && <Tag tone="accent">今天复习</Tag>}
-                  {c.tags.slice(0, 3).map((t) => (
-                    <span key={t} className="text-[12px] text-v2-ink-3">
-                      #{t}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            </li>
-          ))}
+          {filtered.map((c) => {
+            const linkDegree = cardLinkDegreeFor(c.id, degrees);
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => setFocusCardId(c.id)}
+                  className="group block w-full py-4 text-left"
+                >
+                  <div className="flex items-baseline gap-3">
+                    <h3 className="v2-serif-title min-w-0 flex-1 truncate text-[16px] text-v2-ink group-hover:underline group-hover:underline-offset-4">
+                      {c.title}
+                    </h3>
+                    <span className="shrink-0 text-[12px] text-v2-ink-3">{relativeDay(c.date, today)}</span>
+                  </div>
+                  <p className="v2-serif mt-1 line-clamp-2 text-[14px] text-v2-ink-2">{c.core}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Tag>{OUTPUT_SOURCE_LABELS[c.source]}</Tag>
+                    {c.legacy && <Tag>旧版卡片</Tag>}
+                    {c.ai_status === 'pending' && <Tag tone="warn">待 AI 整理</Tag>}
+                    {c.srs.is_due && <Tag tone="accent">今天复习</Tag>}
+                    {c.tags.slice(0, 3).map((t) => (
+                      <span key={t} className="text-[12px] text-v2-ink-3">
+                        #{t}
+                      </span>
+                    ))}
+                    {linkDegree > 0 && (
+                      <span className="v2-num ml-auto shrink-0 whitespace-nowrap text-[12px] text-v2-ink-3">
+                        已连 {linkDegree}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -235,7 +270,7 @@ function CardDetailSheet({
   if (!card) return null;
 
   async function enrich() {
-    if (!card) return;
+    if (!card || busy) return;
     setBusy('ai');
     const res = await analyzeOutput({
       text: card.original,
@@ -270,7 +305,7 @@ function CardDetailSheet({
   }
 
   async function toggleEnrollment() {
-    if (!card || card.legacy) return;
+    if (!card || card.legacy || busy) return;
     const nextEnrolled = !card.srs.enrolled;
     setBusy('srs');
     const res = await updateCard({ id: card.id, enqueue_review: nextEnrolled });
@@ -284,7 +319,7 @@ function CardDetailSheet({
   }
 
   async function remove() {
-    if (!card) return;
+    if (!card || busy) return;
     setBusy('delete');
     const res = await deleteCard(card.id);
     setBusy(null);
@@ -315,6 +350,7 @@ function CardDetailSheet({
               <Button
                 icon={<Sparkles className="h-4 w-4 shrink-0" />}
                 loading={busy === 'ai'}
+                disabled={busy !== null}
                 onClick={() => void enrich()}
                 className={cx('whitespace-nowrap sm:order-3', !card.legacy && 'col-span-2 sm:col-span-1')}
               >
@@ -323,6 +359,7 @@ function CardDetailSheet({
             )}
             <Button
               variant="secondary"
+              disabled={busy !== null}
               icon={<MessageSquare className="h-4 w-4 shrink-0" />}
               onClick={() => setInterrogateOpen(true)}
               className="whitespace-nowrap sm:order-1"
@@ -333,6 +370,7 @@ function CardDetailSheet({
               <Button
                 variant="secondary"
                 loading={busy === 'srs'}
+                disabled={busy !== null}
                 icon={
                   card.srs.enrolled ? (
                     <CalendarOff className="h-4 w-4 shrink-0" />
@@ -359,6 +397,7 @@ function CardDetailSheet({
                   <Button
                     variant="danger"
                     loading={busy === 'delete'}
+                    disabled={busy !== null}
                     onClick={() => void remove()}
                     className="whitespace-nowrap"
                   >
@@ -366,6 +405,7 @@ function CardDetailSheet({
                   </Button>
                   <Button
                     variant="ghost"
+                    disabled={busy !== null}
                     onClick={() => setConfirmDelete(false)}
                     className="whitespace-nowrap"
                   >
@@ -375,6 +415,7 @@ function CardDetailSheet({
               ) : (
                 <Button
                   variant="danger"
+                  disabled={busy !== null}
                   icon={<Trash2 className="h-4 w-4 shrink-0" />}
                   onClick={() => setConfirmDelete(true)}
                   className="w-full whitespace-nowrap sm:w-auto"

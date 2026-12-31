@@ -5,6 +5,7 @@ import { Download, Search, Trash2, Upload, X } from 'lucide-react';
 import type { VocabDeckKey } from '@/types/compound';
 import { getVocabStageLabel, type GetVocabDecksResponse } from '@/lib/vocab-utils';
 import { deleteVocabCard } from '@/lib/v2/client';
+import { buildWordSentencePreset } from '@/lib/v2/preset';
 import { useV2 } from '../context';
 import { Button, Chip, SectionLabel, Tag, cx } from '../ui';
 import { StarterVocabPacksBlock } from './StarterVocabPacksBlock';
@@ -33,7 +34,7 @@ export function EnglishMiningSection({
   onOpenImport: (deck?: VocabDeckKey) => void;
   onExport: (deck: VocabDeckKey | 'all') => void;
 }) {
-  const { toast } = useV2();
+  const { toast, navigate, setOutputPreset } = useV2();
   const [selectedDeck, setSelectedDeck] = useState<VocabDeckKey | 'all'>('all');
   const [query, setQuery] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
@@ -280,6 +281,19 @@ export function EnglishMiningSection({
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        size="md"
+                        variant="ghost"
+                        onClick={() => {
+                          const preset = buildWordSentencePreset(c.word, c.meaning);
+                          setOutputPreset(preset);
+                          navigate('output');
+                          toast('已带到输出页，写下你的句子', 'success');
+                        }}
+                        className="whitespace-nowrap"
+                      >
+                        造句
+                      </Button>
                       {isConfirming ? (
                         <>
                           <Button
