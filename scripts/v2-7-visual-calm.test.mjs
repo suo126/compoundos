@@ -543,9 +543,13 @@ test('v2.7 守卫: 视觉修复、温和 8 张复习轮次、无硬编码色值�
     assert.doesNotMatch(src, /\blevel_up\b/, `${rel} 不得含 level_up`);
   }
 
-  // 8) package.json 红线：8 个运行时依赖；v2-7 紧挨在 v2-4-tactile.test.mjs 之前，v2-4 保持末位
+  // 8) package.json 红线：8 个运行时依赖；v2-7 / v2-8 紧挨在 v2-4-tactile.test.mjs 之前，v2-4 保持末位
   const pkg = JSON.parse(read('package.json'));
   assert.equal(Object.keys(pkg.dependencies).length, 8);
   const testCmd = pkg.scripts.test.trim();
-  assert.ok(testCmd.endsWith('scripts/v2-7-visual-calm.test.mjs scripts/v2-4-tactile.test.mjs'));
+  assert.ok(
+    testCmd.endsWith(
+      'scripts/v2-7-visual-calm.test.mjs scripts/v2-8-a4-sheets-linked.test.mjs scripts/v2-4-tactile.test.mjs',
+    ),
+  );
 });

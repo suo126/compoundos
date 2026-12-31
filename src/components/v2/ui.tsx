@@ -172,7 +172,14 @@ export function Sheet({
             <X className="h-5 w-5" />
           </IconButton>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        <div
+          className={cx(
+            'min-h-0 flex-1 overflow-y-auto px-5',
+            footer ? 'pb-5' : 'pb-[max(20px,env(safe-area-inset-bottom))]',
+          )}
+        >
+          {children}
+        </div>
         {footer && (
           <div className="border-t border-v2-line px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">{footer}</div>
         )}

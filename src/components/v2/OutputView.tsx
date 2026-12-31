@@ -48,6 +48,7 @@ import {
   readTimerBridge,
   type TimerBridgeContext,
 } from '@/lib/v2/timer-bridge';
+import { mergePresetWithDraft } from '@/lib/v2/preset';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { enqueueOfflineWrite, flushOfflineOutbox } from '@/lib/offline-outbox';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
@@ -292,11 +293,22 @@ export function OutputView() {
     return () => window.clearTimeout(t);
   }, [sharePreset, clearSharePreset]);
 
-  // 消费跨页预填（书架「问问 AI」/ 编程「让 AI 拆解」）
+  // 消费跨页预填（书架「问问 AI」/ 编程「让 AI 拆解」/ 英语「造句」等；已有草稿时不静默覆盖）
   useEffect(() => {
     if (!outputPreset) return;
     const t = window.setTimeout(() => {
-      setText(outputPreset.text);
+      const liveText = textRef.current?.value ?? '';
+      let existingText = liveText;
+      if (!existingText.trim()) {
+        const stored = readDraft<unknown>(window.localStorage, DRAFT_KEY_OUTPUT);
+        const storedDraft = stored.ok ? normalizeOutputDraft(stored.data) : null;
+        existingText = storedDraft?.text ?? '';
+      }
+      const merged = mergePresetWithDraft(outputPreset.text, existingText);
+      setText(merged.text);
+      if (merged.preserved) {
+        toast('已带入；原来的草稿接在下方', 'success');
+      }
       if (outputPreset.source) setSource(outputPreset.source);
       if (outputPreset.ref) {
         setRef(outputPreset.ref);
@@ -321,7 +333,7 @@ export function OutputView() {
       window.setTimeout(() => textRef.current?.focus(), 60);
     }, 0);
     return () => window.clearTimeout(t);
-  }, [outputPreset, setOutputPreset, dismissOutputRestored, clearAiSessionDraft]);
+  }, [outputPreset, setOutputPreset, dismissOutputRestored, clearAiSessionDraft, toast]);
 
   // 计时会话与静音计时衔接胶囊（2h TTL；挂起期间不重复自动挂载旧 chip）
   useEffect(() => {
