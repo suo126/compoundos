@@ -18,8 +18,8 @@ export const CARD_ECHO_LIMIT = 3;
 export const CARD_ECHO_DF_THRESHOLD = 0.35;
 export const CARD_ECHO_MIN_CORPUS_FOR_DF = 5;
 
-const MAX_CARD_ID_LENGTH = 120;
-const MAX_CREATED_AT_LENGTH = 60;
+export const MAX_CARD_ID_LENGTH = 120;
+export const MAX_CREATED_AT_LENGTH = 60;
 
 export interface EchoCardInput {
   id?: string;
@@ -61,6 +61,29 @@ function compareAsc(x: string, y: string): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
+export function isSelfLoopLink(a: string, b: string): boolean {
+  const s1 = typeof a === 'string' ? a.trim() : '';
+  const s2 = typeof b === 'string' ? b.trim() : '';
+  return s1.length > 0 && s1 === s2;
+}
+
+export function hasSelfLoopLinkItems(
+  items: readonly { a: string; b: string }[],
+): boolean {
+  if (!Array.isArray(items)) return false;
+  return items.some((item) => Boolean(item) && isSelfLoopLink(item.a, item.b));
+}
+
+export function isValidCardLinkCreatedAt(value: string): boolean {
+  if (typeof value !== 'string') return false;
+  const ts = value.trim();
+  return (
+    ts.length > 0 &&
+    ts.length <= MAX_CREATED_AT_LENGTH &&
+    Number.isFinite(Date.parse(ts))
+  );
+}
+
 function canonicalPair(id1: string, id2: string): [string, string] | null {
   const s1 = typeof id1 === 'string' ? id1.trim() : '';
   const s2 = typeof id2 === 'string' ? id2.trim() : '';
@@ -77,12 +100,8 @@ export function makeCardLink(
   const pair = canonicalPair(id1, id2);
   if (!pair) return null;
   const rawTs = createdAt === undefined ? new Date().toISOString() : createdAt;
-  if (typeof rawTs !== 'string') return null;
-  const ts = rawTs.trim();
-  if (!ts || ts.length > MAX_CREATED_AT_LENGTH || !Number.isFinite(Date.parse(ts))) {
-    return null;
-  }
-  return { a: pair[0], b: pair[1], createdAt: ts };
+  if (!isValidCardLinkCreatedAt(rawTs)) return null;
+  return { a: pair[0], b: pair[1], createdAt: rawTs.trim() };
 }
 
 export function normalizeCardLinks(input: unknown): CardLink[] {
@@ -101,10 +120,9 @@ export function normalizeCardLinks(input: unknown): CardLink[] {
     }
     const pair = canonicalPair(item.a, item.b);
     if (!pair) continue;
+    if (!isValidCardLinkCreatedAt(item.createdAt)) continue;
     const createdAt = item.createdAt.trim();
-    if (!createdAt || createdAt.length > MAX_CREATED_AT_LENGTH) continue;
     const ts = Date.parse(createdAt);
-    if (!Number.isFinite(ts)) continue;
 
     const key = `${pair[0]}\0${pair[1]}`;
     const existing = dedup.get(key);
@@ -204,7 +222,7 @@ export function getLinkedIds(
 ): Set<string> {
   const out = new Set<string>();
   const target = typeof id === 'string' ? id.trim() : '';
-  if (!target || !Array.isArray(links)) return out;
+  if (!target || target.length > MAX_CARD_ID_LENGTH || !Array.isArray(links)) return out;
   for (const item of links) {
     const pair = canonicalPair(item.a, item.b);
     if (!pair) continue;
@@ -428,7 +446,9 @@ export function findCardEcho(
   if (!Array.isArray(cards) || cards.length === 0 || limit <= 0) return [];
 
   const targetId = target.id?.trim() || undefined;
-  const candidates = cards.filter((c) => !(targetId && c.id === targetId));
+  const candidates = cards.filter(
+    (c) => Boolean(c && typeof c.id === 'string') && !(targetId && c.id.trim() === targetId),
+  );
   if (candidates.length === 0) return [];
 
   const normalizedLinks = normalizeCardLinks(links);
@@ -472,7 +492,7 @@ export function findCardEcho(
       }
     }
 
-    const isLinked = linkedIdSet.has(card.id);
+    const isLinked = linkedIdSet.has(card.id.trim());
     if (isLinked) {
       linkedItems.push({ card, linked: true, score, sharedTags });
       continue;

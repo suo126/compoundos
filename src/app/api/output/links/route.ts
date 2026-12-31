@@ -6,7 +6,11 @@ import { getSupabaseClient, supabaseNotConfiguredResponse } from '@/lib/supabase
 import { logApiError } from '@/lib/v2/api-log';
 import {
   CARD_LINKS_SETTING_KEY,
+  MAX_CARD_ID_LENGTH,
   MAX_CARD_LINKS,
+  MAX_CREATED_AT_LENGTH,
+  hasSelfLoopLinkItems,
+  isValidCardLinkCreatedAt,
   normalizeCardLinks,
   type CardLink,
 } from '@/lib/v2/card-echo';
@@ -16,13 +20,23 @@ export const dynamic = 'force-dynamic';
 const ID_CHECK_CHUNK_SIZE = 200;
 
 const cardLinkItemSchema = z.object({
-  a: z.string().trim().min(1).max(120),
-  b: z.string().trim().min(1).max(120),
-  createdAt: z.string().trim().min(1).max(60),
+  a: z.string().trim().min(1).max(MAX_CARD_ID_LENGTH),
+  b: z.string().trim().min(1).max(MAX_CARD_ID_LENGTH),
+  createdAt: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_CREATED_AT_LENGTH)
+    .refine(isValidCardLinkCreatedAt, { message: 'createdAt 必须是有效时间' }),
 });
 
 const putLinksSchema = z.object({
-  links: z.array(cardLinkItemSchema).max(MAX_CARD_LINKS),
+  links: z
+    .array(cardLinkItemSchema)
+    .max(MAX_CARD_LINKS)
+    .refine((items) => !hasSelfLoopLinkItems(items), {
+      message: '卡片不能与自身建立关联',
+    }),
 });
 
 /**

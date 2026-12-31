@@ -60,12 +60,12 @@ export function CardEchoSection({
             >
               <span className="min-w-0 flex-1 truncate">{card.title}</span>
               {today && (
-                <span className="shrink-0 font-sans text-[12px] font-normal text-v2-ink-3">
+                <span className="v2-ui v2-num shrink-0 whitespace-nowrap text-[12px] font-normal text-v2-ink-3">
                   {relativeDay(card.date, today)}
                 </span>
               )}
             </button>
-            {targetId && (
+            {targetId && targetId !== card.id.trim() && (
               <button
                 type="button"
                 aria-pressed={linked}

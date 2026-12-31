@@ -304,49 +304,85 @@ function CardDetailSheet({
       title={card.title}
       wide
       footer={
-        <div className="flex flex-wrap items-center gap-2">
-          {!card.legacy &&
-            (confirmDelete ? (
-              <>
-                <Button variant="danger" loading={busy === 'delete'} onClick={() => void remove()}>
-                  确认删除
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                  算了
-                </Button>
-              </>
-            ) : (
-              <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>
-                删除
-              </Button>
-            ))}
-          <Button
-            variant="secondary"
-            icon={<MessageSquare className="h-4 w-4" />}
-            onClick={() => setInterrogateOpen(true)}
-            className={card.legacy ? 'ml-auto' : undefined}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className={cx(
+              'grid gap-2 sm:order-2 sm:ml-auto sm:flex sm:items-center',
+              card.legacy ? 'grid-cols-1' : 'grid-cols-2',
+            )}
           >
-            多轮拷问
-          </Button>
-          {!card.legacy && (
+            {card.ai_status === 'pending' && (
+              <Button
+                icon={<Sparkles className="h-4 w-4 shrink-0" />}
+                loading={busy === 'ai'}
+                onClick={() => void enrich()}
+                className={cx('whitespace-nowrap sm:order-3', !card.legacy && 'col-span-2 sm:col-span-1')}
+              >
+                补 AI 整理
+              </Button>
+            )}
             <Button
               variant="secondary"
-              loading={busy === 'srs'}
-              icon={card.srs.enrolled ? <CalendarOff className="h-4 w-4" /> : <CalendarCheck2 className="h-4 w-4" />}
-              onClick={() => void toggleEnrollment()}
-              className="ml-auto"
+              icon={<MessageSquare className="h-4 w-4 shrink-0" />}
+              onClick={() => setInterrogateOpen(true)}
+              className="whitespace-nowrap sm:order-1"
             >
-              {card.srs.enrolled ? '移出复习排程' : '加入复习排程'}
+              多轮拷问
             </Button>
-          )}
-          {card.ai_status === 'pending' && (
-            <Button
-              icon={<Sparkles className="h-4 w-4" />}
-              loading={busy === 'ai'}
-              onClick={() => void enrich()}
+            {!card.legacy && (
+              <Button
+                variant="secondary"
+                loading={busy === 'srs'}
+                icon={
+                  card.srs.enrolled ? (
+                    <CalendarOff className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <CalendarCheck2 className="h-4 w-4 shrink-0" />
+                  )
+                }
+                onClick={() => void toggleEnrollment()}
+                className="whitespace-nowrap sm:order-2"
+              >
+                {card.srs.enrolled ? '移出复习' : '加入复习'}
+              </Button>
+            )}
+          </div>
+          {!card.legacy && (
+            <div
+              className={cx(
+                'sm:order-1',
+                confirmDelete ? 'grid grid-cols-2 gap-2 sm:flex sm:items-center' : 'flex sm:block',
+              )}
             >
-              补 AI 整理
-            </Button>
+              {confirmDelete ? (
+                <>
+                  <Button
+                    variant="danger"
+                    loading={busy === 'delete'}
+                    onClick={() => void remove()}
+                    className="whitespace-nowrap"
+                  >
+                    确认删除
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setConfirmDelete(false)}
+                    className="whitespace-nowrap"
+                  >
+                    算了
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="danger"
+                  icon={<Trash2 className="h-4 w-4 shrink-0" />}
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-full whitespace-nowrap sm:w-auto"
+                >
+                  删除
+                </Button>
+              )}
+            </div>
           )}
         </div>
       }

@@ -620,7 +620,7 @@ export function OutputView() {
                 />
               )}
 
-              <div className="v2-focus-glow mt-2 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
+              <div className="v2-focus-glow mt-1.5 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
                 <textarea
                   id="v2-output-text"
                   ref={textRef}
@@ -749,13 +749,13 @@ export function OutputView() {
                   </div>
                 )}
                 {outputRestoredAt !== null && (
-                  <div className="flex justify-end px-2 -mt-1">
+                  <div className="flex justify-end px-2 pb-1 -mt-1.5">
                     <DraftRestoreChip updatedAt={outputRestoredAt} onClear={handleClearRestored} />
                   </div>
                 )}
               </div>
 
-              <div className="mt-2">
+              <div className="mt-1.5">
                 <span className="block text-[12px] font-semibold leading-4 text-v2-ink-3" id="v2-source-label">
                   从哪学的
                 </span>
@@ -772,7 +772,7 @@ export function OutputView() {
                 </div>
               </div>
 
-              <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
+              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
                 <Button
                   size="lg"
                   onClick={submit}
@@ -835,7 +835,7 @@ export function OutputView() {
                 <button
                   type="button"
                   onClick={() => navigate('review')}
-                  className="v2-tactile-btn mt-2.5 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
+                  className="v2-tactile-btn mt-2 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
                 >
                   <span className="v2-num">今日待复习 {dueCount} 张</span>
                   <ArrowRight aria-hidden className="h-4 w-4" />

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEMO_MODE, fetchCardLinks, saveCardLinks } from '@/lib/v2/client';
 import {
   CARD_LINKS_STORAGE_KEY,
+  makeCardLink,
   mergeCardLinks,
   normalizeCardLinks,
   toggleCardLink,
@@ -132,6 +133,7 @@ export function useCardLinks(toast?: (message: string, tone?: ToastTone) => void
 
   const toggle = useCallback(
     async (id1: string, id2: string) => {
+      if (makeCardLink(id1, id2) === null) return;
       if (!lock.tryLock()) return;
       const prev = linksRef.current;
       const { links: next } = toggleCardLink(prev, id1, id2);
