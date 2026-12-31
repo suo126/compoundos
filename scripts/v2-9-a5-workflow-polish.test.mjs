@@ -568,7 +568,7 @@ test('v2.9 守卫: 返回栈、滚动重置、复习快捷键、Cmd+Enter 提交
   const testCmd = pkg.scripts.test.trim();
   assert.ok(
     testCmd.endsWith(
-      'scripts/v2-7-visual-calm.test.mjs scripts/v2-8-a4-sheets-linked.test.mjs scripts/v2-9-a5-workflow-polish.test.mjs scripts/v2-4-tactile.test.mjs',
+      'scripts/v2-7-visual-calm.test.mjs scripts/v2-8-a4-sheets-linked.test.mjs scripts/v2-9-a5-workflow-polish.test.mjs scripts/v2-10-a6-quick-jump.test.mjs scripts/v2-4-tactile.test.mjs',
     ),
     'package.json scripts.test 须按 v2-7 -> v2-8 -> v2-9 -> v2-4 顺序结尾',
   );
