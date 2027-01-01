@@ -310,7 +310,6 @@ function QuickJumpInner({
       <div className="flex items-center gap-2.5 px-4">
         <Search aria-hidden className="h-[18px] w-[18px] shrink-0 text-v2-ink-3" strokeWidth={1.8} />
         <input
-          autoFocus
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

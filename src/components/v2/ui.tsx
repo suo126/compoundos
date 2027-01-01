@@ -77,7 +77,7 @@ export function Chip({ selected, compact, className, children, ...rest }: ChipPr
       aria-pressed={selected}
       className={cx(
         'v2-tactile-btn inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border font-medium',
-        compact ? 'min-w-[38px] px-2.5 text-[13px] sm:min-w-0 sm:px-3.5 sm:text-[14px]' : 'px-3.5 text-[14px]',
+        compact ? 'min-w-11 px-2.5 text-[13px] sm:min-w-0 sm:px-3.5 sm:text-[14px]' : 'px-3.5 text-[14px]',
         selected
           ? 'border-transparent bg-v2-ink text-v2-bg'
           : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',

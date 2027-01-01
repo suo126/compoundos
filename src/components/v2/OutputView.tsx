@@ -449,8 +449,8 @@ export function OutputView() {
     if (!submitLock.tryLock()) return;
     const base = mode === 'raw' || !card ? buildFallbackCard(trimmed) : card;
     if (!idemKey.current) idemKey.current = newIdempotencyKey();
-    const originalWithFollow =
-      followDone?.answer && mode === 'ai' ? `${trimmed}\n\n追问：${followDone.question}\n补答：${followDone.answer}` : trimmed;
+    const originalWithFollow = (followDone?.answer && mode === 'ai'
+      ? `${trimmed}\n\n追问：${followDone.question}\n补答：${followDone.answer}` : trimmed).slice(0, OUTPUT_TEXT_MAX);
     const cardInput: CreateCardInput = {
       title: base.title,
       core: base.core,
@@ -645,7 +645,7 @@ export function OutputView() {
                       resolveOutputSubmitKey({
                         key: e.key,
                         ctrlOrMeta: e.ctrlKey || e.metaKey,
-                        isComposing: e.nativeEvent.isComposing,
+                        isComposing: e.nativeEvent.isComposing || e.keyCode === 229,
                       })
                     ) {
                       e.preventDefault();
