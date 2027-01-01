@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Shuffle, Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import {
   CALM_REVIEW_ROUND_SIZE,
@@ -10,11 +10,13 @@ import {
   summarizeRound,
 } from '@/lib/v2/calm-review';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
+import { incrementReviewsDone } from '@/lib/v2/review-log';
 import { resolveReviewKey } from '@/lib/v2/shortcuts';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
 import { BlindBoxSheet } from './BlindBoxSheet';
+import { FreePracticeMode } from './FreePracticeMode';
 import { AssetIcon } from './V2Media';
 import { Button, SectionLabel, Spinner, Tag, cx, relativeDay } from './ui';
 
@@ -36,6 +38,7 @@ export function ReviewView() {
   const [done, setDone] = useState<Record<string, ReviewRating>>({});
   const [sessionDoneIds, setSessionDoneIds] = useState<string[]>([]);
   const [blindBoxOpen, setBlindBoxOpen] = useState(false);
+  const [freePracticeOpen, setFreePracticeOpen] = useState(false);
 
   const dueCards = useMemo(
     () => (data?.cards ?? []).filter((c) => c.srs.is_due).sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date)),
@@ -97,6 +100,19 @@ export function ReviewView() {
     );
   }
 
+  if (freePracticeOpen) {
+    return (
+      <FreePracticeMode
+        cards={data?.cards ?? []}
+        onExit={() => setFreePracticeOpen(false)}
+        onGoOutput={() => {
+          setFreePracticeOpen(false);
+          navigate('output');
+        }}
+      />
+    );
+  }
+
   if (!current) {
     if (roundStatus === 'calm-round-done') {
       return (
@@ -122,6 +138,14 @@ export function ReviewView() {
             </Button>
             <Button variant="secondary" onClick={() => navigate('output')}>
               去写输出
+            </Button>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+              onClick={() => setFreePracticeOpen(true)}
+            >
+              自由练几张
             </Button>
             <Button
               size="md"
@@ -166,6 +190,14 @@ export function ReviewView() {
           <Button
             size="md"
             variant="secondary"
+            icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+            onClick={() => setFreePracticeOpen(true)}
+          >
+            自由练几张
+          </Button>
+          <Button
+            size="md"
+            variant="secondary"
             icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
             onClick={() => setBlindBoxOpen(true)}
           >
@@ -204,14 +236,24 @@ export function ReviewView() {
             ))}
           </div>
         </div>
-        <Button
-          size="md"
-          variant="secondary"
-          icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
-          onClick={() => setBlindBoxOpen(true)}
-        >
-          抽一张盲盒
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+            onClick={() => setFreePracticeOpen(true)}
+          >
+            自由练几张
+          </Button>
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
+            onClick={() => setBlindBoxOpen(true)}
+          >
+            抽一张盲盒
+          </Button>
+        </div>
       </div>
       <ReviewCardFlow
         key={current.id}
@@ -226,6 +268,7 @@ export function ReviewView() {
             toast(`打分没存上：${res.error}`, 'error');
             return false;
           }
+          if (data?.today) incrementReviewsDone(data.today);
           if (!roundSnapshot) setRoundSnapshot(snapshot);
           setDone((d) => ({ ...d, [current.id]: rating }));
           setSessionDoneIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));

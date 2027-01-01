@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import { ArrowUpRight, Bell, Download, Lock, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { DailyCorePillar, DailyTargets, SystemDiagnostics } from '@/types/compound';
 import {
@@ -27,6 +28,11 @@ import {
 import { formatAiUsageError } from '@/lib/v2/extended';
 import { useV2 } from './context';
 import { Button, SectionLabel, Sheet, Tag, cx } from './ui';
+
+const ExportMarkdownSheet = dynamic(
+  () => import('./ExportMarkdownSheet').then((m) => m.ExportMarkdownSheet),
+  { ssr: false },
+);
 
 const TARGET_FIELDS: ReadonlyArray<{ key: DailyCorePillar; label: string }> = [
   { key: 'english', label: '英语' },
@@ -78,6 +84,7 @@ export function SettingsSheet({
   });
   const [savingTargets, setSavingTargets] = useState(false);
   const [exportingBackup, setExportingBackup] = useState(false);
+  const [exportMdOpen, setExportMdOpen] = useState(false);
 
   const loadAi = useCallback(async () => {
     setAiLoading(true);
@@ -248,6 +255,7 @@ export function SettingsSheet({
     : [];
 
   return (
+    <>
     <Sheet open={open} onClose={onClose} title="设置" wide>
       <div className="flex flex-col gap-7 pt-2">
         {/* 外观 */}
@@ -503,6 +511,14 @@ export function SettingsSheet({
               >
                 导出 JSON 备份
               </Button>
+              <Button
+                size="md"
+                variant="secondary"
+                icon={<Download className="h-4 w-4" />}
+                onClick={() => setExportMdOpen(true)}
+              >
+                导出知识库 (Markdown)
+              </Button>
             </div>
           </form>
         </section>
@@ -533,5 +549,7 @@ export function SettingsSheet({
         {DEMO_MODE && <p className="text-[13px] text-v2-ink-3">演示模式：数据是假的，不会写入数据库。</p>}
       </div>
     </Sheet>
+    {exportMdOpen && <ExportMarkdownSheet open onClose={() => setExportMdOpen(false)} />}
+    </>
   );
 }

@@ -8,6 +8,7 @@ import {
   Dices,
   Dumbbell,
   Library,
+  Moon,
   PenLine,
   Search,
   Settings2,
@@ -127,6 +128,14 @@ const ACTION_TARGETS: readonly QuickJumpItem[] = [
     keywords: 'blindbox 盲盒 随机 抽卡',
   },
   {
+    id: 'action:nightly',
+    kind: 'action',
+    title: '今日 8 行夜结',
+    subtitle: '今日摘要 · 复制或导出',
+    action: 'nightly',
+    keywords: 'nightly wrap summary 夜结 总结 日报 8行',
+  },
+  {
     id: 'action:settings',
     kind: 'action',
     title: '设置',
@@ -150,6 +159,7 @@ interface QuickJumpProps {
   onOpenAi: () => void;
   onOpenTimer: () => void;
   onOpenBlindBox: () => void;
+  onOpenNightly: () => void;
   onOpenSettings: () => void;
 }
 
@@ -171,6 +181,8 @@ function ItemIcon({ item }: { item: QuickJumpItem }) {
         return <Timer aria-hidden className={cls} strokeWidth={1.8} />;
       case 'blindbox':
         return <Dices aria-hidden className={cls} strokeWidth={1.8} />;
+      case 'nightly':
+        return <Moon aria-hidden className={cls} strokeWidth={1.8} />;
       case 'settings':
         return <Settings2 aria-hidden className={cls} strokeWidth={1.8} />;
       default:
@@ -204,6 +216,7 @@ function QuickJumpInner({
   onOpenAi,
   onOpenTimer,
   onOpenBlindBox,
+  onOpenNightly,
   onOpenSettings,
 }: QuickJumpProps) {
   const { data, navigate } = useV2();
@@ -265,6 +278,10 @@ function QuickJumpInner({
     }
     if (item.action === 'blindbox') {
       onOpenBlindBox();
+      return;
+    }
+    if (item.action === 'nightly') {
+      onOpenNightly();
       return;
     }
     if (item.action === 'settings') {

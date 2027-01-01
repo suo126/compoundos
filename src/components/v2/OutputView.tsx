@@ -57,6 +57,8 @@ import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 import { OutputStrip } from './OutputStrip';
 import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
+import { MoodDotStrip } from './MoodDotStrip';
+import { NightlySummaryCard } from './NightlySummaryCard';
 import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
 import { AiInterrogatorSheet } from './AiInterrogatorSheet';
 import { MotivationSheet } from './MotivationSheet';
@@ -803,6 +805,7 @@ export function OutputView() {
                   ))}
                 </div>
               </div>
+              {phase === 'compose' && today && <MoodDotStrip today={today} />}
 
               <div className="mt-1.5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
                 <Button
@@ -879,6 +882,7 @@ export function OutputView() {
 
               {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
               {phase === 'compose' && <WeeklyCommitmentsStrip />}
+              {phase === 'compose' && <NightlySummaryCard />}
 
               {phase === 'compose' && debouncedQuery.length >= 8 && (
                 <CardEchoSection target={{ original: `${debouncedQuery} ${ref}`.trim(), source, ref: ref.trim() || null }} />

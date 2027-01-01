@@ -65,6 +65,7 @@ import { SettingsSheet } from './SettingsSheet';
 import { AiQuickSheet } from './AiQuickSheet';
 import { QuickJumpSheet } from './QuickJumpSheet';
 import { BlindBoxSheet } from './BlindBoxSheet';
+import { NightlySummarySheet } from './NightlySummaryCard';
 import { DynamicPill } from './DynamicPill';
 
 const TAB_ICONS: Record<V2Tab, LucideIcon> = {
@@ -126,6 +127,7 @@ export function V2App() {
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [blindBoxOpen, setBlindBoxOpen] = useState(false);
+  const [nightlyOpen, setNightlyOpen] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSession, setLastSession] = useState<TimerSession | null>(null);
@@ -585,9 +587,11 @@ export function V2App() {
           onOpenAi={() => setAiQuickOpen(true)}
           onOpenTimer={() => setTimerOpen(true)}
           onOpenBlindBox={() => setBlindBoxOpen(true)}
+          onOpenNightly={() => setNightlyOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
+        <NightlySummarySheet open={nightlyOpen} onClose={() => setNightlyOpen(false)} />
         <ParticleBurstLayer />
 
         <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
