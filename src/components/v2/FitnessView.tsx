@@ -336,7 +336,7 @@ export function FitnessView() {
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
       <div className="min-w-0">
-        <section aria-label="记一组" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
+        <section aria-label="记一组" className="rounded-[24px] bg-v2-surface p-4 shadow-[var(--v2-shadow-card)] sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-[22px] font-semibold tracking-[-0.01em] text-v2-ink">{activeExercise}</h2>
@@ -570,7 +570,7 @@ function Stepper({
             if (Number.isFinite(n)) onChange(clamp(n));
           }}
           aria-label={label}
-          className="v2-num h-11 w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+          className="v2-num h-11 w-full min-w-11 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
         />
         <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
           <Plus className="h-5 w-5" />
