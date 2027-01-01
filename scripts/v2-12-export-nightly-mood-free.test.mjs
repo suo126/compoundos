@@ -49,7 +49,7 @@ const {
 const read = (p) => fs.readFileSync(path.resolve(process.cwd(), p), 'utf8');
 
 const EXPECTED_TAIL =
-  'scripts/v2-10-a6-quick-jump.test.mjs scripts/v2-11-a7-ssr-xrobots.test.mjs scripts/v2-12-export-nightly-mood-free.test.mjs scripts/v2-4-tactile.test.mjs';
+  'scripts/v2-10-a6-quick-jump.test.mjs scripts/v2-11-a7-ssr-xrobots.test.mjs scripts/v2-12-export-nightly-mood-free.test.mjs scripts/v2-13-warm-craft-redesign.test.mjs scripts/v2-4-tactile.test.mjs';
 
 function makeFakeStorage(initial = {}) {
   const store = new Map(Object.entries(initial));

@@ -27,14 +27,14 @@ const SYNC_CHANNELS: ReadonlyArray<{ key: SyncChannel; label: string }> = [
 
 function formatChannelState(res: SyncChannelResult | undefined): {
   label: string;
-  tone: 'accent' | 'neutral' | 'warn';
+  tone: 'accent' | 'neutral' | 'warn' | 'forest';
   detail: string | null;
 } {
   if (!res || res.status === 'skipped') {
     return { label: '已跳过', tone: 'neutral', detail: null };
   }
   if (res.status === 'ok') {
-    return { label: '已同步', tone: 'accent', detail: null };
+    return { label: '已同步', tone: 'forest', detail: null };
   }
   const err = res.error ? res.error.slice(0, 60) : '同步失败';
   return { label: '失败', tone: 'warn', detail: err };
@@ -244,15 +244,15 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
     >
       {receipt ? (
         <div className="space-y-5 pt-1">
-          <div className="flex items-start gap-3 rounded-[14px] bg-v2-accent-soft p-4">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-accent text-v2-on-accent">
+          <div className="flex items-start gap-3 rounded-[18px] bg-v2-forest-soft p-4">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-forest text-v2-on-forest">
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="v2-serif-title text-[16px] text-v2-accent-ink">
+              <p className="v2-serif-title text-[16px] text-v2-forest">
                 已写入：{receipt.payload.title}
               </p>
-              <p className="v2-serif mt-1 text-[13px] text-v2-accent-ink">
+              <p className="v2-serif mt-1 text-[13px] text-v2-forest">
                 {receipt.payload.loot_summary}
               </p>
             </div>
@@ -296,7 +296,7 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
               rows={6}
               aria-label="结账 JSON 文本"
               placeholder={'粘贴 AI 返回的 ```json 结账卡片，或纯 JSON 对象（前后带寒暄也能自动提取）'}
-              className="block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="block w-full resize-y rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             {restoredAt !== null && (
               <div className="flex justify-end -mt-1">
@@ -425,7 +425,7 @@ function PasteJsonCheckoutSheetInner({ onClose }: { onClose: () => void }) {
                   }}
                   placeholder="留空不计入专注时长"
                   aria-label="学习时长（分钟）"
-                  className="v2-num mt-1.5 h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                  className="v2-num mt-1.5 h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
                 />
               </label>
             </section>

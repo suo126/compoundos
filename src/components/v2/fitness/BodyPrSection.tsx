@@ -198,9 +198,9 @@ export function BodyPrSection({
   const trend = overview?.bodyweight_trend_30d ?? [];
 
   return (
-    <div className="max-w-[780px] space-y-9">
+    <div className="max-w-[780px] space-y-6">
       {/* 体重 + 30 天趋势 */}
-      <section aria-label="体重记录">
+      <section aria-label="体重记录" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <SectionLabel>体重</SectionLabel>
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
           <p className="v2-num text-[22px] font-semibold text-v2-ink">
@@ -223,7 +223,7 @@ export function BodyPrSection({
             onChange={(e) => setBwInput(e.target.value)}
             placeholder="今日体重（kg）"
             aria-label="今日体重（kg）"
-            className="v2-num h-11 min-w-0 flex-1 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="v2-num h-11 min-w-0 flex-1 rounded-full border border-v2-line bg-v2-well px-4 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
           <Button type="submit" size="md" loading={bwSaving} className="shrink-0 px-5">
             保存
@@ -236,7 +236,7 @@ export function BodyPrSection({
       </section>
 
       {/* 补剂清单 */}
-      <section aria-label="今日补剂" className="border-t border-v2-line pt-7">
+      <section aria-label="今日补剂" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <SectionLabel>
           <span className="inline-flex items-center gap-2">
             <AssetIcon src={V24_ASSETS.fitBottle} size={24} />
@@ -261,7 +261,7 @@ export function BodyPrSection({
               <span
                 className={cx(
                   'relative block h-6 w-10 rounded-full transition-colors',
-                  proteinTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                  proteinTaken ? 'bg-v2-forest' : 'bg-v2-well',
                 )}
               >
                 <span
@@ -290,7 +290,7 @@ export function BodyPrSection({
               <span
                 className={cx(
                   'relative block h-6 w-10 rounded-full transition-colors',
-                  creatineTaken ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                  creatineTaken ? 'bg-v2-forest' : 'bg-v2-well',
                 )}
               >
                 <span
@@ -306,7 +306,7 @@ export function BodyPrSection({
       </section>
 
       {/* 肌群热图 + 近 7 天组数 */}
-      <section aria-label="近 7 天肌群负荷" className="border-t border-v2-line pt-7">
+      <section aria-label="近 7 天肌群负荷" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <SectionLabel>近 7 天肌群负荷</SectionLabel>
         <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start">
           <div>
@@ -345,7 +345,10 @@ export function BodyPrSection({
                     </div>
                     <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
                       <div
-                        className="v2-bar-elastic h-full rounded-full bg-v2-accent"
+                        className={cx(
+                          'v2-bar-elastic h-full rounded-full',
+                          active ? 'bg-v2-terra' : 'bg-v2-accent',
+                        )}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -358,7 +361,7 @@ export function BodyPrSection({
       </section>
 
       {/* 关键 PR */}
-      <section aria-label="关键 PR" className="border-t border-v2-line pt-7">
+      <section aria-label="关键 PR" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <SectionLabel>
           <span className="inline-flex items-center gap-2">
             <AssetIcon src={V24_ASSETS.trophyPr} size={24} />
@@ -370,9 +373,9 @@ export function BodyPrSection({
         ) : (
           <ul className="mt-2 divide-y divide-v2-line border-t border-v2-line">
             {mergedPrs.map((pr) => (
-              <li key={`${pr.name}-${pr.log_date}`} className="flex items-baseline justify-between gap-3 py-3">
+              <li key={`${pr.name}-${pr.log_date}`} className="flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-v2-ink">{pr.name}</span>
-                <span className="v2-num shrink-0 text-[15px] font-semibold text-v2-accent-ink">
+                <span className="v2-num shrink-0 rounded-full bg-v2-forest-soft px-2.5 py-0.5 text-[14px] font-semibold text-v2-forest">
                   {fmtKg(pr.weight_kg)}kg × {pr.reps}
                 </span>
                 <span className="v2-num shrink-0 text-[12px] text-v2-ink-3">{pr.log_date}</span>
@@ -424,7 +427,7 @@ function BodyweightTrendSvg({ points }: { points: BodyweightPoint[] }) {
         <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="var(--v2-line)" strokeWidth="1" />
         <polyline
           fill="none"
-          stroke="var(--v2-accent)"
+          stroke="var(--v2-terra)"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -436,7 +439,7 @@ function BodyweightTrendSvg({ points }: { points: BodyweightPoint[] }) {
             cx={c.x}
             cy={c.y}
             r={i === coords.length - 1 ? 3.5 : 2}
-            fill="var(--v2-accent)"
+            fill="var(--v2-terra)"
           />
         ))}
       </svg>

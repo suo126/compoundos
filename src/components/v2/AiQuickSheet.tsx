@@ -425,10 +425,10 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
                 aria-selected={active}
                 onClick={() => setMode(m.id)}
                 className={cx(
-                  'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-3.5 text-[14px] font-medium',
+                  'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-medium',
                   active
-                    ? 'border-transparent bg-v2-ink text-v2-bg'
-                    : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                    ? 'bg-v2-accent text-v2-on-accent shadow-[var(--v2-shadow-subtle)]'
+                    : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
                 )}
               >
                 {m.label}
@@ -481,7 +481,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
               maxLength={1500}
               aria-label="快问内容"
               placeholder="想到什么就问什么，比如：复利效应和飞轮效应有什么区别？"
-              className="v2-serif block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -491,10 +491,10 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
                   aria-checked={deep}
                   onClick={() => setDeep((v) => !v)}
                   className={cx(
-                    'inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors',
+                    'inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors',
                     deep
-                      ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
-                      : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:bg-v2-well',
+                      ? 'bg-v2-terra-soft text-v2-accent-ink'
+                      : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
                   )}
                 >
                   <span>{deep ? '深度' : '快模式'}</span>
@@ -529,7 +529,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
               maxLength={1500}
               aria-label="阅读伴读提问"
               placeholder="问这本书：这一章想说什么？/ 帮我联系到我记过的卡片…"
-              className="v2-serif block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             <div className="flex flex-wrap gap-2">
               <Button
@@ -595,7 +595,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
               maxLength={4000}
               aria-label="编程报错或卡点"
               placeholder="贴上报错日志 / 卡住的现象…"
-              className="v2-serif block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             <div className="flex flex-wrap gap-2">
               <Button
@@ -634,7 +634,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
               maxLength={1500}
               aria-label="英语造句内容"
               placeholder="Write your sentence: 用今天的词写一句…"
-              className="v2-serif block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             <div className="flex justify-end">
               <Button
@@ -673,7 +673,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
 
         {/* 纸质回复区块 */}
         {(current.reply || (mode === 'coding' && current.codingDebug)) && (
-          <div className="v2-rise space-y-3 rounded-[12px] bg-v2-well p-4">
+          <div className="v2-rise space-y-3 rounded-[18px] bg-v2-well p-4">
             {mode === 'coding' && current.codingDebug ? (
               <div className="max-h-[280px] space-y-3 overflow-y-auto">
                 <div>
@@ -739,7 +739,7 @@ function AiQuickSheetInner({ onClose }: { onClose: () => void }) {
               rows={4}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="待复制文本"
-              className="block w-full rounded-[10px] border border-v2-line-strong bg-v2-surface p-2.5 text-v2-ink outline-none"
+              className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
             />
             <Button size="md" variant="ghost" onClick={() => setFallbackPrompt(null)}>
               收起

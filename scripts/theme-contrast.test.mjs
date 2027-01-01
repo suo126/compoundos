@@ -38,7 +38,7 @@ function createMockDoc(withInitialMeta = true) {
   const classes = new Set();
   const dataset = {};
   const metas = withInitialMeta
-    ? [{ attrs: { name: 'theme-color', content: '#F6F7F4' } }]
+    ? [{ attrs: { name: 'theme-color', content: '#FAF6EF' } }]
     : [];
 
   const wrapMeta = (entry) => ({
@@ -99,8 +99,8 @@ test('theme-core defaults to light Sage Warm and toggles/persists cleanly in loc
   assert.equal(normalizeTheme(' DARK '), 'dark');
 
   assert.equal(readStoredTheme(storage), 'light');
-  assert.equal(THEME_COLORS.light, '#F6F7F4');
-  assert.equal(THEME_COLORS.dark, '#0D1117');
+  assert.equal(THEME_COLORS.light, '#FAF6EF');
+  assert.equal(THEME_COLORS.dark, '#171412');
 
   // Toggle light -> dark
   const afterDark = toggleThemePreference('light', storage, doc);
@@ -108,7 +108,7 @@ test('theme-core defaults to light Sage Warm and toggles/persists cleanly in loc
   assert.equal(storage.getItem(THEME_STORAGE_KEY), 'dark');
   assert.equal(doc.classes.has('dark'), true);
   assert.equal(doc.dataset.theme, 'dark');
-  assert.equal(doc.metas[0].attrs.content, '#0D1117');
+  assert.equal(doc.metas[0].attrs.content, '#171412');
 
   // Toggle dark -> light
   const afterLight = toggleThemePreference('dark', storage, doc);
@@ -116,24 +116,24 @@ test('theme-core defaults to light Sage Warm and toggles/persists cleanly in loc
   assert.equal(storage.getItem(THEME_STORAGE_KEY), 'light');
   assert.equal(doc.classes.has('dark'), false);
   assert.equal(doc.dataset.theme, 'light');
-  assert.equal(doc.metas[0].attrs.content, '#F6F7F4');
+  assert.equal(doc.metas[0].attrs.content, '#FAF6EF');
 
   // Creates meta tag if absent
   const emptyDoc = createMockDoc(false);
   setThemePreference('dark', storage, emptyDoc);
   assert.equal(emptyDoc.metas.length, 1);
   assert.equal(emptyDoc.metas[0].attrs.name, 'theme-color');
-  assert.equal(emptyDoc.metas[0].attrs.content, '#0D1117');
+  assert.equal(emptyDoc.metas[0].attrs.content, '#171412');
 
   // Direct applyThemeToDocument handles invalid inputs safely
   applyThemeToDocument('light', emptyDoc);
   assert.equal(emptyDoc.dataset.theme, 'light');
-  assert.equal(emptyDoc.metas[0].attrs.content, '#F6F7F4');
+  assert.equal(emptyDoc.metas[0].attrs.content, '#FAF6EF');
 
   // Anti-flicker inline script references exact storage key & colors
   assert.match(THEME_INIT_INLINE_SCRIPT, /compoundos-theme/);
-  assert.match(THEME_INIT_INLINE_SCRIPT, /#F6F7F4/);
-  assert.match(THEME_INIT_INLINE_SCRIPT, /#0D1117/);
+  assert.match(THEME_INIT_INLINE_SCRIPT, /#FAF6EF/);
+  assert.match(THEME_INIT_INLINE_SCRIPT, /#171412/);
 });
 
 test('V11 3D illustration asset registry matches all 5 committed webp files in public/images/v11', () => {

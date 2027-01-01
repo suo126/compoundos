@@ -105,12 +105,12 @@ export function WeeklySection() {
   return (
     <div className="space-y-8">
       {/* 本周 If-Then 承诺管理区 */}
-      <section aria-label="本周承诺" className="border-b border-v2-line pb-7">
+      <section aria-label="本周承诺" className="rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <WeeklyCommitmentsSection />
       </section>
 
       {/* 7 日四栏分布与动力 */}
-      <section aria-label="7 日四栏分布与动力" className="border-b border-v2-line pb-7">
+      <section aria-label="7 日四栏分布与动力" className="rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <SectionLabel>
           <span className="inline-flex items-center gap-2">
             <AssetIcon src={V24_ASSETS.vaultChart} size={24} />
@@ -140,7 +140,7 @@ export function WeeklySection() {
             rows={6}
             onFocus={(e) => e.currentTarget.select()}
             aria-label="周复盘 Markdown 文本"
-            className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
+            className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
           />
           <Button size="md" variant="ghost" onClick={() => setFallbackMd(null)}>
             收起
@@ -193,7 +193,10 @@ export function WeeklySection() {
                   </span>
                 </div>
                 <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                  <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                  <div
+                    className={pct >= 100 ? 'v2-bar-elastic h-full rounded-full bg-v2-forest' : 'v2-bar-elastic h-full rounded-full bg-v2-terra'}
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
               </li>
             );

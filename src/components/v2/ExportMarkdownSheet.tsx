@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, Copy, Download, FileText } from 'lucide-react';
+import { Archive, Copy, Download } from 'lucide-react';
 import type {
   BookItem,
   CodingMilestone,
@@ -31,6 +31,7 @@ import {
 } from '@/lib/v2/nightly-summary';
 import { getReviewsDoneCount } from '@/lib/v2/review-log';
 import { useV2 } from './context';
+import { ClayIcon } from './ClayIcon';
 import { useCardLinks } from './useCardLinks';
 import { Button, Sheet } from './ui';
 
@@ -241,10 +242,10 @@ export function ExportMarkdownSheet({
       open={open}
       onClose={onClose}
       title="导出知识库 (Markdown)"
-      icon={<FileText aria-hidden className="h-4 w-4 shrink-0 text-v2-ink-2" />}
+      icon={<ClayIcon name="stack" size={24} />}
     >
-      <div className="space-y-5 pt-2">
-        <div className="rounded-[14px] border border-v2-line bg-v2-well px-4 py-3.5">
+      <div className="space-y-5 pt-1">
+        <div className="rounded-[20px] bg-v2-well px-4 py-4">
           <p className="v2-num text-[14px] leading-relaxed text-v2-ink-2">
             共 <span className="font-semibold text-v2-ink">{stats.cardCount}</span> 张卡片
             <span aria-hidden="true" className="mx-1.5 text-v2-ink-3">·</span>

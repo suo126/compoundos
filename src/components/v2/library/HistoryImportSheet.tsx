@@ -273,13 +273,13 @@ function HistoryImportSheetInner({
     >
       {receipt ? (
         <div className="space-y-5 pt-1">
-          <div className="rounded-[14px] border border-v2-line bg-v2-well p-4">
-            <p className="v2-num text-[16px] font-semibold text-v2-ink">
+          <div className="rounded-[18px] bg-v2-forest-soft p-4">
+            <p className="v2-num text-[16px] font-semibold text-v2-forest">
               成功导入 {receipt.importedCount} 条
               {receipt.failedCount > 0 ? ` · 失败 ${receipt.failedCount} 条` : ''}
             </p>
             {receipt.roadmapSyncedCount > 0 && (
-              <p className="v2-num mt-1 text-[13px] text-v2-accent-ink">
+              <p className="v2-num mt-1 text-[13px] text-v2-forest">
                 已点亮 {receipt.roadmapSyncedCount} 个里程碑
               </p>
             )}
@@ -340,7 +340,7 @@ function HistoryImportSheetInner({
                   rows={5}
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label="历史编程提取提示词"
-                  className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
+                  className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
                 />
                 <Button size="md" variant="ghost" onClick={() => setFallbackPrompt(null)}>
                   收起
@@ -362,7 +362,7 @@ function HistoryImportSheetInner({
               rows={6}
               aria-label="历史编程 JSON 输入"
               placeholder={'```json\n[\n  { "lesson_title": "...", "loot_summary": "...", "takeaways": ["..."] }\n]\n```'}
-              className="block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="block w-full resize-y rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
             {parsed && !parsed.ok && (
               <p role="alert" className="rounded-[12px] bg-v2-warn-soft px-3.5 py-2.5 text-[13px] text-v2-warn">
@@ -413,7 +413,7 @@ function HistoryImportSheetInner({
                             'flex h-5 w-5 items-center justify-center rounded-[6px] border transition-colors',
                             checked
                               ? 'border-v2-accent bg-v2-accent text-v2-on-accent'
-                              : 'border-v2-line-strong bg-v2-surface',
+                              : 'border-v2-line bg-v2-well',
                           )}
                         >
                           {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
@@ -455,7 +455,7 @@ function HistoryImportSheetInner({
                     <span
                       className={cx(
                         'relative block h-6 w-10 rounded-full transition-colors',
-                        syncToRoadmap ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                        syncToRoadmap ? 'bg-v2-terra' : 'bg-v2-well',
                       )}
                     >
                       <span
@@ -474,7 +474,7 @@ function HistoryImportSheetInner({
                     maxLength={80}
                     placeholder="如：第二阶段 · React 工程化（可选）"
                     aria-label="路线图所属阶段"
-                    className="h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                    className="h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
                   />
                 )}
               </div>

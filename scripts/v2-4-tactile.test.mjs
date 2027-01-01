@@ -232,11 +232,22 @@ test('v2.4 守卫: src/components/v2 禁止手写 /images/ 字面量且所有槽
   assert.match(bodyPrSection, /V24_ASSETS\.fitBottle/);
   assert.match(bodyPrSection, /V24_ASSETS\.trophyPr/);
 
-  // 定制 SVG 徽章落点
+  // 定制 SVG 徽章落点：桌面侧栏保留 1 处 CompoundBrandGlyph，手机顶栏使用 ClayIcon
   assert.equal(
     (v2App.match(/<CompoundBrandGlyph\b/g) ?? []).length,
-    2,
-    'V2App 桌面侧栏与手机顶栏应各出现一次 CompoundBrandGlyph',
+    1,
+    'V2App 桌面侧栏应出现 1 次 CompoundBrandGlyph（手机顶栏已切换为 ClayIcon）',
+  );
+  const mobileHeaderTag = '<header className="v2-pt-safe sticky top-0 z-20 bg-v2-bg lg:hidden">';
+  const mobileHeaderStart = v2App.indexOf(mobileHeaderTag);
+  assert.ok(mobileHeaderStart >= 0, 'V2App 缺少手机顶栏 <header>');
+  const mobileHeaderEnd = v2App.indexOf('</header>', mobileHeaderStart);
+  assert.ok(mobileHeaderEnd > mobileHeaderStart, 'V2App 缺少手机顶栏 </header>');
+  const mobileHeaderSrc = v2App.slice(mobileHeaderStart, mobileHeaderEnd);
+  assert.match(
+    mobileHeaderSrc,
+    /<ClayIcon\b/,
+    'V2App 手机顶栏必须渲染 <ClayIcon',
   );
   assert.match(motivationPill, /\bFlameStreakSvg\b/);
   assert.match(outputView, /\bMotivationPill\b/);

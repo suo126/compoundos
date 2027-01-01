@@ -136,7 +136,10 @@ export function useOutputDictation(params: {
 
 export function AnalyzingSkeleton() {
   return (
-    <div aria-hidden className="mt-8 space-y-3">
+    <div
+      aria-hidden
+      className="mt-5 space-y-3 rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]"
+    >
       <div className="v2-skeleton h-4 w-24" />
       <div className="v2-skeleton h-4 w-full" />
       <div className="v2-skeleton h-4 w-4/5" />
@@ -145,14 +148,20 @@ export function AnalyzingSkeleton() {
   );
 }
 
-export function VerdictList({ verdict }: { verdict: AnalyzeResult['verdict'] }) {
+export function VerdictList({
+  verdict,
+  compact = false,
+}: {
+  verdict: AnalyzeResult['verdict'];
+  compact?: boolean;
+}) {
   return (
-    <div className="mt-8">
+    <div className={compact ? '' : 'mt-8'}>
       <SectionLabel>判断</SectionLabel>
       <ul className="mt-3 space-y-3">
         {verdict.right.map((r, i) => (
           <li key={`r${i}`} className="flex gap-3 text-[15px] leading-[1.6] text-v2-ink">
-            <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-accent-soft text-v2-accent-ink">
+            <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-forest-soft text-v2-forest">
               <Check aria-label="对" className="h-3.5 w-3.5" strokeWidth={2.5} />
             </span>
             {r}
@@ -160,7 +169,7 @@ export function VerdictList({ verdict }: { verdict: AnalyzeResult['verdict'] }) 
         ))}
         {verdict.gaps.map((g, i) => (
           <li key={`g${i}`} className="flex gap-3 text-[15px] leading-[1.6] text-v2-ink">
-            <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-warn-soft text-v2-warn">
+            <span className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-v2-terra-soft text-v2-accent-ink">
               <AlertCircle aria-label="漏洞" className="h-3.5 w-3.5" strokeWidth={2.5} />
             </span>
             {g}
@@ -186,7 +195,7 @@ export function FeedbackCardArticle({
   meta: { source: OutputSource; ref: string; minutes: number };
 }) {
   return (
-    <article className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+    <article className="mt-3 rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
       {editing ? (
         <div className="space-y-3">
           <EditField label="标题" value={card.title} max={40} onChange={(v) => onCardChange({ ...card, title: v })} />
@@ -202,19 +211,19 @@ export function FeedbackCardArticle({
       ) : (
         <>
           <h3 className="v2-serif-title text-[18px] text-v2-ink">{card.title}</h3>
-          <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
+          <p className="v2-serif mt-2 text-[15px] leading-[1.65] text-v2-ink">{card.core}</p>
         </>
       )}
       {card.correction && (
         <div className="mt-4 border-t border-v2-line pt-4">
           <h4 className="text-[13px] font-semibold text-v2-ink-3">AI 纠正</h4>
-          <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.correction}</p>
+          <p className="v2-serif mt-1 text-[14px] leading-[1.6] text-v2-ink-2">{card.correction}</p>
         </div>
       )}
       {!editing && (
         <div className="mt-4 border-t border-v2-line pt-4">
           <h4 className="text-[13px] font-semibold text-v2-ink-3">复习题</h4>
-          <p className="v2-serif mt-1 text-[14px] text-v2-ink-2">{card.review_question}</p>
+          <p className="v2-serif mt-1 text-[14px] leading-[1.6] text-v2-ink-2">{card.review_question}</p>
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -281,10 +290,10 @@ export function OutputProgressAside({
           <button
             type="button"
             onClick={onOpenReview}
-            className="flex h-12 items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink transition-[filter] hover:brightness-[0.98]"
+            className="flex h-12 items-center justify-between rounded-full bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink transition-[filter] hover:brightness-[0.98]"
           >
             <span>今天有 {dueCount} 张卡片到期</span>
-            <ArrowRight aria-hidden className="h-4 w-4" />
+            <ArrowRight aria-hidden className="h-4 w-4 text-v2-terra" />
           </button>
         )}
         {recent.length > 0 && today && (
@@ -339,7 +348,7 @@ export function EditField({
   multiline?: boolean;
 }) {
   const cls =
-    'mt-1 block w-full rounded-[10px] border border-v2-line bg-v2-well px-3 py-2 leading-[1.55] text-v2-ink outline-none focus:border-v2-accent';
+    'mt-1 block w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2 leading-[1.55] text-v2-ink outline-none focus:border-v2-accent';
   return (
     <label className="block">
       <span className="text-[13px] font-semibold text-v2-ink-3">{label}</span>

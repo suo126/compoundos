@@ -155,7 +155,7 @@ function NightlyLinesView({
 }) {
   if (summary.isEmpty) {
     return (
-      <div className="rounded-[14px] border border-v2-line bg-v2-surface px-4 py-4">
+      <div className="rounded-[20px] bg-v2-surface px-4 py-4 shadow-[var(--v2-shadow-subtle)]">
         <p className="v2-serif select-text text-[14px] leading-[1.7] text-v2-ink-2">
           {summary.markdown}
         </p>
@@ -164,7 +164,7 @@ function NightlyLinesView({
   }
 
   return (
-    <div className="rounded-[14px] border border-v2-line bg-v2-surface px-4 py-3.5">
+    <div className="rounded-[20px] bg-v2-surface px-4 py-4 shadow-[var(--v2-shadow-subtle)]">
       <div className="select-text space-y-1.5">
         {summary.lines.map((line, idx) => {
           const isHeader = line.startsWith('## ');
@@ -174,7 +174,7 @@ function NightlyLinesView({
               className={cx(
                 'v2-num break-words',
                 isHeader
-                  ? 'v2-serif-title pb-1 text-[15px] text-v2-ink'
+                  ? 'v2-serif-title border-b border-v2-line pb-2 text-[15px] text-v2-ink'
                   : 'v2-serif text-[14px] leading-[1.65] text-v2-ink-2',
               )}
             >
@@ -234,7 +234,7 @@ export function NightlySummaryCard({ className }: { className?: string }) {
               variant="secondary"
               icon={<Copy className="h-4 w-4" />}
               onClick={() => void handleCopy()}
-              className="min-h-11 min-w-[44px]"
+              className="min-h-11 min-w-[44px] rounded-full border-0 bg-v2-well text-v2-ink hover:brightness-[0.97]"
             >
               复制
             </Button>
@@ -243,7 +243,7 @@ export function NightlySummaryCard({ className }: { className?: string }) {
               variant="secondary"
               icon={<Download className="h-4 w-4" />}
               onClick={handleDownload}
-              className="min-h-11 min-w-[44px]"
+              className="min-h-11 min-w-[44px] rounded-full border-0 bg-v2-well text-v2-ink hover:brightness-[0.97]"
             >
               下载 .md
             </Button>
@@ -281,7 +281,7 @@ export function NightlySummarySheet({
             icon={<Copy className="h-4 w-4" />}
             disabled={!today}
             onClick={() => void handleCopy()}
-            className="min-h-11 min-w-[44px]"
+            className="min-h-11 min-w-[44px] rounded-full border-0 bg-v2-well text-v2-ink hover:brightness-[0.97]"
           >
             复制
           </Button>
@@ -291,7 +291,7 @@ export function NightlySummarySheet({
             icon={<Download className="h-4 w-4" />}
             disabled={!today}
             onClick={handleDownload}
-            className="min-h-11 min-w-[44px]"
+            className="min-h-11 min-w-[44px] rounded-full bg-v2-accent text-v2-on-accent"
           >
             下载 .md
           </Button>

@@ -261,7 +261,7 @@ export function SettingsSheet({
         {/* 外观 */}
         <section>
           <SectionLabel>外观</SectionLabel>
-          <div role="radiogroup" aria-label="外观" className="mt-2 grid grid-cols-2 gap-2 rounded-[14px] bg-v2-well p-1">
+          <div role="radiogroup" aria-label="外观" className="mt-2 grid grid-cols-2 gap-1.5 rounded-full bg-v2-well p-1">
             {(
               [
                 { id: 'light', label: '浅色', Icon: Sun },
@@ -275,7 +275,7 @@ export function SettingsSheet({
                 aria-checked={theme === id}
                 onClick={() => choose(id)}
                 className={cx(
-                  'flex h-11 items-center justify-center gap-2 rounded-[10px] text-[15px] font-medium transition-colors',
+                  'flex h-11 items-center justify-center gap-2 rounded-full text-[15px] font-medium transition-colors',
                   theme === id ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]' : 'text-v2-ink-2',
                 )}
               >
@@ -316,7 +316,7 @@ export function SettingsSheet({
                 <dt className="text-v2-ink-3">连接状态</dt>
                 <dd className="flex items-center gap-2 text-v2-ink">
                   <span className="truncate text-[13px] text-v2-ink-2">{aiStatus.provider_label}</span>
-                  <Tag tone={aiStatus.configured ? 'accent' : 'warn'}>
+                  <Tag tone={aiStatus.configured ? 'forest' : 'warn'}>
                     {aiStatus.configured ? '已连接' : '未配置'}
                   </Tag>
                 </dd>
@@ -378,7 +378,7 @@ export function SettingsSheet({
                 <span
                   className={cx(
                     'relative block h-6 w-10 rounded-full transition-colors',
-                    pushSubscribed ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                    pushSubscribed ? 'bg-v2-forest' : 'bg-v2-well',
                   )}
                 >
                   <span
@@ -466,7 +466,7 @@ export function SettingsSheet({
                 {integrations.map((it) => (
                   <li key={it.label} className="flex items-center justify-between py-2.5">
                     <span className="text-v2-ink-2">{it.label}</span>
-                    <span className={cx('text-[13px] font-medium', it.ok ? 'text-v2-accent-ink' : 'text-v2-ink-3')}>
+                    <span className={cx('text-[13px] font-medium', it.ok ? 'text-v2-forest' : 'text-v2-ink-3')}>
                       {it.ok ? '已连接' : '未配置'}
                     </span>
                   </li>
@@ -493,7 +493,7 @@ export function SettingsSheet({
                     onChange={(e) =>
                       setTargets((prev) => ({ ...prev, [key]: Number(e.target.value) || 0 }))
                     }
-                    className="v2-num mt-1 h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3 text-v2-ink outline-none focus:border-v2-accent"
+                    className="v2-num mt-1 h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3 text-v2-ink outline-none focus:border-v2-terra"
                   />
                 </label>
               ))}

@@ -44,17 +44,14 @@ export function MoodDotStrip({ today }: { today: string }) {
   };
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-0.5 gap-y-0.5">
-      <span
-        id="v2-mood-label"
-        className="mr-1 text-[12px] font-medium leading-4 text-v2-ink-3"
-      >
+    <div className="mt-2">
+      <span id="v2-mood-label" className="sr-only">
         今日状态
       </span>
       <div
         role="group"
         aria-labelledby="v2-mood-label"
-        className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5"
+        className="grid grid-cols-4 gap-1.5"
       >
         {MOOD_OPTIONS.map((option) => {
           const selected = selectedMood === option.id;
@@ -65,19 +62,19 @@ export function MoodDotStrip({ today }: { today: string }) {
               aria-pressed={selected}
               aria-label={option.aria}
               onClick={() => handleToggle(option.id)}
-              className="group inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-0.5 transition-colors"
+              className="group inline-flex min-h-11 min-w-11 w-full items-center justify-center rounded-full transition-colors"
             >
               <span
                 className={cx(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] leading-none transition-colors',
+                  'inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-[12px] leading-none transition-colors',
                   selected
                     ? 'bg-v2-accent-soft font-medium text-v2-accent-ink ring-1 ring-v2-accent'
-                    : 'text-v2-ink-3 group-hover:bg-v2-well group-hover:text-v2-ink-2',
+                    : 'bg-v2-well text-v2-ink-2 group-hover:brightness-[0.97]',
                 )}
               >
                 <span
                   aria-hidden="true"
-                  className={cx('h-2.5 w-2.5 shrink-0 rounded-full', option.dotClass)}
+                  className={cx('h-2 w-2 shrink-0 rounded-full', option.dotClass)}
                 />
                 <span>{option.label}</span>
               </span>
@@ -86,13 +83,13 @@ export function MoodDotStrip({ today }: { today: string }) {
         })}
       </div>
       {selectedMood !== null && (
-        <span
+        <p
           role="status"
           aria-live="polite"
-          className="ml-1 text-[12px] leading-4 text-v2-ink-3"
+          className="mt-0.5 text-[11.5px] leading-4 text-v2-ink-3"
         >
           已轻记
-        </span>
+        </p>
       )}
     </div>
   );

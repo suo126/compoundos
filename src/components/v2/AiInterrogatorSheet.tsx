@@ -482,7 +482,7 @@ function AiInterrogatorSheetInner({
                   rows={4}
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label="拷问提示词文本"
-                  className="block w-full rounded-[10px] border border-v2-line-strong bg-v2-surface p-2.5 text-v2-ink outline-none"
+                  className="block w-full rounded-[14px] border border-v2-line bg-v2-surface p-2.5 text-v2-ink outline-none"
                 />
                 <Button size="md" variant="ghost" onClick={() => setFallbackPrompt(null)}>
                   收起
@@ -502,7 +502,7 @@ function AiInterrogatorSheetInner({
         {/* 对话历史区 */}
         <div
           aria-label="拷问对话记录"
-          className="max-h-[340px] min-h-[160px] space-y-3 overflow-y-auto rounded-[14px] border border-v2-line bg-v2-bg p-3.5"
+          className="max-h-[340px] min-h-[160px] space-y-3 overflow-y-auto rounded-[18px] border border-v2-line bg-v2-bg p-3.5"
         >
           {messages.length === 0 ? (
             <p className="v2-serif py-8 text-center text-[14px] text-v2-ink-3">
@@ -517,10 +517,10 @@ function AiInterrogatorSheetInner({
                 >
                   <div
                     className={cx(
-                      'v2-serif max-w-[88%] whitespace-pre-wrap rounded-[14px] px-3.5 py-2.5 text-[14px]',
+                      'v2-serif max-w-[88%] whitespace-pre-wrap rounded-[16px] px-3.5 py-2.5 text-[14px]',
                       msg.role === 'user'
-                        ? 'bg-v2-accent-soft text-v2-accent-ink'
-                        : 'border border-v2-line bg-v2-surface text-v2-ink',
+                        ? 'bg-v2-terra-soft text-v2-accent-ink'
+                        : 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]',
                     )}
                   >
                     {msg.content}
@@ -529,7 +529,7 @@ function AiInterrogatorSheetInner({
               ))}
               {sending && (
                 <li className="flex justify-start">
-                  <div className="rounded-[14px] border border-v2-line bg-v2-surface px-3.5 py-2.5 text-[13px] text-v2-ink-3">
+                  <div className="rounded-[16px] bg-v2-surface px-3.5 py-2.5 text-[13px] text-v2-ink-3 shadow-[var(--v2-shadow-subtle)]">
                     AI 正在追问…
                   </div>
                 </li>
@@ -574,7 +574,7 @@ function AiInterrogatorSheetInner({
             maxLength={4000}
             aria-label="拷问对话输入"
             placeholder={messages.length === 0 ? '写下你的理解或摘录，开始第一轮拷问…' : '继续回应 AI 的追问…'}
-            className="v2-serif min-h-[48px] flex-1 resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent disabled:opacity-50"
+            className="v2-serif min-h-[48px] flex-1 resize-none rounded-[16px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra disabled:opacity-50"
           />
           <Button
             size="md"

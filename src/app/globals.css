@@ -51,6 +51,13 @@
   --color-v2-on-accent: var(--v2-on-accent);
   --color-v2-accent-ink: var(--v2-accent-ink);
   --color-v2-accent-soft: var(--v2-accent-soft);
+  --color-v2-terra: var(--v2-terra);
+  --color-v2-terra-soft: var(--v2-terra-soft);
+  --color-v2-forest: var(--v2-forest);
+  --color-v2-forest-soft: var(--v2-forest-soft);
+  --color-v2-on-forest: var(--v2-on-forest);
+  --color-v2-dock-bg: var(--v2-dock-bg);
+  --color-v2-clay-tile: var(--v2-clay-tile);
   --color-v2-warn: var(--v2-warn);
   --color-v2-warn-soft: var(--v2-warn-soft);
   --color-v2-danger: var(--v2-danger);

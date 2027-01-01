@@ -200,7 +200,7 @@ function BookTocSheetInner({
   }
 
   const inputCls =
-    'h-11 w-full rounded-[10px] border border-v2-line-strong bg-v2-surface px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent';
+    'h-11 w-full rounded-[12px] border border-v2-line bg-v2-well px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra';
 
   return (
     <Sheet
@@ -266,7 +266,7 @@ function BookTocSheetInner({
                 rows={4}
                 onFocus={(e) => e.currentTarget.select()}
                 aria-label="目录预热提示词文本"
-                className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
+                className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
               />
               <Button size="md" variant="ghost" onClick={() => setFallbackCopy(null)}>
                 收起
@@ -287,7 +287,7 @@ function BookTocSheetInner({
             rows={5}
             aria-label="目录文本输入"
             placeholder={'第1章 章名 p.1-24 | 关键词、关键词\n也支持直接粘贴 AI 返回的 JSON 数组'}
-            className="block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="block w-full resize-y rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
           {parseError && (
             <p role="alert" className="text-[13px] text-v2-danger">

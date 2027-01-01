@@ -321,8 +321,8 @@ function QuickJumpInner({
       open
       onClose={onClose}
       ariaLabel="快寻"
-      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-[var(--modal-backdrop)] px-4 pt-[12vh] backdrop-blur-[2px]"
-      panelClassName="surface-elevated flex max-h-[min(72dvh,560px)] w-full max-w-[560px] flex-col overflow-hidden rounded-[20px]"
+      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-[var(--v2-scrim)] px-4 pt-[12vh] backdrop-blur-[2px]"
+      panelClassName="flex max-h-[min(72dvh,560px)] w-full max-w-[560px] flex-col overflow-hidden rounded-[24px] border border-v2-line bg-v2-surface shadow-[var(--v2-shadow-pop)]"
     >
       <div className="flex items-center gap-2.5 px-4">
         <Search aria-hidden className="h-[18px] w-[18px] shrink-0 text-v2-ink-3" strokeWidth={1.8} />
@@ -375,7 +375,7 @@ function QuickJumpInner({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => runItem(item)}
                   className={cx(
-                    'flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left',
+                    'flex min-h-11 w-full items-center gap-2.5 rounded-[12px] px-3 py-1.5 text-left transition-colors',
                     active ? 'bg-v2-well text-v2-ink' : 'text-v2-ink-2',
                   )}
                 >

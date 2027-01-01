@@ -25,7 +25,7 @@ export function SoftCapsule({
       role="status"
       aria-live="polite"
       className={cx(
-        'v2-rise flex min-h-11 items-center justify-between gap-2 rounded-[14px] bg-v2-accent-soft px-3.5 py-1.5 text-[13px] leading-snug text-v2-accent-ink',
+        'v2-rise flex min-h-11 items-center justify-between gap-2 rounded-[18px] bg-v2-accent-soft px-4 py-1.5 text-[13px] leading-snug text-v2-accent-ink shadow-[var(--v2-shadow-subtle)]',
         className,
       )}
     >
@@ -35,7 +35,7 @@ export function SoftCapsule({
           type="button"
           disabled={actionLoading}
           onClick={onAction}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-v2-accent-ink transition-colors hover:bg-v2-well disabled:cursor-not-allowed disabled:opacity-55"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold text-v2-accent-ink transition-colors hover:bg-v2-well disabled:cursor-not-allowed disabled:opacity-55"
         >
           {actionLoading ? '同步中…' : actionLabel}
         </button>

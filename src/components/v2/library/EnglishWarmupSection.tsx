@@ -104,7 +104,7 @@ export function EnglishWarmupSection({
         </p>
         <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
           <div
-            className="h-full rounded-full bg-v2-accent transition-[width] duration-300"
+            className="h-full rounded-full bg-v2-forest transition-[width] duration-300"
             style={{ width: `${masteryPct}%` }}
           />
         </div>
@@ -118,7 +118,7 @@ export function EnglishWarmupSection({
           </p>
         </div>
       ) : done ? (
-        <section aria-live="polite" className="rounded-[16px] border border-v2-line bg-v2-surface p-6 text-center">
+        <section aria-live="polite" className="rounded-[22px] bg-v2-surface p-6 text-center shadow-[var(--v2-shadow-card)]">
           <p className="v2-num text-[17px] font-semibold text-v2-ink">
             这轮热身完了 · 记得 {tally.know} · 模糊 {tally.fuzzy} · 忘了 {tally.forgot}
           </p>
@@ -138,7 +138,7 @@ export function EnglishWarmupSection({
               今天没有到期词，已自动切到未掌握词做巩固热身。
             </p>
           )}
-          <div className="rounded-[16px] border border-v2-line bg-v2-surface p-6">
+          <div className="rounded-[22px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
             <div className="flex items-center justify-between gap-2">
               <Tag>{DECK_LABELS[current.deck] ?? current.deck}</Tag>
               <span className="v2-num text-[13px] text-v2-ink-3">

@@ -22,7 +22,7 @@ export function DraftRestoreChip({
     <div
       role="status"
       aria-live="polite"
-      className={cx('inline-flex h-6 items-center gap-0.5 text-[12px] leading-none text-v2-ink-3', className)}
+      className={cx('inline-flex h-6 items-center gap-1 text-[12px] leading-none text-v2-ink-3', className)}
     >
       <span>已恢复 {formatDraftAge(updatedAt)}草稿</span>
       <span aria-hidden="true">·</span>
@@ -30,7 +30,7 @@ export function DraftRestoreChip({
         type="button"
         onClick={onClear}
         aria-label="清空已恢复草稿"
-        className="inline-flex h-11 min-h-11 min-w-11 -my-2.5 items-center justify-center rounded-full px-2 text-[12px] font-medium text-v2-ink-3 transition-colors hover:bg-v2-well hover:text-v2-ink"
+        className="inline-flex h-11 min-h-11 min-w-11 -my-2.5 items-center justify-center rounded-full px-2 text-[12px] font-medium text-v2-ink-2 transition-colors hover:bg-v2-well hover:text-v2-ink"
       >
         清空
       </button>

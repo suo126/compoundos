@@ -1,79 +1,111 @@
 /* ==========================================================================
-   CompoundOS v2 — 输出闭环设计体系
+   CompoundOS v2.13 — 奶油手账 + 黑橘高对比 + 黏土图标设计体系
    说明见 docs/DESIGN.md。所有颜色只从这里取，组件里不写死色值。
-   对比度（WCAG）：正文 ink ≥15:1，次要 ink-2 ≥7.3:1，弱 ink-3 ≥4.5:1（浅深色均在 bg/surface/well 上验证）。
+   对比度（WCAG）：正文 ink / 次要 ink-2 / 弱 ink-3 均在 bg/surface/well 上 ≥4.5:1。
    ========================================================================== */
 
 :root,
 html[data-theme='light'] {
   --v2-font-serif: Georgia, 'Noto Serif SC', 'Songti SC', 'STSong', serif;
-  --v2-bg: #f7f6f2;
-  --v2-surface: #ffffff;
-  --v2-well: #efeee8;
-  --v2-line: #e3e1da;
-  --v2-line-strong: #cdcac0;
-  --v2-ink: #1b1c19;
-  --v2-ink-2: #4b4d46;
-  --v2-ink-3: #6b6d65;
-  --v2-accent: #1f6b4e;
-  --v2-on-accent: #ffffff;
-  --v2-accent-ink: #1a5e44;
-  --v2-accent-soft: #e2eee7;
-  --v2-warn: #8a4e05;
-  --v2-warn-soft: #faefdd;
-  --v2-danger: #b3261e;
-  --v2-danger-soft: #fbe9e7;
-  --v2-heat-0: #e8e6df;
-  --v2-heat-1: #c3dccd;
-  --v2-heat-2: #8cbfa3;
-  --v2-heat-3: #4b9372;
-  --v2-heat-4: #1f6b4e;
-  --v2-bar-english: #1f6b4e;
-  --v2-bar-coding: #4b9372;
-  --v2-bar-reading: #7db497;
-  --v2-bar-fitness: #b5d3c2;
-  --v2-mood-clear: #6e95a3;
-  --v2-mood-steady: #5f8c74;
-  --v2-mood-tired: #92897d;
-  --v2-mood-spark: #c69148;
-  --v2-shadow-sheet: 0 -8px 32px rgb(27 28 25 / 0.12);
-  --v2-shadow-pop: 0 6px 20px rgb(27 28 25 / 0.10);
-  --v2-scrim: rgb(27 28 25 / 0.32);
+  --v2-bg: #FAF6EF;
+  --v2-surface: #FFFDF9;
+  --v2-well: #F2EBE0;
+  --v2-line: rgba(31, 26, 23, 0.07);
+  --v2-line-strong: #DCD1C0;
+  --v2-ink: #1F1A17;
+  --v2-ink-2: #4E453D;
+  --v2-ink-3: #6B5F55;
+  --v2-accent: #1F1A17;
+  --v2-on-accent: #FFFDF9;
+  --v2-accent-ink: #A8431F;
+  --v2-accent-soft: #FAE9DC;
+  --v2-terra: #D95D39;
+  --v2-terra-soft: #FAE3D8;
+  --v2-forest: #1F6F54;
+  --v2-forest-soft: #E1EFE7;
+  --v2-on-forest: #FFFFFF;
+  --v2-warn: #8A4E05;
+  --v2-warn-soft: #FAEFDD;
+  --v2-danger: #B3261E;
+  --v2-danger-soft: #FBE9E7;
+  --v2-heat-0: #EDE4D6;
+  --v2-heat-1: #F3C9B4;
+  --v2-heat-2: #E79A76;
+  --v2-heat-3: #DC7450;
+  --v2-heat-4: #D95D39;
+  --v2-bar-english: #1F6F54;
+  --v2-bar-coding: #D95D39;
+  --v2-bar-reading: #C9973F;
+  --v2-bar-fitness: #8A6E4B;
+  --v2-mood-clear: #D95D39;
+  --v2-mood-steady: #D99A5E;
+  --v2-mood-tired: #8C6A55;
+  --v2-mood-spark: #E0A23C;
+  --v2-shadow-card: 0 8px 28px rgba(31, 26, 23, 0.06);
+  --v2-shadow-sheet: 0 -8px 32px rgba(31, 26, 23, 0.14);
+  --v2-shadow-pop: 0 8px 24px rgba(31, 26, 23, 0.10);
+  --v2-shadow-subtle: 0 1px 2px rgba(31, 26, 23, 0.06);
+  --v2-scrim: rgba(31, 26, 23, 0.35);
+  --v2-btn-highlight: rgba(255, 253, 249, 0.65);
+  --v2-btn-shadow: rgba(31, 26, 23, 0.08);
+  --v2-btn-press-shadow: inset 0 1.5px 3px rgba(31, 26, 23, 0.16);
+  --v2-pill-bg: #1F1A17;
+  --v2-pill-ink: #FBF7F0;
+  --v2-pill-btn-bg: rgba(255, 255, 255, 0.14);
+  --v2-pill-indicator-bg: #FAE3D8;
+  --v2-dock-bg: rgba(255, 253, 249, 0.86);
+  --v2-clay-tile: #F8F4EB;
 }
 
 html[data-theme='dark'] {
-  --v2-bg: #111312;
-  --v2-surface: #191c1a;
-  --v2-well: #202421;
-  --v2-line: #2a2f2c;
-  --v2-line-strong: #3b413d;
-  --v2-ink: #ecede8;
-  --v2-ink-2: #b8bbb3;
-  --v2-ink-3: #8f938b;
-  --v2-accent: #74d2a3;
-  --v2-on-accent: #0b1a12;
-  --v2-accent-ink: #86ddb2;
-  --v2-accent-soft: #1c2f25;
-  --v2-warn: #e8b163;
-  --v2-warn-soft: #2e2416;
-  --v2-danger: #f2827a;
-  --v2-danger-soft: #2f1a18;
-  --v2-heat-0: #1f2321;
-  --v2-heat-1: #1f3b2d;
-  --v2-heat-2: #2a6046;
-  --v2-heat-3: #3f9068;
-  --v2-heat-4: #74d2a3;
-  --v2-bar-english: #74d2a3;
-  --v2-bar-coding: #47a377;
-  --v2-bar-reading: #2f7353;
-  --v2-bar-fitness: #244f3b;
-  --v2-mood-clear: #7eb0c2;
-  --v2-mood-steady: #72b492;
-  --v2-mood-tired: #9c958a;
-  --v2-mood-spark: #d9a75f;
-  --v2-shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
-  --v2-shadow-pop: 0 6px 20px rgb(0 0 0 / 0.4);
-  --v2-scrim: rgb(0 0 0 / 0.55);
+  --v2-bg: #171412;
+  --v2-surface: #211D1A;
+  --v2-well: #2A2521;
+  --v2-line: rgba(245, 239, 230, 0.09);
+  --v2-line-strong: #4A4138;
+  --v2-ink: #F5EFE6;
+  --v2-ink-2: #C8BDB0;
+  --v2-ink-3: #A89B8D;
+  --v2-accent: #E87855;
+  --v2-on-accent: #1F130E;
+  --v2-accent-ink: #F2A183;
+  --v2-accent-soft: #38241C;
+  --v2-terra: #E87855;
+  --v2-terra-soft: #3A241B;
+  --v2-forest: #4DA685;
+  --v2-forest-soft: #1E3329;
+  --v2-on-forest: #10201A;
+  --v2-warn: #E8B163;
+  --v2-warn-soft: #2E2416;
+  --v2-danger: #F2827A;
+  --v2-danger-soft: #2F1A18;
+  --v2-heat-0: #2A2521;
+  --v2-heat-1: #4A2C20;
+  --v2-heat-2: #7A412C;
+  --v2-heat-3: #B2543A;
+  --v2-heat-4: #E87855;
+  --v2-bar-english: #4DA685;
+  --v2-bar-coding: #E87855;
+  --v2-bar-reading: #D9B05F;
+  --v2-bar-fitness: #A98B68;
+  --v2-mood-clear: #E87855;
+  --v2-mood-steady: #D9A15F;
+  --v2-mood-tired: #A08672;
+  --v2-mood-spark: #E6B45A;
+  --v2-shadow-card: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --v2-shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.55);
+  --v2-shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --v2-shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --v2-scrim: rgba(0, 0, 0, 0.6);
+  --v2-btn-highlight: rgba(255, 255, 255, 0.08);
+  --v2-btn-shadow: rgba(0, 0, 0, 0.34);
+  --v2-btn-press-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.48);
+  --v2-pill-bg: #2B211B;
+  --v2-pill-ink: #F7EFE4;
+  --v2-pill-btn-bg: rgba(255, 255, 255, 0.12);
+  --v2-pill-indicator-bg: #3A241B;
+  --v2-dock-bg: rgba(33, 29, 26, 0.88);
+  --v2-clay-tile: #F3EBDD;
 }
 
 /* 根容器盖住旧版装饰背景 */
@@ -170,16 +202,16 @@ html:has(.v2-root) .cockpit-backdrop {
   padding-top: max(12px, env(safe-area-inset-top));
 }
 .v2-pb-tabbar {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
 }
 .v2-pb-tabbar.v2-pb-tabbar-rest {
-  padding-bottom: calc(160px + env(safe-area-inset-bottom));
+  padding-bottom: calc(176px + env(safe-area-inset-bottom));
 }
 .v2-tabbar {
   padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 .v2-above-tabbar {
-  bottom: calc(64px + max(8px, env(safe-area-inset-bottom)));
+  bottom: calc(88px + max(10px, env(safe-area-inset-bottom)));
 }
 @media (min-width: 1024px) {
   .v2-pb-tabbar,
@@ -289,25 +321,6 @@ html:has(.v2-root) .cockpit-backdrop {
 html[data-theme='light'] {
   --v2-ease-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
   --v2-ease-liquid: cubic-bezier(0.34, 1.38, 0.64, 1);
-  --v2-btn-highlight: rgba(255, 255, 255, 0.55);
-  --v2-btn-shadow: rgb(27 28 25 / 0.08);
-  --v2-btn-press-shadow: inset 0 1.5px 3px rgb(27 28 25 / 0.14);
-  --v2-shadow-subtle: 0 1px 2px rgb(27 28 25 / 0.07);
-  --v2-pill-bg: #1f4b3c;
-  --v2-pill-ink: #f4f7f5;
-  --v2-pill-btn-bg: rgba(255, 255, 255, 0.14);
-  --v2-pill-indicator-bg: #e2eee7;
-}
-
-html[data-theme='dark'] {
-  --v2-btn-highlight: rgba(255, 255, 255, 0.08);
-  --v2-btn-shadow: rgb(0 0 0 / 0.32);
-  --v2-btn-press-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.45);
-  --v2-shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.35);
-  --v2-pill-bg: #24463a;
-  --v2-pill-ink: #edf6f1;
-  --v2-pill-btn-bg: rgba(255, 255, 255, 0.12);
-  --v2-pill-indicator-bg: #1c2f25;
 }
 
 /* 轻量 3D .webp 图标与紧凑圆角头图 */
@@ -372,7 +385,7 @@ html[data-theme='dark'] .v2-hero-banner {
   bottom: 6px;
   left: 6px;
   width: calc(25% - 12px);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--v2-pill-indicator-bg);
   pointer-events: none;
   transition: transform 280ms var(--v2-ease-liquid);

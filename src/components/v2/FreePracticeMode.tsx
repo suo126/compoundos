@@ -13,6 +13,7 @@ import {
 } from '@/lib/v2/free-practice';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard } from '@/lib/v2/output';
 import { V24_ASSETS } from '@/lib/v2/v24';
+import { ClayIcon } from './ClayIcon';
 import { AssetIcon } from './V2Media';
 import { Button, SectionLabel, Tag, cx } from './ui';
 
@@ -101,14 +102,15 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
   if (cards.length === 0 || session.total === 0) {
     return (
       <div className="max-w-[640px] pt-2">
+        <PracticeHeader />
         <PracticeBanner />
-        <div className="pt-6">
-          <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
-          <h2 className="text-[20px] font-semibold text-v2-ink">还没有卡片，先去写一条输出</h2>
+        <div className="mt-5 rounded-[24px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
+          <AssetIcon src={V24_ASSETS.reviewCards} size={52} className="mb-3 rounded-[14px]" />
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-v2-ink">还没有卡片，先去写一条输出</h2>
           <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
             写下你的思考并存入知识库后，随时都可以来自由抽几张温习。
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button
               size="md"
               variant="secondary"
@@ -133,10 +135,11 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
   if (session.finished || !current) {
     return (
       <div className="max-w-[640px] pt-2">
+        <PracticeHeader />
         <PracticeBanner />
-        <div className="pt-6">
-          <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
-          <h2 className="text-[20px] font-semibold text-v2-ink">
+        <div className="mt-5 rounded-[24px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
+          <AssetIcon src={V24_ASSETS.reviewCards} size={52} className="mb-3 rounded-[14px]" />
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-v2-ink">
             这一轮自由练习过完了 · <span className="v2-num">{session.total}</span> 张 · 正式排程没动
           </h2>
           <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
@@ -148,7 +151,7 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
               '碎片时间轻翻一遍，正式复习节奏保持原样。'
             )}
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button
               size="md"
               icon={<Shuffle aria-hidden className="h-4 w-4" />}
@@ -179,11 +182,12 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
 
   return (
     <div className="max-w-[640px] pt-2">
+      <PracticeHeader />
       <PracticeBanner />
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <AssetIcon src={V24_ASSETS.reviewCards} size={24} />
+          <AssetIcon src={V24_ASSETS.reviewCards} size={22} />
           <p className="v2-num shrink-0 text-[14px] text-v2-ink-3">
             已过 {session.completed} / 本轮 {session.total} 张
           </p>
@@ -194,10 +198,10 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
                 className={cx(
                   'h-1.5 w-3.5 rounded-full sm:w-5',
                   idx < session.completed
-                    ? 'bg-v2-accent'
+                    ? 'bg-v2-forest'
                     : idx === session.completed
-                      ? 'bg-v2-ink-3'
-                      : 'bg-v2-line-strong',
+                      ? 'bg-v2-terra'
+                      : 'bg-v2-well',
                 )}
               />
             ))}
@@ -236,8 +240,8 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
         </p>
 
         {!revealed ? (
-          <div className="mt-6">
-            <div className="rounded-[16px] border border-dashed border-v2-line-strong bg-v2-surface px-5 py-6">
+          <div className="mt-5">
+            <div className="rounded-[24px] bg-v2-surface px-5 py-6 shadow-[var(--v2-shadow-card)]">
               <p className="v2-serif text-[15px] text-v2-ink-2">
                 {justRequeuedSingle
                   ? '本轮只剩这一张，先在心里重新理一遍，再翻面核对。'
@@ -263,7 +267,7 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
             <div className="v2-card-stack">
               <span aria-hidden className="v2-card-stack-back-2" />
               <span aria-hidden className="v2-card-stack-back-1" />
-              <article className="v2-flip-spring relative z-10 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+              <article className="v2-flip-spring relative z-10 rounded-[24px] border border-v2-line bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
                 <h3 className="v2-serif-title text-[17px] text-v2-ink">{current.title}</h3>
                 <p className="v2-serif mt-2 text-[15px] text-v2-ink">{current.core}</p>
 
@@ -285,13 +289,13 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
               </article>
             </div>
 
-            <div className="mt-8">
+            <div className="mt-7">
               <SectionLabel>这张感觉如何？（仅本轮本地排练）</SectionLabel>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => handleAction('again')}
-                  className="v2-tactile-btn flex min-h-[64px] min-w-11 flex-col items-center justify-center rounded-[14px] border border-v2-line-strong bg-v2-surface px-4 py-3 text-center text-v2-ink hover:bg-v2-well active:bg-v2-well"
+                  className="v2-tactile-btn flex min-h-[64px] min-w-11 flex-col items-center justify-center rounded-[18px] bg-v2-well px-4 py-3 text-center text-v2-ink hover:brightness-[0.97] active:brightness-95"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[16px] font-semibold">
                     <RotateCcw aria-hidden className="h-4 w-4 text-v2-ink-2" />
@@ -305,10 +309,10 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
                 <button
                   type="button"
                   onClick={() => handleAction('remembered')}
-                  className="v2-tactile-btn flex min-h-[64px] min-w-11 flex-col items-center justify-center rounded-[14px] border border-v2-accent bg-v2-accent-soft px-4 py-3 text-center text-v2-accent-ink hover:brightness-[0.98] active:brightness-95"
+                  className="v2-tactile-btn flex min-h-[64px] min-w-11 flex-col items-center justify-center rounded-[18px] bg-v2-forest-soft px-4 py-3 text-center text-v2-forest hover:brightness-[0.97] active:brightness-95"
                 >
                   <span className="text-[16px] font-semibold">记住了</span>
-                  <span className="mt-0.5 text-[12px]">
+                  <span className="mt-0.5 text-[12px] opacity-85">
                     {session.queue.length === 1 ? '完成本轮练习' : '过下一张'}
                   </span>
                 </button>
@@ -321,13 +325,22 @@ export function FreePracticeMode({ cards, onExit, onGoOutput }: FreePracticeMode
   );
 }
 
+function PracticeHeader() {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <ClayIcon name="book" size={22} />
+      <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-v2-ink">自由练习</h2>
+    </div>
+  );
+}
+
 function PracticeBanner() {
   return (
     <div
       role="status"
-      className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-v2-line bg-v2-well px-3.5 py-2 text-[13px] font-medium text-v2-ink-2"
+      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-v2-terra-soft px-4 py-2 text-[13px] font-medium text-v2-accent-ink"
     >
-      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-v2-accent" />
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-v2-terra" />
       <span>自由练习 · 不改动 FSRS 正式排程</span>
     </div>
   );

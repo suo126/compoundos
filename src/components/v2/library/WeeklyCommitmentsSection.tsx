@@ -301,8 +301,8 @@ export function WeeklyCommitmentsSection() {
                         className={cx(
                           'flex h-5 w-5 items-center justify-center rounded-[6px] border transition-colors',
                           item.completed
-                            ? 'border-v2-accent bg-v2-accent text-v2-on-accent'
-                            : 'border-v2-line-strong bg-v2-surface',
+                            ? 'border-v2-forest bg-v2-forest text-v2-on-forest'
+                            : 'border-v2-line bg-v2-well',
                         )}
                       >
                         {item.completed && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
@@ -387,7 +387,7 @@ export function WeeklyCommitmentsSection() {
             maxLength={200}
             placeholder="如果…（触发情境）"
             aria-label="如果（触发情境）"
-            className="h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
           <input
             value={actionThen}
@@ -398,7 +398,7 @@ export function WeeklyCommitmentsSection() {
             maxLength={300}
             placeholder="那么…（执行动作）"
             aria-label="那么（执行动作）"
-            className="h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
         </div>
         {formError && (

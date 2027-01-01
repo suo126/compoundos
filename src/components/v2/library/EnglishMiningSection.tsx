@@ -129,8 +129,8 @@ export function EnglishMiningSection({
                         共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                      <div className="h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                    <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                      <div className="h-full rounded-full bg-v2-forest" style={{ width: `${d.mastery_percent}%` }} />
                     </div>
                   </button>
                 </li>
@@ -183,7 +183,7 @@ export function EnglishMiningSection({
             }}
             placeholder="搜索单词或释义"
             aria-label="搜索单词或释义"
-            className="h-11 w-full rounded-[12px] border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="h-11 w-full rounded-full border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink shadow-[var(--v2-shadow-subtle)] outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
           {query && (
             <button
@@ -239,7 +239,7 @@ export function EnglishMiningSection({
               <span
                 className={cx(
                   'relative block h-6 w-10 rounded-full transition-colors',
-                  dueOnly ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                  dueOnly ? 'bg-v2-terra' : 'bg-v2-well',
                 )}
               >
                 <span

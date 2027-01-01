@@ -196,7 +196,7 @@ export function MultiDeckBuilderSheet({
               <span
                 className={cx(
                   'relative block h-6 w-10 rounded-full transition-colors',
-                  dueOnly ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                  dueOnly ? 'bg-v2-terra' : 'bg-v2-well',
                 )}
               >
                 <span
@@ -254,7 +254,7 @@ export function MultiDeckBuilderSheet({
                 rows={4}
                 onFocus={(e) => e.currentTarget.select()}
                 aria-label="多词库造句提示词文本"
-                className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
+                className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
               />
               <Button size="md" variant="ghost" onClick={() => setFallbackCopy(null)}>
                 收起

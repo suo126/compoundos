@@ -117,7 +117,7 @@ function DayReplaySheetInner({
       ) : (
         <div className="space-y-5 pt-1">
           {/* 头部摘要行 */}
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-v2-line pb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-[18px] bg-v2-well px-4 py-3">
             <p className="v2-num text-[14px] text-v2-ink-2">
               共 <strong className="font-semibold text-v2-ink">{summary.count}</strong> 条记录
               <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
@@ -125,7 +125,7 @@ function DayReplaySheetInner({
               {summary.totalXp > 0 && (
                 <>
                   <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
-                  <span className="text-v2-accent-ink">XP +{summary.totalXp}</span>
+                  <span className="font-medium text-v2-accent-ink">XP +{summary.totalXp}</span>
                 </>
               )}
             </p>

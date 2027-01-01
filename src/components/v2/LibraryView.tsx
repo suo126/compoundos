@@ -58,11 +58,11 @@ export function LibraryView() {
   }
 
   return (
-    <div className="max-w-[860px] pt-1">
+    <div className="max-w-[860px] pt-2">
       <div
         role="tablist"
         aria-label="知识库分区"
-        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3 sm:mx-0 sm:px-0"
+        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3.5 sm:mx-0 sm:px-0"
       >
         {SECTIONS.map((item) => {
           const active = section === item.id;
@@ -74,10 +74,10 @@ export function LibraryView() {
               aria-selected={active}
               onClick={() => selectSection(item.id)}
               className={cx(
-                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-medium',
                 active
-                  ? 'border-transparent bg-v2-ink text-v2-bg'
-                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                  ? 'bg-v2-accent text-v2-on-accent shadow-[var(--v2-shadow-subtle)]'
+                  : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
               )}
             >
               {item.label}
