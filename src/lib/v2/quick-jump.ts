@@ -13,8 +13,17 @@ export interface QuickJumpItem {
   cardId?: string;
   tab?: 'output' | 'review' | 'library' | 'fitness';
   section?: string;
-  action?: 'ai' | 'timer' | 'blindbox' | 'settings';
+  action?: 'ai' | 'timer' | 'blindbox' | 'settings' | 'nightly';
 }
+
+export const NIGHTLY_QUICK_JUMP_ITEM: QuickJumpItem = {
+  id: 'action:nightly',
+  kind: 'action',
+  title: '今日 8 行夜结',
+  subtitle: '今日摘要 · 复制或导出',
+  action: 'nightly',
+  keywords: 'nightly wrap summary 夜结 总结 日报 8行',
+};
 
 export function normalizeQuickJumpQuery(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ');

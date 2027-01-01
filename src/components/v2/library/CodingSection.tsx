@@ -21,8 +21,9 @@ import { PitfallBadgeSvg } from '@/components/TactileIcons';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
+import { ClayIcon } from '../ClayIcon';
 import { AssetIcon, HeroBanner } from '../V2Media';
-import { Button, SectionLabel, Sheet, Tag } from '../ui';
+import { Button, SectionLabel, Sheet, Tag, cx } from '../ui';
 import { HistoryImportSheet } from './HistoryImportSheet';
 
 const NOTE_TAG_LABELS: Record<CodingMicroNoteTag, string> = {
@@ -138,15 +139,24 @@ export function CodingSection() {
     <div className="space-y-8">
       <HeroBanner src={V24_ASSETS.heroCoding} />
 
-      <section aria-label="路线图进度">
+      <section aria-label="路线图进度" className="rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="v2-num text-[14px] text-v2-ink-2">
-              完成 <span className="font-semibold text-v2-ink">{doneCount}/{totalCount}</span>
-              <span className="ml-2 text-v2-ink-3">{pct}%</span>
+            <p className="v2-num flex items-center gap-2 text-[14px] text-v2-ink-2">
+              <ClayIcon name="laptop" size={20} className="shrink-0" />
+              <span>
+                完成 <span className="font-semibold text-v2-ink">{doneCount}/{totalCount}</span>
+                <span className="ml-2 text-v2-ink-3">{pct}%</span>
+              </span>
             </p>
-            <div className="mt-2 h-[3px] w-full max-w-[320px] overflow-hidden rounded-full bg-v2-well" aria-hidden>
-              <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+            <div className="mt-2.5 h-[4px] w-full max-w-[320px] overflow-hidden rounded-full bg-v2-well" aria-hidden>
+              <div
+                className={cx(
+                  'v2-bar-elastic h-full rounded-full',
+                  pct >= 100 ? 'bg-v2-forest' : 'bg-v2-terra',
+                )}
+                style={{ width: `${pct}%` }}
+              />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -427,7 +437,7 @@ function MilestoneSheetInner({
   }
 
   const inputCls =
-    'mt-1.5 h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 text-v2-ink outline-none focus:border-v2-accent';
+    'mt-1.5 h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none focus:border-v2-terra';
 
   return (
     <Sheet
@@ -492,7 +502,7 @@ function MilestoneSheetInner({
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
             maxLength={1000}
-            className="mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none focus:border-v2-accent"
+            className="mt-1.5 block w-full resize-none rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none focus:border-v2-terra"
           />
         </label>
         {!isNew && (
@@ -503,7 +513,7 @@ function MilestoneSheetInner({
               onChange={(e) => setKeyTakeaway(e.target.value)}
               rows={3}
               maxLength={4000}
-              className="v2-serif mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none focus:border-v2-accent"
+              className="v2-serif mt-1.5 block w-full resize-none rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none focus:border-v2-terra"
             />
           </label>
         )}

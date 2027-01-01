@@ -300,11 +300,11 @@ export function FitnessView() {
   );
 
   return (
-    <div className="pt-1">
+    <div className="pt-2">
       <div
         role="tablist"
         aria-label="健身分区"
-        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3 sm:mx-0 sm:px-0"
+        className="v2-scroll-x -mx-4 mb-6 flex gap-2 border-b border-v2-line px-4 pb-3.5 sm:mx-0 sm:px-0"
       >
         {FITNESS_SECTIONS.map((item) => {
           const active = section === item.id;
@@ -316,10 +316,10 @@ export function FitnessView() {
               aria-selected={active}
               onClick={() => selectSection(item.id)}
               className={cx(
-                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-medium',
                 active
-                  ? 'border-transparent bg-v2-ink text-v2-bg'
-                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                  ? 'bg-v2-accent text-v2-on-accent shadow-[var(--v2-shadow-subtle)]'
+                  : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
               )}
             >
               {item.label}
@@ -336,7 +336,7 @@ export function FitnessView() {
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
       <div className="min-w-0">
-        <section aria-label="记一组">
+        <section aria-label="记一组" className="rounded-[24px] bg-v2-surface p-4 shadow-[var(--v2-shadow-card)] sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-[22px] font-semibold tracking-[-0.01em] text-v2-ink">{activeExercise}</h2>
@@ -394,10 +394,10 @@ export function FitnessView() {
                     setPickerOpen(false);
                   }}
                   className={cx(
-                    'h-11 rounded-[10px] border px-3.5 text-[14px] font-medium transition-colors',
+                    'h-11 rounded-full px-4 text-[14px] font-medium transition-colors',
                     activeExercise === name
-                      ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
-                      : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:text-v2-ink',
+                      ? 'bg-v2-terra-soft text-v2-accent-ink'
+                      : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
                   )}
                 >
                   {name}
@@ -421,7 +421,7 @@ export function FitnessView() {
                 placeholder="其他动作"
                 aria-label="其他动作名称"
                 maxLength={80}
-                className="h-11 min-w-0 flex-1 rounded-[10px] border border-dashed border-v2-line-strong bg-transparent px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                className="h-11 min-w-0 flex-1 rounded-full border border-dashed border-v2-line bg-v2-well px-4 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
               />
               {customName.trim() && (
                 <Button size="md" variant="secondary" type="submit">
@@ -481,13 +481,21 @@ export function FitnessView() {
                         <span
                           key={l.id}
                           className={cx(
-                            'v2-num inline-flex h-11 items-center gap-1 rounded-[10px] pl-3 pr-0.5 text-[13px]',
-                            l.is_pr ? 'bg-v2-accent-soft text-v2-accent-ink' : 'bg-v2-well text-v2-ink-2',
+                            'v2-num inline-flex h-11 items-center gap-1.5 rounded-full pl-3.5 pr-0.5 text-[13px]',
+                            l.is_pr
+                              ? 'bg-v2-forest-soft font-medium text-v2-forest'
+                              : isPending
+                                ? 'bg-v2-well text-v2-ink-2'
+                                : 'bg-v2-forest-soft text-v2-forest',
                           )}
                         >
-                          <span className={l.is_pr ? 'text-v2-accent-ink' : 'text-v2-ink-3'}>{i + 1}</span>
+                          <span className="opacity-70">{i + 1}</span>
                           {fmtKg(l.weight_kg)}×{l.reps}
-                          {l.is_pr && <span className="text-[11px] font-semibold">PR</span>}
+                          {l.is_pr && (
+                            <span className="rounded-full bg-v2-forest px-1.5 py-0.5 text-[10px] font-semibold leading-none text-v2-on-forest">
+                              PR
+                            </span>
+                          )}
                           {isPending && <span className="text-[11px] font-medium text-v2-ink-3">待同步</span>}
                           <button
                             type="button"
@@ -495,10 +503,10 @@ export function FitnessView() {
                             disabled={deletingId === l.id}
                             onClick={() => void removeSet(l.id)}
                             className={cx(
-                              'flex h-11 w-11 items-center justify-center rounded-[8px] transition-colors',
-                              l.is_pr
-                                ? 'text-v2-accent-ink hover:bg-black/5'
-                                : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',
+                              'flex h-11 w-11 items-center justify-center rounded-full transition-colors',
+                              isPending
+                                ? 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink'
+                                : 'text-v2-forest hover:bg-v2-surface/60',
                             )}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -544,8 +552,10 @@ function Stepper({
   format: (n: number) => string;
 }) {
   const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v * 100) / 100));
+  const shown = format(value);
+  const valueSize = shown.length >= 5 ? '!text-[17px]' : shown.length === 4 ? '!text-[21px]' : '!text-[26px]';
   return (
-    <div className="rounded-[14px] border border-v2-line bg-v2-surface p-2">
+    <div className="rounded-[18px] bg-v2-well p-2">
       <div className="px-2 pt-1 text-[12px] text-v2-ink-3">
         {label}（{unit}）
       </div>
@@ -562,7 +572,7 @@ function Stepper({
             if (Number.isFinite(n)) onChange(clamp(n));
           }}
           aria-label={label}
-          className="v2-num h-11 w-full min-w-0 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+          className={cx('v2-num h-11 w-full min-w-11 bg-transparent text-center font-semibold text-v2-ink outline-none', valueSize)}
         />
         <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
           <Plus className="h-5 w-5" />
@@ -593,7 +603,7 @@ function RestTimerPanel({
   const display = state.status === 'idle' ? state.presetSeconds * 1000 : state.remainingMs;
 
   return (
-    <section aria-label="组间休息" className="rounded-[20px] border border-v2-line bg-v2-surface p-5">
+    <section aria-label="组间休息" className="rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold text-v2-ink">组间休息</h2>
         <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] text-v2-ink-2">
@@ -609,7 +619,7 @@ function RestTimerPanel({
             <span
               className={cx(
                 'relative block h-6 w-10 rounded-full transition-colors',
-                autoRest ? 'bg-v2-accent' : 'bg-v2-line-strong',
+                autoRest ? 'bg-v2-terra' : 'bg-v2-well',
               )}
             >
               <span
@@ -624,15 +634,24 @@ function RestTimerPanel({
       </div>
 
       <div className="mt-4 flex items-end justify-between gap-3">
-        <div aria-live="off" className={cx('v2-num text-[56px] font-semibold leading-none tracking-[-0.03em]', done ? 'text-v2-accent' : 'text-v2-ink')}>
+        <div
+          aria-live="off"
+          className={cx(
+            'v2-num text-[56px] font-semibold leading-none tracking-[-0.03em]',
+            done ? 'text-v2-forest' : running ? 'text-v2-terra' : 'text-v2-ink',
+          )}
+        >
           {done ? '0:00' : formatRest(display)}
         </div>
         <p className="pb-1 text-right text-[13px] text-v2-ink-3">
           {done ? '该下一组了' : running ? (state.exerciseName ?? '休息中') : paused ? '已暂停' : recommended && recommended !== state.presetSeconds ? `本动作建议 ${recommended}s` : '准备好了'}
         </p>
       </div>
-      <div className="mt-4 h-1 overflow-hidden rounded-full bg-v2-well" aria-hidden>
-        <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${progress * 100}%` }} />
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-v2-well" aria-hidden>
+        <div
+          className={cx('v2-bar-elastic h-full rounded-full', done ? 'bg-v2-forest' : 'bg-v2-terra')}
+          style={{ width: `${progress * 100}%` }}
+        />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">

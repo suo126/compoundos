@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   Clock3,
   Link2,
   MessageSquare,
   Mic,
   MicOff,
-  Pencil,
   Plus,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -57,6 +59,8 @@ import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 import { OutputStrip } from './OutputStrip';
 import { WeeklyCommitmentsStrip } from './WeeklyCommitmentsStrip';
+import { MoodDotStrip } from './MoodDotStrip';
+import { NightlySummaryCard } from './NightlySummaryCard';
 import { PasteJsonCheckoutSheet } from './PasteJsonCheckoutSheet';
 import { AiInterrogatorSheet } from './AiInterrogatorSheet';
 import { MotivationSheet } from './MotivationSheet';
@@ -64,19 +68,19 @@ import { MotivationPill } from './MotivationPill';
 import { MilestoneBanner } from './MilestoneBanner';
 import { DayReplaySheet } from './DayReplaySheet';
 import { AssetIcon, HeroBanner } from './V2Media';
+import { ClayIcon } from './ClayIcon';
 import {
   AnalyzingSkeleton,
-  FeedbackCardArticle,
   OutputProgressAside,
-  VerdictList,
   useOutputDictation,
 } from './OutputParts';
+import { FeedbackPanel, SavedPanel } from './OutputResultPanels';
 import { CardEchoSection } from './CardEchoSection';
 import { TimerBridgeCapsule } from './TimerBridgeCapsule';
 import { DraftRestoreChip } from './DraftRestoreChip';
 import { SoftCapsule } from './SoftCapsule';
 import { useDraftPersist } from './useDraftPersist';
-import { Button, Chip, SectionLabel, cx } from './ui';
+import { Button, Chip, cx } from './ui';
 
 type Phase = 'compose' | 'analyzing' | 'feedback' | 'refining' | 'saving' | 'saved';
 
@@ -118,6 +122,7 @@ export function OutputView() {
   const [timerBridge, setTimerBridge] = useState<TimerBridgeContext | null>(null);
   const [appliedBridge, setAppliedBridge] = useState<TimerBridgeContext | null>(null);
   const [deepMode, setDeepMode] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [fsrsOptIn, setFsrsOptIn] = useState(false);
   const [pasteJsonOpen, setPasteJsonOpen] = useState(false);
   const [interrogatorOpen, setInterrogatorOpen] = useState(false);
@@ -518,6 +523,7 @@ export function OutputView() {
     setRefOpen(false);
     setManualMinutes('');
     setMinutesOpen(false);
+    setToolsOpen(false);
     setSessionDetached(false);
     setAppliedBridge(null);
     setFsrsOptIn(false);
@@ -602,39 +608,39 @@ export function OutputView() {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
       <div className="min-w-0">
-        {composing && <OutputStrip />}
-
         <div>
           {composing && (
             <section aria-label="写输出">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <AssetIcon src={V24_ASSETS.outputQuill} size={22} eager />
-                  <label
-                    htmlFor="v2-output-text"
-                    className="min-w-0 truncate text-[20px] font-semibold tracking-[-0.01em] text-v2-ink"
-                  >
-                    刚学了什么？
-                  </label>
+              <div className="v2-focus-glow rounded-[28px] bg-v2-surface p-4 shadow-[var(--v2-shadow-card)] transition-shadow sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <ClayIcon name="sunPencil" size={22} eager />
+                    <label
+                      htmlFor="v2-output-text"
+                      className="min-w-0 truncate text-[21px] font-semibold tracking-[-0.02em] text-v2-ink"
+                    >
+                      刚学了什么？
+                    </label>
+                  </div>
+                  {/* 动力胶囊：Lv.X · XP */}
+                  <MotivationPill
+                    dashboard={dashboard}
+                    loading={dashboardLoading}
+                    onOpen={() => setMotivationOpen(true)}
+                  />
                 </div>
-                {/* 动力胶囊：Lv.X · XP */}
-                <MotivationPill
-                  dashboard={dashboard}
-                  loading={dashboardLoading}
-                  onOpen={() => setMotivationOpen(true)}
-                />
-              </div>
-              <p className="mt-0.5 text-[14px] text-v2-ink-3">用你自己的话说，说错也没关系，AI 会帮你找漏洞。</p>
+                <p className="mt-1 text-[12.5px] leading-[1.5] text-v2-ink-3">
+                  用你自己的话说，说错也没关系，AI 会帮你找漏洞。
+                </p>
 
-              {phase === 'compose' && timerBridge && (
-                <TimerBridgeCapsule
-                  bridge={timerBridge}
-                  onApply={handleApplyTimerBridge}
-                  onDismiss={handleDismissTimerBridge}
-                />
-              )}
+                {phase === 'compose' && timerBridge && (
+                  <TimerBridgeCapsule
+                    bridge={timerBridge}
+                    onApply={handleApplyTimerBridge}
+                    onDismiss={handleDismissTimerBridge}
+                  />
+                )}
 
-              <div className="v2-focus-glow mt-1.5 rounded-[16px] border border-v2-line-strong bg-v2-surface transition-colors focus-within:border-v2-accent">
                 <textarea
                   id="v2-output-text"
                   ref={textRef}
@@ -654,203 +660,253 @@ export function OutputView() {
                   }}
                   disabled={phase === 'analyzing'}
                   placeholder="比如：注意力机制就是让每个词去看其它所有词，算出谁跟自己最相关……"
-                  className="v2-serif block w-full resize-none rounded-[16px] bg-transparent px-4 pb-1.5 pt-3 text-[16px] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
+                  className="v2-serif mt-2.5 block w-full resize-none bg-transparent py-1 text-[16px] leading-[1.65] text-v2-ink outline-none placeholder:text-v2-ink-3 disabled:opacity-60"
                   rows={3}
                 />
-                <div className="flex flex-wrap items-center gap-0.5 px-1.5 pb-2 sm:gap-1 sm:px-3">
-                  {attachedSession ? (
-                    <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full bg-v2-accent-soft pl-3 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
-                      <Clock3 aria-hidden className="h-3.5 w-3.5" />
-                      {timerLabelForPillar(attachedSession.pillar)} {attachedSession.minutes} 分钟
-                      <button
-                        type="button"
-                        aria-label="不挂这次计时"
-                        onClick={() => {
-                          setSessionDetached(true);
-                          setAppliedBridge(null);
-                        }}
-                        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-v2-well"
+
+                {(attachedSession || minutesOpen || text.length > 0 || outputRestoredAt !== null) && (
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {attachedSession ? (
+                      <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full bg-v2-accent-soft pl-3 pr-0.5 text-[13px] font-medium text-v2-accent-ink">
+                        <Clock3 aria-hidden className="h-3.5 w-3.5" />
+                        {timerLabelForPillar(attachedSession.pillar)} {attachedSession.minutes} 分钟
+                        <button
+                          type="button"
+                          aria-label="不挂这次计时"
+                          onClick={() => {
+                            setSessionDetached(true);
+                            setAppliedBridge(null);
+                          }}
+                          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-v2-well"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    ) : minutesOpen ? (
+                      <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
+                        <Clock3 aria-hidden className="h-3.5 w-3.5" />
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={600}
+                          autoFocus
+                          value={manualMinutes}
+                          onChange={(e) => setManualMinutes(e.target.value)}
+                          aria-label="学习时长（分钟）"
+                          className="v2-num h-10 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
+                        />
+                        分钟
+                      </span>
+                    ) : null}
+                    {outputRestoredAt !== null && (
+                      <DraftRestoreChip updatedAt={outputRestoredAt} onClear={handleClearRestored} />
+                    )}
+                    {text.length > 0 && (
+                      <span
+                        className={cx(
+                          'v2-num ml-auto shrink-0 text-[12px]',
+                          overLimit ? 'text-v2-warn' : 'text-v2-ink-3',
+                        )}
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </span>
-                  ) : minutesOpen ? (
-                    <span className="inline-flex h-11 -my-1 shrink-0 items-center gap-1 rounded-full border border-v2-line bg-v2-well pl-3 pr-2.5 text-[13px] text-v2-ink-2">
-                      <Clock3 aria-hidden className="h-3.5 w-3.5" />
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={600}
-                        autoFocus
-                        value={manualMinutes}
-                        onChange={(e) => setManualMinutes(e.target.value)}
-                        aria-label="学习时长（分钟）"
-                        className="v2-num h-10 w-12 bg-transparent text-right !text-[16px] text-v2-ink outline-none"
-                      />
-                      分钟
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label="时长"
-                      title="时长"
-                      onClick={() => setMinutesOpen(true)}
-                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
-                    >
-                      <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                      <span>时长</span>
-                    </button>
-                  )}
-                  {!refOpen && (
-                    <button
-                      type="button"
-                      aria-label="链接或书名"
-                      title="链接或书名"
-                      onClick={() => setRefOpen(true)}
-                      className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
-                    >
-                      <Link2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                      <span className="sm:hidden">链接</span>
-                      <span className="hidden sm:inline">链接或书名</span>
-                    </button>
-                  )}
-                  {speechSupported && (
-                    <button
-                      type="button"
-                      aria-label={listening ? '在听…点此停止' : '语音口述'}
-                      title={listening ? '在听…点此停止' : '语音口述'}
-                      aria-pressed={listening}
-                      disabled={phase === 'analyzing'}
-                      onClick={toggleDictation}
-                      className={cx(
-                        'inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium transition-colors sm:gap-1 sm:px-2.5',
-                        listening
-                          ? 'bg-v2-accent-soft text-v2-accent-ink'
-                          : 'text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2',
-                      )}
-                    >
-                      {listening ? <MicOff aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <Mic aria-hidden className="h-3.5 w-3.5 shrink-0" />}
-                      <span className="sm:hidden">{listening ? '在听…' : '语音'}</span>
-                      <span className="hidden sm:inline">{listening ? '在听…点此停止' : '语音口述'}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="贴 JSON 结账"
-                    title="贴 JSON 结账"
-                    disabled={phase === 'analyzing'}
-                    onClick={() => setPasteJsonOpen(true)}
-                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
-                  >
-                    <ClipboardPaste aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">贴JSON</span>
-                    <span className="hidden sm:inline">贴 JSON 结账</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="多轮拷问"
-                    title="多轮拷问"
-                    disabled={phase === 'analyzing'}
-                    onClick={() => setInterrogatorOpen(true)}
-                    className="inline-flex h-11 -my-1 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium text-v2-ink-3 hover:bg-v2-well hover:text-v2-ink-2 sm:gap-1 sm:px-2.5"
-                  >
-                    <MessageSquare aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">拷问</span>
-                    <span className="hidden sm:inline">多轮拷问</span>
-                  </button>
-                  <span className={cx('v2-num ml-auto shrink-0 pr-1 text-[12px]', overLimit ? 'text-v2-warn' : 'text-v2-ink-3')}>
-                    {text.length > 0 ? `${text.length} / ${OUTPUT_TEXT_MAX}` : ''}
-                  </span>
-                </div>
+                        {text.length} / {OUTPUT_TEXT_MAX}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {refOpen && (
-                  <div className="border-t border-v2-line px-4 py-1.5">
+                  <div className="mt-2 border-t border-v2-line pt-1.5">
                     <input
                       value={ref}
                       onChange={(e) => setRef(e.target.value)}
                       placeholder="链接或书名（可选）"
                       aria-label="链接或书名"
                       maxLength={300}
-                      className="h-11 w-full bg-transparent text-v2-ink outline-none placeholder:text-v2-ink-3"
+                      className="h-11 w-full bg-transparent text-[14px] text-v2-ink outline-none placeholder:text-v2-ink-3"
                     />
                   </div>
                 )}
-                {outputRestoredAt !== null && (
-                  <div className="flex justify-end px-2 pb-1 -mt-1.5">
-                    <DraftRestoreChip updatedAt={outputRestoredAt} onClear={handleClearRestored} />
-                  </div>
+
+                {overLimit && (
+                  <p role="status" className="mt-1.5 text-[13px] text-v2-warn">
+                    已超出 {trimmed.length - OUTPUT_TEXT_MAX} 字（上限 {OUTPUT_TEXT_MAX}）——内容原样保留在框里，删掉一点就能提交
+                  </p>
                 )}
-              </div>
-              {overLimit && (
-                <p role="status" className="mt-1.5 text-[13px] text-v2-warn">
-                  已超出 {trimmed.length - OUTPUT_TEXT_MAX} 字（上限 {OUTPUT_TEXT_MAX}）——内容原样保留在框里，删掉一点就能提交
-                </p>
-              )}
 
-              <div className="mt-1.5">
-                <span className="block text-[12px] font-semibold leading-4 text-v2-ink-3" id="v2-source-label">
-                  从哪学的
-                </span>
-                <div
-                  role="group"
-                  aria-labelledby="v2-source-label"
-                  className="mt-1 flex flex-wrap gap-1 sm:gap-2"
-                >
-                  {OUTPUT_SOURCES.map((s) => (
-                    <Chip key={s} compact selected={source === s} onClick={() => setSource(s)}>
-                      {OUTPUT_SOURCE_LABELS[s]}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
+                {phase === 'compose' && today && <MoodDotStrip today={today} />}
 
-              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
-                <Button
-                  size="lg"
-                  onClick={submit}
-                  loading={phase === 'analyzing'}
-                  disabled={!canSubmit || phase === 'saving'}
-                  className={cx(
-                    'v2-shimmer w-full sm:w-auto sm:min-w-[200px]',
-                    phase === 'analyzing' && 'v2-shimmer-active',
-                  )}
-                >
-                  {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
-                </Button>
-                <div className="flex items-center justify-between gap-2 sm:justify-start">
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <Button
+                    size="lg"
+                    onClick={submit}
+                    loading={phase === 'analyzing'}
+                    disabled={!canSubmit || phase === 'saving'}
+                    icon={<Sparkles aria-hidden className="h-4 w-4 shrink-0" />}
+                    className={cx(
+                      'v2-shimmer h-12 w-full whitespace-nowrap rounded-full bg-v2-accent px-3 text-[15px] font-semibold text-v2-on-accent',
+                      phase === 'analyzing' && 'v2-shimmer-active',
+                    )}
+                  >
+                    {phase === 'analyzing' ? 'AI 正在接话…' : '让 AI 递一句'}
+                  </Button>
                   <Button
                     size="lg"
                     variant="secondary"
                     loading={phase === 'saving'}
                     disabled={!canSubmit || phase === 'analyzing'}
                     onClick={() => void persist('raw')}
-                    className="flex-1 sm:flex-none"
+                    aria-label="直接存下来"
+                    className="h-12 w-full whitespace-nowrap rounded-full border-0 bg-v2-well px-3 text-[15px] font-medium text-v2-ink hover:brightness-[0.97]"
                   >
-                    直接存下来
+                    {phase === 'saving' ? '保存中…' : '存下来'}
                   </Button>
-                  <button
-                    type="button"
-                    aria-pressed={deepMode}
-                    disabled={phase === 'analyzing' || phase === 'saving'}
-                    onClick={() => setDeepMode((v) => !v)}
-                    className={cx(
-                      'v2-tactile-btn inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] border px-3.5 text-[14px] font-medium',
-                      deepMode
-                        ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
-                        : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
-                    )}
-                  >
-                    <span>深度追问</span>
-                  </button>
+                </div>
+
+                <div className="mt-2.5 border-t border-v2-line pt-1">
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      aria-expanded={toolsOpen}
+                      onClick={() => setToolsOpen((v) => !v)}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full px-4 text-[13px] font-medium text-v2-ink-3 transition-colors hover:bg-v2-well hover:text-v2-ink-2"
+                    >
+                      <span>{toolsOpen ? '收起' : '更多'}</span>
+                      {!toolsOpen && deepMode && (
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-v2-terra" />
+                      )}
+                      {toolsOpen ? (
+                        <ChevronUp aria-hidden className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown aria-hidden className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {deepMode && phase === 'compose' && (
+                    <p className="pb-1 text-center text-[12px] text-v2-ink-3">
+                      已开深度追问：慢一些，想更深。
+                    </p>
+                  )}
+
+                  {toolsOpen && (
+                    <div className="v2-rise space-y-3 pb-1 pt-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {!attachedSession && !minutesOpen && (
+                          <button
+                            type="button"
+                            aria-label="时长"
+                            title="时长"
+                            onClick={() => setMinutesOpen(true)}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-v2-well px-3 text-[13px] font-medium text-v2-ink-2 transition-colors hover:brightness-[0.97]"
+                          >
+                            <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                            <span>时长</span>
+                          </button>
+                        )}
+                        {!refOpen && (
+                          <button
+                            type="button"
+                            aria-label="链接或书名"
+                            title="链接或书名"
+                            onClick={() => setRefOpen(true)}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-v2-well px-3 text-[13px] font-medium text-v2-ink-2 transition-colors hover:brightness-[0.97]"
+                          >
+                            <Link2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                            <span>链接或书名</span>
+                          </button>
+                        )}
+                        {speechSupported && (
+                          <button
+                            type="button"
+                            aria-label={listening ? '在听…点此停止' : '语音口述'}
+                            title={listening ? '在听…点此停止' : '语音口述'}
+                            aria-pressed={listening}
+                            disabled={phase === 'analyzing'}
+                            onClick={toggleDictation}
+                            className={cx(
+                              'inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-[13px] font-medium transition-colors',
+                              listening
+                                ? 'bg-v2-accent-soft text-v2-accent-ink ring-1 ring-v2-accent'
+                                : 'bg-v2-well text-v2-ink-2 hover:brightness-[0.97]',
+                            )}
+                          >
+                            {listening ? (
+                              <MicOff aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <Mic aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            <span>{listening ? '在听…点此停止' : '语音口述'}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label="贴 JSON 结账"
+                          title="贴 JSON 结账"
+                          disabled={phase === 'analyzing'}
+                          onClick={() => setPasteJsonOpen(true)}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-v2-well px-3 text-[13px] font-medium text-v2-ink-2 transition-colors hover:brightness-[0.97]"
+                        >
+                          <ClipboardPaste aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                          <span>贴 JSON 结账</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="多轮拷问"
+                          title="多轮拷问"
+                          disabled={phase === 'analyzing'}
+                          onClick={() => setInterrogatorOpen(true)}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-v2-well px-3 text-[13px] font-medium text-v2-ink-2 transition-colors hover:brightness-[0.97]"
+                        >
+                          <MessageSquare aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                          <span>多轮拷问</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={deepMode}
+                          disabled={phase === 'analyzing' || phase === 'saving'}
+                          onClick={() => setDeepMode((v) => !v)}
+                          className={cx(
+                            'inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-[13px] font-medium transition-colors',
+                            deepMode
+                              ? 'bg-v2-terra-soft text-v2-accent-ink ring-1 ring-v2-terra'
+                              : 'bg-v2-well text-v2-ink-2 hover:brightness-[0.97]',
+                          )}
+                        >
+                          <span>深度追问</span>
+                        </button>
+                      </div>
+
+                      <div>
+                        <span
+                          className="block text-[12px] font-medium leading-4 text-v2-ink-3"
+                          id="v2-source-label"
+                        >
+                          从哪学的
+                        </span>
+                        <div
+                          role="group"
+                          aria-labelledby="v2-source-label"
+                          className="mt-1.5 flex flex-wrap gap-1.5"
+                        >
+                          {OUTPUT_SOURCES.map((s) => (
+                            <Chip key={s} compact selected={source === s} onClick={() => setSource(s)}>
+                              {OUTPUT_SOURCE_LABELS[s]}
+                            </Chip>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {aiNotice && phase === 'compose' && (
-                <SoftCapsule className="mt-2.5">{aiNotice}</SoftCapsule>
+                <SoftCapsule className="mt-3">{aiNotice}</SoftCapsule>
               )}
               {offlineQueued && phase === 'compose' && (
                 <SoftCapsule
-                  className="mt-2.5"
+                  className="mt-3"
                   actionLabel="重试"
                   actionLoading={retryingSync}
                   onAction={() => void handleRetryOfflineSync()}
@@ -858,35 +914,45 @@ export function OutputView() {
                   {OFFLINE_QUEUED_COPY}
                 </SoftCapsule>
               )}
-              {deepMode && phase === 'compose' && (
-                <p className="mt-2 text-[12px] text-v2-ink-3">已开深度追问：慢一些，想更深。</p>
+
+              {phase === 'compose' && debouncedQuery.length >= 8 && (
+                <CardEchoSection
+                  target={{
+                    original: `${debouncedQuery} ${ref}`.trim(),
+                    source,
+                    ref: ref.trim() || null,
+                  }}
+                />
               )}
+
+              {phase === 'analyzing' && <AnalyzingSkeleton />}
 
               {/* 手机首屏：仅保留一条 slim 复习提示条 */}
               {dueCount > 0 && phase === 'compose' && (
                 <button
                   type="button"
                   onClick={() => navigate('review')}
-                  className="v2-tactile-btn mt-2 flex h-11 w-full items-center justify-between rounded-[12px] bg-v2-accent-soft px-4 text-[14px] font-medium text-v2-accent-ink lg:hidden"
+                  className="v2-tactile-btn mt-3 flex min-h-11 w-full items-center justify-between rounded-full bg-v2-accent-soft px-4 text-[13.5px] font-medium text-v2-accent-ink lg:hidden"
                 >
                   <span className="v2-num">今日待复习 {dueCount} 张</span>
-                  <ArrowRight aria-hidden className="h-4 w-4" />
+                  <ArrowRight aria-hidden className="h-4 w-4 text-v2-terra" />
                 </button>
               )}
 
               {/* 大满贯 / 升级纸质横幅（仅命中时显示，可关闭） */}
               {phase === 'compose' && <MilestoneBanner />}
-
-              {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
-              {phase === 'compose' && <WeeklyCommitmentsStrip />}
-
-              {phase === 'compose' && debouncedQuery.length >= 8 && (
-                <CardEchoSection target={{ original: `${debouncedQuery} ${ref}`.trim(), source, ref: ref.trim() || null }} />
-              )}
-
-              {phase === 'analyzing' && <AnalyzingSkeleton />}
             </section>
           )}
+
+          {composing && (
+            <div className="mt-6">
+              <OutputStrip />
+            </div>
+          )}
+
+          {/* 默认折叠的极薄本周承诺单行入口（不占首屏高度） */}
+          {phase === 'compose' && <WeeklyCommitmentsStrip />}
+          {phase === 'compose' && <NightlySummaryCard />}
 
           {(phase === 'feedback' || phase === 'refining' || phase === 'saving') && analysis && card && (
             <FeedbackPanel
@@ -903,6 +969,9 @@ export function OutputView() {
               saving={phase === 'saving'}
               fsrsOptIn={fsrsOptIn}
               setFsrsOptIn={setFsrsOptIn}
+              reviewOptInLabel="加入复习排程"
+              offlineQueuedCopy={OFFLINE_QUEUED_COPY}
+              quillIcon={<AssetIcon src={V24_ASSETS.outputQuill} size={18} />}
               onFollowSubmit={() => {
                 const q = analysis.followup;
                 if (!q || !followAnswer.trim()) return;
@@ -935,6 +1004,7 @@ export function OutputView() {
               streak={stats?.streak_days ?? null}
               onAgain={reset}
               onLibrary={() => navigate('library', { cardId: saved.id, section: 'cards' })}
+              onCelebrate={(el) => triggerParticleBurst(el, { count: 8, tone: 'mint' })}
             />
           )}
         </div>
@@ -967,225 +1037,5 @@ export function OutputView() {
       <MotivationSheet open={motivationOpen} onClose={() => setMotivationOpen(false)} />
       <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
     </div>
-  );
-}
-
-function FeedbackPanel(props: {
-  text: string;
-  analysis: AnalyzeResult;
-  card: AnalyzeResult['card'];
-  onCardChange: (c: AnalyzeResult['card']) => void;
-  editing: boolean;
-  setEditing: (v: boolean) => void;
-  followDone: { question: string; answer?: string } | null;
-  followAnswer: string;
-  setFollowAnswer: (v: string) => void;
-  refining: boolean;
-  saving: boolean;
-  fsrsOptIn: boolean;
-  setFsrsOptIn: (v: boolean) => void;
-  onFollowSubmit: () => void;
-  onFollowSkip: () => void;
-  meta: { source: OutputSource; ref: string; minutes: number };
-  restoredAt: number | null;
-  onClearRestored: () => void;
-  aiNotice: string | null;
-  offlineQueued: boolean;
-  retryingSync: boolean;
-  onRetrySync: () => void;
-  onConfirm: () => void;
-  onBack: () => void;
-}) {
-  const { analysis, card, followDone } = props;
-  const [showOriginal, setShowOriginal] = useState(false);
-  const showFollow = Boolean(analysis.followup) && !followDone;
-
-  return (
-    <section aria-label="AI 反馈" className="v2-rise">
-      {props.restoredAt !== null && (
-        <div className="mb-2 flex justify-end">
-          <DraftRestoreChip updatedAt={props.restoredAt} onClear={props.onClearRestored} />
-        </div>
-      )}
-      {props.aiNotice && <SoftCapsule className="mb-4">{props.aiNotice}</SoftCapsule>}
-      {props.offlineQueued && (
-        <SoftCapsule
-          className="mb-4"
-          actionLabel="重试"
-          actionLoading={props.retryingSync}
-          onAction={props.onRetrySync}
-        >
-          {OFFLINE_QUEUED_COPY}
-        </SoftCapsule>
-      )}
-      <button
-        type="button"
-        onClick={() => setShowOriginal((v) => !v)}
-        className="block w-full text-left"
-        aria-expanded={showOriginal}
-      >
-        <span className="text-[13px] font-semibold text-v2-ink-3">你写的</span>
-        <p className={cx('v2-serif mt-1 whitespace-pre-wrap text-[15px] text-v2-ink-2', !showOriginal && 'line-clamp-2')}>
-          {props.text}
-        </p>
-      </button>
-
-      <VerdictList verdict={analysis.verdict} />
-
-      {showFollow && (
-        <div className="mt-8 border-t border-v2-line pt-6">
-          <SectionLabel>追问一句</SectionLabel>
-          <p className="v2-serif mt-2 text-[16px] font-medium text-v2-ink">{analysis.followup}</p>
-          <textarea
-            value={props.followAnswer}
-            onChange={(e) => props.setFollowAnswer(e.target.value)}
-            placeholder="一句话补答"
-            aria-label="补答"
-            rows={2}
-            maxLength={1500}
-            disabled={props.refining}
-            className="v2-serif mt-3 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="md" loading={props.refining} disabled={!props.followAnswer.trim()} onClick={props.onFollowSubmit}>
-              补答
-            </Button>
-            <Button size="md" variant="ghost" disabled={props.refining} onClick={props.onFollowSkip}>
-              跳过
-            </Button>
-          </div>
-        </div>
-      )}
-      {followDone?.answer && (
-        <div className="mt-8">
-          <SectionLabel>追问</SectionLabel>
-          <p className="v2-serif mt-2 text-[15px] text-v2-ink-2">{followDone.question}</p>
-          <p className="v2-serif mt-1 text-[15px] text-v2-ink">→ {followDone.answer}</p>
-        </div>
-      )}
-
-      <div className="mt-8">
-        <SectionLabel
-          action={
-            <button
-              type="button"
-              onClick={() => props.setEditing(!props.editing)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
-            >
-              <Pencil aria-hidden className="h-3.5 w-3.5" />
-              {props.editing ? '完成' : '改一改'}
-            </button>
-          }
-        >
-          知识卡片
-        </SectionLabel>
-        <FeedbackCardArticle
-          card={card}
-          editing={props.editing}
-          onCardChange={props.onCardChange}
-          meta={props.meta}
-        />
-
-        {/* FSRS opt-in 开关 */}
-        <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 py-1">
-          <input
-            type="checkbox"
-            checked={props.fsrsOptIn}
-            onChange={(e) => props.setFsrsOptIn(e.target.checked)}
-            className="mt-1 h-4 w-4 shrink-0 accent-[var(--v2-accent)]"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-medium text-v2-ink">加入复习排程</span>
-            <span className="block text-[12px] text-v2-ink-3">默认只归档到知识库，不占每日复习</span>
-          </span>
-        </label>
-      </div>
-
-      <CardEchoSection
-        target={{ ...card, original: props.text, source: props.meta.source, ref: props.meta.ref || null }}
-      />
-
-      <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 -mx-4 mt-6 bg-v2-bg px-4 pb-2 pt-3 sm:static sm:mx-0 sm:px-0 lg:bottom-0">
-        <div className="flex gap-2 sm:flex-row-reverse sm:justify-start">
-          <Button size="lg" block className="sm:w-auto sm:min-w-[200px]" loading={props.saving} disabled={props.refining} onClick={props.onConfirm}>
-            确认入库
-          </Button>
-          <Button size="lg" variant="secondary" className="shrink-0" disabled={props.saving || props.refining} onClick={props.onBack}>
-            重写
-          </Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SavedPanel({
-  card,
-  streak,
-  onAgain,
-  onLibrary,
-}: {
-  card: KnowledgeCard;
-  streak: number | null;
-  onAgain: () => void;
-  onLibrary: () => void;
-}) {
-  const ringWrapRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      triggerParticleBurst(ringWrapRef.current, { count: 8, tone: 'mint' });
-    }, 180);
-    return () => window.clearTimeout(t);
-  }, [card.id]);
-
-  return (
-    <section aria-live="polite" className="flex flex-col items-center py-10 text-center">
-      <div ref={ringWrapRef} className="inline-flex">
-        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="v2-success-ring">
-          <circle cx="32" cy="32" r="30" fill="var(--v2-accent-soft)" />
-          <path
-            className="v2-success-check"
-            d="M22 33 L29 40 L43 25"
-            fill="none"
-            stroke="var(--v2-accent)"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-      <h2 className="v2-rise mt-5 text-[22px] font-semibold tracking-[-0.01em] text-v2-ink" style={{ animationDelay: '200ms' }}>
-        已入库
-      </h2>
-      <p className="v2-rise mt-2 max-w-[340px] text-[15px] leading-[1.6] text-v2-ink-2" style={{ animationDelay: '260ms' }}>
-        {card.srs.enrolled ? (
-          <>
-            明天提醒你复习「<span className="v2-serif-title text-v2-ink">{card.title}</span>」
-          </>
-        ) : (
-          <>
-            「<span className="v2-serif-title text-v2-ink">{card.title}</span>」已归档到知识库；想背它可在卡片里加入复习排程
-          </>
-        )}
-        {card.ai_status === 'pending' && '，有空在知识库里补 AI 整理'}
-      </p>
-      {streak !== null && streak > 0 && (
-        <p className="v2-rise v2-num mt-4 rounded-full bg-v2-accent-soft px-3 py-1 text-[14px] font-semibold text-v2-accent-ink" style={{ animationDelay: '320ms' }}>
-          连续输出 {streak} 天
-        </p>
-      )}
-      <div className="mt-8 flex w-full max-w-[360px] gap-2">
-        <Button size="lg" variant="secondary" block onClick={onLibrary}>
-          看卡片
-        </Button>
-        <Button size="lg" block onClick={onAgain}>
-          再写一条
-        </Button>
-      </div>
-      <div className="mt-6 w-full max-w-[420px] text-left">
-        <CardEchoSection target={card} />
-      </div>
-    </section>
   );
 }

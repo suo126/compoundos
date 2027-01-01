@@ -18,6 +18,7 @@ import { ENGLISH_LAB_AUTH_KEY, extractUrlHost } from '@/lib/v2/v23';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { VocabDeckEmblemSvg } from '@/components/TactileIcons';
 import { useV2 } from '../context';
+import { ClayIcon } from '../ClayIcon';
 import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx } from '../ui';
 import { StarterVocabPacksBlock } from './StarterVocabPacksBlock';
@@ -230,8 +231,9 @@ export function EnglishSection() {
       <div
         role="tablist"
         aria-label="英语子分区"
-        className="v2-scroll-x -mx-4 flex gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
+        className="v2-scroll-x -mx-4 flex items-center gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
       >
+        <ClayIcon name="headphones" size={20} className="shrink-0" />
         {ENGLISH_SUB_TABS.map((t) => {
           const active = subTab === t.id;
           return (
@@ -242,10 +244,10 @@ export function EnglishSection() {
               aria-selected={active}
               onClick={() => setSubTab(t.id)}
               className={cx(
-                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-medium',
                 active
-                  ? 'border-transparent bg-v2-ink text-v2-bg'
-                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                  ? 'bg-v2-accent text-v2-on-accent shadow-[var(--v2-shadow-subtle)]'
+                  : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
               )}
             >
               {t.label}
@@ -262,7 +264,7 @@ export function EnglishSection() {
           href={siteUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-v2-well px-4 text-[14px] font-medium text-v2-ink transition-colors hover:brightness-[0.97]"
         >
           四级刷题
           <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
@@ -271,7 +273,7 @@ export function EnglishSection() {
           href={labUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-v2-well px-4 text-[14px] font-medium text-v2-ink transition-colors hover:brightness-[0.97]"
         >
           实验精学 /lab
           <ArrowUpRight aria-hidden className="h-4 w-4 text-v2-ink-3" />
@@ -341,13 +343,16 @@ export function EnglishSection() {
           )}
 
           {/* CET-4 Lab 对接卡 */}
-          <section aria-label="CET-4 Lab 对接" className="space-y-3 border-y border-v2-line py-5">
+          <section
+            aria-label="CET-4 Lab 对接"
+            className="space-y-3 rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AssetIcon src={V24_ASSETS.labFlask} size={24} />
                 <h2 className="text-[15px] font-semibold text-v2-ink">CET-4 Lab 对接</h2>
               </div>
-              <Tag tone={hasCustomLab ? 'accent' : 'neutral'}>
+              <Tag tone={hasCustomLab ? 'forest' : 'neutral'}>
                 {hasCustomLab && siteHost
                   ? `已对接 · ${siteHost}`
                   : siteHost
@@ -368,7 +373,7 @@ export function EnglishSection() {
                 href={siteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-v2-well px-4 text-[14px] font-medium text-v2-ink transition-colors hover:brightness-[0.97]"
               >
                 四级站 ↗
               </a>
@@ -376,7 +381,7 @@ export function EnglishSection() {
                 href={labLaunchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-[14px] font-medium text-v2-ink transition-colors hover:bg-v2-well"
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-v2-well px-4 text-[14px] font-medium text-v2-ink transition-colors hover:brightness-[0.97]"
               >
                 实验精学 /lab ↗
               </a>
@@ -407,7 +412,7 @@ export function EnglishSection() {
             </div>
 
             {authInputOpen && (
-              <div className="v2-rise space-y-2 rounded-[12px] bg-v2-well p-3">
+              <div className="v2-rise space-y-2 rounded-[16px] bg-v2-well p-3.5">
                 <input
                   type="password"
                   autoComplete="off"
@@ -416,7 +421,7 @@ export function EnglishSection() {
                   onChange={(e) => updateLabAuthCode(e.target.value)}
                   placeholder="填你的实验区认证码（留空亦可）"
                   aria-label="实验精学区本机认证码"
-                  className="h-11 w-full rounded-[10px] border border-v2-line-strong bg-v2-surface px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+                  className="h-11 w-full rounded-[12px] border border-v2-line bg-v2-surface px-3 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
                 />
                 <p className="text-[12px] text-v2-ink-3">
                   仅保存在当前标签页 sessionStorage，通过本地 Hash 自动解锁，不上传服务端。
@@ -473,8 +478,8 @@ export function EnglishSection() {
                             共 {d.total} · 待复习 {d.due} · 已掌握 {d.mastered}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                          <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${d.mastery_percent}%` }} />
+                        <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                          <div className="v2-bar-elastic h-full rounded-full bg-v2-forest" style={{ width: `${d.mastery_percent}%` }} />
                         </div>
                       </div>
                     </button>
@@ -488,7 +493,7 @@ export function EnglishSection() {
           <section aria-label="词卡复习">
             <SectionLabel>闪卡复习</SectionLabel>
             {!inSession ? (
-              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+              <div className="mt-3 rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
                 {dueCards.length > 0 ? (
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -518,7 +523,7 @@ export function EnglishSection() {
                 )}
               </div>
             ) : sessionDone ? (
-              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6 text-center">
+              <div className="mt-3 rounded-[22px] bg-v2-surface p-6 text-center shadow-[var(--v2-shadow-card)]">
                 <p className="v2-num text-[18px] font-semibold text-v2-ink">
                   这轮复习完了 · {sessionQueue.length} 张
                 </p>
@@ -532,7 +537,7 @@ export function EnglishSection() {
                 </div>
               </div>
             ) : currentCard ? (
-              <div className="mt-3 rounded-[16px] border border-v2-line bg-v2-surface p-6">
+              <div className="mt-3 rounded-[22px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
                 <div className="flex items-center justify-between gap-2">
                   <Tag>{currentCard.deck.toUpperCase()}</Tag>
                   <span className="v2-num text-[13px] text-v2-ink-3">
@@ -678,7 +683,7 @@ function ImportVocabSheetInner({
               onChange={(e) => setRawText(e.target.value)}
               rows={5}
               placeholder="一行一个：word - meaning"
-              className="mt-1.5 block w-full resize-none rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+              className="mt-1.5 block w-full resize-none rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
             />
           </label>
           <Button type="submit" size="lg" block loading={busy} disabled={!rawText.trim()}>

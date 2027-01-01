@@ -18,11 +18,16 @@ export function MotivationPill({
         type="button"
         onClick={onOpen}
         aria-label={`动力与复盘：Lv.${dashboard.stats.level}，${dashboard.stats.total_xp} XP，连续 ${dashboard.stats.current_streak} 天`}
-        className="v2-tactile-btn v2-num inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-v2-line bg-v2-surface px-3 text-[13px] font-medium text-v2-ink-2 hover:bg-v2-well"
+        className="group v2-tactile-btn v2-num inline-flex min-h-11 -my-1.5 shrink-0 items-center justify-center rounded-full"
       >
-        <FlameStreakSvg className="h-4 w-4 shrink-0" />
-        <span>
-          Lv.{dashboard.stats.level} · {dashboard.stats.total_xp} XP
+        <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-v2-well px-3 text-[12.5px] font-medium text-v2-ink-2 transition-colors group-hover:bg-v2-accent-soft group-hover:text-v2-accent-ink">
+          <FlameStreakSvg className="h-3.5 w-3.5 shrink-0" />
+          <span className="font-semibold text-v2-ink group-hover:text-v2-accent-ink">
+            Lv.{dashboard.stats.level}
+          </span>
+          <span className="text-v2-ink-3 group-hover:text-v2-accent-ink">
+            · {dashboard.stats.total_xp} XP
+          </span>
         </span>
       </button>
     );
@@ -32,10 +37,12 @@ export function MotivationPill({
     return (
       <span
         aria-hidden
-        className="v2-num inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-v2-line bg-v2-surface px-3 text-[13px] text-v2-ink-3"
+        className="v2-num inline-flex min-h-11 -my-1.5 shrink-0 items-center justify-center"
       >
-        <FlameStreakSvg className="h-4 w-4 shrink-0 opacity-50" />
-        <span>— XP</span>
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-v2-well px-3 text-[12.5px] text-v2-ink-3">
+          <FlameStreakSvg className="h-3.5 w-3.5 shrink-0 opacity-50" />
+          <span>— XP</span>
+        </span>
       </span>
     );
   }

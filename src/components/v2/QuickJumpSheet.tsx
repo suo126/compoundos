@@ -8,6 +8,7 @@ import {
   Dices,
   Dumbbell,
   Library,
+  Moon,
   PenLine,
   Search,
   Settings2,
@@ -127,6 +128,14 @@ const ACTION_TARGETS: readonly QuickJumpItem[] = [
     keywords: 'blindbox 盲盒 随机 抽卡',
   },
   {
+    id: 'action:nightly',
+    kind: 'action',
+    title: '今日 8 行夜结',
+    subtitle: '今日摘要 · 复制或导出',
+    action: 'nightly',
+    keywords: 'nightly wrap summary 夜结 总结 日报 8行',
+  },
+  {
     id: 'action:settings',
     kind: 'action',
     title: '设置',
@@ -150,6 +159,7 @@ interface QuickJumpProps {
   onOpenAi: () => void;
   onOpenTimer: () => void;
   onOpenBlindBox: () => void;
+  onOpenNightly: () => void;
   onOpenSettings: () => void;
 }
 
@@ -171,6 +181,8 @@ function ItemIcon({ item }: { item: QuickJumpItem }) {
         return <Timer aria-hidden className={cls} strokeWidth={1.8} />;
       case 'blindbox':
         return <Dices aria-hidden className={cls} strokeWidth={1.8} />;
+      case 'nightly':
+        return <Moon aria-hidden className={cls} strokeWidth={1.8} />;
       case 'settings':
         return <Settings2 aria-hidden className={cls} strokeWidth={1.8} />;
       default:
@@ -204,6 +216,7 @@ function QuickJumpInner({
   onOpenAi,
   onOpenTimer,
   onOpenBlindBox,
+  onOpenNightly,
   onOpenSettings,
 }: QuickJumpProps) {
   const { data, navigate } = useV2();
@@ -267,6 +280,10 @@ function QuickJumpInner({
       onOpenBlindBox();
       return;
     }
+    if (item.action === 'nightly') {
+      onOpenNightly();
+      return;
+    }
     if (item.action === 'settings') {
       onOpenSettings();
       return;
@@ -304,8 +321,8 @@ function QuickJumpInner({
       open
       onClose={onClose}
       ariaLabel="快寻"
-      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-[var(--modal-backdrop)] px-4 pt-[12vh] backdrop-blur-[2px]"
-      panelClassName="surface-elevated flex max-h-[min(72dvh,560px)] w-full max-w-[560px] flex-col overflow-hidden rounded-[20px]"
+      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-[var(--v2-scrim)] px-4 pt-[12vh] backdrop-blur-[2px]"
+      panelClassName="flex max-h-[min(72dvh,560px)] w-full max-w-[560px] flex-col overflow-hidden rounded-[24px] border border-v2-line bg-v2-surface shadow-[var(--v2-shadow-pop)]"
     >
       <div className="flex items-center gap-2.5 px-4">
         <Search aria-hidden className="h-[18px] w-[18px] shrink-0 text-v2-ink-3" strokeWidth={1.8} />
@@ -358,7 +375,7 @@ function QuickJumpInner({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => runItem(item)}
                   className={cx(
-                    'flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left',
+                    'flex min-h-11 w-full items-center gap-2.5 rounded-[12px] px-3 py-1.5 text-left transition-colors',
                     active ? 'bg-v2-well text-v2-ink' : 'text-v2-ink-2',
                   )}
                 >

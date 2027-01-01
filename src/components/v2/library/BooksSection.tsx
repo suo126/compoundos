@@ -11,6 +11,7 @@ import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from '../context';
 import { BookProgressSheet } from '../BookProgressSheet';
+import { ClayIcon } from '../ClayIcon';
 import { AssetIcon, HeroBanner } from '../V2Media';
 import { Button, Chip, Sheet, Tag, cx } from '../ui';
 import { BookTocSheet } from './BookTocSheet';
@@ -104,8 +105,9 @@ export function BooksSection() {
       <div
         role="tablist"
         aria-label="书架子分区"
-        className="v2-scroll-x -mx-4 mb-5 flex gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
+        className="v2-scroll-x -mx-4 mb-5 flex items-center gap-2 px-4 after:block after:w-2 after:shrink-0 after:content-[''] sm:mx-0 sm:px-0 sm:after:hidden"
       >
+        <ClayIcon name="book" size={20} className="shrink-0" />
         {BOOKS_SUB_TABS.map((t) => {
           const active = subTab === t.id;
           return (
@@ -116,10 +118,10 @@ export function BooksSection() {
               aria-selected={active}
               onClick={() => setSubTab(t.id)}
               className={cx(
-                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-[14px] font-medium',
+                'v2-tactile-btn inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-medium',
                 active
-                  ? 'border-transparent bg-v2-ink text-v2-bg'
-                  : 'border-v2-line bg-v2-surface text-v2-ink-2 hover:border-v2-line-strong hover:text-v2-ink',
+                  ? 'bg-v2-accent text-v2-on-accent shadow-[var(--v2-shadow-subtle)]'
+                  : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
               )}
             >
               {t.label}
@@ -200,11 +202,17 @@ export function BooksSection() {
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                           <h3 className="v2-serif-title truncate text-[16px] text-v2-ink">{b.title}</h3>
                           {b.author && <span className="truncate text-[13px] text-v2-ink-3">{b.author}</span>}
-                          {b.status === 'finished' && <Tag tone="accent">已读完</Tag>}
+                          {b.status === 'finished' && <Tag tone="forest">已读完</Tag>}
                           {b.status === 'wishlist' && <Tag>想读</Tag>}
                         </div>
-                        <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                          <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                        <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
+                          <div
+                            className={cx(
+                              'v2-bar-elastic h-full rounded-full',
+                              b.status === 'finished' ? 'bg-v2-forest' : 'bg-v2-terra',
+                            )}
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                         <p className="v2-num mt-1.5 text-[13px] text-v2-ink-3">
                           {b.current_page}/{b.total_pages} 页 · {pct}%
@@ -395,7 +403,7 @@ function BookEditSheetInner({
   }
 
   const inputCls =
-    'mt-1.5 h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-well px-3.5 text-v2-ink outline-none focus:border-v2-accent';
+    'mt-1.5 h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none focus:border-v2-terra';
 
   return (
     <Sheet

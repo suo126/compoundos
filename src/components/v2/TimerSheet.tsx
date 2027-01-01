@@ -41,9 +41,9 @@ export function TimerPill({
           type="button"
           onClick={openTimer}
           aria-label="打开计时器"
-          className="v2-tactile-btn flex h-14 items-center gap-3 rounded-[14px] border border-v2-line bg-v2-surface px-3 text-left transition-colors hover:bg-v2-well"
+          className="v2-tactile-btn flex h-14 items-center gap-3 rounded-[18px] bg-v2-surface px-3.5 text-left shadow-[var(--v2-shadow-subtle)] transition-colors hover:bg-v2-well"
         >
-          <Timer aria-hidden className="h-[18px] w-[18px] text-v2-accent" strokeWidth={1.8} />
+          <Timer aria-hidden className="h-[18px] w-[18px] text-v2-terra" strokeWidth={1.8} />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] text-v2-ink-3">
               {state.status === 'paused' ? `${label} · 已暂停` : `${label} · 计时中`}
@@ -59,13 +59,20 @@ export function TimerPill({
         type="button"
         onClick={openTimer}
         className={cx(
-          'flex h-14 items-center gap-3 rounded-[14px] border px-3 text-left transition-colors',
+          'flex h-14 items-center gap-3 rounded-[18px] px-3.5 text-left transition-colors',
           isActive || done
-            ? 'border-v2-line bg-v2-surface'
-            : 'border-dashed border-v2-line-strong text-v2-ink-2 hover:bg-v2-well',
+            ? 'bg-v2-surface shadow-[var(--v2-shadow-subtle)]'
+            : 'border border-dashed border-v2-line bg-v2-well text-v2-ink-2 hover:text-v2-ink',
         )}
       >
-        <Timer aria-hidden className={cx('h-[18px] w-[18px]', isActive ? 'text-v2-accent' : 'text-v2-ink-3')} strokeWidth={1.8} />
+        <Timer
+          aria-hidden
+          className={cx(
+            'h-[18px] w-[18px]',
+            isActive ? 'text-v2-terra' : done ? 'text-v2-forest' : 'text-v2-ink-3',
+          )}
+          strokeWidth={1.8}
+        />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] text-v2-ink-3">
             {isActive ? (state.status === 'paused' ? `${label} · 已暂停` : label) : done ? `${label} · 完成` : '计时'}
@@ -85,7 +92,7 @@ export function TimerPill({
         onClick={openTimer}
         aria-label="打开计时器"
         title="打开计时器"
-        className="v2-tactile-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-v2-line bg-v2-surface text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+        className="v2-tactile-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-v2-well text-v2-ink-2 hover:text-v2-ink"
       >
         <Timer aria-hidden className="h-4 w-4" strokeWidth={1.8} />
       </button>
@@ -100,15 +107,15 @@ export function TimerPill({
       className={cx(
         'inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium transition-colors',
         isActive
-          ? 'bg-v2-accent-soft text-v2-accent-ink'
+          ? 'bg-v2-terra-soft text-v2-accent-ink'
           : done
-            ? 'bg-v2-ink text-v2-bg'
-            : 'border border-v2-line bg-v2-surface text-v2-ink-2',
+            ? 'bg-v2-forest-soft text-v2-forest'
+            : 'bg-v2-well text-v2-ink-2 hover:text-v2-ink',
       )}
     >
       {isActive ? (
         <>
-          <span aria-hidden className={cx('h-1.5 w-1.5 rounded-full bg-v2-accent', state.status === 'running' && 'animate-pulse')} />
+          <span aria-hidden className={cx('h-1.5 w-1.5 rounded-full bg-v2-terra', state.status === 'running' && 'animate-pulse')} />
           <span>{label}</span>
           <span className="v2-num font-semibold">{clock}</span>
         </>
@@ -138,7 +145,7 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <Sheet open={open} onClose={onClose} title="计时">
       <div className="flex flex-col gap-6 pt-2">
-        <div role="radiogroup" aria-label="在学什么" className="grid grid-cols-3 gap-2 rounded-[14px] bg-v2-well p-1">
+        <div role="radiogroup" aria-label="在学什么" className="grid grid-cols-3 gap-1.5 rounded-full bg-v2-well p-1">
           {TIMER_KINDS.map((k) => {
             const selected = state.pillar === k.pillar;
             return (
@@ -150,7 +157,7 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
                 disabled={!idle}
                 onClick={() => pomodoro.setPillar(k.pillar)}
                 className={cx(
-                  'h-11 rounded-[10px] text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
+                  'h-11 rounded-full text-[15px] font-medium transition-colors disabled:cursor-not-allowed',
                   selected ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)]' : 'text-v2-ink-2',
                   !idle && !selected && 'opacity-40',
                 )}
@@ -162,7 +169,14 @@ export function TimerSheet({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
 
         <div className="text-center">
-          <div className="v2-num text-[64px] font-semibold leading-none tracking-[-0.03em] text-v2-ink">{clock}</div>
+          <div
+            className={cx(
+              'v2-num text-[64px] font-semibold leading-none tracking-[-0.03em]',
+              done ? 'text-v2-forest' : running ? 'text-v2-terra' : 'text-v2-ink',
+            )}
+          >
+            {clock}
+          </div>
           <p className="mt-3 text-[14px] text-v2-ink-3">
             {idle && (state.mode === 'stopwatch' ? '正计时，学完点结束' : `${state.durationMinutes} 分钟倒计时`)}
             {running && `${label}中`}

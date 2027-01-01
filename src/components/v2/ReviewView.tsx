@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Shuffle, Sparkles } from 'lucide-react';
 import { rateCard, recallFeedback, type ReviewRating } from '@/lib/v2/client';
 import {
   CALM_REVIEW_ROUND_SIZE,
@@ -10,11 +10,13 @@ import {
   summarizeRound,
 } from '@/lib/v2/calm-review';
 import { OUTPUT_SOURCE_LABELS, type KnowledgeCard, type RecallResult } from '@/lib/v2/output';
+import { incrementReviewsDone } from '@/lib/v2/review-log';
 import { resolveReviewKey } from '@/lib/v2/shortcuts';
 import { V24_ASSETS } from '@/lib/v2/v24';
 import { useSubmitLock } from '@/hooks/useSubmitLock';
 import { useV2 } from './context';
 import { BlindBoxSheet } from './BlindBoxSheet';
+import { FreePracticeMode } from './FreePracticeMode';
 import { AssetIcon } from './V2Media';
 import { Button, SectionLabel, Spinner, Tag, cx, relativeDay } from './ui';
 
@@ -36,6 +38,7 @@ export function ReviewView() {
   const [done, setDone] = useState<Record<string, ReviewRating>>({});
   const [sessionDoneIds, setSessionDoneIds] = useState<string[]>([]);
   const [blindBoxOpen, setBlindBoxOpen] = useState(false);
+  const [freePracticeOpen, setFreePracticeOpen] = useState(false);
 
   const dueCards = useMemo(
     () => (data?.cards ?? []).filter((c) => c.srs.is_due).sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date)),
@@ -97,40 +100,73 @@ export function ReviewView() {
     );
   }
 
+  if (freePracticeOpen) {
+    return (
+      <FreePracticeMode
+        cards={data?.cards ?? []}
+        onExit={() => setFreePracticeOpen(false)}
+        onGoOutput={() => {
+          setFreePracticeOpen(false);
+          navigate('output');
+        }}
+      />
+    );
+  }
+
   if (!current) {
     if (roundStatus === 'calm-round-done') {
       return (
-        <div className="max-w-[640px] pt-6">
-          <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
-          <h2 className="text-[20px] font-semibold text-v2-ink">这一小轮清完了</h2>
-          <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
-            先休息一下，或者继续下一组
-          </p>
-          {doneCount > 0 && (
-            <ul className="mt-6 divide-y divide-v2-line border-y border-v2-line">
-              {queue.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
-                  <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
-                  <span className="shrink-0 text-v2-ink-3">{RATINGS.find((r) => r.id === done[c.id])?.label}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-8 flex flex-wrap items-center gap-2">
-            <Button size="md" onClick={startNextRound}>
-              再来一组
-            </Button>
-            <Button variant="secondary" onClick={() => navigate('output')}>
-              去写输出
-            </Button>
-            <Button
-              size="md"
-              variant="secondary"
-              icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
-              onClick={() => setBlindBoxOpen(true)}
-            >
-              抽一张盲盒
-            </Button>
+        <div className="max-w-[640px] pt-2">
+          <div className="rounded-[24px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
+            <AssetIcon src={V24_ASSETS.reviewCards} size={52} className="mb-3 rounded-[14px]" />
+            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-v2-ink">这一小轮清完了</h2>
+            <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
+              先休息一下，或者继续下一组
+            </p>
+            {doneCount > 0 && (
+              <ul className="mt-5 divide-y divide-v2-line border-y border-v2-line">
+                {queue.map((c) => {
+                  const rId = done[c.id];
+                  return (
+                    <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+                      <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
+                      <span
+                        className={cx(
+                          'shrink-0 font-medium',
+                          rId === 'remembered' ? 'text-v2-forest' : 'text-v2-ink-3',
+                        )}
+                      >
+                        {RATINGS.find((r) => r.id === rId)?.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <Button size="md" onClick={startNextRound}>
+                再来一组
+              </Button>
+              <Button variant="secondary" onClick={() => navigate('output')}>
+                去写输出
+              </Button>
+              <Button
+                size="md"
+                variant="secondary"
+                icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+                onClick={() => setFreePracticeOpen(true)}
+              >
+                自由练几张
+              </Button>
+              <Button
+                size="md"
+                variant="secondary"
+                icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
+                onClick={() => setBlindBoxOpen(true)}
+              >
+                抽一张盲盒
+              </Button>
+            </div>
           </div>
           <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
         </div>
@@ -141,36 +177,56 @@ export function ReviewView() {
       .filter((c) => !c.srs.is_due)
       .sort((a, b) => a.srs.next_review_date.localeCompare(b.srs.next_review_date))[0];
     return (
-      <div className="max-w-[640px] pt-6">
-        <AssetIcon src={V24_ASSETS.reviewCards} size={56} className="mb-3 rounded-[14px]" />
-        <h2 className="text-[20px] font-semibold text-v2-ink">{doneCount > 0 ? `今天复习完了，${doneCount} 张` : '今天没有到期的卡片'}</h2>
-        <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
-          {upcoming && data
-            ? `下一张「${upcoming.title}」${relativeDay(upcoming.srs.next_review_date, data.today)}到期。`
-            : '先去写几条输出，卡片会按遗忘曲线自动排进来。'}
-        </p>
-        {doneCount > 0 && (
-          <ul className="mt-6 divide-y divide-v2-line border-y border-v2-line">
-            {queue.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
-                <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
-                <span className="shrink-0 text-v2-ink-3">{RATINGS.find((r) => r.id === done[c.id])?.label}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="mt-8 flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => navigate('output')}>
-            去写输出
-          </Button>
-          <Button
-            size="md"
-            variant="secondary"
-            icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
-            onClick={() => setBlindBoxOpen(true)}
-          >
-            抽一张盲盒
-          </Button>
+      <div className="max-w-[640px] pt-2">
+        <div className="rounded-[24px] bg-v2-surface p-6 shadow-[var(--v2-shadow-card)]">
+          <AssetIcon src={V24_ASSETS.reviewCards} size={52} className="mb-3 rounded-[14px]" />
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-v2-ink">{doneCount > 0 ? `今天复习完了，${doneCount} 张` : '今天没有到期的卡片'}</h2>
+          <p className="mt-2 text-[15px] leading-[1.6] text-v2-ink-2">
+            {upcoming && data
+              ? `下一张「${upcoming.title}」${relativeDay(upcoming.srs.next_review_date, data.today)}到期。`
+              : '先去写几条输出，卡片会按遗忘曲线自动排进来。'}
+          </p>
+          {doneCount > 0 && (
+            <ul className="mt-5 divide-y divide-v2-line border-y border-v2-line">
+              {queue.map((c) => {
+                const rId = done[c.id];
+                return (
+                  <li key={c.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+                    <span className="min-w-0 truncate text-v2-ink">{c.title}</span>
+                    <span
+                      className={cx(
+                        'shrink-0 font-medium',
+                        rId === 'remembered' ? 'text-v2-forest' : 'text-v2-ink-3',
+                      )}
+                    >
+                      {RATINGS.find((r) => r.id === rId)?.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => navigate('output')}>
+              去写输出
+            </Button>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+              onClick={() => setFreePracticeOpen(true)}
+            >
+              自由练几张
+            </Button>
+            <Button
+              size="md"
+              variant="secondary"
+              icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
+              onClick={() => setBlindBoxOpen(true)}
+            >
+              抽一张盲盒
+            </Button>
+          </div>
         </div>
         <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
       </div>
@@ -182,11 +238,11 @@ export function ReviewView() {
   return (
     <div className="max-w-[640px] pt-2">
       {calmHeadline && (
-        <p className="v2-num mb-2 text-[13px] text-v2-ink-2">{calmHeadline}</p>
+        <p className="v2-num mb-3 text-[13px] text-v2-ink-2">{calmHeadline}</p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <AssetIcon src={V24_ASSETS.reviewCards} size={24} />
+          <AssetIcon src={V24_ASSETS.reviewCards} size={22} />
           <p className="v2-num shrink-0 text-[14px] text-v2-ink-3">
             {calmHeadline
               ? `第 ${position} 张 / 本轮 ${queue.length} 张`
@@ -198,20 +254,30 @@ export function ReviewView() {
                 key={c.id}
                 className={cx(
                   'h-1.5 w-3.5 rounded-full sm:w-5',
-                  done[c.id] ? 'bg-v2-accent' : c.id === current.id ? 'bg-v2-ink-3' : 'bg-v2-line-strong',
+                  done[c.id] ? 'bg-v2-forest' : c.id === current.id ? 'bg-v2-terra' : 'bg-v2-well',
                 )}
               />
             ))}
           </div>
         </div>
-        <Button
-          size="md"
-          variant="secondary"
-          icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
-          onClick={() => setBlindBoxOpen(true)}
-        >
-          抽一张盲盒
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<Shuffle aria-hidden className="h-4 w-4 text-v2-ink-2" />}
+            onClick={() => setFreePracticeOpen(true)}
+          >
+            自由练几张
+          </Button>
+          <Button
+            size="md"
+            variant="secondary"
+            icon={<AssetIcon src={V24_ASSETS.reviewDice} size={18} />}
+            onClick={() => setBlindBoxOpen(true)}
+          >
+            抽一张盲盒
+          </Button>
+        </div>
       </div>
       <ReviewCardFlow
         key={current.id}
@@ -226,6 +292,7 @@ export function ReviewView() {
             toast(`打分没存上：${res.error}`, 'error');
             return false;
           }
+          if (data?.today) incrementReviewsDone(data.today);
           if (!roundSnapshot) setRoundSnapshot(snapshot);
           setDone((d) => ({ ...d, [current.id]: rating }));
           setSessionDoneIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
@@ -346,7 +413,7 @@ function ReviewCardFlow({
       </p>
 
       {!revealed ? (
-        <div className="mt-6">
+        <div className="mt-5 rounded-[24px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
           <textarea
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
@@ -354,7 +421,7 @@ function ReviewCardFlow({
             aria-label="你的回答"
             rows={5}
             maxLength={1500}
-            className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line-strong bg-v2-surface px-4 py-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+            className="v2-serif block w-full resize-none rounded-[16px] border border-v2-line bg-v2-well px-4 py-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
           />
           <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
             <Button size="lg" disabled={!answer.trim()} onClick={() => void reveal()} className="sm:min-w-[180px]">
@@ -377,7 +444,7 @@ function ReviewCardFlow({
           <div className={cx('v2-card-stack', answer.trim() && 'mt-6')}>
             <span aria-hidden className="v2-card-stack-back-2" />
             <span aria-hidden className="v2-card-stack-back-1" />
-            <article className="v2-flip-spring relative z-10 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+            <article className="v2-flip-spring relative z-10 rounded-[24px] border border-v2-line bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
               <h3 className="v2-serif-title text-[17px] text-v2-ink">{card.title}</h3>
               <p className="v2-serif mt-2 text-[15px] text-v2-ink">{card.core}</p>
               {card.correction && (
@@ -390,8 +457,8 @@ function ReviewCardFlow({
           </div>
 
           {answer.trim() && (
-            <div className="mt-4 flex min-h-11 items-start gap-2.5 rounded-[12px] bg-v2-well px-4 py-3 text-[14px] leading-[1.6]">
-              <Sparkles aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-v2-accent" />
+            <div className="mt-4 flex min-h-11 items-start gap-2.5 rounded-[16px] bg-v2-well px-4 py-3 text-[14px] leading-[1.6]">
+              <Sparkles aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-v2-terra" />
               {feedbackState === 'loading' && (
                 <span className="flex items-center gap-2 text-v2-ink-3">
                   <Spinner /> AI 在对照…
@@ -402,11 +469,12 @@ function ReviewCardFlow({
             </div>
           )}
 
-          <div className="mt-8">
+          <div className="mt-7">
             <SectionLabel>掌握得怎么样？</SectionLabel>
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2.5">
               {RATINGS.map((r) => {
                 const isSuggested = suggested === r.id;
+                const isRemembered = r.id === 'remembered';
                 return (
                   <button
                     key={r.id}
@@ -414,15 +482,17 @@ function ReviewCardFlow({
                     disabled={rating !== null}
                     onClick={() => void submitRating(r.id)}
                     className={cx(
-                      'v2-tactile-btn relative flex h-[68px] flex-col items-center justify-center rounded-[14px] border text-center disabled:cursor-wait',
+                      'v2-tactile-btn relative flex h-[68px] flex-col items-center justify-center rounded-[18px] text-center disabled:cursor-wait',
                       isSuggested
-                        ? 'border-v2-accent bg-v2-accent-soft text-v2-accent-ink'
-                        : 'border-v2-line-strong bg-v2-surface text-v2-ink hover:bg-v2-well',
+                        ? 'border border-v2-terra bg-v2-terra-soft text-v2-accent-ink'
+                        : isRemembered
+                          ? 'bg-v2-forest-soft text-v2-forest hover:brightness-[0.97]'
+                          : 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)] hover:bg-v2-well',
                       rating === r.id && 'opacity-70',
                     )}
                   >
                     <span className="text-[16px] font-semibold">{rating === r.id ? <Spinner className="mx-auto" /> : r.label}</span>
-                    <span className={cx('mt-0.5 text-[12px]', isSuggested ? '' : 'text-v2-ink-3')}>
+                    <span className={cx('mt-0.5 text-[12px]', isSuggested || isRemembered ? 'opacity-85' : 'text-v2-ink-3')}>
                       {isSuggested ? 'AI 建议' : r.hint}
                     </span>
                   </button>

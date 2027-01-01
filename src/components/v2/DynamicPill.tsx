@@ -130,13 +130,13 @@ export function DynamicPill() {
                 >
                   {kind === 'ai' && (
                     <>
-                      <Sparkles aria-hidden className="v2-spin-slow h-4 w-4 shrink-0" />
+                      <Sparkles aria-hidden className="v2-spin-slow h-4 w-4 shrink-0 text-v2-terra" />
                       <span>AI 正在琢磨…</span>
                     </>
                   )}
                   {kind === 'timer' && (
                     <>
-                      <Timer aria-hidden className="h-4 w-4 shrink-0" />
+                      <Timer aria-hidden className="h-4 w-4 shrink-0 text-v2-terra" />
                       <span>{timerLabel}</span>
                       <span aria-hidden>·</span>
                       <span className="v2-num font-semibold">{timerClock}</span>
@@ -144,7 +144,7 @@ export function DynamicPill() {
                   )}
                   {kind === 'rest' && (
                     <>
-                      <Dumbbell aria-hidden className="h-4 w-4 shrink-0" />
+                      <Dumbbell aria-hidden className="h-4 w-4 shrink-0 text-v2-terra" />
                       <span>组间休息</span>
                       <span aria-hidden>·</span>
                       <span className="v2-num font-semibold">{formatRest(rest.state.remainingMs)}</span>

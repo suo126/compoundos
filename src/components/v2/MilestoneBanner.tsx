@@ -99,9 +99,15 @@ export function MilestoneBanner() {
       ref={bannerRef}
       role="status"
       aria-label="进度里程碑提示"
-      className="v2-rise mt-4 flex items-center gap-3 border-y border-v2-line bg-v2-well px-3.5 py-2.5"
+      className="v2-rise mt-4 flex items-center gap-3 rounded-[20px] bg-v2-surface px-4 py-3 shadow-[var(--v2-shadow-card)]"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-v2-accent-soft text-v2-accent-ink">
+      <span
+        className={
+          banner.grandSlam
+            ? 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-forest-soft text-v2-forest'
+            : 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-terra-soft text-v2-accent-ink'
+        }
+      >
         {banner.grandSlam ? (
           <Trophy aria-hidden className="h-4 w-4" strokeWidth={1.9} />
         ) : (
@@ -120,7 +126,7 @@ export function MilestoneBanner() {
         type="button"
         aria-label="关闭提示"
         onClick={handleDismiss}
-        className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-v2-ink-2 transition-colors hover:bg-v2-surface hover:text-v2-ink"
+        className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-v2-ink-2 transition-colors hover:bg-v2-well hover:text-v2-ink"
       >
         <X className="h-4 w-4" />
       </button>

@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  BookOpenCheck,
-  Dumbbell,
-  Library,
-  PenLine,
   Search,
   Settings2,
   Sparkles,
-  type LucideIcon,
 } from 'lucide-react';
 import type { DashboardResponse } from '@/types/compound';
 import {
@@ -43,6 +38,7 @@ import { resolveNavigationFocusCardId } from '@/lib/v2/card-nav';
 import { isQuickJumpShortcut } from '@/lib/v2/quick-jump';
 import { writeTimerBridge } from '@/lib/v2/timer-bridge';
 import { resolveDynamicPill } from '@/lib/v2/v24';
+import type { ClayAssetKey } from '@/lib/v2/clay';
 import {
   V2Context,
   V2_TABS,
@@ -65,13 +61,15 @@ import { SettingsSheet } from './SettingsSheet';
 import { AiQuickSheet } from './AiQuickSheet';
 import { QuickJumpSheet } from './QuickJumpSheet';
 import { BlindBoxSheet } from './BlindBoxSheet';
+import { NightlySummarySheet } from './NightlySummaryCard';
 import { DynamicPill } from './DynamicPill';
+import { ClayIcon } from './ClayIcon';
 
-const TAB_ICONS: Record<V2Tab, LucideIcon> = {
-  output: PenLine,
-  review: BookOpenCheck,
-  library: Library,
-  fitness: Dumbbell,
+const TAB_CLAY: Record<V2Tab, ClayAssetKey> = {
+  output: 'sunPencil',
+  review: 'book',
+  library: 'stack',
+  fitness: 'dumbbell',
 };
 
 const PAGE_TITLES: Record<V2Tab, string> = {
@@ -126,6 +124,7 @@ export function V2App() {
   const [aiQuickOpen, setAiQuickOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [blindBoxOpen, setBlindBoxOpen] = useState(false);
+  const [nightlyOpen, setNightlyOpen] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSession, setLastSession] = useState<TimerSession | null>(null);
@@ -432,9 +431,8 @@ export function V2App() {
             <CompoundBrandGlyph className="h-7 w-7" />
             <span>CompoundOS</span>
           </div>
-          <nav aria-label="主导航" className="mt-8 flex flex-col gap-1">
+          <nav aria-label="主导航" className="mt-8 flex flex-col gap-1.5">
             {V2_TABS.map((t) => {
-              const Icon = TAB_ICONS[t.id];
               const active = tab === t.id;
               return (
                 <button
@@ -443,17 +441,21 @@ export function V2App() {
                   onClick={() => navigate(t.id)}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'v2-tactile-btn v2-tactile-flat flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15px] font-medium',
-                    active ? 'bg-v2-surface text-v2-ink shadow-[var(--v2-shadow-subtle)] ring-1 ring-v2-line' : 'text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink',
+                    'v2-tactile-btn v2-tactile-flat flex h-11 items-center gap-3 rounded-[14px] px-3 text-[15px] transition-colors',
+                    active
+                      ? 'bg-v2-surface font-semibold text-v2-ink shadow-[var(--v2-shadow-subtle)] ring-1 ring-v2-line'
+                      : 'font-medium text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink',
                   )}
                 >
-                  <Icon aria-hidden className={cx('h-[18px] w-[18px]', active ? 'text-v2-accent' : '')} strokeWidth={1.8} />
+                  <ClayIcon name={TAB_CLAY[t.id]} size={22} eager />
                   <span className="flex-1 text-left">{t.label}</span>
-                  {t.id === 'review' && dueCount > 0 && (
-                    <span className="v2-num min-w-6 rounded-full bg-v2-accent-soft px-1.5 text-center text-[12px] font-semibold leading-6 text-v2-accent-ink">
+                  {t.id === 'review' && dueCount > 0 ? (
+                    <span className="v2-num min-w-6 rounded-full bg-v2-accent px-1.5 text-center text-[11px] font-semibold leading-5 text-v2-on-accent">
                       {dueCount}
                     </span>
-                  )}
+                  ) : active ? (
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-v2-terra" />
+                  ) : null}
                 </button>
               );
             })}
@@ -494,17 +496,32 @@ export function V2App() {
         <div className="lg:pl-[232px]">
           {/* 手机顶栏 */}
           <header className="v2-pt-safe sticky top-0 z-20 bg-v2-bg lg:hidden">
-            <div className="flex h-[52px] items-center gap-2 px-4">
-              <CompoundBrandGlyph className="h-6 w-6 shrink-0" />
+            <div className="flex h-[54px] items-center gap-2 px-4">
+              <ClayIcon name={TAB_CLAY[tab]} size={26} eager />
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-[-0.02em] text-v2-ink">
-                {PAGE_TITLES[tab]}
+                {tab === 'output' ? (
+                  <>
+                    今天
+                    <span className="sr-only">输出</span>
+                  </>
+                ) : (
+                  PAGE_TITLES[tab]
+                )}
               </h1>
-              <IconButton label="AI 助手" onClick={() => setAiQuickOpen(true)} className="v2-shimmer">
-                <Sparkles className="h-5 w-5" strokeWidth={1.8} />
+              <IconButton
+                label="AI 助手"
+                onClick={() => setAiQuickOpen(true)}
+                className="v2-shimmer min-h-11 min-w-11 rounded-full bg-v2-well/70 text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+              >
+                <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} />
               </IconButton>
               <TimerPill variant="header" hideClock={pillKind === 'timer'} />
-              <IconButton label="设置" onClick={() => setSettingsOpen(true)} className="-mr-2">
-                <Settings2 className="h-5 w-5" strokeWidth={1.8} />
+              <IconButton
+                label="设置"
+                onClick={() => setSettingsOpen(true)}
+                className="-mr-1.5 min-h-11 min-w-11 rounded-full text-v2-ink-2 hover:bg-v2-well hover:text-v2-ink"
+              >
+                <Settings2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
               </IconButton>
             </div>
           </header>
@@ -512,7 +529,19 @@ export function V2App() {
           <DynamicPill />
 
           <main className={cx('v2-pb-tabbar mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-12 lg:pt-10', restBarVisible && 'v2-pb-tabbar-rest')}>
-            <h1 className="mb-8 hidden text-[28px] font-semibold tracking-[-0.02em] text-v2-ink lg:block">{PAGE_TITLES[tab]}</h1>
+            <div className="mb-8 hidden items-center gap-3 lg:flex">
+              <ClayIcon name={TAB_CLAY[tab]} size={30} eager />
+              <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-v2-ink">
+                {tab === 'output' ? (
+                  <>
+                    今天
+                    <span className="sr-only">输出</span>
+                  </>
+                ) : (
+                  PAGE_TITLES[tab]
+                )}
+              </h1>
+            </div>
             {(loadError || (data && !data.configured)) && (
               <div role="status" className="mb-6 flex items-center gap-3 rounded-[12px] bg-v2-warn-soft px-4 py-3 text-[14px] text-v2-warn">
                 <span className="min-w-0 flex-1">
@@ -534,19 +563,18 @@ export function V2App() {
           </main>
         </div>
 
-        {/* 手机底部导航（拇指区） */}
+        {/* 手机底部悬浮导航（拇指区） */}
         <nav
           aria-label="主导航"
-          className="v2-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-v2-line bg-v2-surface lg:hidden"
+          className="fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-30 mx-auto max-w-[480px] rounded-[28px] border border-v2-line bg-[var(--v2-dock-bg)] shadow-[var(--v2-shadow-pop)] backdrop-blur-xl lg:hidden"
         >
-          <div className="relative mx-auto grid h-16 max-w-[520px] grid-cols-4">
+          <div className="relative grid h-[64px] grid-cols-4 items-center px-1.5">
             <span
               aria-hidden="true"
               className="v2-liquid-indicator"
               style={{ transform: `translateX(calc(${activeTabIndex} * (100% + 12px)))` }}
             />
             {V2_TABS.map((t) => {
-              const Icon = TAB_ICONS[t.id];
               const active = tab === t.id;
               return (
                 <button
@@ -555,19 +583,24 @@ export function V2App() {
                   onClick={() => navigate(t.id)}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'v2-tactile-btn v2-tactile-flat relative z-10 flex flex-col items-center justify-center gap-1 rounded-[14px] text-[11px] font-medium',
-                    active ? 'text-v2-ink' : 'text-v2-ink-3',
+                    'v2-tactile-btn v2-tactile-flat relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[18px] py-1 text-[11px] leading-tight transition-colors',
+                    active ? 'font-semibold text-v2-ink' : 'font-medium text-v2-ink-3',
                   )}
                 >
                   <span className={cx('relative inline-flex', active && 'v2-tab-icon-bounce')}>
-                    <Icon aria-hidden className={cx('h-[22px] w-[22px]', active && 'text-v2-accent')} strokeWidth={active ? 2.1 : 1.8} />
+                    <ClayIcon name={TAB_CLAY[t.id]} size={26} eager />
                     {t.id === 'review' && dueCount > 0 && (
-                      <span className="v2-num absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-v2-accent px-1 text-center text-[10px] font-semibold leading-[18px] text-v2-on-accent">
+                      <span className="v2-num absolute -right-2.5 -top-1 min-w-[18px] rounded-full bg-v2-accent px-1 text-center text-[10px] font-semibold leading-[18px] text-v2-on-accent">
                         {dueCount}
                       </span>
                     )}
                   </span>
-                  {t.label}
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t.label}</span>
+                    {active && (
+                      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-v2-terra" />
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -585,12 +618,14 @@ export function V2App() {
           onOpenAi={() => setAiQuickOpen(true)}
           onOpenTimer={() => setTimerOpen(true)}
           onOpenBlindBox={() => setBlindBoxOpen(true)}
+          onOpenNightly={() => setNightlyOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         <BlindBoxSheet open={blindBoxOpen} onClose={() => setBlindBoxOpen(false)} />
+        <NightlySummarySheet open={nightlyOpen} onClose={() => setNightlyOpen(false)} />
         <ParticleBurstLayer />
 
-        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+max(8px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
+        <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(88px+max(10px,env(safe-area-inset-bottom)))] z-[90] flex justify-center px-4 lg:bottom-6">
           {toastState && (
             <div
               key={toastState.id}

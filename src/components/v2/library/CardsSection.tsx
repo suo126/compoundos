@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck2, CalendarOff, MessageSquare, Search, Sparkles, Trash2, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { CalendarCheck2, CalendarOff, Download, MessageSquare, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { analyzeOutput, deleteCard, updateCard } from '@/lib/v2/client';
 import {
   OUTPUT_SOURCES,
@@ -27,6 +28,11 @@ import { AiInterrogatorSheet } from '../AiInterrogatorSheet';
 import { AssetIcon } from '../V2Media';
 import { Button, Chip, SectionLabel, Sheet, Tag, cx, relativeDay } from '../ui';
 
+const ExportMarkdownSheet = dynamic(
+  () => import('../ExportMarkdownSheet').then((m) => m.ExportMarkdownSheet),
+  { ssr: false },
+);
+
 function matches(card: KnowledgeCard, q: string): boolean {
   if (!q) return true;
   const hay = [card.title, card.core, card.original, card.correction, card.review_question, card.ref ?? '', ...card.tags]
@@ -47,6 +53,7 @@ export function CardsSection() {
   const [linkedOnly, setLinkedOnly] = useState(false);
   const [tag, setTag] = useState<string | null>(null);
   const [replayDate, setReplayDate] = useState<string | null>(null);
+  const [exportMdOpen, setExportMdOpen] = useState(false);
 
   const cards = useMemo(() => data?.cards ?? [], [data?.cards]);
   const today = data?.today ?? '';
@@ -103,7 +110,10 @@ export function CardsSection() {
     <div>
       {/* 顶部安静的一行统计 + 24 周热力图 */}
       {stats && (
-        <section aria-label="输出记录统计" className="mb-6 border-b border-v2-line pb-5">
+        <section
+          aria-label="输出记录统计"
+          className="mb-6 rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]"
+        >
           <p className="v2-num text-[14px] text-v2-ink-2">
             连续 <span className="font-semibold text-v2-ink">{stats.streak_days}</span> 天
             <span aria-hidden="true" className="mx-2 text-v2-ink-3">·</span>
@@ -123,26 +133,36 @@ export function CardsSection() {
         </section>
       )}
 
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-v2-ink-3" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={`搜索 ${cards.length} 张卡片`}
-          aria-label="搜索卡片"
-          className="h-11 w-full rounded-[12px] border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
-        />
-        {query && (
-          <button
-            type="button"
-            aria-label="清空搜索"
-            onClick={() => setQuery('')}
-            className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-v2-ink-3 hover:bg-v2-well"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-v2-ink-3" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`搜索 ${cards.length} 张卡片`}
+            aria-label="搜索卡片"
+            className="h-11 w-full rounded-full border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink shadow-[var(--v2-shadow-subtle)] outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => setQuery('')}
+              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-v2-ink-3 hover:bg-v2-well"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setExportMdOpen(true)}
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-v2-well px-3.5 text-[13px] font-medium text-v2-ink-2 transition-colors hover:text-v2-ink"
+        >
+          <Download aria-hidden className="h-4 w-4 shrink-0" />
+          <span>导出 Markdown</span>
+        </button>
       </div>
 
       <div className="v2-scroll-x -mx-4 mt-3 flex gap-2 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
@@ -225,7 +245,7 @@ export function CardsSection() {
                     <Tag>{OUTPUT_SOURCE_LABELS[c.source]}</Tag>
                     {c.legacy && <Tag>旧版卡片</Tag>}
                     {c.ai_status === 'pending' && <Tag tone="warn">待 AI 整理</Tag>}
-                    {c.srs.is_due && <Tag tone="accent">今天复习</Tag>}
+                    {c.srs.is_due && <Tag tone="terra">今天复习</Tag>}
                     {c.tags.slice(0, 3).map((t) => (
                       <span key={t} className="text-[12px] text-v2-ink-3">
                         #{t}
@@ -252,6 +272,7 @@ export function CardsSection() {
         onClose={() => setFocusCardId(null)}
       />
       <DayReplaySheet date={replayDate} onClose={() => setReplayDate(null)} />
+      {exportMdOpen && <ExportMarkdownSheet open onClose={() => setExportMdOpen(false)} />}
     </div>
   );
 }

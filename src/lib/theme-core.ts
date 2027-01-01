@@ -5,8 +5,8 @@ export type AppTheme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'compoundos-theme';
 
 export const THEME_COLORS: Readonly<Record<AppTheme, string>> = {
-  light: '#F6F7F4',
-  dark: '#0D1117',
+  light: '#FAF6EF',
+  dark: '#171412',
 };
 
 export interface ThemeStorageLike {

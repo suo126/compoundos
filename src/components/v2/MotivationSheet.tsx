@@ -55,7 +55,7 @@ export function MotivationSheet({
       ) : (
         <div className="space-y-6 pt-1">
           {/* 等级与 XP */}
-          <section aria-label="等级与经验">
+          <section aria-label="等级与经验" className="rounded-[20px] bg-v2-well p-4">
             <div className="flex items-baseline justify-between gap-3">
               <div className="flex items-baseline gap-2.5">
                 <span className="v2-num text-[28px] font-semibold leading-none text-v2-ink">
@@ -73,9 +73,9 @@ export function MotivationSheet({
               aria-valuenow={xpPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-v2-well"
+              className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-v2-surface"
             >
-              <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${xpPct}%` }} />
+              <div className="v2-bar-elastic h-full rounded-full bg-v2-terra" style={{ width: `${xpPct}%` }} />
             </div>
           </section>
 
@@ -92,11 +92,11 @@ export function MotivationSheet({
               </span>
               <span aria-hidden="true" className="text-v2-ink-3">·</span>
               <span className="inline-flex items-center gap-1">
-                <Shield aria-hidden className="h-3.5 w-3.5 text-v2-accent" />
+                <Shield aria-hidden className="h-3.5 w-3.5 text-v2-forest" />
                 连胜护盾 <strong className="font-semibold text-v2-ink">{stats.shield_remaining}</strong> 枚
               </span>
               {stats.shield_active && stats.shield_remaining > 0 && (
-                <Tag tone="accent">护盾保护中</Tag>
+                <Tag tone="forest">护盾保护中</Tag>
               )}
             </div>
             {stats.last_perfect_date && (
@@ -134,7 +134,7 @@ export function MotivationSheet({
                         <span
                           className={cx(
                             'text-[12px] font-medium',
-                            prog?.completed ? 'text-v2-accent-ink' : 'text-v2-ink-3',
+                            prog?.completed ? 'text-v2-forest' : 'text-v2-ink-3',
                           )}
                         >
                           {statusLabel}
@@ -142,7 +142,13 @@ export function MotivationSheet({
                       </div>
                     </div>
                     <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-v2-well" aria-hidden>
-                      <div className="v2-bar-elastic h-full rounded-full bg-v2-accent" style={{ width: `${pct}%` }} />
+                      <div
+                        className={cx(
+                          'v2-bar-elastic h-full rounded-full',
+                          prog?.completed ? 'bg-v2-forest' : 'bg-v2-terra',
+                        )}
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </li>
                 );

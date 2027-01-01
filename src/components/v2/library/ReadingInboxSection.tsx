@@ -245,7 +245,10 @@ export function ReadingInboxSection() {
       </div>
 
       {/* 快速收集区 */}
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 border-b border-v2-line pb-6">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="space-y-3 rounded-[22px] bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]"
+      >
         <div className="flex flex-wrap items-center gap-2">
           {SOURCE_OPTIONS.map((opt) => (
             <Chip
@@ -263,7 +266,7 @@ export function ReadingInboxSection() {
           maxLength={160}
           placeholder="书名 / 来源（可选）"
           aria-label="书名或来源"
-          className="h-11 w-full rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+          className="h-11 w-full rounded-[14px] border border-v2-line bg-v2-well px-3.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
         />
         <textarea
           value={content}
@@ -272,7 +275,7 @@ export function ReadingInboxSection() {
           maxLength={4000}
           placeholder="丢一句金句、推文或灵感…"
           aria-label="灵感箱内容"
-          className="v2-serif block w-full resize-y rounded-[12px] border border-v2-line-strong bg-v2-surface px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+          className="v2-serif block w-full resize-y rounded-[14px] border border-v2-line bg-v2-well px-3.5 py-2.5 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
         />
         {restoredAt !== null && (
           <div className="flex justify-end -mt-2">
@@ -338,7 +341,7 @@ export function ReadingInboxSection() {
             rows={5}
             onFocus={(e) => e.currentTarget.select()}
             aria-label="闪记整理提示词文本"
-            className="block w-full rounded-[12px] border border-v2-line-strong bg-v2-well p-3 text-v2-ink outline-none"
+            className="block w-full rounded-[14px] border border-v2-line bg-v2-well p-3 text-v2-ink outline-none"
           />
           <Button size="md" variant="ghost" onClick={() => setFallbackPrompt(null)}>
             收起
@@ -390,7 +393,7 @@ export function ReadingInboxSection() {
                         'flex h-5 w-5 items-center justify-center rounded-[6px] border transition-colors',
                         isSelected
                           ? 'border-v2-accent bg-v2-accent text-v2-on-accent'
-                          : 'border-v2-line-strong bg-v2-surface',
+                          : 'border-v2-line bg-v2-surface',
                       )}
                     >
                       {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}

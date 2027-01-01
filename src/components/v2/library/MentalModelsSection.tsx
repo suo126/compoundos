@@ -83,7 +83,7 @@ export function MentalModelsSection() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="搜索思维模型标题、精粹、要点或标签"
           aria-label="搜索思维模型"
-          className="h-11 w-full rounded-[12px] border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink outline-none placeholder:text-v2-ink-3 focus:border-v2-accent"
+          className="h-11 w-full rounded-full border border-v2-line bg-v2-surface pl-10 pr-10 text-v2-ink shadow-[var(--v2-shadow-subtle)] outline-none placeholder:text-v2-ink-3 focus:border-v2-terra"
         />
         {query && (
           <button

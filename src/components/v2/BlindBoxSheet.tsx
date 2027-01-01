@@ -9,7 +9,7 @@ import { V24_ASSETS } from '@/lib/v2/v24';
 import { triggerParticleBurst } from '@/components/motion/MotionPrimitives';
 import { useV2 } from './context';
 import { AssetIcon } from './V2Media';
-import { Button, Sheet, Spinner, Tag } from './ui';
+import { Button, Sheet, Spinner, Tag, cx } from './ui';
 
 const RATINGS: ReadonlyArray<{ id: ReviewRating; label: string; hint: string }> = [
   { id: 'forgot', label: '忘了', hint: '明天再来' },
@@ -125,7 +125,7 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-5 pt-1">
           {!isDueMode && (
-            <p className="rounded-[12px] bg-v2-well px-3.5 py-2.5 text-[13px] text-v2-ink-2">
+            <p className="rounded-[16px] bg-v2-well px-4 py-2.5 text-[13px] text-v2-ink-2">
               今天没有到期卡片 · 从知识库随机温习一张
             </p>
           )}
@@ -134,7 +134,7 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
           <div ref={cardRef} className="v2-card-stack">
             <span aria-hidden className="v2-card-stack-back-2" />
             <span aria-hidden className="v2-card-stack-back-1" />
-            <article className="relative z-10 rounded-[16px] border border-v2-line bg-v2-surface p-5">
+            <article className="relative z-10 rounded-[24px] border border-v2-line bg-v2-surface p-5 shadow-[var(--v2-shadow-card)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Tag>{OUTPUT_SOURCE_LABELS[currentCard.source]}</Tag>
@@ -204,20 +204,28 @@ function BlindBoxSheetInner({ onClose }: { onClose: () => void }) {
           ) : isDueMode ? (
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-2">
-                {RATINGS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    disabled={ratingBusy !== null}
-                    onClick={() => void handleRate(r.id, r.label)}
-                    className="v2-tactile-btn flex h-[56px] flex-col items-center justify-center rounded-[12px] border border-v2-line-strong bg-v2-surface text-center hover:bg-v2-well disabled:cursor-wait disabled:opacity-50"
-                  >
-                    <span className="text-[15px] font-semibold text-v2-ink">
-                      {ratingBusy === r.id ? <Spinner className="mx-auto" /> : r.label}
-                    </span>
-                    <span className="text-[11px] text-v2-ink-3">{r.hint}</span>
-                  </button>
-                ))}
+                {RATINGS.map((r) => {
+                  const isRemembered = r.id === 'remembered';
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      disabled={ratingBusy !== null}
+                      onClick={() => void handleRate(r.id, r.label)}
+                      className={cx(
+                        'v2-tactile-btn flex h-[56px] flex-col items-center justify-center rounded-[16px] text-center hover:brightness-[0.97] disabled:cursor-wait disabled:opacity-50',
+                        isRemembered
+                          ? 'bg-v2-forest-soft text-v2-forest'
+                          : 'bg-v2-well text-v2-ink',
+                      )}
+                    >
+                      <span className="text-[15px] font-semibold">
+                        {ratingBusy === r.id ? <Spinner className="mx-auto" /> : r.label}
+                      </span>
+                      <span className={cx('text-[11px]', isRemembered ? 'opacity-80' : 'text-v2-ink-3')}>{r.hint}</span>
+                    </button>
+                  );
+                })}
               </div>
               {pool.length > 1 && (
                 <div className="flex justify-end">
