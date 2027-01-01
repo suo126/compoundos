@@ -552,6 +552,8 @@ function Stepper({
   format: (n: number) => string;
 }) {
   const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v * 100) / 100));
+  const shown = format(value);
+  const valueSize = shown.length >= 5 ? '!text-[17px]' : shown.length === 4 ? '!text-[21px]' : '!text-[26px]';
   return (
     <div className="rounded-[18px] bg-v2-well p-2">
       <div className="px-2 pt-1 text-[12px] text-v2-ink-3">
@@ -570,7 +572,7 @@ function Stepper({
             if (Number.isFinite(n)) onChange(clamp(n));
           }}
           aria-label={label}
-          className="v2-num h-11 w-full min-w-11 bg-transparent text-center !text-[26px] font-semibold text-v2-ink outline-none"
+          className={cx('v2-num h-11 w-full min-w-11 bg-transparent text-center font-semibold text-v2-ink outline-none', valueSize)}
         />
         <IconButton label={`${label}增加`} onClick={() => onChange(clamp(value + step))}>
           <Plus className="h-5 w-5" />
