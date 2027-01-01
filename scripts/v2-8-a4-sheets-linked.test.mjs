@@ -240,7 +240,7 @@ test('v2.8 守卫: 已连入口、无 footer 安全区、跨页预填防覆盖�
   const testCmd = pkg.scripts.test.trim();
   assert.ok(
     testCmd.endsWith(
-      'scripts/v2-7-visual-calm.test.mjs scripts/v2-8-a4-sheets-linked.test.mjs scripts/v2-9-a5-workflow-polish.test.mjs scripts/v2-10-a6-quick-jump.test.mjs scripts/v2-4-tactile.test.mjs',
+      'scripts/v2-7-visual-calm.test.mjs scripts/v2-8-a4-sheets-linked.test.mjs scripts/v2-9-a5-workflow-polish.test.mjs scripts/v2-10-a6-quick-jump.test.mjs scripts/v2-11-a7-ssr-xrobots.test.mjs scripts/v2-4-tactile.test.mjs',
     ),
     'package.json scripts.test 须按 v2-7 -> v2-8 -> v2-4 顺序结尾',
   );

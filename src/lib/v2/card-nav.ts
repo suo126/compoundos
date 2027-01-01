@@ -35,3 +35,10 @@ export function backLinkLabel(title: string | null | undefined): string {
   const trimmed = typeof title === 'string' ? title.trim() : '';
   return trimmed ? `← 返回《${trimmed}》` : '← 返回上一张';
 }
+
+export function resolveNavigationFocusCardId(
+  opts?: { cardId?: string } | null,
+): string | null {
+  const trimmed = typeof opts?.cardId === 'string' ? opts.cardId.trim() : '';
+  return trimmed || null;
+}

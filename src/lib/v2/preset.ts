@@ -22,6 +22,10 @@ export function mergePresetWithDraft(
   if (existing.startsWith(incoming)) {
     return { text: existingText, preserved: false };
   }
+  // 预填内容已包含原草稿作为开头（如多轮拷问基于当前草稿扩展后落回）：直接使用新预填，不重复追加原草稿
+  if (incoming.startsWith(`${existing}\n`)) {
+    return { text: presetText, preserved: false };
+  }
   const merged = `${presetText.trimEnd()}\n\n${PRESERVED_DRAFT_MARKER}\n${existing}`.slice(
     0,
     OUTPUT_TEXT_MAX,

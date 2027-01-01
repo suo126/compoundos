@@ -68,6 +68,8 @@ export function DynamicPill() {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         setExpandedKind(null);

@@ -495,7 +495,7 @@ export function FitnessView() {
                             disabled={deletingId === l.id}
                             onClick={() => void removeSet(l.id)}
                             className={cx(
-                              'flex h-11 w-10 items-center justify-center rounded-[8px] transition-colors',
+                              'flex h-11 w-11 items-center justify-center rounded-[8px] transition-colors',
                               l.is_pr
                                 ? 'text-v2-accent-ink hover:bg-black/5'
                                 : 'text-v2-ink-3 hover:bg-v2-line hover:text-v2-ink',

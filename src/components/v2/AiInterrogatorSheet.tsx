@@ -311,6 +311,7 @@ function AiInterrogatorSheetInner({
         controller.signal,
       );
       window.clearTimeout(timeoutId);
+      if (abortRef.current !== controller) return;
       abortRef.current = null;
       setSending(false);
 
@@ -326,6 +327,7 @@ function AiInterrogatorSheetInner({
       setMessages((prev) => [...prev, { role: 'assistant', content: res.data.reply }]);
     } catch {
       window.clearTimeout(timeoutId);
+      if (abortRef.current !== controller) return;
       abortRef.current = null;
       setSending(false);
       setInlineError({

@@ -39,6 +39,7 @@ import {
   writeDraft,
 } from '@/lib/v2/draft-store';
 import { timerLabelForPillar, type CardsResponse } from '@/lib/v2/output';
+import { resolveNavigationFocusCardId } from '@/lib/v2/card-nav';
 import { isQuickJumpShortcut } from '@/lib/v2/quick-jump';
 import { writeTimerBridge } from '@/lib/v2/timer-bridge';
 import { resolveDynamicPill } from '@/lib/v2/v24';
@@ -154,6 +155,7 @@ export function V2App() {
     const onPop = () => {
       setTab(readTabFromUrl());
       setTargetSection(readSectionFromUrl());
+      setFocusCardId(null);
     };
     window.addEventListener('popstate', onPop);
     return () => {
@@ -312,9 +314,10 @@ export function V2App() {
 
   const navigate = useCallback((next: V2Tab, opts?: { cardId?: string; section?: string }) => {
     setTab(next);
-    if (opts?.cardId) setFocusCardId(opts.cardId);
+    const nextCardId = resolveNavigationFocusCardId(opts);
+    setFocusCardId(nextCardId);
     if (opts?.section) setTargetSection(opts.section);
-    else if (next === 'library' && opts?.cardId) setTargetSection('cards');
+    else if (next === 'library' && nextCardId) setTargetSection('cards');
     const url = new URL(window.location.href);
     ['share_title', 'share_text', 'share_url', 'view', 'focus'].forEach((k) => url.searchParams.delete(k));
     if (next === 'output') url.searchParams.delete('tab');
