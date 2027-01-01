@@ -306,7 +306,7 @@ test('v2.13 Ledger: docs/version-history.md 包含完整的 v2.13 版本台账�
   assert.ok(v213Row, 'docs/version-history.md 缺少 | v2.13 | 台账行');
   for (const token of [
     '2027-01-01',
-    'PR 待合并',
+    'PR #26',
     '待合并',
     'feat/v2.13-warm-craft-redesign',
   ]) {
